@@ -76,7 +76,17 @@ object Diagnostic {
         Playback.lastFailed?.let { (url, title) ->
             val id = SponsorBlock.videoId(url)
             out("")
-            out("Titre en échec : $title")
+            val at = Playback.lastFailedAt
+            val ago = if (at > 0) {
+                val min = (System.currentTimeMillis() - at) / 60_000
+                when {
+                    min < 1 -> " (à l'instant)"
+                    min < 60 -> " (il y a $min min)"
+                    min < 48 * 60 -> " (il y a ${min / 60} h)"
+                    else -> " (il y a ${min / 1440} j)"
+                }
+            } else ""
+            out("Titre en échec$ago : $title")
             step(out, "  Infos (NewPipe)") {
                 try {
                     val info = StreamInfo.getInfo(url)

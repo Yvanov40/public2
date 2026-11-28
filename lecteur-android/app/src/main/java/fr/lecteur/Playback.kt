@@ -127,8 +127,13 @@ object Playback {
         }
         set(v) {
             app.getSharedPreferences("lecteur", Context.MODE_PRIVATE).edit()
-                .putString("lastFailedUrl", v?.first).putString("lastFailedTitle", v?.second).apply()
+                .putString("lastFailedUrl", v?.first).putString("lastFailedTitle", v?.second)
+                .putLong("lastFailedAt", if (v == null) 0 else System.currentTimeMillis()).apply()
         }
+
+    /** Quand le dernier échec a eu lieu (0 = inconnu). */
+    val lastFailedAt: Long
+        get() = app.getSharedPreferences("lecteur", Context.MODE_PRIVATE).getLong("lastFailedAt", 0)
 
     /** Vrai si la dernière erreur est en cours de récupération (l'écran n'affiche alors pas d'erreur). */
     @Volatile var recovering = false
@@ -221,6 +226,14 @@ object Playback {
 
     fun onPlaying() {
         val id = PlayerHolder.peek()?.currentMediaItem?.mediaId ?: return
+        // Le titre en échec joue de nouveau : on l'oublie (le diagnostic ne le montre plus)
+        lastFailed?.let { (u, _) ->
+            if (u == id || u == "music:$id" || "music:$u" == id || Music.current?.url == u) {
+                handler.postDelayed({
+                    if (PlayerHolder.peek()?.isPlaying == true) lastFailed = null
+                }, 20_000)
+            }
+        }
         attempts.remove(id)
         Music.current?.let { attempts.remove(it.mediaId) }
         recovering = false
