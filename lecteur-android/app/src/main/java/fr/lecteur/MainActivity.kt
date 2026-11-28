@@ -662,11 +662,15 @@ class MainActivity : AppCompatActivity() {
         when (virtualFor(phys)) {
             ALL -> {
                 feed = null
+                loadSuggest(force = true)
                 loadFeed()
                 loadSubsFeed(force = true)
                 loadPodFeed(force = true)
             }
-            MUSIC -> refreshers[phys]?.isRefreshing = false
+            MUSIC -> {
+                refreshers[phys]?.isRefreshing = false
+                loadSuggest(force = true)
+            }
             HOME -> if (searchQuery != null) {
                 refresherFor(HOME)?.isRefreshing = false
                 searchQuery?.let { search(it) }
@@ -791,6 +795,7 @@ class MainActivity : AppCompatActivity() {
                     quickVideos()?.let { rows += it }
                     stripChannels(rows)
                     deviceRows(rows, "video")
+                    suggestVideos(rows)
                 }
                 homeRows(rows, showResume = false)
                 // Les nouveautés des chaînes suivies, sous les vidéos
@@ -1044,6 +1049,72 @@ class MainActivity : AppCompatActivity() {
 
     // ——— Tuiles et ronds propres à chaque bulle ———
 
+    // ——— Propositions d'après ce qui est écouté ———
+
+    private var suggestJob: Job? = null
+
+    private fun loadSuggest(force: Boolean = false) {
+        if (suggestJob?.isActive == true) return
+        if (!force && !Suggest.stale()) return
+        suggestJob = lifecycleScope.launch {
+            try { Suggest.load() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            renderAll()
+        }
+    }
+
+    private fun suggestVideos(rows: MutableList<Row>) {
+        loadSuggest()
+        val v = Suggest.cache?.videos.orEmpty()
+        if (v.isEmpty()) return
+        rows += Row.Header("D'après tes vidéos")
+        rows += Row.Carousel(v.take(15), onClick = { play(it.url) }, onLong = { videoMenu(it) })
+    }
+
+    private fun suggestTracks(rows: MutableList<Row>) {
+        loadSuggest()
+        val t = Suggest.cache?.tracks.orEmpty()
+        if (t.isEmpty()) return
+        rows += Row.Header("Titres pour toi", "Tout lancer") { Music.play(t, 0); openNowPlayingSoon() }
+        rows += Row.Cards(t.take(15).mapIndexed { i, x ->
+            Row.Card(x.title, x.artist, x.thumb, onClick = { Music.play(t, i); openNowPlayingSoon() }, onLong = { trackMenu(x, null, i) })
+        })
+    }
+
+    private fun suggestPodcasts(rows: MutableList<Row>) {
+        loadSuggest()
+        val p = Suggest.cache?.podcasts.orEmpty()
+        if (p.isEmpty()) return
+        rows += Row.Header("Podcasts à découvrir")
+        p.take(3).forEach { rows += podRow(it) }
+    }
+
+    /** « Tout » : vidéos et titres proposés mélangés, puis podcasts à découvrir. */
+    private fun suggestMixed(rows: MutableList<Row>) {
+        loadSuggest()
+        val c = Suggest.cache ?: return
+        val tracks = c.tracks
+        val asVid = tracks.map { t -> Vid(t.url, t.title, t.artist, null, t.thumb, t.duration, meta = "♪ " + (t.artist ?: "Titre")) }
+        val mixed = interleave(c.videos.take(8), asVid.take(8))
+        if (mixed.isNotEmpty()) {
+            rows += Row.Header("Proposé pour toi")
+            rows += Row.Carousel(mixed, onClick = { v ->
+                val i = tracks.indexOfFirst { it.url == v.url }
+                if (i >= 0) { Music.play(tracks, i); openNowPlayingSoon() } else play(v.url)
+            }, onLong = { v ->
+                val i = tracks.indexOfFirst { it.url == v.url }
+                if (i >= 0) trackMenu(tracks[i], null, i) else videoMenu(v)
+            })
+        }
+        if (c.podcasts.isNotEmpty()) {
+            rows += Row.Header("Podcasts à découvrir")
+            rows += Row.Avatars(
+                c.podcasts.take(10).map { Chan(it.feedUrl, it.title, it.artwork) },
+                onClick = { ch -> c.podcasts.firstOrNull { it.feedUrl == ch.url }?.let { openPodcast(it) } },
+                onLong = {}
+            )
+        }
+    }
+
     // ——— Encart « Sur cet appareil » de chaque bulle (remplace l'onglet Bibliothèque) ———
 
     /** Ouvre la liste des fichiers (téléchargés ou dossiers) ; la bulle ← ramène à l'accueil. */
@@ -1252,6 +1323,7 @@ class MainActivity : AppCompatActivity() {
 
         val watched = Store.watched()
         resumeRows(rows, watched)
+        suggestMixed(rows)
         val albums = Store.recentAlbums() + Store.savedAlbums().filterNot { s -> Store.recentAlbums().any { it.url == s.url } }
         if (albums.size > 3) {
             rows += Row.Header("Ta musique", "Tout voir") { show(MUSIC) }
@@ -1591,6 +1663,7 @@ class MainActivity : AppCompatActivity() {
             onClick = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { openPodcast(it) } },
             onLong = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { confirmUnsubscribePodcast(it) } }
         )
+        suggestPodcasts(rows)
         rows += Row.Header("Nouveaux épisodes")
         val f = podFeed
         when {
@@ -2895,6 +2968,7 @@ class MainActivity : AppCompatActivity() {
         quickMusic(rows)
         stripArtists(rows)
         deviceRows(rows, "music")
+        suggestTracks(rows)
         val likes = Store.likes()
         val pls = Store.playlists()
         val recent = Store.recentTracks()

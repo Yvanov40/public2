@@ -66,6 +66,33 @@ object Pod {
     private fun norm(u: String) = u.lowercase().removePrefix("https://").removePrefix("http://")
         .removePrefix("www.").trimEnd('/')
 
+    /** Genre Apple Podcasts d'un podcast (« Humour », « Actualités »…), d'après son titre. */
+    private fun genreOf(p: Podcast): String? = runCatching {
+        val url = Uri.parse("https://itunes.apple.com/search").buildUpon()
+            .appendQueryParameter("media", "podcast").appendQueryParameter("entity", "podcast")
+            .appendQueryParameter("country", "FR").appendQueryParameter("limit", "5")
+            .appendQueryParameter("term", p.title).build().toString()
+        val arr = JSONObject(get(url)).optJSONArray("results") ?: return@runCatching null
+        val all = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+        val same = all.firstOrNull { norm(it.optString("feedUrl")) == norm(p.feedUrl) } ?: all.firstOrNull()
+        same?.optString("primaryGenreName")?.ifEmpty { null }?.takeIf { it != "Podcasts" }
+    }.getOrNull()
+
+    /** Podcasts à découvrir : même genre que les abonnements, pas encore suivis. */
+    suspend fun similar(subs: List<Podcast>): List<Podcast> = withContext(Dispatchers.IO) {
+        if (subs.isEmpty()) return@withContext emptyList()
+        val genres = subs.shuffled().take(3).mapNotNull { genreOf(it) }.distinct()
+        val known = subs.map { norm(it.feedUrl) }.toSet()
+        val found = genres.map { g -> runCatching { searchApple(g) }.getOrDefault(emptyList()) }
+        val out = LinkedHashMap<String, Podcast>()
+        val n = found.maxOfOrNull { it.size } ?: 0
+        for (i in 0 until n) for (l in found) l.getOrNull(i)?.let { p ->
+            val k = norm(p.feedUrl)
+            if (k !in known) out.putIfAbsent(k, p)
+        }
+        out.values.take(15).toList()
+    }
+
     private fun searchApple(term: String): List<Podcast> {
         val url = Uri.parse("https://itunes.apple.com/search").buildUpon()
             .appendQueryParameter("media", "podcast")
