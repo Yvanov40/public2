@@ -156,7 +156,7 @@ object Music {
         ).substringAfter(" - ").trim()
         val a = clean(artist) ?: title.substringBefore(" - ", "").trim().ifEmpty { null }
         fun get(url: String): String? {
-            val req = okhttp3.Request.Builder().url(url).header("User-Agent", "Lecteur (appli personnelle)").build()
+            val req = okhttp3.Request.Builder().url(url).header("User-Agent", "Wire (appli personnelle)").build()
             return DownloaderImpl.instance.client.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
         }
         try {

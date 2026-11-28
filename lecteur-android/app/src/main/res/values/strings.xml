@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Lecteur</string>
+    <string name="app_name">Wire</string>
     <string name="hint">Rechercher sur YouTube</string>
     <string name="play_pause">Lecture / pause</string>
     <string name="search">Rechercher</string>

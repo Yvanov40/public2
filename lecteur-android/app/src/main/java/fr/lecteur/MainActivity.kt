@@ -3416,7 +3416,7 @@ class MainActivity : AppCompatActivity() {
             "Rechercher une mise à jour", "Vérifie aussi automatiquement deux fois par jour", null, R.drawable.ic_update,
             onClick = { checkUpdate(manual = true) }
         )
-        rows += Row.Note("Lecteur · version $version")
+        rows += Row.Note("Wire · version $version")
     }
 
     /** Applique disposition, colonnes et taille sans redémarrer l'écran. */

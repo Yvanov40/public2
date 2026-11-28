@@ -141,7 +141,7 @@ object Caster {
     private suspend fun resolve(p: Player): Media {
         val item = p.currentMediaItem ?: throw java.io.IOException("rien à diffuser")
         val m = p.mediaMetadata
-        val title = m.title?.toString() ?: "Lecteur"
+        val title = m.title?.toString() ?: "Wire"
         val artist = m.artist?.toString()
         val art = m.artworkUri?.toString()?.takeIf { it.startsWith("http") }
         val id = item.mediaId

@@ -1,5 +1,14 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M44,36 L74,54 L44,72 Z" />
+    <!-- Wire : un fil qui ondule, comme un signal -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30,54 C36,36 42,36 46,54 S56,72 62,54 S72,36 78,54"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="7" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,54m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M78,54m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
 </vector>

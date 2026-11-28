@@ -26,7 +26,7 @@ object Diagnostic {
     }
 
     suspend fun run(ctx: Context, out: (String) -> Unit) {
-        out("Lecteur v${Updates.current(ctx)} · NewPipeExtractor ${BuildConfig.NPE_VERSION} · Android ${Build.VERSION.RELEASE}")
+        out("Wire v${Updates.current(ctx)} · NewPipeExtractor ${BuildConfig.NPE_VERSION} · Android ${Build.VERSION.RELEASE}")
         out("Relais : ${if (Settings.fallback) "activés" else "désactivés"} · SponsorBlock : ${if (Settings.sponsorBlock) "activé" else "désactivé"}")
         out("")
 
