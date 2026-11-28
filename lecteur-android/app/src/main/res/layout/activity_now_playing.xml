@@ -64,7 +64,7 @@
             android:layout_height="match_parent"
             android:layout_gravity="center"
             app:cardBackgroundColor="#33FFFFFF"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="?attr/lecteurCornerL"
             app:cardElevation="8dp"
             app:strokeWidth="0dp">
 

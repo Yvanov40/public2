@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Style de l'appli (Réglages → Style) : formes, contours, titres -->
+    <attr name="lecteurCornerL" format="dimension" />
+    <attr name="lecteurCornerM" format="dimension" />
+    <attr name="lecteurCornerS" format="dimension" />
+    <attr name="lecteurStroke" format="dimension" />
+    <attr name="lecteurHeaderAppearance" format="reference" />
+    <attr name="lecteurTileBg" format="color" />
+</resources>

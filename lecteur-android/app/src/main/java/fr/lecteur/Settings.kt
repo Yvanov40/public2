@@ -130,6 +130,18 @@ object Settings {
         get() = p.getString("podFilter", "all") ?: "all"
         set(v) = p.edit().putString("podFilter", v).apply()
 
+    /** Style : formes, contours et titres (moderne, doux, net, magazine). */
+    val styles = listOf(
+        Triple("modern", "Moderne", 0),
+        Triple("soft", "Doux", R.style.ThemeOverlay_Lecteur_Style_Soft),
+        Triple("sharp", "Net", R.style.ThemeOverlay_Lecteur_Style_Sharp),
+        Triple("magazine", "Magazine", R.style.ThemeOverlay_Lecteur_Style_Magazine)
+    )
+
+    var style: String
+        get() = p.getString("style", "modern") ?: "modern"
+        set(v) = p.edit().putString("style", v).apply()
+
     var lastUpdateCheck: Long
         get() = p.getLong("lastUpdateCheck", 0)
         set(v) = p.edit().putLong("lastUpdateCheck", v).apply()

@@ -267,6 +267,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                         isCheckable = s in row.selected
                         isChecked = s in row.selected
                         isCheckedIconVisible = false
+                        chipCornerRadius = Ui.chipCorner(context)
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
                         ).apply { marginEnd = (8 * d).toInt() }
@@ -379,6 +380,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     chip.text = label
                     chip.isCheckable = true
                     chip.isChecked = i == row.selected
+                    chip.chipCornerRadius = Ui.chipCorner(v.context)
                     chip.layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
                     ).apply { marginEnd = (8 * d).toInt() }
@@ -444,6 +446,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     }
                     // Bulle avec pastille de couleur (même composant que les autres choix, fiable au toucher)
                     val chip = com.google.android.material.chip.Chip(v.context).apply {
+                        chipCornerRadius = Ui.chipCorner(v.context)
                         text = label
                         chipIcon = swatch
                         isChipIconVisible = true
@@ -620,7 +623,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         img.shapeAppearanceModel = if (round)
             com.google.android.material.shape.ShapeAppearanceModel.builder()
                 .setAllCornerSizes(com.google.android.material.shape.RelativeCornerSize(0.5f)).build()
-        else com.google.android.material.shape.ShapeAppearanceModel.builder().setAllCornerSizes(cornerDp * d).build()
+        else com.google.android.material.shape.ShapeAppearanceModel.builder().setAllCornerSizes(Ui.corner(img.context, cornerDp)).build()
     }
 
     /** Prépare une ligne de réglage et renvoie la zone où placer le contrôle. */

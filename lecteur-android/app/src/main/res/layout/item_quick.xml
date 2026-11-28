@@ -4,10 +4,11 @@
     android:layout_width="0dp"
     android:layout_height="56dp"
     android:layout_weight="1"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-    app:cardCornerRadius="6dp"
+    app:cardBackgroundColor="?attr/lecteurTileBg"
+    app:cardCornerRadius="?attr/lecteurCornerS"
     app:cardElevation="0dp"
-    app:strokeWidth="0dp">
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="?attr/lecteurStroke">
 
     <LinearLayout
         android:layout_width="match_parent"

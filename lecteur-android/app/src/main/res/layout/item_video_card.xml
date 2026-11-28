@@ -17,7 +17,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
-            app:cardCornerRadius="14dp"
+            app:cardCornerRadius="?attr/lecteurCornerL"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
 

@@ -8,6 +8,63 @@
         <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Lecteur.BottomSheet</item>
+        <!-- Style « Moderne » (par défaut) -->
+        <item name="lecteurCornerL">16dp</item>
+        <item name="lecteurCornerM">10dp</item>
+        <item name="lecteurCornerS">8dp</item>
+        <item name="lecteurStroke">0dp</item>
+        <item name="lecteurHeaderAppearance">@style/TextAppearance.Lecteur.Header</item>
+        <item name="lecteurTileBg">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
+    <!-- Titres de section -->
+    <style name="TextAppearance.Lecteur.Header" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+    <style name="TextAppearance.Lecteur.Header.Soft" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">21sp</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+    <style name="TextAppearance.Lecteur.Header.Sharp" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="TextAppearance.Lecteur.Header.Magazine" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:fontFamily">serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">24sp</item>
+    </style>
+
+    <!-- Styles : Doux (très arrondi, couleurs tendres) -->
+    <style name="ThemeOverlay.Lecteur.Style.Soft" parent="">
+        <item name="lecteurCornerL">28dp</item>
+        <item name="lecteurCornerM">20dp</item>
+        <item name="lecteurCornerS">16dp</item>
+        <item name="lecteurStroke">0dp</item>
+        <item name="lecteurHeaderAppearance">@style/TextAppearance.Lecteur.Header.Soft</item>
+        <item name="lecteurTileBg">?attr/colorSecondaryContainer</item>
+    </style>
+    <!-- Net : angles droits, fins contours, titres en petites capitales -->
+    <style name="ThemeOverlay.Lecteur.Style.Sharp" parent="">
+        <item name="lecteurCornerL">3dp</item>
+        <item name="lecteurCornerM">2dp</item>
+        <item name="lecteurCornerS">0dp</item>
+        <item name="lecteurStroke">1dp</item>
+        <item name="lecteurHeaderAppearance">@style/TextAppearance.Lecteur.Header.Sharp</item>
+        <item name="lecteurTileBg">?attr/colorSurface</item>
+    </style>
+    <!-- Magazine : images sans arrondi, grands titres à empattements -->
+    <style name="ThemeOverlay.Lecteur.Style.Magazine" parent="">
+        <item name="lecteurCornerL">0dp</item>
+        <item name="lecteurCornerM">0dp</item>
+        <item name="lecteurCornerS">0dp</item>
+        <item name="lecteurStroke">0dp</item>
+        <item name="lecteurHeaderAppearance">@style/TextAppearance.Lecteur.Header.Magazine</item>
+        <item name="lecteurTileBg">?attr/colorSurfaceContainer</item>
     </style>
 
     <style name="ThemeOverlay.Lecteur.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog" />

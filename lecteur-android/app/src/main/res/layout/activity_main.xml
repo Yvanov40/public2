@@ -391,7 +391,7 @@
         android:layout_marginBottom="6dp"
         android:visibility="gone"
         app:cardBackgroundColor="?attr/colorPrimaryContainer"
-        app:cardCornerRadius="16dp"
+        app:cardCornerRadius="?attr/lecteurCornerL"
         app:cardElevation="0dp"
         app:strokeWidth="0dp">
 
@@ -465,7 +465,7 @@
         android:layout_marginBottom="6dp"
         android:visibility="gone"
         app:cardBackgroundColor="?attr/colorSecondaryContainer"
-        app:cardCornerRadius="16dp"
+        app:cardCornerRadius="?attr/lecteurCornerL"
         app:cardElevation="0dp"
         app:strokeWidth="0dp">
 
@@ -480,7 +480,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
-                app:cardCornerRadius="10dp"
+                app:cardCornerRadius="?attr/lecteurCornerM"
                 app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 

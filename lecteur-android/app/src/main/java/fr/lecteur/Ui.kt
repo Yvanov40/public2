@@ -19,6 +19,9 @@ object Ui {
             // sur tous les téléphones (HyperOS notamment)
             a.theme.applyStyle(opt.overlay, true)
         }
+        Settings.styles.firstOrNull { it.first == Settings.style }?.third?.takeIf { it != 0 }?.let {
+            a.theme.applyStyle(it, true)
+        }
         val night = (a.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         if (night && Settings.black) a.theme.applyStyle(R.style.ThemeOverlay_Lecteur_Black, true)
@@ -61,6 +64,30 @@ object Ui {
         androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
             isAppearanceLightNavigationBars = !darkBackground
             isAppearanceLightStatusBars = !darkBackground
+        }
+    }
+
+    /** Arrondi du style choisi : base ≤ 8 → petit, ≤ 12 → moyen, sinon grand (en pixels). */
+    fun corner(ctx: android.content.Context, baseDp: Float): Float {
+        val attr = when {
+            baseDp <= 8f -> R.attr.lecteurCornerS
+            baseDp <= 12f -> R.attr.lecteurCornerM
+            else -> R.attr.lecteurCornerL
+        }
+        val tv = android.util.TypedValue()
+        return if (ctx.theme.resolveAttribute(attr, tv, true))
+            tv.getDimension(ctx.resources.displayMetrics)
+        else baseDp * ctx.resources.displayMetrics.density
+    }
+
+    /** Arrondi des bulles : pilule en « Doux », carré en « Net » / « Magazine ». */
+    fun chipCorner(ctx: android.content.Context): Float {
+        val d = ctx.resources.displayMetrics.density
+        return when (Settings.style) {
+            "soft" -> 24 * d
+            "sharp" -> 2 * d
+            "magazine" -> 0f
+            else -> 10 * d
         }
     }
 }

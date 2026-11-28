@@ -823,6 +823,7 @@ class MainActivity : AppCompatActivity() {
             isCheckable = true
             isChecked = checked
             isCheckedIconVisible = false
+            chipCornerRadius = Ui.chipCorner(this@MainActivity)
             if (icon != 0) {
                 chipIcon = ContextCompat.getDrawable(this@MainActivity, icon)
                 isChipIconVisible = true
@@ -3288,6 +3289,15 @@ class MainActivity : AppCompatActivity() {
         ) { v -> Settings.tileScale = v.toInt() / 100f; relayout() }
 
         rows += Row.Header("Apparence")
+        val styleIdx = Settings.styles.indexOfFirst { it.first == Settings.style }.coerceAtLeast(0)
+        rows += Row.Choice(
+            "Style", "Moderne : équilibré · Doux : très arrondi, tendre · Net : angles droits, contours fins · Magazine : grandes images, titres à empattements",
+            Settings.styles.map { it.second }, styleIdx
+        ) { i ->
+            Settings.style = Settings.styles[i].first
+            Toast.makeText(this, "Style : ${Settings.styles[i].second}", Toast.LENGTH_SHORT).show()
+            recreate()
+        }
         val colorIdx = Settings.colors.indexOfFirst { it.key == Settings.color }.coerceAtLeast(0)
         rows += Row.Colors(
             "Couleur", Settings.colors.map { it.label to it.seed }, colorIdx
