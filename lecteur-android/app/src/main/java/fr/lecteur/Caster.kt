@@ -135,7 +135,15 @@ object Caster {
         castCurrent(autoplay = true)
     }
 
-    private class Media(val url: String, val mime: String, val title: String, val artist: String?, val art: String?)
+    private class Media(
+        val url: String, val mime: String, val title: String, val artist: String?, val art: String?,
+        val video: Boolean = mime.startsWith("video/")
+    )
+
+    /** L'appareil Cast a un écran (télé, Chromecast) : on envoie l'image, pas seulement le son. */
+    private fun hasScreen(): Boolean = try {
+        session?.castDevice?.hasCapability(com.google.android.gms.cast.CastDevice.CAPABILITY_VIDEO_OUT) == true
+    } catch (_: Exception) { false }
 
     /** Prépare ce que l'enceinte doit lire, d'après l'élément en cours sur le téléphone. */
     private suspend fun resolve(p: Player): Media {
@@ -152,9 +160,24 @@ object Caster {
         }
         if (ytUrl != null) {
             // YouTube : le son passe par le téléphone (l'enceinte ne sait pas le récupérer seule)
+            val wantVideo = !id.startsWith("music:") && hasScreen()
             return withContext(Dispatchers.IO) {
                 try {
                     val info = StreamInfo.getInfo(ytUrl)
+                    if (wantVideo) {
+                        // Vidéo avec le son dans le même fichier (l'écran lit un seul flux)
+                        val mx = info.videoStreams
+                            .filter { it.isUrl && !it.isVideoOnly && it.format == org.schabi.newpipe.extractor.MediaFormat.MPEG_4 }
+                            .maxByOrNull { it.height }
+                        if (mx != null) {
+                            val vlen = mx.itagItem?.contentLength?.takeIf { it > 0 }
+                                ?: Uri.parse(mx.content).getQueryParameter("clen")?.toLongOrNull() ?: -1L
+                            return@withContext Media(
+                                LocalStream.publish(LocalStream.Entry(ytUrl = mx.content, mime = "video/mp4", length = vlen)),
+                                "video/mp4", title, artist, art
+                            )
+                        }
+                    }
                     val a = Sources.pickAudio(info.audioStreams) ?: throw java.io.IOException("pas de son")
                     val len = a.itagItem?.contentLength?.takeIf { it > 0 }
                         ?: Uri.parse(a.content).getQueryParameter("clen")?.toLongOrNull() ?: -1L
@@ -164,7 +187,9 @@ object Caster {
                     if (!Settings.fallback) throw e
                     // Serveur relais : l'enceinte peut lire son adresse directement
                     val vid = Fallback.videoId(ytUrl) ?: throw e
-                    Media(Fallback.audioUrl(vid), "audio/mp4", title, artist, art)
+                    val mx = if (wantVideo) runCatching { Fallback.muxedUrl(vid) }.getOrNull() else null
+                    if (mx != null) Media(mx, "video/mp4", title, artist, art)
+                    else Media(Fallback.audioUrl(vid), "audio/mp4", title, artist, art)
                 }
             }
         }
@@ -192,7 +217,10 @@ object Caster {
             try {
                 val m = resolve(p)
                 val c = client ?: return@launch
-                val md = com.google.android.gms.cast.MediaMetadata(com.google.android.gms.cast.MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
+                val md = com.google.android.gms.cast.MediaMetadata(
+                    if (m.video) com.google.android.gms.cast.MediaMetadata.MEDIA_TYPE_MOVIE
+                    else com.google.android.gms.cast.MediaMetadata.MEDIA_TYPE_MUSIC_TRACK
+                ).apply {
                     putString(com.google.android.gms.cast.MediaMetadata.KEY_TITLE, m.title)
                     m.artist?.let { putString(com.google.android.gms.cast.MediaMetadata.KEY_ARTIST, it) }
                     m.art?.let { addImage(WebImage(Uri.parse(it))) }

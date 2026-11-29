@@ -296,6 +296,14 @@ object Fallback {
         url
     }
 
+    /** Vidéo avec le son dans le même fichier, via un relais (pour un écran Chromecast). */
+    fun muxedUrl(videoId: String): String = firstWorking(14) { r ->
+        val s = if (r.kind == "piped") piped(r.url, videoId) else invidious(r.url, videoId)
+        val url = s.muxed ?: throw VideoRefused("pas de vidéo complète")
+        probe(url)
+        url
+    }
+
     // ——— Recherche ———
 
     /** Recherche de vidéos via un serveur relais, au même format que NewPipe. */
