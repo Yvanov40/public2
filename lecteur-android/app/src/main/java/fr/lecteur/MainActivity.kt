@@ -3492,21 +3492,6 @@ class MainActivity : AppCompatActivity() {
             "Qualité vidéo maximale", "Aussi pour les téléchargements. Plus bas = moins de données.",
             qualities.map { "${it}p" }, qualities.indexOf(Settings.maxHeight).let { if (it < 0) 4 else it }
         ) { i -> Settings.maxHeight = qualities[i]; render(SETTINGS) }
-        val outs = listOf("auto", "speaker", "headphones")
-        rows += Row.Choice(
-            "Sortie du son de Wire",
-            "Seulement pour Wire : les autres applis gardent leur sortie. Exemple : Wire sur le haut-parleur, une autre appli dans les écouteurs.",
-            listOf("Automatique", "Haut-parleur", "Écouteurs"), outs.indexOf(Settings.audioOutput).coerceAtLeast(0)
-        ) { i ->
-            Settings.audioOutput = outs[i]
-            PlayerHolder.applyOutput()
-            render(SETTINGS)
-        }
-        rows += Row.Toggle(
-            "Jouer en même temps que les autres applis",
-            "Wire ne met plus en pause la musique d'une autre appli, et n'est plus mis en pause par elle.",
-            Settings.mixWithOthers
-        ) { on -> Settings.mixWithOthers = on; PlayerHolder.applyOutput() }
         rows += Row.Toggle(
             "HD sur la télé (Chromecast)",
             "Image jusqu'à 1080p. Si l'écran la refuse, retour automatique en 360p.",
