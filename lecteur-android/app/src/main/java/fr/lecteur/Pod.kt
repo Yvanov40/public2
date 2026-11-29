@@ -165,6 +165,35 @@ object Pod {
             .distinct().take(5).toList()
     }
 
+    private fun simplify(t: String) = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace(Regex("[^a-z0-9]+"), " ").trim()
+
+    /** Titre d'une page (balise og:title, sinon <title>), sans le nom du site. */
+    private fun pageTitle(body: String): String? {
+        val og = Regex("<meta[^>]+(?:property|name)=[\"']og:title[\"'][^>]*>", RegexOption.IGNORE_CASE).find(body)?.value
+            ?.let { Regex("content=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+        val raw = og ?: Regex("<title[^>]*>([^<]+)</title>", RegexOption.IGNORE_CASE).find(body)?.groupValues?.get(1) ?: return null
+        return android.text.Html.fromHtml(raw, 0).toString()
+            .split(" | ", " - Podcast", " – Podcast", " | Podcast", " - Écouter", " | Écouter").first()
+            .removeSuffix(" | Spotify").trim().ifEmpty { null }
+    }
+
+    /**
+     * Lien d'une appli fermée (Spotify, Deezer…) ou page sans flux : on lit le titre de l'émission
+     * et on cherche le même podcast dans les annuaires ouverts (Apple, fyyd), qui donnent son flux RSS.
+     */
+    suspend fun bridge(url: String, body: String? = null): List<Podcast> {
+        val page = body ?: withContext(Dispatchers.IO) { get(url) }
+        val title = pageTitle(page) ?: return emptyList()
+        val want = simplify(title)
+        val found = runCatching { search(title) }.getOrDefault(emptyList())
+        val same = found.filter { p ->
+            val t = simplify(p.title)
+            t == want || t.contains(want) || want.contains(t)
+        }
+        return same.ifEmpty { found.take(5) }
+    }
+
     /** Adresse sécurisée (https) d'un lien http, si le site la propose. */
     fun secure(url: String): String = if (url.startsWith("http://")) "https://" + url.removePrefix("http://") else url
 

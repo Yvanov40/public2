@@ -1882,9 +1882,25 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             busy(true)
             try {
-                val feeds = Pod.discover(url)
+                val host = Uri.parse(url).host.orEmpty()
+                val closed = listOf("spotify.", "deezer.", "podcasts.google.", "music.amazon.", "castbox.", "audible.")
+                    .any { host.contains(it) }
+                // Appli fermée : on cherche le même podcast dans les annuaires ouverts
+                val bridged = if (closed) Pod.bridge(url) else emptyList()
+                val feeds = if (closed) bridged.map { it.feedUrl } else Pod.discover(url)
+                val viaTitle = if (!closed && feeds.isEmpty()) runCatching { Pod.bridge(url) }.getOrDefault(emptyList()) else emptyList()
                 when {
-                    feeds.isEmpty() -> snack("Aucun flux RSS trouvé à cette adresse")
+                    bridged.size == 1 -> openPodcast(bridged[0])
+                    bridged.size > 1 || viaTitle.isNotEmpty() -> {
+                        podQuery = "lien partagé"
+                        podResults2 = bridged.ifEmpty { viaTitle }
+                        subsMode = "pod"
+                        show(SUBS)
+                    }
+                    feeds.isEmpty() -> snack(
+                        if (closed) "Ce podcast n'a pas de flux public : il n'est disponible que dans son appli"
+                        else "Aucun flux RSS trouvé à cette adresse"
+                    )
                     feeds.size == 1 -> openPodcast(Podcast(feeds[0], "Podcast", null, null))
                     else -> {
                         podQuery = url
