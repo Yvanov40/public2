@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.ServiceList
@@ -16,13 +17,26 @@ object Diagnostic {
 
     private suspend fun step(out: (String) -> Unit, name: String, block: suspend () -> String) {
         val t0 = System.currentTimeMillis()
+        // Chaque test a 12 s au plus : un serveur muet ne bloque plus tout le diagnostic
+        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async { block() }
         val line = try {
-            val r = withContext(Dispatchers.IO) { block() }
+            val r = kotlinx.coroutines.withTimeout(12_000) { job.await() }
             "✅ $name : $r"
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            job.cancel()
+            "❌ $name : pas de réponse en 12 s"
         } catch (e: Exception) {
             "❌ $name : ${e.message ?: e.javaClass.simpleName}"
         }
         out("$line  [${System.currentTimeMillis() - t0} ms]")
+    }
+
+    /** Liste des relais (téléchargée au besoin), 15 s au plus. */
+    private suspend fun relayList(max: Int): List<Fallback.Relay> {
+        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async {
+            runCatching { Fallback.relays(max, includeBenched = true) }.getOrDefault(emptyList())
+        }
+        return kotlinx.coroutines.withTimeoutOrNull(15_000) { job.await() } ?: emptyList()
     }
 
     suspend fun run(ctx: Context, out: (String) -> Unit) {
@@ -111,14 +125,14 @@ object Diagnostic {
                 }
             }
             if (id != null) {
-                val rel = withContext(Dispatchers.IO) { runCatching { Fallback.relays(6, includeBenched = true) }.getOrDefault(emptyList()) }
+                val rel = relayList(6)
                 for (r in rel) step(out, "  ${r.label}") { Fallback.test(r, id) }
             }
         }
 
         out("")
         out("Serveurs relais :")
-        val relays = withContext(Dispatchers.IO) { runCatching { Fallback.relays(12, includeBenched = true) }.getOrDefault(emptyList()) }
+        val relays = relayList(12)
         if (relays.isEmpty()) out("❌ liste des relais introuvable")
         for (r in relays) step(out, r.label) { Fallback.test(r, VIDEO) }
         out("")

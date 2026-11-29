@@ -123,6 +123,12 @@ object Playback {
         get() {
             val pr = app.getSharedPreferences("lecteur", Context.MODE_PRIVATE)
             val u = pr.getString("lastFailedUrl", null) ?: return null
+            // Ancien échec sans date (versions d'avant) ou de plus d'une semaine : oublié
+            val at = pr.getLong("lastFailedAt", 0)
+            if (at == 0L || System.currentTimeMillis() - at > 7 * 86_400_000L) {
+                pr.edit().remove("lastFailedUrl").remove("lastFailedTitle").remove("lastFailedAt").apply()
+                return null
+            }
             return u to (pr.getString("lastFailedTitle", null) ?: "Titre")
         }
         set(v) {
