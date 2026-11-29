@@ -11,15 +11,71 @@ import android.util.Size
 import android.widget.ImageView
 import java.util.concurrent.Executors
 
-/** Chargeur d'images minimal, cache limité en mémoire. */
+/** Chargeur d'images : cache en mémoire + cache sur le téléphone (images réduites, gardées entre les lancements). */
 object Thumbs {
-    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+    private const val DISK_MAX = 80L * 1024 * 1024
+    @Volatile private var dir: java.io.File? = null
+    @Volatile private var pruned = false
+
+    private fun diskDir(ctx: android.content.Context): java.io.File =
+        dir ?: java.io.File(ctx.cacheDir, "vignettes").apply { mkdirs() }.also { dir = it }
+
+    private fun keyFile(ctx: android.content.Context, url: String): java.io.File {
+        val md = java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray())
+        return java.io.File(diskDir(ctx), md.joinToString("") { "%02x".format(it) } + ".jpg")
+    }
+
+    private fun readDisk(ctx: android.content.Context, url: String): Bitmap? {
+        val f = keyFile(ctx, url)
+        if (!f.exists()) return null
+        f.setLastModified(System.currentTimeMillis())
+        return BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
+    }
+
+    private fun writeDisk(ctx: android.content.Context, url: String, bmp: Bitmap) {
+        try {
+            val f = keyFile(ctx, url)
+            val tmp = java.io.File(f.path + ".tmp")
+            tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            tmp.renameTo(f)
+            if (!pruned) {
+                pruned = true
+                // Une fois par lancement : on garde les plus récentes sous 80 Mo
+                val files = diskDir(ctx).listFiles()?.sortedByDescending { it.lastModified() } ?: return
+                var total = 0L
+                files.forEach { x -> total += x.length(); if (total > DISK_MAX) x.delete() }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Téléchargement + réduction (≤ 640 px de large) d'une image distante. */
+    private fun fetch(ctx: android.content.Context, url: String): Bitmap? {
+        readDisk(ctx, url)?.let { return it }
+        val req = okhttp3.Request.Builder().url(url).build()
+        val bytes = DownloaderImpl.instance.client.newCall(req).execute().use { it.body?.bytes() } ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 640) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        writeDisk(ctx, url, bmp)
+        return bmp
+    }
+
+    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 5).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val pool = Executors.newFixedThreadPool(4)
     private val main = Handler(Looper.getMainLooper())
 
     fun load(view: ImageView, url: String?, placeholder: Int = 0) {
+        // Déjà affichée : on ne repasse pas par l'icône d'attente (pas de clignotement)
+        if (url != null && view.tag == url) {
+            val c = cache.get(url)
+            if (c != null) { show(view, c); return }
+        }
         view.tag = url
         view.scaleType = ImageView.ScaleType.CENTER_INSIDE
         if (placeholder != 0) view.setImageResource(placeholder) else view.setImageDrawable(null)
@@ -35,18 +91,7 @@ object Thumbs {
                     main.post { if (view.tag == url) show(view, bmp) }
                     return@execute
                 }
-                val req = okhttp3.Request.Builder().url(url).build()
-                val bytes = DownloaderImpl.instance.client.newCall(req).execute().use { it.body?.bytes() }
-                    ?: return@execute
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                var sample = 1
-                while (bounds.outWidth / (sample * 2) >= 640) sample *= 2
-                val opts = BitmapFactory.Options().apply {
-                    inSampleSize = sample
-                    inPreferredConfig = Bitmap.Config.RGB_565
-                }
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return@execute
+                val bmp = fetch(app, url) ?: return@execute
                 cache.put(url, bmp)
                 main.post { if (view.tag == url) show(view, bmp) }
             } catch (_: Exception) {
@@ -63,11 +108,7 @@ object Thumbs {
             val bmp = try {
                 if (url.startsWith("content://")) {
                     if (Build.VERSION.SDK_INT >= 29) app.contentResolver.loadThumbnail(Uri.parse(url), Size(480, 480), null) else null
-                } else {
-                    val req = okhttp3.Request.Builder().url(url).build()
-                    DownloaderImpl.instance.client.newCall(req).execute().use { it.body?.bytes() }
-                        ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                }
+                } else fetch(app, url)
             } catch (_: Exception) {
                 null
             }
