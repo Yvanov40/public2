@@ -72,6 +72,16 @@ object Settings {
         get() = p.getBoolean("castHd", true)
         set(v) = p.edit().putBoolean("castHd", v).apply()
 
+    /** Sortie du son de Wire : auto, speaker (haut-parleur), headphones (écouteurs). */
+    var audioOutput: String
+        get() = p.getString("audioOutput", "auto") ?: "auto"
+        set(v) = p.edit().putString("audioOutput", v).apply()
+
+    /** Jouer sans mettre en pause les autres applis (et sans être mis en pause par elles). */
+    var mixWithOthers: Boolean
+        get() = p.getBoolean("mixWithOthers", false)
+        set(v) = p.edit().putBoolean("mixWithOthers", v).apply()
+
     var maxHeight: Int
         get() = p.getInt("maxHeight", 1080)
         set(v) = p.edit().putInt("maxHeight", v).apply()

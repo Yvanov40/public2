@@ -38,14 +38,25 @@ object PlayerHolder {
         )
         val p = ExoPlayer.Builder(app)
             .setMediaSourceFactory(sources)
-            .setAudioAttributes(attrs, true)
-            .setHandleAudioBecomingNoisy(true)
+            .setAudioAttributes(attrs, !Settings.mixWithOthers)
+            .setHandleAudioBecomingNoisy(Settings.audioOutput != "speaker")
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
         // La vitesse choisie est retenue d'une vidéo à l'autre et entre les lancements
         p.playbackParameters = PlaybackParameters(prefs.getFloat("speed", 1f))
+        player = p
+        appCtx = app
+        applyOutput()
+        // Écouteurs branchés / débranchés : on réapplique la sortie choisie
+        try {
+            app.getSystemService(android.media.AudioManager::class.java)
+                .registerAudioDeviceCallback(object : android.media.AudioDeviceCallback() {
+                    override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>?) = applyOutput()
+                    override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>?) = applyOutput()
+                }, android.os.Handler(android.os.Looper.getMainLooper()))
+        } catch (_: Exception) {}
         p.skipSilenceEnabled = Settings.skipSilence
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -131,6 +142,40 @@ object PlayerHolder {
 
     /** Le lecteur s'il existe déjà (sans le créer). */
     fun peek(): ExoPlayer? = player
+
+    private var appCtx: Context? = null
+
+    private val headphoneTypes = buildSet {
+        add(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET)
+        add(android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+        add(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        add(android.media.AudioDeviceInfo.TYPE_USB_HEADSET)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            add(android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)
+            add(android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)
+        }
+    }
+
+    /**
+     * Sortie du son de Wire, indépendamment des autres applis :
+     * auto (comme le téléphone), speaker (haut-parleur du téléphone), headphones (écouteurs s'ils sont là).
+     * Et « jouer en même temps » : Wire ne met plus les autres applis en pause.
+     */
+    fun applyOutput() {
+        val p = player ?: return
+        val ctx = appCtx ?: return
+        val am = ctx.getSystemService(android.media.AudioManager::class.java) ?: return
+        val outs = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        val dev = when (Settings.audioOutput) {
+            "speaker" -> outs.firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            "headphones" -> outs.firstOrNull { it.type in headphoneTypes }
+            else -> null
+        }
+        try { p.setPreferredAudioDevice(dev) } catch (_: Exception) {}
+        p.setHandleAudioBecomingNoisy(Settings.audioOutput != "speaker")
+        val attrs = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+        p.setAudioAttributes(attrs, !Settings.mixWithOthers)
+    }
 
     private var sponsorCheck: Runnable = Runnable { }
     private var sessionId = 0
