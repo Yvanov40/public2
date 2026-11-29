@@ -67,6 +67,11 @@ object Settings {
         get() = str("font", "system")
         set(v) = put("font", v)
 
+    /** Chromecast avec écran : HD (DASH) ou 360p (un seul fichier, plus sûr). */
+    var castHd: Boolean
+        get() = p.getBoolean("castHd", true)
+        set(v) = p.edit().putBoolean("castHd", v).apply()
+
     var maxHeight: Int
         get() = p.getInt("maxHeight", 1080)
         set(v) = p.edit().putInt("maxHeight", v).apply()

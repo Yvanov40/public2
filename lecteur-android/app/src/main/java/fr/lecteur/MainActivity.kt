@@ -307,6 +307,8 @@ class MainActivity : AppCompatActivity() {
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) = updateMiniPlay()
+
+        override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) = updateChips()
         override fun onPlaybackStateChanged(state: Int) = updateMiniPlay()
         override fun onMediaMetadataChanged(m: MediaMetadata) = updateNowPlaying()
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refreshUi()
@@ -405,6 +407,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Chip>(R.id.chipSleep).setOnClickListener { sleepMenu() }
         findViewById<Chip>(R.id.chipInfo).setOnClickListener { infoSheet() }
         findViewById<Chip>(R.id.chipQueue).setOnClickListener { queueSheet() }
+        findViewById<Chip>(R.id.chipQuality).setOnClickListener { qualityMenu() }
         miniPlayer.setOnLongClickListener { playerMenu(); true }
 
         // Mini-lecteur
@@ -3171,9 +3174,49 @@ class MainActivity : AppCompatActivity() {
         findViewById<Chip>(R.id.chipQueue).text = if (n > 0) "File · $n" else getString(R.string.queue)
         val info = Playback.currentInfo()
         findViewById<Chip>(R.id.chipInfo).isVisible = info != null
+        // Qualité : celle en cours de lecture (vidéos YouTube)
+        val qChip = findViewById<Chip>(R.id.chipQuality)
+        qChip.isVisible = PlayerHolder.current != null
+        val h = player.videoFormat?.height?.takeIf { it > 0 }
+        qChip.text = if (h != null) "Qualité · ${h}p" else "Qualité"
         if (Playback.sleepAt > 0) {
             ui.removeCallbacks(ticker)
             ui.postDelayed(ticker, 30_000)
+        }
+    }
+
+    private val heights = listOf(240, 360, 480, 720, 1080, 1440)
+
+    /** Change la qualité de la vidéo en cours, à la même position (retenue pour les suivantes). */
+    private fun qualityMenu() {
+        val cur = player.videoFormat?.height
+        sheet(
+            "Qualité vidéo", "Retenue pour les prochaines vidéos. Plus bas = moins de données.",
+            heights.reversed().map { h ->
+                val mark = if (h == Settings.maxHeight) "✓ " else ""
+                Opt(R.drawable.ic_hd, "$mark${h}p" + if (h == cur) " (en cours)" else "") { applyQuality(h) }
+            }
+        )
+    }
+
+    private fun applyQuality(h: Int) {
+        Settings.maxHeight = h
+        val v = PlayerHolder.current ?: return
+        if (!PlayerHolder.videoMode) { snack("Qualité ${h}p pour les prochaines vidéos"); return }
+        val pos = player.currentPosition
+        if (pos > 0) Store.setPosition(v.url, pos)
+        lifecycleScope.launch {
+            busy(true)
+            try {
+                Playback.playYoutube(v.url, audioOnly = false)
+                snack("Qualité ${h}p")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                snack("Changement impossible : ${e.message}")
+            } finally {
+                busy(false)
+            }
         }
     }
 
@@ -3395,11 +3438,16 @@ class MainActivity : AppCompatActivity() {
         ) { i -> Settings.font = Settings.fonts[i].first; recreate() }
 
         rows += Row.Header("Lecture")
-        val qualities = listOf(360, 480, 720, 1080)
+        val qualities = heights
         rows += Row.Choice(
             "Qualité vidéo maximale", "Aussi pour les téléchargements. Plus bas = moins de données.",
-            qualities.map { "${it}p" }, qualities.indexOf(Settings.maxHeight).let { if (it < 0) 3 else it }
+            qualities.map { "${it}p" }, qualities.indexOf(Settings.maxHeight).let { if (it < 0) 4 else it }
         ) { i -> Settings.maxHeight = qualities[i]; render(SETTINGS) }
+        rows += Row.Toggle(
+            "HD sur la télé (Chromecast)",
+            "Image jusqu'à 1080p. Si l'écran la refuse, retour automatique en 360p.",
+            Settings.castHd
+        ) { on -> Settings.castHd = on }
 
         rows += Row.Toggle(
             "Sauter les silences", "Raccourcit les blancs, surtout utile pour les podcasts", Settings.skipSilence

@@ -92,6 +92,10 @@ object Caster {
             if (st != null && st.playerState == MediaStatus.PLAYER_STATE_IDLE && st.idleReason == MediaStatus.IDLE_REASON_FINISHED) {
                 next()
             }
+            // Erreur de lecture sur l'écran pendant la HD : retour au 360p
+            if (st != null && st.playerState == MediaStatus.PLAYER_STATE_IDLE && st.idleReason == MediaStatus.IDLE_REASON_ERROR && playingDash) {
+                useFallback(lastRemotePos)
+            }
             changed()
         }
     }
@@ -140,6 +144,66 @@ object Caster {
         val video: Boolean = mime.startsWith("video/")
     )
 
+    /** En cas de refus de la HD par l'écran : la version 360p à relancer. */
+    @Volatile private var fallbackMedia: Media? = null
+    @Volatile private var playingDash = false
+
+    private fun muxedMedia(info: StreamInfo, title: String, artist: String?, art: String?): Media? {
+        val mx = info.videoStreams
+            .filter { it.isUrl && !it.isVideoOnly && it.format == org.schabi.newpipe.extractor.MediaFormat.MPEG_4 }
+            .maxByOrNull { it.height } ?: return null
+        val len = mx.itagItem?.contentLength?.takeIf { it > 0 }
+            ?: Uri.parse(mx.content).getQueryParameter("clen")?.toLongOrNull() ?: -1L
+        return Media(LocalStream.publish(LocalStream.Entry(ytUrl = mx.content, mime = "video/mp4", length = len)), "video/mp4", title, artist, art)
+    }
+
+    /** Manifeste DASH : vidéo H.264 (jusqu'à la qualité choisie, 1080p max) + son AAC, servis par le téléphone. */
+    private fun dashMedia(info: StreamInfo, title: String, artist: String?, art: String?): Media? {
+        val maxH = minOf(Settings.maxHeight, 1080)
+        val v = info.videoOnlyStreams.filter {
+            it.isUrl && it.format == org.schabi.newpipe.extractor.MediaFormat.MPEG_4 &&
+                it.codec?.startsWith("avc1") == true && it.height in 1..maxH &&
+                it.initEnd > 0 && it.indexEnd > it.indexStart
+        }.maxByOrNull { it.height * 1000 + it.fps } ?: return null
+        if (v.height <= 360) return null
+        val a = info.audioStreams.filter {
+            it.isUrl && it.format == org.schabi.newpipe.extractor.MediaFormat.M4A &&
+                it.initEnd > 0 && it.indexEnd > it.indexStart &&
+                (it.audioTrackType == null || it.audioTrackType == org.schabi.newpipe.extractor.stream.AudioTrackType.ORIGINAL)
+        }.maxByOrNull { it.averageBitrate } ?: return null
+        fun len(st: org.schabi.newpipe.extractor.stream.Stream) = st.itagItem?.contentLength?.takeIf { it > 0 }
+            ?: Uri.parse(st.content).getQueryParameter("clen")?.toLongOrNull() ?: -1L
+        val vLen = len(v)
+        val aLen = len(a)
+        if (vLen <= 0 || aLen <= 0) return null
+        val vUrl = LocalStream.publish(LocalStream.Entry(ytUrl = v.content, mime = "video/mp4", length = vLen))
+        val aUrl = LocalStream.publish(LocalStream.Entry(ytUrl = a.content, mime = "audio/mp4", length = aLen))
+        val dur = info.duration.coerceAtLeast(1)
+        fun esc(x: String) = x.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;")
+        val mpd = """<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011" type="static" mediaPresentationDuration="PT${dur}S" minBufferTime="PT2S">
+  <Period start="PT0S" duration="PT${dur}S">
+    <AdaptationSet mimeType="video/mp4" contentType="video" segmentAlignment="true" subsegmentAlignment="true" subsegmentStartsWithSAP="1">
+      <Representation id="v" codecs="${esc(v.codec ?: "avc1.4d401f")}" bandwidth="${v.bitrate.coerceAtLeast(1)}" width="${v.width}" height="${v.height}" frameRate="${v.fps.coerceAtLeast(1)}">
+        <BaseURL>${esc(vUrl)}</BaseURL>
+        <SegmentBase indexRange="${v.indexStart}-${v.indexEnd}"><Initialization range="${v.initStart}-${v.initEnd}"/></SegmentBase>
+      </Representation>
+    </AdaptationSet>
+    <AdaptationSet mimeType="audio/mp4" contentType="audio" lang="und" segmentAlignment="true" subsegmentAlignment="true" subsegmentStartsWithSAP="1">
+      <Representation id="a" codecs="${esc(a.codec ?: "mp4a.40.2")}" bandwidth="${a.bitrate.coerceAtLeast(1)}" audioSamplingRate="${a.itagItem?.sampleRate?.takeIf { it > 0 } ?: 44100}">
+        <AudioChannelConfiguration schemeIdUri="urn:mpeg:dash:23003:3:audio_channel_configuration:2011" value="${a.itagItem?.audioChannels?.takeIf { it > 0 } ?: 2}"/>
+        <BaseURL>${esc(aUrl)}</BaseURL>
+        <SegmentBase indexRange="${a.indexStart}-${a.indexEnd}"><Initialization range="${a.initStart}-${a.initEnd}"/></SegmentBase>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>
+"""
+        val bytes = mpd.toByteArray()
+        val url = LocalStream.publish(LocalStream.Entry(mime = "application/dash+xml", length = bytes.size.toLong(), bytes = bytes))
+        return Media(url, "application/dash+xml", title, artist, art, video = true)
+    }
+
     /** L'appareil Cast a un écran (télé, Chromecast) : on envoie l'image, pas seulement le son. */
     private fun hasScreen(): Boolean = try {
         session?.castDevice?.hasCapability(com.google.android.gms.cast.CastDevice.CAPABILITY_VIDEO_OUT) == true
@@ -165,6 +229,14 @@ object Caster {
                 try {
                     val info = StreamInfo.getInfo(ytUrl)
                     if (wantVideo) {
+                        // HD : image et son séparés, réunis par l'écran grâce à un manifeste DASH
+                        val muxed = muxedMedia(info, title, artist, art)
+                        val hd = if (Settings.castHd) runCatching { dashMedia(info, title, artist, art) }.getOrNull() else null
+                        if (hd != null) {
+                            fallbackMedia = muxed
+                            return@withContext hd
+                        }
+                        if (muxed != null) return@withContext muxed
                         // Vidéo avec le son dans le même fichier (l'écran lit un seul flux)
                         val mx = info.videoStreams
                             .filter { it.isUrl && !it.isVideoOnly && it.format == org.schabi.newpipe.extractor.MediaFormat.MPEG_4 }
@@ -230,9 +302,14 @@ object Caster {
                     .setContentType(m.mime)
                     .setMetadata(md)
                     .build()
+                playingDash = m.mime == "application/dash+xml"
+                if (!playingDash) fallbackMedia = null
                 c.load(
                     MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(autoplay).setCurrentTime(pos).build()
-                )
+                ).setResultCallback { r ->
+                    // L'écran refuse la HD : on relance en 360p
+                    if (!r.status.isSuccess && playingDash) useFallback(pos, autoplay)
+                }
                 title = m.title
                 changed()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -242,6 +319,23 @@ object Caster {
                 Toast.makeText(app, "Diffusion impossible : ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /** Relance en 360p (image et son dans un seul fichier) au même endroit. */
+    private fun useFallback(pos: Long, autoplay: Boolean = true) {
+        val m = fallbackMedia ?: return
+        fallbackMedia = null
+        playingDash = false
+        val c = client ?: return
+        val md = com.google.android.gms.cast.MediaMetadata(com.google.android.gms.cast.MediaMetadata.MEDIA_TYPE_MOVIE).apply {
+            putString(com.google.android.gms.cast.MediaMetadata.KEY_TITLE, m.title)
+            m.artist?.let { putString(com.google.android.gms.cast.MediaMetadata.KEY_ARTIST, it) }
+            m.art?.let { addImage(WebImage(Uri.parse(it))) }
+        }
+        val info = MediaInfo.Builder(m.url).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+            .setContentType(m.mime).setMetadata(md).build()
+        c.load(MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(autoplay).setCurrentTime(pos).build())
+        Toast.makeText(app, "HD refusée par l'écran : passage en 360p", Toast.LENGTH_SHORT).show()
     }
 
     fun togglePlayback() {

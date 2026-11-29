@@ -29,7 +29,8 @@ object LocalStream {
         val ytUrl: String? = null,      // flux googlevideo
         val contentUri: Uri? = null,    // fichier du téléphone
         val mime: String,
-        val length: Long                // taille en octets (-1 si inconnue)
+        val length: Long,               // taille en octets (-1 si inconnue)
+        val bytes: ByteArray? = null    // contenu fixe (manifeste DASH)
     )
 
     private lateinit var app: Context
@@ -124,6 +125,7 @@ object LocalStream {
         var start = 0L
         var end = if (total > 0) total - 1 else -1L
         val partial = range != null && range.startsWith("bytes=")
+        // (pour un contenu fixe, la taille est celle du texte)
         if (partial) {
             val spec = range!!.removePrefix("bytes=").split(",")[0]
             val a = spec.substringBefore('-').toLongOrNull()
@@ -151,6 +153,7 @@ object LocalStream {
         if (method == "HEAD") return
 
         when {
+            e.bytes != null -> out.write(e.bytes, start.toInt(), (end - start + 1).toInt())
             e.contentUri != null -> app.contentResolver.openInputStream(e.contentUri)?.use { input ->
                 skipFully(input, start)
                 copy(input, out, if (end >= 0) end - start + 1 else Long.MAX_VALUE)
