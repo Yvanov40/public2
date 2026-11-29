@@ -297,8 +297,9 @@ object Caster {
                     m.artist?.let { putString(com.google.android.gms.cast.MediaMetadata.KEY_ARTIST, it) }
                     m.art?.let { addImage(WebImage(Uri.parse(it))) }
                 }
+                val live = p.currentMediaItem?.mediaId?.startsWith("radio:") == true
                 val info = MediaInfo.Builder(m.url)
-                    .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+                    .setStreamType(if (live) MediaInfo.STREAM_TYPE_LIVE else MediaInfo.STREAM_TYPE_BUFFERED)
                     .setContentType(m.mime)
                     .setMetadata(md)
                     .build()

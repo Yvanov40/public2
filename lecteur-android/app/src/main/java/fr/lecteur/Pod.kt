@@ -156,7 +156,13 @@ object Pod {
             .map { href -> java.net.URI(url).resolve(href.replace("&amp;", "&")).toString() }
             .distinct()
             .toList()
-        links
+        if (links.isNotEmpty()) return@withContext links
+        // Pages sans balise <link> (Radio France et autres) : adresse de flux écrite dans la page
+        Regex("https?:\\\\?/\\\\?/[^\"'\\s<>]+?\\.(?:xml|rss)(?:\\?[^\"'\\s<>]*)?", RegexOption.IGNORE_CASE)
+            .findAll(body).map { it.value.replace("\\/", "/").replace("&amp;", "&") }
+            .filter { u -> val l = u.lowercase(); l.contains("rss") || l.contains("podcast") || l.contains("feed") }
+            .filterNot { it.contains("sitemap", ignoreCase = true) }
+            .distinct().take(5).toList()
     }
 
     /** Adresse sécurisée (https) d'un lien http, si le site la propose. */

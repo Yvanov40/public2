@@ -1629,6 +1629,37 @@ class MainActivity : AppCompatActivity() {
         sheet("Marquer les épisodes", null, opts)
     }
 
+    // ——— Radio en direct ———
+
+    private fun playRadio(list: List<Radio.Station>, index: Int) {
+        val items = list.map { st ->
+            MediaItem.Builder()
+                .setUri(st.url)
+                .setMediaId(st.mediaId)
+                .setMimeType("audio/mpeg")
+                .setMediaMetadata(
+                    MediaMetadata.Builder().setTitle(st.name).setArtist("En direct · ${st.group}").build()
+                )
+                .build()
+        }
+        startLocal(items, index, audio = true)
+        snack("${list[index].name} en direct")
+    }
+
+    private fun radioRows(rows: MutableList<Row>) {
+        val playing = player.currentMediaItem?.mediaId
+        rows += Row.Header("Radio en direct", "Webradios FIP") { radioMenu() }
+        rows += Row.Quick(Radio.main.mapIndexed { i, st ->
+            Row.QuickItem((if (st.mediaId == playing) "▶ " else "") + st.name, null, R.drawable.ic_radio, { playRadio(Radio.main, i) })
+        })
+    }
+
+    private fun radioMenu() {
+        sheet("Webradios FIP", "En direct, sans pub", Radio.fip.mapIndexed { i, st ->
+            Opt(R.drawable.ic_radio, st.name) { playRadio(Radio.fip, i) }
+        })
+    }
+
     private fun podcastSubsRows(rows: MutableList<Row>) {
         val addRss = Row.Entry(
             "Ajouter un flux RSS…",
@@ -1656,10 +1687,12 @@ class MainActivity : AppCompatActivity() {
                 R.drawable.ic_headphones
             )
             rows += addRss
+            radioRows(rows)
             return
         }
         quickPodcasts()?.let { rows += it }
         deviceRows(rows, "podcast")
+        radioRows(rows)
         rows += Row.Header("Mes podcasts")
         rows += Row.Avatars(
             pods.map { Chan(it.feedUrl, it.title, it.artwork) },
