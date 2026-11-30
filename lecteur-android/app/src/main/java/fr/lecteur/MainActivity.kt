@@ -3365,21 +3365,25 @@ class MainActivity : AppCompatActivity() {
         val scroll = android.widget.ScrollView(this).apply { addView(text) }
         val log = StringBuilder()
         val dlg = MaterialAlertDialogBuilder(this)
-            .setTitle("Diagnostic YouTube")
+            .setTitle("Diagnostic YouTube · en cours…")
             .setView(scroll)
-            .setPositiveButton("Copier") { _, _ ->
-                val cm = getSystemService(android.content.ClipboardManager::class.java)
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic Lecteur", log.toString()))
-                snack("Résultat copié : tu peux le coller dans un message")
-            }
+            .setPositiveButton("Copier", null)
             .setNegativeButton("Fermer", null)
             .show()
+        // « Copier » ne ferme pas la fenêtre (sinon les tests en cours s'arrêtaient)
+        dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val cm = getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic Wire", log.toString()))
+            snack(if (log.contains("Terminé.")) "Résultat copié : tu peux le coller dans un message"
+                else "Copié, mais les tests ne sont pas finis : attends « Terminé » pour tout avoir")
+        }
         val job = lifecycleScope.launch {
             Diagnostic.run(applicationContext) { line ->
                 log.append(line).append('\n')
                 text.text = log
                 scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
             }
+            dlg.setTitle("Diagnostic YouTube · terminé")
         }
         dlg.setOnDismissListener { if (!job.isCompleted) job.cancel() }
     }
