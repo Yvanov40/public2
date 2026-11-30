@@ -108,6 +108,7 @@ object Diagnostic {
                     "${info.audioStreams.size} flux audio (client ${a?.content?.let { Uri.parse(it).getQueryParameter("c") } ?: "?"})"
                 } catch (e: Exception) {
                     // La raison donnée par YouTube (pays, âge, Premium, supprimé…)
+                    if (Playback.isAgeRestricted(e)) throw IOException("limite d'âge : YouTube exige un compte connecté (rien à corriger dans Wire)")
                     throw IOException("${e.javaClass.simpleName} : ${e.message}")
                 }
             }

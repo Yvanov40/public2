@@ -49,6 +49,21 @@ object Playback {
     private var autoJob: Job? = null
 
     /** Charge et lance une vidéo YouTube (reprise à la dernière position). */
+    /** Vidéo avec limite d'âge : YouTube exige un compte connecté (les relais n'y peuvent rien). */
+    fun isAgeRestricted(e: Throwable?): Boolean {
+        var t = e
+        while (t != null) {
+            if (t is org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException) return true
+            val m = t.message.orEmpty().lowercase()
+            if (m.contains("confirm your age") || m.contains("age-restricted") || m.contains("age restricted") ||
+                m.contains("inappropriate for some users")) return true
+            t = t.cause
+        }
+        return false
+    }
+
+    const val AGE_MESSAGE = "Vidéo avec limite d'âge : YouTube exige un compte connecté"
+
     suspend fun playYoutube(url: String, audioOnly: Boolean): Vid {
         Music.stop()
         val (info, source) = try {
@@ -59,6 +74,9 @@ object Playback {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (isAgeRestricted(e)) {
+                throw java.io.IOException(AGE_MESSAGE)
+            }
             // YouTube refuse : on passe par un serveur relais
             if (!Settings.fallback) throw e
             return playViaFallback(url, audioOnly, e)
@@ -193,7 +211,8 @@ object Playback {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Toast.makeText(app, "Lecture impossible : ${e.message}. Lance Réglages → Diagnostic YouTube.", Toast.LENGTH_LONG).show()
+                Toast.makeText(app, if (isAgeRestricted(e) || e.message == AGE_MESSAGE) AGE_MESSAGE
+                    else "Lecture impossible : ${e.message}. Lance Réglages → Diagnostic YouTube.", Toast.LENGTH_LONG).show()
             } finally {
                 recovering = false
             }

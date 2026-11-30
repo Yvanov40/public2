@@ -307,6 +307,8 @@ object Music {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Limite d'âge : inutile d'essayer les relais
+                if (Playback.isAgeRestricted(e)) throw java.io.IOException("titre avec limite d'âge (YouTube exige un compte connecté)")
                 if (!Settings.fallback) throw e
             }
         }
@@ -385,7 +387,7 @@ object Music {
             } catch (e: Exception) {
                 if (gen == generation) {
                     Playback.lastFailed = t.url to t.title
-                    Toast.makeText(app, "« ${t.title} » indisponible : ${e.message?.take(80) ?: "erreur"}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(app, "« ${t.title} » sauté : ${e.message?.take(90) ?: "indisponible"}", Toast.LENGTH_LONG).show()
                     // Titre suivant à la place
                     val n = i + 1
                     if (n in tracks.indices) {

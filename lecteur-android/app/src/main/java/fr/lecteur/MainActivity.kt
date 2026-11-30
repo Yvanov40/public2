@@ -1039,7 +1039,7 @@ class MainActivity : AppCompatActivity() {
                 throw e
             } catch (e: Exception) {
                 Log.e("Lecteur", "Chargement", e)
-                snack("Impossible de lire cette vidéo : ${e.message}")
+                snack(if (e.message == Playback.AGE_MESSAGE) Playback.AGE_MESSAGE else "Impossible de lire cette vidéo : ${e.message}")
             } finally {
                 busy(false)
             }
