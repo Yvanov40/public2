@@ -306,7 +306,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val listener = object : Player.Listener {
-        override fun onIsPlayingChanged(isPlaying: Boolean) = updateMiniPlay()
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            updateMiniPlay()
+            updateKeepScreenOn()
+        }
 
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) = updateChips()
         override fun onPlaybackStateChanged(state: Int) = updateMiniPlay()
@@ -3502,6 +3505,11 @@ class MainActivity : AppCompatActivity() {
             Settings.castHd
         ) { on -> Settings.castHd = on }
 
+        rows += Row.Slider(
+            "Volume maximal", "Au-delà de 100 %, Wire amplifie le son (utile pour les vidéos ou podcasts trop faibles). " +
+                "Si ça sature ou grésille, redescends.",
+            Settings.boost.toFloat(), 100f, 200f, 10f, { "${it.toInt()} %" }
+        ) { v -> Settings.boost = v.toInt(); PlayerHolder.applyBoost() }
         rows += Row.Toggle(
             "Sauter les silences", "Raccourcit les blancs, surtout utile pour les podcasts", Settings.skipSilence
         ) { on -> Settings.skipSilence = on; PlayerHolder.applySkipSilence() }
@@ -3780,6 +3788,7 @@ class MainActivity : AppCompatActivity() {
         val yt = PlayerHolder.current != null
 
         playerView.isVisible = has && video
+        updateKeepScreenOn()
         nowPanel.isVisible = has && video && !fullscreen
         updateChips()
         miniPlayer.isVisible = has && !video && !fullscreen
@@ -3817,6 +3826,22 @@ class MainActivity : AppCompatActivity() {
         updateNowPlaying()
         updateMiniPlay()
         updateCastBar()
+    }
+
+    private val screenOffLater = Runnable { playerView.keepScreenOn = false }
+
+    /**
+     * Écran allumé tant que la vidéo est affichée (en haut ou en plein écran) et qu'elle joue ;
+     * en pause, il reste allumé encore 10 minutes.
+     */
+    private fun updateKeepScreenOn() {
+        val shown = player.mediaItemCount > 0 && PlayerHolder.videoMode && playerView.isVisible
+        ui.removeCallbacks(screenOffLater)
+        when {
+            shown && player.isPlaying -> playerView.keepScreenOn = true
+            shown -> { playerView.keepScreenOn = true; ui.postDelayed(screenOffLater, 10 * 60_000L) }
+            else -> playerView.keepScreenOn = false
+        }
     }
 
     private fun updateNowPlaying() {

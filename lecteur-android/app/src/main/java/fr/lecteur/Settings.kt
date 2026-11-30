@@ -72,6 +72,11 @@ object Settings {
         get() = p.getBoolean("castHd", true)
         set(v) = p.edit().putBoolean("castHd", v).apply()
 
+    /** Volume maximal de Wire, 100 à 200 %. */
+    var boost: Int
+        get() = p.getInt("boost", 100)
+        set(v) = p.edit().putInt("boost", v).apply()
+
     var maxHeight: Int
         get() = p.getInt("maxHeight", 1080)
         set(v) = p.edit().putInt("maxHeight", v).apply()

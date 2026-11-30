@@ -274,7 +274,7 @@ fun PlayerBar() {
                     if (c.kind != Kind.RADIO) SpeedMenu()
                     Icon(Icons.AutoMirrored.Filled.VolumeUp, "Volume", Modifier.padding(start = 6.dp))
                     Slider(
-                        value = Player.volume / 150f, onValueChange = { Player.changeVolume((it * 150).toInt()) },
+                        value = Player.volume / 200f, onValueChange = { Player.changeVolume((it * 200).toInt()) },
                         modifier = Modifier.width(110.dp).height(24.dp)
                     )
                     if (Player.hasVideo) IconButton(onClick = { Nav.fullscreen = true }) { Icon(Icons.Default.Fullscreen, "Plein écran") }

@@ -192,7 +192,7 @@ object Player {
 
     fun changeRate(r: Float) { rate = r; Store.setSetting("rate", r); if (available) mp.controls().setRate(r) }
 
-    fun changeVolume(v: Int) { volume = v.coerceIn(0, 150); Store.setSetting("volume", volume); if (available) mp.audio().setVolume(volume) }
+    fun changeVolume(v: Int) { volume = v.coerceIn(0, 200); Store.setSetting("volume", volume); if (available) mp.audio().setVolume(volume) }
 
     fun changeVideoMode(on: Boolean) {
         videoMode = on

@@ -63,6 +63,7 @@ object PlayerHolder {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 sessionId = audioSessionId
                 applyNormalize()
+                applyBoost()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -75,6 +76,8 @@ object PlayerHolder {
                 if (android.os.Build.VERSION.SDK_INT >= 28) {
                     try { (dynamics as? android.media.audiofx.DynamicsProcessing)?.enabled = isPlaying && Settings.normalize } catch (_: Exception) {}
                 }
+                // Amplification : active seulement pendant la lecture (jamais en pause)
+                try { booster?.enabled = isPlaying && Settings.boost > 100 } catch (_: Exception) {}
                 if (isPlaying) {
                     Playback.onPlaying()
                     handler.postDelayed(saver, 15_000)
@@ -141,6 +144,24 @@ object PlayerHolder {
     }
 
     /** Égaliseur de volume : compresse les écarts (voix plus régulières), Android 9+. */
+    private var booster: android.media.audiofx.LoudnessEnhancer? = null
+
+    /** Volume au-delà de 100 % (jusqu'à 200 %) avec l'amplificateur d'Android. */
+    fun applyBoost() {
+        try { booster?.release() } catch (_: Exception) {}
+        booster = null
+        val pct = Settings.boost
+        if (pct <= 100 || sessionId == 0) return
+        try {
+            val b = android.media.audiofx.LoudnessEnhancer(sessionId)
+            // 200 % = deux fois plus fort ≈ +6 dB
+            b.setTargetGain((2000 * kotlin.math.log10(pct / 100.0)).toInt())
+            b.enabled = player?.isPlaying == true
+            booster = b
+        } catch (_: Exception) {
+        }
+    }
+
     fun applyNormalize() {
         if (android.os.Build.VERSION.SDK_INT < 28) return
         (dynamics as? android.media.audiofx.DynamicsProcessing)?.release()
