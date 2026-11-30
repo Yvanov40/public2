@@ -20,4 +20,18 @@
     <string name="d7">7</string>
     <string name="d8">8</string>
     <string name="d9">9</string>
+    <string name="fx">ƒx</string>
+    <string name="deg">DEG</string>
+    <string name="history">Historique</string>
+    <string name="clear_history">Effacer l\u2019historique</string>
+    <string name="pi">π</string>
+    <string name="sin">sin</string>
+    <string name="cos">cos</string>
+    <string name="tan">tan</string>
+    <string name="ln">ln</string>
+    <string name="log">log</string>
+    <string name="sqrt">√</string>
+    <string name="pow">xʸ</string>
+    <string name="open">(</string>
+    <string name="close">)</string>
 </resources>

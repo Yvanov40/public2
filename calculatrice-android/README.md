@@ -1,8 +1,13 @@
 # Calculatrice (Android)
 
-Petite calculatrice Android (Kotlin, sans dépendance externe) : opérations
-de base `+ − × ÷`, pourcentage, décimales à la française (virgule),
-effacement `C` et retour arrière `⌫`.
+Calculatrice Android (Kotlin, sans dépendance externe) :
+
+- opérations de base `+ − × ÷` avec priorités respectées
+- mode scientifique : `sin cos tan ln log √ π`, puissances `xʸ`, parenthèses, bascule DEG/RAD
+- pourcentage, décimales à la française (virgule)
+- aperçu du résultat en direct pendant la saisie
+- historique des calculs (persistant, appui pour réutiliser le résultat)
+- retour haptique, appui long sur `⌫` pour tout effacer
 
 ## Obtenir l'APK tout de suite
 
