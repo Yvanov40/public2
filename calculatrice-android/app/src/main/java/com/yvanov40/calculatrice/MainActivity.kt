@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         val result = TextView(this).apply {
             textSize = 18f
             setTextColor(getColor(R.color.accent))
-            minWidth = dp(72)
+            setMinWidth(dp(72))
             gravity = Gravity.END
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
