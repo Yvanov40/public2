@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: wire-desktop
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   npe:
@@ -62,7 +62,7 @@ jobs:
             task: packageDmg
             out: dmg
             suffix: mac-apple
-          - os: macos-13          # Mac Intel
+          - os: macos-15-intel    # Mac Intel
             task: packageDmg
             out: dmg
             suffix: mac-intel
