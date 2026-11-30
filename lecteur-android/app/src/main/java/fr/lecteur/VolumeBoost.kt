@@ -16,7 +16,7 @@ object VolumeBoost {
             orientation = LinearLayout.VERTICAL
             setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), 0)
         }
-        val value = TextView(a).apply {
+        val shown = TextView(a).apply {
             textSize = 28f
             text = "${Settings.boost} %"
         }
@@ -35,11 +35,11 @@ object VolumeBoost {
             addOnChangeListener { _, v, _ ->
                 Settings.boost = v.toInt()
                 PlayerHolder.applyBoost()
-                value.text = "${v.toInt()} %"
+                shown.text = "${v.toInt()} %"
                 onChange()
             }
         }
-        box.addView(value)
+        box.addView(shown)
         box.addView(slider)
         box.addView(hint)
         MaterialAlertDialogBuilder(a)
