@@ -336,5 +336,14 @@
             android:textColor="#FFFFFF"
             app:icon="@drawable/ic_timer"
             app:iconTint="#FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/volumeBtn"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="Volume de Wire"
+            app:icon="@drawable/ic_volume"
+            app:iconTint="#FFFFFF" />
     </LinearLayout>
 </LinearLayout>

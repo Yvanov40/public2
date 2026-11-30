@@ -411,6 +411,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Chip>(R.id.chipInfo).setOnClickListener { infoSheet() }
         findViewById<Chip>(R.id.chipQueue).setOnClickListener { queueSheet() }
         findViewById<Chip>(R.id.chipQuality).setOnClickListener { qualityMenu() }
+        findViewById<Chip>(R.id.chipVolume).setOnClickListener { VolumeBoost.show(this) { updateChips() } }
         miniPlayer.setOnLongClickListener { playerMenu(); true }
 
         // Mini-lecteur
@@ -3226,6 +3227,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Chip>(R.id.chipQueue).text = if (n > 0) "File · $n" else getString(R.string.queue)
         val info = Playback.currentInfo()
         findViewById<Chip>(R.id.chipInfo).isVisible = info != null
+        findViewById<Chip>(R.id.chipVolume).text = VolumeBoost.label()
         // Qualité : celle en cours de lecture (vidéos YouTube)
         val qChip = findViewById<Chip>(R.id.chipQuality)
         qChip.isVisible = PlayerHolder.current != null
@@ -3506,7 +3508,7 @@ class MainActivity : AppCompatActivity() {
         ) { on -> Settings.castHd = on }
 
         rows += Row.Slider(
-            "Volume maximal", "Au-delà de 100 %, Wire amplifie le son (utile pour les vidéos ou podcasts trop faibles). " +
+            "Volume de Wire (jusqu'à 200 %)", "Au-delà de 100 %, Wire amplifie le son (utile pour les vidéos ou podcasts trop faibles). " +
                 "Si ça sature ou grésille, redescends.",
             Settings.boost.toFloat(), 100f, 200f, 10f, { "${it.toInt()} %" }
         ) { v -> Settings.boost = v.toInt(); PlayerHolder.applyBoost() }

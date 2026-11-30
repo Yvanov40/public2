@@ -204,6 +204,7 @@ class NowPlayingActivity : AppCompatActivity() {
         findViewById<View>(R.id.addBtn).setOnClickListener { currentTrack()?.let { addToPlaylist(this, it) } }
         findViewById<View>(R.id.queue).setOnClickListener { showQueue() }
         timerBtn.setOnClickListener { sleepDialog() }
+        findViewById<View>(R.id.volumeBtn).setOnClickListener { VolumeBoost.show(this) }
         lyricsBtn.setOnClickListener {
             showLyrics = !showLyrics
             refresh()

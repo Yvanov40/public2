@@ -114,6 +114,15 @@
                     app:chipIcon="@drawable/ic_hd" />
 
                 <com.google.android.material.chip.Chip
+                    android:id="@+id/chipVolume"
+                    style="@style/Widget.Material3.Chip.Assist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="Volume"
+                    app:chipIcon="@drawable/ic_volume" />
+
+                <com.google.android.material.chip.Chip
                     android:id="@+id/chipQueue"
                     style="@style/Widget.Material3.Chip.Assist"
                     android:layout_width="wrap_content"

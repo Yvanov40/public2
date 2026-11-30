@@ -1,0 +1,51 @@
+package fr.lecteur
+
+import android.app.Activity
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.Slider
+
+/** Fenêtre « Volume de Wire » : 100 à 200 % (amplification au-delà de 100 %). */
+object VolumeBoost {
+    fun label() = "Volume · ${Settings.boost} %"
+
+    fun show(a: Activity, onChange: () -> Unit = {}) {
+        val d = a.resources.displayMetrics.density
+        val box = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((24 * d).toInt(), (8 * d).toInt(), (24 * d).toInt(), 0)
+        }
+        val value = TextView(a).apply {
+            textSize = 28f
+            text = "${Settings.boost} %"
+        }
+        val hint = TextView(a).apply {
+            textSize = 13f
+            alpha = 0.7f
+            text = "100 % = volume normal. Au-delà, Wire amplifie le son (pratique pour une vidéo ou un podcast trop faible). " +
+                "S'il sature, redescends un peu."
+        }
+        val slider = Slider(a).apply {
+            valueFrom = 100f
+            valueTo = 200f
+            stepSize = 10f
+            value = Settings.boost.toFloat().coerceIn(100f, 200f)
+            setLabelFormatter { "${it.toInt()} %" }
+            addOnChangeListener { _, v, _ ->
+                Settings.boost = v.toInt()
+                PlayerHolder.applyBoost()
+                value.text = "${v.toInt()} %"
+                onChange()
+            }
+        }
+        box.addView(value)
+        box.addView(slider)
+        box.addView(hint)
+        MaterialAlertDialogBuilder(a)
+            .setTitle("Volume de Wire")
+            .setView(box)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+}
