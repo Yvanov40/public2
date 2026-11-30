@@ -22,7 +22,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Headphones
@@ -79,12 +83,13 @@ object Query {
 fun TopBar() {
     val s = Nav.screen
     val hint = when (s) {
-        Screen.Music -> "Chercher un titre, un artiste…"
+        Screen.Music, is Screen.AlbumPage, is Screen.ArtistPage, is Screen.PlaylistPage -> "Chercher un titre, un album, un artiste…"
         Screen.Podcasts, is Screen.PodcastPage -> "Chercher un podcast, ou coller l'adresse d'un flux RSS…"
         else -> "Chercher une vidéo, une chaîne, ou coller un lien YouTube…"
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (s is Screen.PodcastPage || s is Screen.ChannelPage || s == Screen.Now) {
+        if (s is Screen.PodcastPage || s is Screen.ChannelPage || s is Screen.AlbumPage || s is Screen.ArtistPage ||
+            s is Screen.PlaylistPage || s == Screen.Now) {
             IconButton(onClick = { Nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
             Spacer(Modifier.width(4.dp))
         }
@@ -120,7 +125,10 @@ fun submitQuery() {
             Player.playOne(PlayItem(q, Kind.VIDEO, "Vidéo", null, null, q))
             Nav.go(Screen.Now)
         }
-        s == Screen.Music -> Query.music = q
+        s == Screen.Music || s is Screen.AlbumPage || s is Screen.ArtistPage || s is Screen.PlaylistPage -> {
+            Query.music = q
+            if (s != Screen.Music) Nav.go(Screen.Music, root = true)
+        }
         s == Screen.Podcasts || s is Screen.PodcastPage -> {
             Query.podcast = q
             if (s != Screen.Podcasts) Nav.go(Screen.Podcasts)
@@ -246,13 +254,23 @@ fun PlayerBar() {
                         Text(time(Player.length), style = MaterialTheme.typography.labelSmall)
                     } else Text("En direct", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
-                Row(Modifier.width(320.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                Row(Modifier.width(420.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                     if (c.kind == Kind.VIDEO) {
                         IconButton(onClick = { Player.changeVideoMode(!Player.videoMode) }) {
                             Icon(if (Player.videoMode) Icons.Default.Headphones else Icons.Default.Videocam,
                                 if (Player.videoMode) "Son seul" else "Vidéo")
                         }
                     }
+                    if (Player.queue.size > 1 || c.kind == Kind.MUSIC) {
+                        IconButton(onClick = { Player.toggleShuffle() }) {
+                            Icon(Icons.Default.Shuffle, "Aléatoire", tint = if (Player.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { Player.cycleRepeat() }) {
+                            Icon(if (Player.repeat == Player.Repeat.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, "Répéter",
+                                tint = if (Player.repeat != Player.Repeat.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    SleepMenu()
                     if (c.kind != Kind.RADIO) SpeedMenu()
                     Icon(Icons.AutoMirrored.Filled.VolumeUp, "Volume", Modifier.padding(start = 6.dp))
                     Slider(
@@ -263,6 +281,21 @@ fun PlayerBar() {
                     IconButton(onClick = { Player.stop() }) { Icon(Icons.Default.Close, "Fermer") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SleepMenu() {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Default.Bedtime, "Minuterie", tint = if (Player.sleepAt != 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(15, 30, 45, 60, 90).forEach { m -> DropdownMenuItem(text = { Text("Dans $m min") }, onClick = { Player.setSleep(m); open = false }) }
+            DropdownMenuItem(text = { Text("À la fin de l'élément en cours") }, onClick = { Player.setSleep(-1); open = false })
+            if (Player.sleepAt != 0L) DropdownMenuItem(text = { Text("Arrêter la minuterie") }, onClick = { Player.setSleep(0); open = false })
         }
     }
 }

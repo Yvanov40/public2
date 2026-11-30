@@ -58,6 +58,122 @@ object Store {
         save()
     }
 
+
+    @Synchronized fun flag(k: String, d: Boolean): Boolean = root.optJSONObject("settings")?.optBoolean(k, d) ?: d
+    @Synchronized fun text(k: String, d: String): String = root.optJSONObject("settings")?.optString(k, d)?.ifEmpty { d } ?: d
+
+    // ——— Chaînes suivies ———
+    @Synchronized fun subs(): List<Chan> = objs("subs").map { Chan(it.optString("url"), it.optString("name"), it.s("avatar")) }
+        .sortedBy { it.name.lowercase() }
+    @Synchronized fun isFollowing(url: String) = subs().any { it.url == url }
+    @Synchronized fun follow(c: Chan) {
+        root.put("subs", JSONArray((subs().filterNot { it.url == c.url } + c).map {
+            JSONObject().put("url", it.url).put("name", it.name).put("avatar", it.avatar)
+        })); save()
+    }
+    @Synchronized fun unfollow(url: String) {
+        root.put("subs", JSONArray(subs().filterNot { it.url == url }.map {
+            JSONObject().put("url", it.url).put("name", it.name).put("avatar", it.avatar)
+        })); save()
+    }
+
+    // ——— Playlists ———
+    data class Playlist(val id: String, val name: String, val tracks: List<Track>)
+    @Synchronized fun playlists(): List<Playlist> = objs("playlists").map { o ->
+        val a = o.optJSONArray("tracks") ?: JSONArray()
+        Playlist(o.optString("id"), o.optString("name"), (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map(::trackOf))
+    }
+    private fun savePlaylists(l: List<Playlist>) {
+        root.put("playlists", JSONArray(l.map { p -> JSONObject().put("id", p.id).put("name", p.name).put("tracks", JSONArray(p.tracks.map(::trackJson))) }))
+        save()
+    }
+    @Synchronized fun createPlaylist(name: String): Playlist {
+        val p = Playlist(System.currentTimeMillis().toString(), name, emptyList())
+        savePlaylists(playlists() + p); return p
+    }
+    @Synchronized fun addToPlaylist(id: String, t: Track) =
+        savePlaylists(playlists().map { if (it.id == id) it.copy(tracks = it.tracks.filterNot { x -> x.url == t.url } + t) else it })
+    @Synchronized fun removeFromPlaylist(id: String, url: String) =
+        savePlaylists(playlists().map { if (it.id == id) it.copy(tracks = it.tracks.filterNot { x -> x.url == url }) else it })
+    @Synchronized fun deletePlaylist(id: String) = savePlaylists(playlists().filterNot { it.id == id })
+
+    // ——— Albums enregistrés ———
+    @Synchronized fun savedAlbums(): List<Album> = objs("albums").map { Album(it.optString("url"), it.optString("title"), it.s("artist"), it.s("thumb")) }
+    @Synchronized fun isAlbumSaved(url: String) = savedAlbums().any { it.url == url }
+    @Synchronized fun toggleAlbum(a: Album): Boolean {
+        val l = savedAlbums()
+        val add = l.none { it.url == a.url }
+        val n = if (add) listOf(a) + l else l.filterNot { it.url == a.url }
+        root.put("albums", JSONArray(n.map { JSONObject().put("url", it.url).put("title", it.title).put("artist", it.artist).put("thumb", it.thumb) }))
+        save(); return add
+    }
+
+    // ——— Téléchargements ———
+    data class Download(val path: String, val title: String, val sub: String?, val thumb: String?, val source: String, val kind: String)
+    @Synchronized fun downloads(): List<Download> = objs("downloads").map {
+        Download(it.optString("path"), it.optString("title"), it.s("sub"), it.s("thumb"), it.optString("source"), it.optString("kind"))
+    }.filter { File(it.path).exists() }
+    @Synchronized fun addDownload(d: Download) {
+        val l = listOf(d) + downloads().filterNot { it.path == d.path }
+        root.put("downloads", JSONArray(l.map {
+            JSONObject().put("path", it.path).put("title", it.title).put("sub", it.sub).put("thumb", it.thumb)
+                .put("source", it.source).put("kind", it.kind)
+        })); save()
+    }
+    @Synchronized fun removeDownload(path: String) {
+        root.put("downloads", JSONArray(downloads().filterNot { it.path == path }.map {
+            JSONObject().put("path", it.path).put("title", it.title).put("sub", it.sub).put("thumb", it.thumb)
+                .put("source", it.source).put("kind", it.kind)
+        })); save()
+    }
+
+    /**
+     * Import d'une sauvegarde du téléphone (Réglages → Sauvegarder tout) : abonnements, podcasts,
+     * titres likés, playlists, historique et positions de lecture. Fusionné avec ce qui est déjà là.
+     */
+    @Synchronized fun importPhone(file: File): String {
+        val r = JSONObject(file.readText())
+        require(r.optString("app") == "lecteur") { "ce n'est pas une sauvegarde de Wire (téléphone)" }
+        val st = r.optJSONObject("store") ?: JSONObject()
+        fun v(k: String): String? = st.optJSONObject(k)?.optString("v")?.ifEmpty { null }
+        fun arrOf(k: String): List<JSONObject> = v(k)?.let { s -> runCatching { JSONArray(s) }.getOrNull() }
+            ?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+        var n = 0
+        arrOf("podcasts").forEach { o ->
+            val feed = o.optString("feed").ifEmpty { o.optString("feedUrl") }
+            if (feed.isNotEmpty() && !isSubscribed(feed)) { subscribe(Podcast(feed, o.optString("title"), o.s("author"), o.s("art") ?: o.s("artwork"))); n++ }
+        }
+        arrOf("subs").forEach { o -> if (!isFollowing(o.optString("url"))) { follow(Chan(o.optString("url"), o.optString("name"), o.s("avatar"))); n++ } }
+        val likes = likes()
+        arrOf("likes").map(::trackOf).filter { t -> likes.none { it.url == t.url } }.let { add ->
+            if (add.isNotEmpty()) { root.put("likes", JSONArray((likes + add).map(::trackJson))); n += add.size }
+        }
+        if (recentTracks().isEmpty()) root.put("recentTracks", JSONArray(arrOf("recentTracks").map(::trackOf).map(::trackJson)))
+        if (watched().isEmpty()) root.put("watched", JSONArray(arrOf("watched").map(::vidOf).map(::vidJson)))
+        arrOf("recentEps").forEach { o ->
+            addRecentEpisode(Episode(o.optString("title"), o.optString("audioUrl"), o.optLong("date"), o.optLong("duration"),
+                o.s("image"), o.optString("podcastTitle"), o.s("podcastArt"), o.optString("feedUrl")))
+        }
+        arrOf("playlists").forEach { o ->
+            val a = o.optJSONArray("tracks") ?: JSONArray()
+            val p = Playlist(o.optString("id"), o.optString("name"), (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map(::trackOf))
+            if (playlists().none { it.id == p.id }) { savePlaylists(playlists() + p); n++ }
+        }
+        arrOf("savedAlbums").forEach { o ->
+            val a = Album(o.optString("url"), o.optString("title"), o.s("artist"), o.s("thumb"))
+            if (!isAlbumSaved(a.url)) toggleAlbum(a)
+        }
+        // Positions : en cours + écoutés
+        v("positions")?.let { s -> runCatching { JSONObject(s) }.getOrNull() }?.let { o ->
+            o.keys().forEach { k -> if (position(k) == 0L) { val ms = o.optLong(k); if (ms != 0L) setPosition(k, ms) } }
+        }
+        v("played")?.let { s -> runCatching { JSONArray(s) }.getOrNull() }?.let { a ->
+            for (i in 0 until a.length()) a.optString(i).ifEmpty { null }?.let { if (position(it) == 0L) setPosition(it, -1) }
+        }
+        save()
+        return "$n éléments ajoutés (podcasts, chaînes, titres likés, playlists) + historique et positions"
+    }
+
     // ——— Recherches ———
     @Synchronized fun searches(): List<String> = arr("searches").let { a -> (0 until a.length()).map { a.optString(it) } }
     @Synchronized fun addSearch(q: String) {

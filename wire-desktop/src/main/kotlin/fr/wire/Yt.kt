@@ -44,9 +44,15 @@ object Yt {
     class Results(val videos: List<Vid>, val channels: List<Chan>)
 
     suspend fun search(q: String): Results = withContext(Dispatchers.IO) {
-        val ex = ServiceList.YouTube.getSearchExtractor(q, listOf("all"), "")
-        ex.fetchPage()
-        val items: List<InfoItem> = ex.initialPage.items
+        val items: List<InfoItem> = try {
+            val ex = ServiceList.YouTube.getSearchExtractor(q, listOf("all"), "")
+            ex.fetchPage()
+            ex.initialPage.items
+        } catch (e: Exception) {
+            // YouTube refuse : recherche via un serveur relais
+            if (!Store.flag("relays", true)) throw e
+            return@withContext Results(runCatching { Relay.search(q) }.getOrElse { throw e }, emptyList())
+        }
         Results(
             items.filterIsInstance<StreamInfoItem>().map(::vid),
             items.filterIsInstance<ChannelInfoItem>().map {
@@ -80,6 +86,17 @@ object Yt {
             emptyList()
         }
         ChannelData(chan, videos)
+    }
+
+    /** Dernières vidéos d'une chaîne (flux léger). */
+    suspend fun latest(url: String): List<Vid> = withContext(Dispatchers.IO) {
+        try {
+            val ex = ServiceList.YouTube.getFeedExtractor(url) ?: return@withContext emptyList()
+            ex.fetchPage()
+            ex.initialPage.items.map(::vid)
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     suspend fun info(url: String): StreamInfo = withContext(Dispatchers.IO) { StreamInfo.getInfo(url) }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -116,12 +117,12 @@ private fun playVideo(v: Vid, audio: Boolean = false) {
     if (!audio) Nav.go(Screen.Now)
 }
 
-private fun videoMenu(v: Vid) = listOfNotNull(
+private fun videoMenu(v: Vid) = itemMenu(PlayItem.of(v), listOfNotNull(
     ContextMenuItem("Écouter (son seul)") { playVideo(v, audio = true) },
     v.uploaderUrl?.let { u -> ContextMenuItem("Ouvrir la chaîne") { Nav.go(Screen.ChannelPage(Chan(u, v.uploader ?: "Chaîne", null))) } },
     ContextMenuItem("Marquer comme vu") { Store.setPosition(v.url, -1) },
     ContextMenuItem("Reprendre depuis le début") { Store.setPosition(v.url, 0) }
-)
+))
 
 private fun playEpisodes(list: List<Episode>, i: Int) {
     list.getOrNull(i)?.let { Store.addRecentEpisode(it) }
@@ -133,6 +134,7 @@ private fun playEpisodes(list: List<Episode>, i: Int) {
 @Composable
 fun HomeScreen() {
     LaunchedEffect(Unit) { Feeds.load() }
+    LaunchedEffect(Unit) { Suggest.load() }
     val watched = remember { Store.watched() }
     val eps = (Store.recentEpisodes() + Feeds.episodes.orEmpty()).distinctBy { it.audioUrl }
     val epById = eps.associateBy { it.id }
@@ -152,6 +154,28 @@ fun HomeScreen() {
                                 VideoCard(card, progressOf(id, e.duration)) {
                                     val l = eps.filter { it.feedUrl == e.feedUrl }.sortedBy { it.date }
                                     playEpisodes(l, l.indexOf(e).coerceAtLeast(0))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val sv = Suggest.videos
+        val st = Suggest.tracks
+        if (sv.isNotEmpty() || st.isNotEmpty()) {
+            item { SectionTitle("Proposé pour toi") }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val n = maxOf(sv.size, st.size).coerceAtMost(10)
+                    items(n) { i ->
+                        Row {
+                            sv.getOrNull(i)?.let { v -> Box(Modifier.width(260.dp)) { VideoCard(v, 0f, videoMenu(v)) { playVideo(v) } } }
+                            st.getOrNull(i)?.let { t ->
+                                Box(Modifier.width(260.dp)) {
+                                    VideoCard(Vid(t.url, t.title, t.artist, null, t.thumb, t.duration, "♪ " + (t.artist ?: "Titre")), 0f, itemMenu(PlayItem.of(t))) {
+                                        Player.play(st.map(PlayItem::of), i)
+                                    }
                                 }
                             }
                         }
@@ -210,7 +234,36 @@ fun SearchScreen() {
     }
     if (q.isEmpty()) {
         val searches = Store.searches()
+        val subs = remember { Store.subs() }
+        var feed by remember { mutableStateOf<List<Vid>?>(null) }
+        LaunchedEffect(subs) {
+            if (subs.isEmpty()) { feed = emptyList(); return@LaunchedEffect }
+            val sem = Semaphore(4)
+            feed = kotlinx.coroutines.coroutineScope {
+                subs.map { c -> async { sem.withPermit { Yt.latest(c.url).take(10) } } }.awaitAll()
+            }.flatten().distinctBy { it.url }.take(60)
+        }
         LazyColumn(Modifier.fillMaxSize()) {
+            if (subs.isNotEmpty()) {
+                item { SectionTitle("Mes chaînes") }
+                item { LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
+                    items(subs) { c -> SquareTile(c.name, null, c.avatar, Icons.Default.Person, round = true) { Nav.go(Screen.ChannelPage(c)) } }
+                } }
+                item { SectionTitle("Nouvelles vidéos") }
+                val f = feed
+                if (f == null) item { Loading() } else item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(f) { v -> Box(Modifier.width(260.dp)) { VideoCard(v, progressOf(v.url, v.duration), videoMenu(v)) { playVideo(v) } } }
+                    }
+                }
+            }
+            val sv = Suggest.videos
+            if (sv.isNotEmpty()) {
+                item { SectionTitle("D'après tes vidéos") }
+                item { LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(sv) { v -> Box(Modifier.width(260.dp)) { VideoCard(v, 0f, videoMenu(v)) { playVideo(v) } } }
+                } }
+            }
             item { SectionTitle("Recherches récentes") }
             items(searches) { s ->
                 Text(s, Modifier.fillMaxWidth().clickable { Query.text = s; Query.video = s }.padding(horizontal = 20.dp, vertical = 12.dp))
@@ -250,64 +303,14 @@ fun ChannelScreen(c: Chan) {
                     Column(Modifier.padding(start = 18.dp)) {
                         Text(d.chan.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         d.chan.subs?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        var following by remember(d.chan.url) { mutableStateOf(Store.isFollowing(d.chan.url)) }
+                        Spacer(Modifier.height(8.dp))
+                        if (following) OutlinedButton(onClick = { Store.unfollow(d.chan.url); following = false }) { Text("Abonné") }
+                        else Button(onClick = { Store.follow(Chan(d.chan.url, d.chan.name, d.chan.avatar)); following = true }) { Text("S'abonner") }
                     }
                 }
             }
             gridItemsIndexed(d.videos) { _, v -> VideoCard(v, progressOf(v.url, v.duration), videoMenu(v)) { playVideo(v) } }
-        }
-    }
-}
-
-// ——— Musique ———
-
-@Composable
-fun MusicScreen() {
-    var res by remember { mutableStateOf<List<Track>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var likes by remember { mutableStateOf(Store.likes()) }
-    val q = Query.music
-    LaunchedEffect(q) {
-        if (q.isEmpty()) return@LaunchedEffect
-        res = null; error = null
-        try { res = Yt.songs(q) } catch (e: Exception) { error = e.message ?: "erreur" }
-    }
-    @Composable
-    fun TrackRow(list: List<Track>, i: Int) {
-        val t = list[i]
-        val liked = likes.any { it.url == t.url }
-        ItemRow(
-            t.title, listOfNotNull(t.artist, Fmt.duration(t.duration).ifEmpty { null }).joinToString(" · "), t.thumb,
-            playing = Player.current?.id == t.url,
-            trailing = {
-                IconButton(onClick = { Store.toggleLike(t); likes = Store.likes() }) {
-                    Icon(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "J'aime",
-                        tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        ) { Player.play(list.map(PlayItem::of), i) }
-    }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (q.isNotEmpty()) {
-            item { SectionTitle("Titres pour « $q »", "Fermer") { Query.music = "" } }
-            val r = res
-            when {
-                error != null -> item { Text("Recherche impossible : $error", Modifier.padding(20.dp)) }
-                r == null -> item { Loading() }
-                else -> items(r.size) { i -> TrackRow(r, i) }
-            }
-        } else {
-            if (likes.isNotEmpty()) {
-                item { SectionTitle("Titres likés", "Tout lancer") { Player.play(likes.map(PlayItem::of), 0) } }
-                items(likes.size) { i -> TrackRow(likes, i) }
-            }
-            val recent = Store.recentTracks()
-            if (recent.isNotEmpty()) {
-                item { SectionTitle("Écoutés récemment") }
-                items(recent.size.coerceAtMost(40)) { i -> TrackRow(recent, i) }
-            }
-            if (likes.isEmpty() && recent.isEmpty()) item {
-                Text("Cherche un titre ou un artiste avec la barre en haut.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
     }
 }
@@ -323,7 +326,7 @@ fun EpisodeRow(list: List<Episode>, i: Int, showPodcast: Boolean) {
     ItemRow(
         (if (pos == 0L) "● " else "") + e.title, sub, e.image ?: e.podcastArt, Icons.Default.Headphones,
         dim = pos < 0, playing = Player.current?.id == e.id,
-        menu = listOf(
+        menu = itemMenu(PlayItem.of(e)) + listOf(
             ContextMenuItem(if (pos < 0) "Marquer comme non écouté" else "Marquer comme écouté") { Store.setPosition(e.id, if (pos < 0) 0 else -1) },
             ContextMenuItem("Écouter depuis le début") { Store.setPosition(e.id, 0); playEpisodes(list, i) },
             ContextMenuItem("Marquer celui-ci et les plus anciens comme écoutés") {
@@ -531,6 +534,27 @@ fun NowScreen() {
                             Player.uploaderUrl?.let { Nav.go(Screen.ChannelPage(Chan(it, c.subtitle ?: "Chaîne", null))) }
                         })
                     Spacer(Modifier.weight(1f))
+                    if (Player.viaRelay) Text("via serveur relais  ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (c.kind == Kind.MUSIC) {
+                        var liked by remember(c.id) { mutableStateOf(Store.isLiked(c.url)) }
+                        IconButton(onClick = { liked = Store.toggleLike(c.asTrack()) }) {
+                            Icon(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "J'aime",
+                                tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { PlaylistPicker.track = c.asTrack() }) { Icon(Icons.Default.Add, "Ajouter à une playlist") }
+                    }
+                    if (c.kind == Kind.VIDEO || c.kind == Kind.MUSIC || c.kind == Kind.EPISODE) {
+                        var dl by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { dl = true }) { Icon(Icons.Default.Download, "Télécharger") }
+                            DropdownMenu(expanded = dl, onDismissRequest = { dl = false }) {
+                                DropdownMenuItem(text = { Text("Télécharger le son") }, onClick = { Downloads.start(c); dl = false })
+                                if (c.kind == Kind.VIDEO) DropdownMenuItem(text = { Text("Télécharger la vidéo (360p)") }, onClick = { Downloads.start(c, video = true); dl = false })
+                            }
+                        }
+                    }
+                    SubtitlesMenu()
+                    Spacer(Modifier.width(8.dp))
                     if (c.kind == Kind.VIDEO && Player.heights.isNotEmpty()) QualityMenu()
                 }
             }
@@ -545,16 +569,22 @@ fun NowScreen() {
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { open = !open }.padding(12.dp))
                 }
             }
+            if (Player.chapters.isNotEmpty()) item { ChaptersAndSubs() }
         }
         val rel = Player.related
         val q = Player.queue
+        if (c.kind == Kind.MUSIC) {
+            LyricsPanel(c, Modifier.width(420.dp).fillMaxHeight())
+            return@Row
+        }
         if (rel.isNotEmpty() || q.size > 1) LazyColumn(Modifier.width(380.dp).fillMaxHeight(), contentPadding = PaddingValues(vertical = 12.dp)) {
             if (q.size > 1) {
                 item { SectionTitle("File de lecture") }
                 items(q.size) { i ->
                     val it = q[i]
                     ItemRow(it.title, it.subtitle, it.thumb, if (it.kind == Kind.VIDEO) Icons.Default.Videocam else Icons.Default.MusicNote,
-                        playing = i == Player.index) { Player.play(q, i) }
+                        playing = i == Player.index,
+                        menu = listOf(ContextMenuItem("Retirer de la file") { Player.removeAt(i) })) { Player.playAt(i) }
                 }
             }
             if (rel.isNotEmpty()) {

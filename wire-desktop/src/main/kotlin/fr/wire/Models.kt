@@ -14,6 +14,9 @@ data class Vid(
 /** Un titre de musique (YouTube Music). */
 data class Track(val url: String, val title: String, val artist: String?, val thumb: String?, val duration: Long)
 
+data class Album(val url: String, val title: String, val artist: String?, val thumb: String?)
+data class Artist(val url: String, val name: String, val thumb: String?)
+
 data class Podcast(val feedUrl: String, val title: String, val author: String?, val artwork: String?)
 
 data class Episode(
@@ -35,7 +38,7 @@ data class Station(val key: String, val name: String, val group: String) {
 }
 
 /** Ce que le lecteur sait lire. */
-enum class Kind { VIDEO, MUSIC, EPISODE, RADIO }
+enum class Kind { VIDEO, MUSIC, EPISODE, RADIO, FILE }
 
 data class PlayItem(
     val id: String,        // url YouTube, "pod:…", "radio:…"
@@ -46,11 +49,15 @@ data class PlayItem(
     val url: String,       // adresse à résoudre / lire
     val duration: Long = 0 // secondes, 0 = inconnue
 ) {
+    /** Pour les titres : la version « Track » (j'aime, playlists). */
+    fun asTrack() = Track(url, title, subtitle, thumb, duration)
+
     companion object {
         fun of(v: Vid) = PlayItem(v.url, Kind.VIDEO, v.title, v.uploader, v.thumb, v.url, v.duration)
         fun of(t: Track) = PlayItem(t.url, Kind.MUSIC, t.title, t.artist, t.thumb, t.url, t.duration)
         fun of(e: Episode) = PlayItem(e.id, Kind.EPISODE, e.title, e.podcastTitle, e.image ?: e.podcastArt, e.audioUrl, e.duration)
         fun of(s: Station) = PlayItem("radio:${s.key}", Kind.RADIO, s.name, "En direct · ${s.group}", null, s.url)
+        fun of(d: Store.Download) = PlayItem("file:" + d.path, Kind.FILE, d.title, d.sub, d.thumb, d.path)
     }
 }
 

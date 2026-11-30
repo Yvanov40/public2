@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Radio
@@ -49,8 +51,13 @@ sealed class Screen {
     object Podcasts : Screen()
     object Radio : Screen()
     object Now : Screen()
+    object Downloads : Screen()
+    object Settings : Screen()
     data class PodcastPage(val podcast: Podcast) : Screen()
     data class ChannelPage(val chan: Chan) : Screen()
+    data class AlbumPage(val album: Album) : Screen()
+    data class ArtistPage(val artist: Artist) : Screen()
+    data class PlaylistPage(val id: String) : Screen()
 }
 
 /** Navigation simple avec retour. */
@@ -140,7 +147,9 @@ private fun AppLayout() {
                 Triple(Screen.Search, Icons.Default.Search, "Vidéos"),
                 Triple(Screen.Music, Icons.Default.MusicNote, "Musique"),
                 Triple(Screen.Podcasts, Icons.Default.Podcasts, "Podcasts"),
-                Triple(Screen.Radio, Icons.Default.Radio, "Radio")
+                Triple(Screen.Radio, Icons.Default.Radio, "Radio"),
+                Triple(Screen.Downloads, Icons.Default.Download, "Téléchargés"),
+                Triple(Screen.Settings, Icons.Default.Settings, "Réglages")
             ).forEach { (s, icon, label) ->
                 NavigationRailItem(
                     selected = Nav.screen == s,
@@ -160,13 +169,19 @@ private fun AppLayout() {
                     Screen.Podcasts -> PodcastsScreen()
                     Screen.Radio -> RadioScreen()
                     Screen.Now -> NowScreen()
+                    Screen.Downloads -> DownloadsScreen()
+                    Screen.Settings -> SettingsScreen()
                     is Screen.PodcastPage -> PodcastPageScreen(s.podcast)
                     is Screen.ChannelPage -> ChannelScreen(s.chan)
+                    is Screen.AlbumPage -> AlbumScreen(s.album)
+                    is Screen.ArtistPage -> ArtistScreen(s.artist)
+                    is Screen.PlaylistPage -> PlaylistScreen(s.id)
                 }
             }
             PlayerBar()
         }
     }
+    PlaylistPickerDialog()
 }
 
 @Composable
@@ -208,6 +223,11 @@ private fun selfTest(vlc: Boolean) {
         Query.music = "jazz"; on(Screen.Music)
         Query.podcast = "france inter"; on(Screen.Podcasts)
         on(Screen.Radio)
+        on(Screen.Downloads)
+        on(Screen.Settings)
+        on(Screen.PlaylistPage("likes"))
+        on(Screen.ArtistPage(Artist("https://www.youtube.com/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ", "Test", null)))
+        on(Screen.AlbumPage(Album("https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI", "Test", null, null)))
         on(Screen.PodcastPage(Podcast("https://radiofrance-podcast.net/podcast09/rss_10351.xml", "Test", null, null)))
         on(Screen.ChannelPage(Chan("https://www.youtube.com/@YouTube", "YouTube", null)))
         javax.swing.SwingUtilities.invokeAndWait {
