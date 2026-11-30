@@ -1,0 +1,132 @@
+name: Wire ordinateur
+
+on:
+  push:
+    paths:
+      - 'wire-desktop/**'
+      - '.github/workflows/wire-desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wire-desktop
+  cancel-in-progress: false
+
+jobs:
+  npe:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.npe.outputs.tag }}
+    steps:
+      - name: Dernière version de NewPipeExtractor
+        id: npe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/TeamNewPipe/NewPipeExtractor/releases/latest | jq -r .tag_name || true)
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then TAG=v0.24.8; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  # Vérification rapide de la compilation avant de fabriquer les paquets
+  check:
+    needs: npe
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wire-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: false
+      - name: Compilation
+        run: |
+          ARGS="compileKotlin -PnpeVersion=${{ needs.npe.outputs.tag }}"
+          gradle $ARGS || { sleep 60; gradle $ARGS; }
+
+  build:
+    needs: [npe, check]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest      # Mac Apple (M1, M2…)
+            task: packageDmg
+            out: dmg
+            suffix: mac-apple
+          - os: macos-13          # Mac Intel
+            task: packageDmg
+            out: dmg
+            suffix: mac-intel
+          - os: windows-latest
+            task: packageMsi
+            out: msi
+            suffix: windows
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: wire-desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: false
+
+      - name: Compilation et paquet
+        run: |
+          ARGS="${{ matrix.task }} -PnpeVersion=${{ needs.npe.outputs.tag }} -PappVersion=1.0.${{ github.run_number }} --stacktrace"
+          gradle $ARGS || { echo "Nouvelle tentative dans 60 s"; sleep 60; gradle $ARGS; }
+
+      - name: Nommer le fichier
+        run: |
+          F=$(find build/compose/binaries -name "*.${{ matrix.out }}" | head -1)
+          echo "Paquet : $F"
+          cp "$F" "Wire-${{ github.run_number }}-${{ matrix.suffix }}.${{ matrix.out }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wire-${{ matrix.suffix }}
+          path: wire-desktop/Wire-${{ github.run_number }}-${{ matrix.suffix }}.${{ matrix.out }}
+
+  publish:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Retirer les anciennes versions de la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view wire-desktop -R "${{ github.repository }}" --json assets -q '.assets[].name' 2>/dev/null \
+            | xargs -r -n1 gh release delete-asset wire-desktop -R "${{ github.repository }}" -y || true
+
+      - name: Publier (release « wire-desktop »)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: wire-desktop
+          name: Wire ordinateur ${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          body: "Wire pour Mac et Windows — compilation ${{ github.run_number }}. Nécessite VLC (gratuit, videolan.org)."
+          files: out/*

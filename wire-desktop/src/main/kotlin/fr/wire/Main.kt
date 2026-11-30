@@ -1,0 +1,185 @@
+package fr.wire
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+
+/** Écrans de l'appli. */
+sealed class Screen {
+    object Home : Screen()
+    object Search : Screen()
+    object Music : Screen()
+    object Podcasts : Screen()
+    object Radio : Screen()
+    object Now : Screen()
+    data class PodcastPage(val podcast: Podcast) : Screen()
+    data class ChannelPage(val chan: Chan) : Screen()
+}
+
+/** Navigation simple avec retour. */
+object Nav {
+    var screen by mutableStateOf<Screen>(Screen.Home)
+        private set
+    private val stack = mutableStateListOf<Screen>()
+    var fullscreen by mutableStateOf(false)
+    var typing by mutableStateOf(false)
+
+    fun go(s: Screen, root: Boolean = false) {
+        if (s == screen) return
+        if (root) stack.clear() else stack.add(screen)
+        screen = s
+    }
+
+    fun back(): Boolean {
+        if (stack.isEmpty()) return false
+        screen = stack.removeAt(stack.lastIndex)
+        return true
+    }
+}
+
+private val WireColors = darkColorScheme(
+    primary = Color(0xFFFF8A80),
+    onPrimary = Color(0xFF5A0A08),
+    primaryContainer = Color(0xFF8E1B17),
+    onPrimaryContainer = Color(0xFFFFDAD5),
+    secondaryContainer = Color(0xFF3A2A29),
+    onSecondaryContainer = Color(0xFFF5DDDA),
+    background = Color(0xFF0E0E0F),
+    surface = Color(0xFF0E0E0F),
+    surfaceVariant = Color(0xFF232325),
+    onSurfaceVariant = Color(0xFFC9C4C3),
+    surfaceContainer = Color(0xFF161618),
+    surfaceContainerHigh = Color(0xFF1E1E20),
+    surfaceContainerHighest = Color(0xFF28282B)
+)
+
+fun main() {
+    Yt.init()
+    val vlc = Player.init()
+    application {
+        val state = rememberWindowState(width = 1280.dp, height = 840.dp)
+        androidx.compose.runtime.LaunchedEffect(Nav.fullscreen) {
+            state.placement = if (Nav.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
+        }
+        @Suppress("DEPRECATION")
+        Window(
+            onCloseRequest = { Player.release(); exitApplication() },
+            title = "Wire",
+            state = state,
+            icon = painterResource("wire.png"),
+            onKeyEvent = { e -> if (e.type == KeyEventType.KeyDown && !Nav.typing) handleKey(e.key, e.isMetaPressed) else false }
+        ) {
+            MaterialTheme(colorScheme = WireColors) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    if (!vlc) NoVlc() else AppLayout()
+                }
+            }
+        }
+    }
+}
+
+private fun handleKey(key: Key, meta: Boolean): Boolean = when (key) {
+    Key.Spacebar -> { Player.togglePause(); true }
+    Key.DirectionLeft -> { Player.skip(-10_000); true }
+    Key.DirectionRight -> { Player.skip(10_000); true }
+    Key.F -> { if (Player.hasVideo) Nav.fullscreen = !Nav.fullscreen; true }
+    Key.Escape -> { if (Nav.fullscreen) { Nav.fullscreen = false; true } else Nav.back() }
+    Key.N -> { Player.next(); true }
+    Key.P -> { Player.previous(); true }
+    else -> false
+}
+
+@Composable
+private fun AppLayout() {
+    if (Nav.fullscreen && Player.hasVideo) {
+        VideoFullscreen()
+        return
+    }
+    Row(Modifier.fillMaxSize()) {
+        NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+            listOf(
+                Triple(Screen.Home, Icons.Default.Home, "Accueil"),
+                Triple(Screen.Search, Icons.Default.Search, "Vidéos"),
+                Triple(Screen.Music, Icons.Default.MusicNote, "Musique"),
+                Triple(Screen.Podcasts, Icons.Default.Podcasts, "Podcasts"),
+                Triple(Screen.Radio, Icons.Default.Radio, "Radio")
+            ).forEach { (s, icon, label) ->
+                NavigationRailItem(
+                    selected = Nav.screen == s,
+                    onClick = { Nav.go(s, root = true) },
+                    icon = { Icon(icon, label) },
+                    label = { Text(label) }
+                )
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxSize()) {
+            TopBar()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (val s = Nav.screen) {
+                    Screen.Home -> HomeScreen()
+                    Screen.Search -> SearchScreen()
+                    Screen.Music -> MusicScreen()
+                    Screen.Podcasts -> PodcastsScreen()
+                    Screen.Radio -> RadioScreen()
+                    Screen.Now -> NowScreen()
+                    is Screen.PodcastPage -> PodcastPageScreen(s.podcast)
+                    is Screen.ChannelPage -> ChannelScreen(s.chan)
+                }
+            }
+            PlayerBar()
+        }
+    }
+}
+
+@Composable
+private fun NoVlc() {
+    Column(Modifier.fillMaxSize().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+        Text("VLC est nécessaire", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "Wire utilise VLC (gratuit) pour lire les vidéos, la musique, les podcasts et la radio.\n" +
+                "Installe VLC, puis relance Wire.",
+            modifier = Modifier.padding(vertical = 16.dp).width(520.dp),
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Button(onClick = {
+            runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://www.videolan.org/vlc/")) }
+        }) { Text("Télécharger VLC") }
+    }
+}
