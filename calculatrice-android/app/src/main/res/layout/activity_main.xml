@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/background">
+
+    <TextView
+        android:id="@+id/display"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical|end"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:textSize="44sp"
+        android:textColor="@color/text"
+        android:text="@string/zero" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="4.2"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+        <LinearLayout style="@style/CalcRow">
+            <Button style="@style/CalcButton" android:id="@+id/btnClear" android:text="@string/clear" android:textColor="@color/accent" />
+            <Button style="@style/CalcButton" android:id="@+id/btnDelete" android:text="@string/delete" android:textColor="@color/accent" />
+            <Button style="@style/CalcButton" android:id="@+id/btnPercent" android:text="@string/percent" android:textColor="@color/accent" />
+            <Button style="@style/CalcButton" android:id="@+id/btnDiv" android:text="@string/div" android:textColor="@color/accent" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/CalcRow">
+            <Button style="@style/CalcButton" android:id="@+id/btn7" android:text="@string/d7" />
+            <Button style="@style/CalcButton" android:id="@+id/btn8" android:text="@string/d8" />
+            <Button style="@style/CalcButton" android:id="@+id/btn9" android:text="@string/d9" />
+            <Button style="@style/CalcButton" android:id="@+id/btnMul" android:text="@string/mul" android:textColor="@color/accent" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/CalcRow">
+            <Button style="@style/CalcButton" android:id="@+id/btn4" android:text="@string/d4" />
+            <Button style="@style/CalcButton" android:id="@+id/btn5" android:text="@string/d5" />
+            <Button style="@style/CalcButton" android:id="@+id/btn6" android:text="@string/d6" />
+            <Button style="@style/CalcButton" android:id="@+id/btnSub" android:text="@string/sub" android:textColor="@color/accent" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/CalcRow">
+            <Button style="@style/CalcButton" android:id="@+id/btn1" android:text="@string/d1" />
+            <Button style="@style/CalcButton" android:id="@+id/btn2" android:text="@string/d2" />
+            <Button style="@style/CalcButton" android:id="@+id/btn3" android:text="@string/d3" />
+            <Button style="@style/CalcButton" android:id="@+id/btnAdd" android:text="@string/add" android:textColor="@color/accent" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/CalcRow">
+            <Button style="@style/CalcButton" android:id="@+id/btn0" android:text="@string/d0" />
+            <Button style="@style/CalcButton" android:id="@+id/btnDot" android:text="@string/dot" />
+            <Button style="@style/CalcButton" android:id="@+id/btnEquals" android:text="@string/equals" android:backgroundTint="@color/accent" android:textColor="@color/on_accent" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

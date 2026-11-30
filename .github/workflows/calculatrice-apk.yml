@@ -1,0 +1,40 @@
+name: Calculatrice — compilation APK
+
+# Compile l'APK de la calculatrice (dossier calculatrice-android/)
+# et le publie en artefact téléchargeable.
+on:
+  push:
+    paths:
+      - 'calculatrice-android/**'
+      - '.github/workflows/calculatrice-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer le SDK Android
+        uses: android-actions/setup-android@v3
+
+      - name: Installer Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compiler l'APK (debug)
+        run: gradle -p calculatrice-android assembleDebug --no-daemon
+
+      - name: Publier l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: calculatrice-apk
+          path: calculatrice-android/app/build/outputs/apk/debug/app-debug.apk

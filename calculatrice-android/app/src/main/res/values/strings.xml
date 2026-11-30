@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Calculatrice</string>
+    <string name="zero">0</string>
+    <string name="clear">C</string>
+    <string name="delete">⌫</string>
+    <string name="percent">%</string>
+    <string name="div">÷</string>
+    <string name="mul">×</string>
+    <string name="sub">−</string>
+    <string name="add">+</string>
+    <string name="dot">,</string>
+    <string name="equals">=</string>
+    <string name="d0">0</string>
+    <string name="d1">1</string>
+    <string name="d2">2</string>
+    <string name="d3">3</string>
+    <string name="d4">4</string>
+    <string name="d5">5</string>
+    <string name="d6">6</string>
+    <string name="d7">7</string>
+    <string name="d8">8</string>
+    <string name="d9">9</string>
+</resources>
