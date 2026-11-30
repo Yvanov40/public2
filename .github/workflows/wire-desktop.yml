@@ -52,6 +52,14 @@ jobs:
           ARGS="compileKotlin -PnpeVersion=${{ needs.npe.outputs.tag }}"
           gradle $ARGS || { sleep 60; gradle $ARGS; }
 
+      # Autotest : l'appli démarre (avec VLC, écran virtuel) et parcourt tous ses écrans
+      - name: Autotest
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq vlc libvlc-dev xvfb > /dev/null
+          timeout 300 xvfb-run -a -s "-screen 0 1400x900x24" \
+            gradle run --args="--selftest" -PnpeVersion=${{ needs.npe.outputs.tag }} 2>&1 | tee selftest.log
+          grep -q "Autotest : réussi" selftest.log
+
   build:
     needs: [npe, check]
     strategy:

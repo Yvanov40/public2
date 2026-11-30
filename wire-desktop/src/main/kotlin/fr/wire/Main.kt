@@ -90,9 +90,10 @@ private val WireColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF28282B)
 )
 
-fun main() {
+fun main(args: Array<String>) {
     Yt.init()
     val vlc = Player.init()
+    if ("--selftest" in args) selfTest(vlc)
     application {
         val state = rememberWindowState(width = 1280.dp, height = 840.dp)
         androidx.compose.runtime.LaunchedEffect(Nav.fullscreen) {
@@ -182,4 +183,40 @@ private fun NoVlc() {
             runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://www.videolan.org/vlc/")) }
         }) { Text("Télécharger VLC") }
     }
+}
+
+/**
+ * Autotest (compilation sur GitHub) : l'appli passe par tous ses écrans ;
+ * la moindre exception fait échouer le test.
+ */
+private fun selfTest(vlc: Boolean) {
+    println("Autotest : VLC ${if (vlc) "trouvé" else "absent"}")
+    Thread.setDefaultUncaughtExceptionHandler { _, e ->
+        System.err.println("Autotest : ÉCHEC")
+        e.printStackTrace()
+        Runtime.getRuntime().halt(1)
+    }
+    Thread(Runnable {
+        fun on(s: Screen) {
+            javax.swing.SwingUtilities.invokeAndWait { Nav.go(s, root = true) }
+            Thread.sleep(2500)
+            println("Autotest : écran $s OK")
+        }
+        Thread.sleep(4000)
+        on(Screen.Home)
+        Query.video = "musique"; on(Screen.Search)
+        Query.music = "jazz"; on(Screen.Music)
+        Query.podcast = "france inter"; on(Screen.Podcasts)
+        on(Screen.Radio)
+        on(Screen.PodcastPage(Podcast("https://radiofrance-podcast.net/podcast09/rss_10351.xml", "Test", null, null)))
+        on(Screen.ChannelPage(Chan("https://www.youtube.com/@YouTube", "YouTube", null)))
+        javax.swing.SwingUtilities.invokeAndWait {
+            Player.playOne(PlayItem.of(Radio.main[0]))
+        }
+        on(Screen.Now)
+        Thread.sleep(3000)
+        println("Autotest : réussi")
+        Store.flush()
+        Runtime.getRuntime().halt(0)
+    }, "autotest").apply { isDaemon = true }.start()
 }
