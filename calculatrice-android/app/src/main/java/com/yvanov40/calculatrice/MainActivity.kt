@@ -156,7 +156,7 @@ class MainActivity : Activity() {
             setOnFocusChangeListener { _, hasFocus -> if (hasFocus) lastFocused = this }
         }
 
-    private fun addLine(text: String = "") {
+    private fun addLine(initial: String = "") {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -168,7 +168,7 @@ class MainActivity : Activity() {
         }
         val input = makeInput(16f, 12, 10).apply {
             hint = "12+5×3   ou   tva = 20%"
-            setText(text)
+            setText(initial)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             addTextChangedListener(watcher())
         }
