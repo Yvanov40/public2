@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Headphones
@@ -70,6 +71,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 /** Recherche commune : vidéos, musique ou podcasts selon l'écran. */
 object Query {
@@ -111,7 +113,9 @@ fun TopBar() {
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) { submitQuery(); true } else false
                 }
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(8.dp))
+        UpdateButton()
+        Spacer(Modifier.width(4.dp))
         Text("Wire", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
     }
 }
@@ -311,4 +315,59 @@ private fun SpeedMenu() {
             }
         }
     }
+}
+
+/** Icône de mise à jour : pastille quand une nouvelle version existe. */
+object UpdateUi { var open by mutableStateOf(false); var checking by mutableStateOf(false) }
+
+@Composable
+fun UpdateButton() {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Box {
+        IconButton(onClick = {
+            if (Updater.available != null) UpdateUi.open = true
+            else scope.launch {
+                UpdateUi.checking = true
+                val u = runCatching { Updater.check() }.getOrNull()
+                UpdateUi.checking = false
+                if (u != null) UpdateUi.open = true else Player.message = "Tu as la dernière version (${BuildInfo.VERSION})"
+            }
+        }) {
+            Icon(Icons.Default.SystemUpdate, "Mise à jour",
+                tint = if (Updater.available != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (Updater.available != null) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(9.dp).clip(CircleShape).background(Color(0xFFE53935)))
+    }
+}
+
+@Composable
+fun UpdateDialog() {
+    val u = Updater.available
+    val st = Updater.status
+    if (st != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (Updater.progress !in 0f..0.999f) Updater.clearStatus() },
+            title = { Text("Mise à jour") },
+            text = {
+                Column {
+                    Text(st)
+                    if (Updater.progress in 0f..0.999f) androidx.compose.material3.LinearProgressIndicator(
+                        progress = { Updater.progress }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                }
+            },
+            confirmButton = { TextButton({ Updater.clearStatus() }, enabled = Updater.progress !in 0f..0.999f) { Text("OK") } }
+        )
+        return
+    }
+    if (!UpdateUi.open || u == null) return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { UpdateUi.open = false },
+        title = { Text("Nouvelle version : ${u.number}") },
+        text = {
+            Text("Tu as la version ${Updater.current}. La nouvelle version (${u.size / 1_000_000} Mo) va se télécharger, " +
+                "puis l'installateur s'ouvrira. Tes données sont gardées.")
+        },
+        confirmButton = { androidx.compose.material3.Button(onClick = { UpdateUi.open = false; Updater.install(u) }) { Text("Installer") } },
+        dismissButton = { TextButton({ UpdateUi.open = false }) { Text("Plus tard") } }
+    )
 }

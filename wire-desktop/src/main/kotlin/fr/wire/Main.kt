@@ -100,7 +100,7 @@ private val WireColors = darkColorScheme(
 fun main(args: Array<String>) {
     Yt.init()
     val vlc = Player.init()
-    if ("--selftest" in args) selfTest(vlc)
+    if ("--selftest" in args) selfTest(vlc) else Updater.checkQuietly()
     application {
         val state = rememberWindowState(width = 1280.dp, height = 840.dp)
         androidx.compose.runtime.LaunchedEffect(Nav.fullscreen) {
@@ -182,6 +182,7 @@ private fun AppLayout() {
         }
     }
     PlaylistPickerDialog()
+    UpdateDialog()
 }
 
 @Composable
