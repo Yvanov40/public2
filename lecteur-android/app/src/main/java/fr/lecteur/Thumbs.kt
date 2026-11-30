@@ -49,11 +49,32 @@ object Thumbs {
         }
     }
 
+    private fun download(url: String): ByteArray? = try {
+        val req = okhttp3.Request.Builder().url(url).header("User-Agent", DownloaderImpl.USER_AGENT).build()
+        DownloaderImpl.instance.client.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.bytes() else null }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Vrai si l'image se télécharge (ou est déjà en cache). */
+    fun works(ctx: android.content.Context, url: String?): Boolean {
+        if (url.isNullOrEmpty()) return false
+        if (cache.get(url) != null || keyFile(ctx, url).exists()) return true
+        return try {
+            val req = okhttp3.Request.Builder().url(url).head().header("User-Agent", DownloaderImpl.USER_AGENT).build()
+            DownloaderImpl.instance.client.newCall(req).execute().use { it.isSuccessful }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Téléchargement + réduction (≤ 640 px de large) d'une image distante. */
     private fun fetch(ctx: android.content.Context, url: String): Bitmap? {
         readDisk(ctx, url)?.let { return it }
-        val req = okhttp3.Request.Builder().url(url).build()
-        val bytes = DownloaderImpl.instance.client.newCall(req).execute().use { it.body?.bytes() } ?: return null
+        val bytes = download(url)
+            // Lien YouTube expiré (paramètres signés) : la même image sans ces paramètres
+            ?: url.takeIf { it.contains("ytimg.com") && it.contains('?') }?.let { download(it.substringBefore('?')) }
+            ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1

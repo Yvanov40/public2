@@ -1169,8 +1169,36 @@ class MainActivity : AppCompatActivity() {
     /** « Album - La fête est finie » → « La fête est finie » (titres YouTube Music). */
     private fun albumName(t: String) = t.replace(Regex("^(Album|EP|Single)\\s*[-–−:]\\s*", RegexOption.IGNORE_CASE), "")
 
+    private var artRefreshed = false
+
+    /**
+     * Une fois par lancement : les pochettes d'albums / photos d'artistes enregistrés dont le lien
+     * ne marche plus (liens YouTube qui expirent) sont redemandées, puis l'écran est rafraîchi.
+     */
+    private fun refreshArt() {
+        if (artRefreshed) return
+        artRefreshed = true
+        lifecycleScope.launch(Dispatchers.IO) {
+            var changed = false
+            val albums = (Store.savedAlbums() + Store.recentAlbums()).distinctBy { it.url }
+            for (a in albums) {
+                if (Thumbs.works(applicationContext, a.thumb)) continue
+                val fresh = runCatching { Music.albumTracks(a).first.thumb }.getOrNull() ?: continue
+                if (fresh != a.thumb) { Store.updateAlbumThumb(a.url, fresh); changed = true }
+            }
+            val artists = (Store.savedArtists() + Store.recentArtists()).distinctBy { it.url }
+            for (a in artists) {
+                if (Thumbs.works(applicationContext, a.thumb)) continue
+                val fresh = runCatching { Music.artist(a).first.thumb }.getOrNull() ?: continue
+                if (fresh != a.thumb) { Store.updateArtistThumb(a.url, fresh); changed = true }
+            }
+            if (changed) withContext(Dispatchers.Main) { renderAll() }
+        }
+    }
+
     /** Accès rapide musique, en deux parties : mes albums, mes titres. */
     private fun quickMusic(rows: MutableList<Row>) {
+        refreshArt()
         val albums = mutableListOf<Row.QuickItem>()
         val recentA = Store.recentAlbums()
         (recentA + Store.savedAlbums()).distinctBy { it.url }.forEach { a ->

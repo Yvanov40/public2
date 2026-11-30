@@ -252,6 +252,21 @@ object Store {
         saveAlbums("recentAlbums", (listOf(a) + recentAlbums().filterNot { it.url == a.url }).take(20))
     @Synchronized fun removeRecentAlbum(url: String) = saveAlbums("recentAlbums", recentAlbums().filterNot { it.url == url })
 
+    /** Pochette rafraîchie (les liens d'image de YouTube expirent parfois). */
+    @Synchronized fun updateAlbumThumb(url: String, thumb: String) {
+        for (k in listOf("savedAlbums", "recentAlbums")) {
+            val l = albums(k)
+            if (l.any { it.url == url }) saveAlbums(k, l.map { if (it.url == url) it.copy(thumb = thumb) else it })
+        }
+    }
+
+    @Synchronized fun updateArtistThumb(url: String, thumb: String) {
+        for (k in listOf("savedArtists", "recentArtists")) {
+            val l = artists(k)
+            if (l.any { it.url == url }) saveArtists(k, l.map { if (it.url == url) it.copy(thumb = thumb) else it })
+        }
+    }
+
     @Synchronized fun savedArtists() = artists("savedArtists")
     @Synchronized fun isArtistSaved(url: String) = savedArtists().any { it.url == url }
     @Synchronized fun toggleArtist(a: Music.Artist): Boolean {
