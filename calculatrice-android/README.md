@@ -1,13 +1,15 @@
 # Calculatrice (Android)
 
-Calculatrice Android (Kotlin, sans dépendance externe) :
+Feuille de calcul mobile (Kotlin, sans dépendance externe) — calculatrice multi-lignes
+avec variables, tableaux et formules façon Excel :
 
-- opérations de base `+ − × ÷` avec priorités respectées
-- mode scientifique : `sin cos tan ln log √ π`, puissances `xʸ`, parenthèses, bascule DEG/RAD
-- pourcentage, décimales à la française (virgule)
-- aperçu du résultat en direct pendant la saisie
-- historique des calculs (persistant, appui pour réutiliser le résultat)
-- retour haptique, appui long sur `⌫` pour tout effacer
+- **Lignes multiples** calculées de haut en bas, résultat à droite de chaque ligne
+- **Variables** : `tva = 20` puis `prix × (1+tva/100)`
+- **Tableaux** insérables (grille A/B/C) : chaque case accepte un nombre ou une `=formule`
+- **Formules** : `SOMME`, `MOYENNE`, `MIN`, `MAX`, `NB`, `ABS`, références (`A1`, `B3`),
+  plages (`A1:A4`), plus `√`, `sin`, `cos`, `tan`, `ln`, `log`, `π`, `^`, `%`
+- Barre de fonctions insérables au curseur, bascule DEG/RAD, retour haptique
+- La feuille est sauvegardée automatiquement (réouverture fidèle)
 
 ## Obtenir l'APK tout de suite
 
@@ -18,8 +20,9 @@ l'APK automatiquement :
 2. Choisir le workflow **« Calculatrice — compilation APK »**
 3. Ouvrir l'exécution la plus récente (ou la lancer avec **Run workflow**)
 4. Télécharger l'artefact **calculatrice-apk** en bas de la page
-5. Dézipper puis installer `app-debug.apk` sur le téléphone
-   (autoriser « installer des applications de sources inconnues »)
+
+La dernière version compilée est aussi déposée dans
+`calculatrice-android/apk/calculatrice-debug.apk` (téléchargement direct).
 
 ## Compilation manuelle
 

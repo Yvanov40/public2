@@ -1,37 +1,11 @@
 <resources>
     <string name="app_name">Calculatrice</string>
-    <string name="zero">0</string>
-    <string name="clear">C</string>
-    <string name="delete">⌫</string>
-    <string name="percent">%</string>
-    <string name="div">÷</string>
-    <string name="mul">×</string>
-    <string name="sub">−</string>
-    <string name="add">+</string>
-    <string name="dot">,</string>
-    <string name="equals">=</string>
-    <string name="d0">0</string>
-    <string name="d1">1</string>
-    <string name="d2">2</string>
-    <string name="d3">3</string>
-    <string name="d4">4</string>
-    <string name="d5">5</string>
-    <string name="d6">6</string>
-    <string name="d7">7</string>
-    <string name="d8">8</string>
-    <string name="d9">9</string>
-    <string name="fx">ƒx</string>
     <string name="deg">DEG</string>
-    <string name="history">Historique</string>
-    <string name="clear_history">Effacer l\u2019historique</string>
-    <string name="pi">π</string>
-    <string name="sin">sin</string>
-    <string name="cos">cos</string>
-    <string name="tan">tan</string>
-    <string name="ln">ln</string>
-    <string name="log">log</string>
-    <string name="sqrt">√</string>
-    <string name="pow">xʸ</string>
-    <string name="open">(</string>
-    <string name="close">)</string>
+    <string name="help">Aide</string>
+    <string name="add_line">＋ Ligne</string>
+    <string name="add_table">＋ Tableau</string>
+    <string name="clear_all">Tout effacer</string>
+    <string name="add_table_row">＋ une ligne</string>
+    <string name="table_title">Tableau</string>
+    <string name="help_message">• Chaque ligne est calculée de haut en bas, le résultat s\u2019affiche à droite.\n\n• Variable : écris tva = 20 puis réutilise-la (ex. prix × (1+tva/100)).\n\n• « ＋ Tableau » insère une grille : chaque case accepte un nombre ou une =formule.\n\n• Références : A1, B3 — plages : A1:A4. Une ligne utilise le tableau placé juste au-dessus d\u2019elle.\n\n• Fonctions : SOMME, MOYENNE, MIN, MAX, NB, ABS, √, sin, cos, tan, ln, log. Puissances : ^ — Pourcentages : % — Constante : π.\n\n• Exemple : =SOMME(A1:A4)×1.2</string>
 </resources>

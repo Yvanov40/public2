@@ -9,14 +9,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:paddingTop="10dp">
-
-        <TextView
-            android:id="@+id/btnFx"
-            style="@style/TopKey"
-            android:text="@string/fx" />
 
         <TextView
             android:id="@+id/btnAngle"
@@ -29,138 +25,70 @@
             android:layout_weight="1" />
 
         <TextView
-            android:id="@+id/btnHist"
+            android:id="@+id/btnHelp"
             style="@style/TopKey"
-            android:text="@string/history" />
+            android:text="@string/help" />
     </LinearLayout>
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="bottom|end"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:paddingBottom="8dp">
-
-            <TextView
-                android:id="@+id/tvExpr"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textSize="18sp"
-                android:textColor="@color/preview"
-                android:ellipsize="start"
-                android:singleLine="true" />
-
-            <TextView
-                android:id="@+id/tvResult"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textSize="48sp"
-                android:textColor="@color/text"
-                android:ellipsize="start"
-                android:singleLine="true" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/historyPanel"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:background="@color/panel"
-            android:visibility="gone">
-
-            <ListView
-                android:id="@+id/lvHistory"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:padding="8dp" />
-
-            <Button
-                android:id="@+id/btnClearHist"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_margin="8dp"
-                android:background="@drawable/bg_key_soft"
-                android:text="@string/clear_history"
-                android:textColor="@color/preview"
-                android:textAllCaps="false" />
-        </LinearLayout>
-    </FrameLayout>
-
-    <LinearLayout
-        android:id="@+id/sciRows"
+    <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp">
+        android:scrollbars="none">
 
-        <LinearLayout style="@style/SciRow">
-            <Button style="@style/SciKey" android:id="@+id/btnPi" android:text="@string/pi" />
-            <Button style="@style/SciKey" android:id="@+id/btnSin" android:text="@string/sin" />
-            <Button style="@style/SciKey" android:id="@+id/btnCos" android:text="@string/cos" />
-            <Button style="@style/SciKey" android:id="@+id/btnTan" android:text="@string/tan" />
-            <Button style="@style/SciKey" android:id="@+id/btnLn" android:text="@string/ln" />
-        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/chipBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="2dp" />
+    </HorizontalScrollView>
 
-        <LinearLayout style="@style/SciRow">
-            <Button style="@style/SciKey" android:id="@+id/btnLog" android:text="@string/log" />
-            <Button style="@style/SciKey" android:id="@+id/btnSqrt" android:text="@string/sqrt" />
-            <Button style="@style/SciKey" android:id="@+id/btnPow" android:text="@string/pow" />
-            <Button style="@style/SciKey" android:id="@+id/btnOpen" android:text="@string/open" />
-            <Button style="@style/SciKey" android:id="@+id/btnClose" android:text="@string/close" />
-        </LinearLayout>
-    </LinearLayout>
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:id="@+id/sheet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="8dp" />
+    </ScrollView>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="2.6"
-        android:orientation="vertical"
-        android:padding="6dp">
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="12dp">
 
-        <LinearLayout style="@style/CalcRow">
-            <Button style="@style/CalcButton" android:id="@+id/btnClear" android:text="@string/clear" android:textColor="@color/accent" />
-            <Button style="@style/CalcButton" android:id="@+id/btnDelete" android:text="@string/delete" android:textColor="@color/accent" />
-            <Button style="@style/CalcButton" android:id="@+id/btnPercent" android:text="@string/percent" android:textColor="@color/accent" />
-            <Button style="@style/CalcButton" android:id="@+id/btnDiv" android:text="@string/div" android:textColor="@color/accent" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/btnAddLine"
+            style="@style/TopKey"
+            android:text="@string/add_line" />
 
-        <LinearLayout style="@style/CalcRow">
-            <Button style="@style/CalcButton" android:id="@+id/btn7" android:text="@string/d7" />
-            <Button style="@style/CalcButton" android:id="@+id/btn8" android:text="@string/d8" />
-            <Button style="@style/CalcButton" android:id="@+id/btn9" android:text="@string/d9" />
-            <Button style="@style/CalcButton" android:id="@+id/btnMul" android:text="@string/mul" android:textColor="@color/accent" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/btnAddTable"
+            style="@style/TopKey"
+            android:layout_marginStart="8dp"
+            android:text="@string/add_table" />
 
-        <LinearLayout style="@style/CalcRow">
-            <Button style="@style/CalcButton" android:id="@+id/btn4" android:text="@string/d4" />
-            <Button style="@style/CalcButton" android:id="@+id/btn5" android:text="@string/d5" />
-            <Button style="@style/CalcButton" android:id="@+id/btn6" android:text="@string/d6" />
-            <Button style="@style/CalcButton" android:id="@+id/btnSub" android:text="@string/sub" android:textColor="@color/accent" />
-        </LinearLayout>
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
-        <LinearLayout style="@style/CalcRow">
-            <Button style="@style/CalcButton" android:id="@+id/btn1" android:text="@string/d1" />
-            <Button style="@style/CalcButton" android:id="@+id/btn2" android:text="@string/d2" />
-            <Button style="@style/CalcButton" android:id="@+id/btn3" android:text="@string/d3" />
-            <Button style="@style/CalcButton" android:id="@+id/btnAdd" android:text="@string/add" android:textColor="@color/accent" />
-        </LinearLayout>
-
-        <LinearLayout style="@style/CalcRow">
-            <Button style="@style/CalcButton" android:id="@+id/btn0" android:text="@string/d0" />
-            <Button style="@style/CalcButton" android:id="@+id/btnDot" android:text="@string/dot" />
-            <Button style="@style/CalcButton" android:id="@+id/btnEquals" android:text="@string/equals" android:background="@drawable/bg_key_equals" android:textColor="@color/on_accent" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/btnClearSheet"
+            style="@style/TopKey"
+            android:text="@string/clear_all" />
     </LinearLayout>
 </LinearLayout>

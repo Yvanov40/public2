@@ -1,285 +1,399 @@
 package com.yvanov40.calculatrice
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.ListView
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
 
 class MainActivity : Activity() {
 
-    private lateinit var tvExpr: TextView
-    private lateinit var tvResult: TextView
+    private lateinit var sheet: LinearLayout
     private lateinit var tvAngle: TextView
-    private lateinit var sciRows: View
-    private lateinit var historyPanel: View
-    private lateinit var lvHistory: ListView
-
-    private val expr = StringBuilder()
-    private var justEvaluated = false
     private var degrees = true
-    private var fxVisible = false
+    private var lastFocused: EditText? = null
 
-    private val history = mutableListOf<Pair<String, String>>()
-    private lateinit var historyAdapter: ArrayAdapter<String>
+    private abstract class Row {
+        abstract val view: LinearLayout
+    }
+
+    private class LineRow(
+        override val view: LinearLayout,
+        val input: EditText,
+        val result: TextView
+    ) : Row()
+
+    private class CellView(
+        val input: EditText,
+        val value: TextView,
+        val ref: String
+    )
+
+    private class TableBlock(
+        override val view: LinearLayout,
+        val body: LinearLayout,
+        val cells: MutableList<CellView>,
+        var dataRows: Int
+    ) : Row()
+
+    private val rows = mutableListOf<Row>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        tvExpr = findViewById(R.id.tvExpr)
-        tvResult = findViewById(R.id.tvResult)
+        sheet = findViewById(R.id.sheet)
         tvAngle = findViewById(R.id.btnAngle)
-        sciRows = findViewById(R.id.sciRows)
-        historyPanel = findViewById(R.id.historyPanel)
-        lvHistory = findViewById(R.id.lvHistory)
 
-        loadHistory()
-        historyAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1)
-        lvHistory.adapter = historyAdapter
-        lvHistory.setOnItemClickListener { _, _, pos, _ ->
-            vibrate(lvHistory)
-            expr.setLength(0)
-            expr.append(history[pos].second)
-            justEvaluated = false
-            refresh()
-            toggleHistory(false)
-        }
-
-        findViewById<TextView>(R.id.btnFx).setOnClickListener { v ->
-            vibrate(v)
-            fxVisible = !fxVisible
-            sciRows.visibility = if (fxVisible) View.VISIBLE else View.GONE
-        }
         tvAngle.setOnClickListener { v ->
             vibrate(v)
             degrees = !degrees
             tvAngle.text = if (degrees) getString(R.string.deg) else "RAD"
         }
-        findViewById<TextView>(R.id.btnHist).setOnClickListener { v ->
+        findViewById<TextView>(R.id.btnHelp).setOnClickListener { v ->
             vibrate(v)
-            toggleHistory(historyPanel.visibility != View.VISIBLE)
+            AlertDialog.Builder(this)
+                .setTitle(R.string.help)
+                .setMessage(R.string.help_message)
+                .setPositiveButton("OK", null)
+                .show()
         }
-        findViewById<Button>(R.id.btnClearHist).setOnClickListener { v ->
+        findViewById<TextView>(R.id.btnAddLine).setOnClickListener { v ->
             vibrate(v)
-            history.clear()
-            saveHistory()
-            refreshHistory()
+            addLine()
         }
-
-        val digits = mapOf(
-            R.id.btn0 to "0", R.id.btn1 to "1", R.id.btn2 to "2", R.id.btn3 to "3",
-            R.id.btn4 to "4", R.id.btn5 to "5", R.id.btn6 to "6", R.id.btn7 to "7",
-            R.id.btn8 to "8", R.id.btn9 to "9"
-        )
-        digits.forEach { (id, d) ->
-            findViewById<Button>(id).setOnClickListener { v -> vibrate(v); pressDigit(d) }
-        }
-
-        findViewById<Button>(R.id.btnDot).setOnClickListener { v -> vibrate(v); pressDot() }
-        findViewById<Button>(R.id.btnAdd).setOnClickListener { v -> vibrate(v); pressOp('+') }
-        findViewById<Button>(R.id.btnSub).setOnClickListener { v -> vibrate(v); pressOp('-') }
-        findViewById<Button>(R.id.btnMul).setOnClickListener { v -> vibrate(v); pressOp('×') }
-        findViewById<Button>(R.id.btnDiv).setOnClickListener { v -> vibrate(v); pressOp('÷') }
-        findViewById<Button>(R.id.btnPow).setOnClickListener { v -> vibrate(v); pressOp('^') }
-        findViewById<Button>(R.id.btnPercent).setOnClickListener { v -> vibrate(v); pressPercent() }
-        findViewById<Button>(R.id.btnEquals).setOnClickListener { v -> vibrate(v); pressEquals() }
-        findViewById<Button>(R.id.btnClear).setOnClickListener { v -> vibrate(v); pressClear() }
-        findViewById<Button>(R.id.btnDelete).setOnClickListener { v -> vibrate(v); pressDelete() }
-        findViewById<Button>(R.id.btnDelete).setOnLongClickListener { v ->
+        findViewById<TextView>(R.id.btnAddTable).setOnClickListener { v ->
             vibrate(v)
-            pressClear()
-            true
+            addTable()
+        }
+        findViewById<TextView>(R.id.btnClearSheet).setOnClickListener { v ->
+            vibrate(v)
+            clearSheet()
         }
 
-        val funcs = mapOf(
-            R.id.btnSin to "sin", R.id.btnCos to "cos", R.id.btnTan to "tan",
-            R.id.btnLn to "ln", R.id.btnLog to "log", R.id.btnSqrt to "√"
-        )
-        funcs.forEach { (id, f) ->
-            findViewById<Button>(id).setOnClickListener { v -> vibrate(v); pressFunc(f) }
-        }
-
-        findViewById<Button>(R.id.btnPi).setOnClickListener { v -> vibrate(v); pressPi() }
-        findViewById<Button>(R.id.btnOpen).setOnClickListener { v -> vibrate(v); pressOpen() }
-        findViewById<Button>(R.id.btnClose).setOnClickListener { v -> vibrate(v); pressClose() }
-
+        buildChipBar()
+        loadSheet()
+        if (rows.isEmpty()) addLine()
         refresh()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        saveSheet()
     }
 
     private fun vibrate(v: View) {
         v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
 
-    private fun startNewIfDone() {
-        if (justEvaluated) {
-            expr.setLength(0)
-            justEvaluated = false
+    private fun dp(v: Int): Int = Math.round(v * resources.displayMetrics.density)
+
+    private fun watcher(): TextWatcher = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun afterTextChanged(s: Editable?) = refresh()
+    }
+
+    private fun buildChipBar() {
+        val bar = findViewById<LinearLayout>(R.id.chipBar)
+        val chips = listOf(
+            "SOMME(", "MOYENNE(", "MIN(", "MAX(", "NB(", "ABS(",
+            "√(", "π", "^", "%", "(", ")", ":", ";"
+        )
+        chips.forEach { c ->
+            val t = TextView(this).apply {
+                text = c
+                textSize = 14f
+                setTextColor(getColor(R.color.key_soft_text))
+                setBackgroundResource(R.drawable.bg_key_soft)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener { v -> vibrate(v); insert(c) }
+            }
+            bar.addView(t)
         }
     }
 
-    private fun pressDigit(d: String) {
-        startNewIfDone()
-        if (expr.length >= 60) return
-        when (expr.lastOrNull()) {
-            null -> expr.append(d)
-            '%' -> return
-            ')', 'π' -> { expr.append('×'); expr.append(d) }
-            else -> {
-                if (currentNumber().length >= 12) return
-                if (currentNumber() == "0") expr.setLength(expr.length - 1)
-                expr.append(d)
+    private fun insert(text: String) {
+        var target = lastFocused
+        if (target == null || target.parent == null) {
+            target = (rows.lastOrNull { it is LineRow } as? LineRow)?.input
+            if (target == null) {
+                addLine()
+                target = (rows.last() as LineRow).input
             }
         }
+        val edit = target!!
+        val start = Math.max(0, edit.selectionStart)
+        val end = Math.max(start, edit.selectionEnd)
+        edit.text.replace(start, end, text)
+        edit.setSelection(start + text.length)
+        edit.requestFocus()
+    }
+
+    private fun makeInput(textSize: Float, padH: Int, padV: Int): EditText =
+        EditText(this).apply {
+            setTextSize(textSize)
+            setSingleLine(true)
+            setTextColor(getColor(R.color.text))
+            setHintTextColor(getColor(R.color.preview))
+            setBackgroundResource(R.drawable.bg_cell)
+            setPadding(dp(padH), dp(padV), dp(padH), dp(padV))
+            includeFontPadding = false
+            setOnFocusChangeListener { _, hasFocus -> if (hasFocus) lastFocused = this }
+        }
+
+    private fun addLine(text: String = "") {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(5), 0, dp(5))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val input = makeInput(16f, 12, 10).apply {
+            hint = "12+5×3   ou   tva = 20%"
+            setText(text)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addTextChangedListener(watcher())
+        }
+        val result = TextView(this).apply {
+            textSize = 18f
+            setTextColor(getColor(R.color.accent))
+            minWidth = dp(72)
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+        }
+        val del = TextView(this).apply {
+            text = "✕"
+            textSize = 16f
+            setTextColor(getColor(R.color.preview))
+            setPadding(dp(12), dp(8), dp(4), dp(8))
+            setOnClickListener { v -> vibrate(v); removeRow(row) }
+        }
+        row.addView(input)
+        row.addView(result)
+        row.addView(del)
+        sheet.addView(row)
+        rows.add(LineRow(row, input, result))
         refresh()
     }
 
-    private fun pressDot() {
-        startNewIfDone()
-        if (expr.length >= 60) return
-        when (expr.lastOrNull()) {
-            '%' -> return
-            ')', 'π' -> expr.append("×0.")
-            else -> {
-                if (currentNumber().contains('.')) return
-                if (currentNumber().isEmpty()) expr.append('0')
-                expr.append('.')
+    private fun addTable(dataRows: Int = 4, savedCells: List<String>? = null) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_table)
+            setPadding(dp(10), dp(8), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6); bottomMargin = dp(6) }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = getString(R.string.table_title)
+            textSize = 13f
+            setTextColor(getColor(R.color.preview))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 16f
+            setTextColor(getColor(R.color.preview))
+            setPadding(dp(12), dp(6), dp(4), dp(6))
+            setOnClickListener { v -> vibrate(v); removeRow(container) }
+        })
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        container.addView(header)
+        container.addView(body)
+        val block = TableBlock(container, body, mutableListOf(), 0)
+        rows.add(block)
+        repeat(dataRows) { addTableRow(block) }
+        if (savedCells != null) {
+            savedCells.forEachIndexed { idx, txt ->
+                if (idx < block.cells.size) block.cells[idx].input.setText(txt)
             }
         }
+        container.addView(TextView(this).apply {
+            text = getString(R.string.add_table_row)
+            textSize = 13f
+            setTextColor(getColor(R.color.accent))
+            setPadding(0, dp(8), 0, 0)
+            setOnClickListener { v -> vibrate(v); addTableRow(block); refresh() }
+        })
+        sheet.addView(container)
         refresh()
     }
 
-    private fun pressOp(op: Char) {
-        justEvaluated = false
-        when (expr.lastOrNull()) {
-            null, '(' -> if (op == '-') expr.append(op)
-            '+', '-', '×', '÷', '^' -> {
-                expr.setLength(expr.length - 1)
-                expr.append(op)
+    private fun addTableRow(t: TableBlock) {
+        t.dataRows++
+        val rowIndex = t.dataRows
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, 0)
+        }
+        for (col in 0 until 3) {
+            val ref = "${'A' + col}$rowIndex"
+            val colBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { marginEnd = dp(6) }
             }
-            else -> expr.append(op)
+            val input = makeInput(14f, 8, 8).apply {
+                hint = ref
+                addTextChangedListener(watcher())
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val value = TextView(this).apply {
+                textSize = 11f
+                setTextColor(getColor(R.color.preview))
+                setPadding(dp(8), dp(2), dp(8), 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            colBox.addView(input)
+            colBox.addView(value)
+            line.addView(colBox)
+            t.cells.add(CellView(input, value, ref.lowercase(Locale.US)))
         }
-        refresh()
+        t.body.addView(line)
     }
 
-    private fun pressFunc(name: String) {
-        startNewIfDone()
-        if (expr.length >= 55) return
-        when (expr.lastOrNull()) {
-            null, '(', '+', '-', '×', '÷', '^' -> {}
-            else -> expr.append('×')
+    private fun removeRow(rowView: LinearLayout) {
+        val idx = rows.indexOfFirst { it.view == rowView }
+        if (idx >= 0) {
+            sheet.removeView(rowView)
+            rows.removeAt(idx)
+            refresh()
         }
-        expr.append(name).append('(')
-        refresh()
     }
 
-    private fun pressPi() {
-        startNewIfDone()
-        if (expr.length >= 60) return
-        when (expr.lastOrNull()) {
-            null, '(', '+', '-', '×', '÷', '^' -> {}
-            else -> expr.append('×')
-        }
-        expr.append('π')
-        refresh()
-    }
-
-    private fun pressOpen() {
-        startNewIfDone()
-        if (expr.length >= 60) return
-        when (expr.lastOrNull()) {
-            null, '(', '+', '-', '×', '÷', '^' -> {}
-            else -> expr.append('×')
-        }
-        expr.append('(')
-        refresh()
-    }
-
-    private fun pressClose() {
-        justEvaluated = false
-        val last = expr.lastOrNull()
-        if (expr.count { it == '(' } > expr.count { it == ')' } &&
-            (last?.isDigit() == true || last == ')' || last == '%' || last == 'π')
-        ) expr.append(')')
-        refresh()
-    }
-
-    private fun pressPercent() {
-        justEvaluated = false
-        val last = expr.lastOrNull()
-        if (last?.isDigit() == true || last == ')') expr.append('%')
-        refresh()
-    }
-
-    private fun pressEquals() {
-        if (justEvaluated) return
-        val s = expr.toString()
-        if (s.isEmpty()) return
-        val v = evaluate(s) ?: return
-        val formatted = formatResult(v)
-        val shownExpr = s.replace('.', ',')
-        expr.setLength(0)
-        expr.append(toInternalString(v))
-        justEvaluated = true
-        tvExpr.text = "$shownExpr ="
-        tvResult.text = formatted
-        addHistory("$shownExpr = $formatted", toInternalString(v))
-    }
-
-    private fun pressClear() {
-        expr.setLength(0)
-        justEvaluated = false
-        refresh()
-    }
-
-    private fun pressDelete() {
-        justEvaluated = false
-        if (expr.isNotEmpty()) {
-            val m = Regex("(sin|cos|tan|log|ln|√)\\($").find(expr.toString())
-            if (m != null) expr.setLength(expr.length - m.value.length)
-            else expr.setLength(expr.length - 1)
-        }
+    private fun clearSheet() {
+        sheet.removeAllViews()
+        rows.clear()
+        addLine()
         refresh()
     }
 
     private fun refresh() {
-        val s = expr.toString()
-        tvExpr.text = s.replace('.', ',')
-        tvResult.text = when {
-            s.isEmpty() -> ""
-            justEvaluated || !isPlainNumber(s) -> livePreview() ?: ""
-            else -> ""
+        val vars = HashMap<String, Double>()
+        val resolvers = HashMap<TableBlock, TableResolver>()
+        var lastTable: TableBlock? = null
+        for (row in rows) {
+            when (row) {
+                is TableBlock -> {
+                    lastTable = row
+                    val resolver = TableResolver(row, vars)
+                    resolvers[row] = resolver
+                    for (cell in row.cells) {
+                        val text = cell.input.text.toString().trim()
+                        if (text.isEmpty()) {
+                            cell.value.text = ""
+                            continue
+                        }
+                        val v = try {
+                            resolver.resolve(cell.ref)
+                        } catch (e: Exception) {
+                            null
+                        }
+                        cell.value.text = if (v != null) formatResult(v) else "?"
+                    }
+                }
+                is LineRow -> {
+                    val text = row.input.text.toString().trim()
+                    if (text.isEmpty()) {
+                        row.result.text = ""
+                        continue
+                    }
+                    val toEval = if (text.startsWith("=")) text.substring(1) else text
+                    val assign = Regex("^([a-zA-Z][a-zA-Z0-9]{0,7})\\s*=\\s*(.+)$").find(toEval)
+                    val resolverFn = lastTable?.let { t ->
+                        val r = resolvers[t]
+                        { ref: String -> r!!.resolve(ref) }
+                    }
+                    if (assign != null && isValidVarName(assign.groupValues[1])) {
+                        val v = evaluate(assign.groupValues[2], vars, resolverFn)
+                        if (v != null) {
+                            vars[assign.groupValues[1].lowercase(Locale.US)] = v
+                            row.result.text = formatResult(v)
+                        } else {
+                            row.result.text = "?"
+                        }
+                    } else {
+                        val v = evaluate(toEval, vars, resolverFn)
+                        row.result.text = if (v != null) formatResult(v) else "?"
+                    }
+                }
+            }
         }
     }
 
-    private fun livePreview(): String? {
-        if (expr.isEmpty()) return null
-        val v = evaluate(expr.toString()) ?: return null
-        return formatResult(v)
+    private fun isValidVarName(name: String): Boolean {
+        if (!name.matches(Regex("[a-zA-Z][a-zA-Z0-9]{0,7}"))) return false
+        if (name.matches(Regex("[a-hA-H]\\d+"))) return false
+        return name.lowercase(Locale.US) !in setOf(
+            "somme", "moyenne", "min", "max", "nb", "abs",
+            "sin", "cos", "tan", "ln", "log", "sqrt", "pi"
+        )
     }
 
-    private fun isPlainNumber(s: String): Boolean =
-        s.matches(Regex("-?\\d+(\\.\\d+)?"))
-
-    private fun currentNumber(): String {
-        val s = expr.toString()
-        val start = s.indexOfLast {
-            it == '(' || it == ')' || it == '+' || it == '-' || it == '×' ||
-                it == '÷' || it == '^' || it == '%' || it == 'π' || it == '√' || it.isLetter()
-        } + 1
-        return s.substring(start)
+    private fun evaluate(formula: String, vars: Map<String, Double>, cells: ((String) -> Double)?): Double? {
+        val f = formula.trim().replace(',', '.').replace(" ", "")
+        if (f.isEmpty()) return null
+        return try {
+            val v = Parser(f, vars, cells ?: { _ -> 0.0 }, degrees).parse()
+            if (v.isNaN() || v.isInfinite()) null else v
+        } catch (e: Exception) {
+            null
+        }
     }
 
-    private fun evaluate(s: String): Double? = try {
-        val v = Parser(s, degrees).parse()
-        if (v.isNaN() || v.isInfinite()) null else v
-    } catch (e: Exception) {
-        null
+    private inner class TableResolver(private val t: TableBlock, private val vars: Map<String, Double>) {
+        private val computed = HashMap<String, Double>()
+        private val resolving = HashSet<String>()
+
+        fun resolve(refRaw: String): Double {
+            val ref = refRaw.lowercase(Locale.US)
+            computed[ref]?.let { return it }
+            val cell = t.cells.firstOrNull { it.ref == ref } ?: return 0.0
+            val text = cell.input.text.toString().trim()
+            if (text.isEmpty()) return 0.0
+            if (!resolving.add(ref)) throw ArithmeticException("référence circulaire")
+            try {
+                val v = evaluate(text, vars) { r -> resolve(r) }
+                    ?: throw ArithmeticException("formule invalide")
+                computed[ref] = v
+                return v
+            } finally {
+                resolving.remove(ref)
+            }
+        }
     }
 
     private fun formatResult(d: Double): String {
@@ -296,50 +410,44 @@ class MainActivity : Activity() {
         return s.replace('.', ',')
     }
 
-    private fun toInternalString(v: Double): String {
-        if (v.isNaN() || v.isInfinite()) return "0"
-        val abs = Math.abs(v)
-        val s = if (abs < 1e15) {
-            String.format(Locale.US, "%.10f", v).trimEnd('0').trimEnd('.')
-        } else {
-            String.format(Locale.US, "%.0f", v)
+    private fun saveSheet() {
+        val sb = StringBuilder()
+        for (row in rows) {
+            when (row) {
+                is LineRow -> sb.append("L\t").append(row.input.text.toString()).append('\n')
+                is TableBlock -> {
+                    sb.append("T\t").append(row.dataRows)
+                    for (c in row.cells) sb.append('\t').append(c.input.text.toString())
+                    sb.append('\n')
+                }
+            }
         }
-        return if (s == "-0") "0" else s
+        getSharedPreferences("calc", Context.MODE_PRIVATE)
+            .edit().putString("sheet", sb.toString()).apply()
     }
 
-    private fun toggleHistory(show: Boolean) {
-        historyPanel.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) refreshHistory()
-    }
-
-    private fun refreshHistory() {
-        historyAdapter.clear()
-        historyAdapter.addAll(history.map { it.first })
-        historyAdapter.notifyDataSetChanged()
-    }
-
-    private fun addHistory(display: String, resultInternal: String) {
-        history.add(0, display to resultInternal)
-        if (history.size > 30) history.removeAt(history.size - 1)
-        saveHistory()
-        refreshHistory()
-    }
-
-    private fun saveHistory() {
-        getSharedPreferences("calc", Context.MODE_PRIVATE).edit()
-            .putString("hist", history.joinToString("\n") { "${it.first}\u0001${it.second}" })
-            .apply()
-    }
-
-    private fun loadHistory() {
-        val raw = getSharedPreferences("calc", Context.MODE_PRIVATE).getString("hist", "") ?: ""
-        raw.split('\n').filter { it.contains('\u0001') }.take(30).forEach {
-            val parts = it.split('\u0001', limit = 2)
-            history.add(parts[0] to parts[1])
+    private fun loadSheet() {
+        val raw = getSharedPreferences("calc", Context.MODE_PRIVATE).getString("sheet", "") ?: ""
+        for (line in raw.split('\n')) {
+            if (line.isEmpty()) continue
+            val parts = line.split('\t')
+            when (parts[0]) {
+                "L" -> addLine(parts.drop(1).joinToString("\t"))
+                "T" -> {
+                    val dataRows = parts.getOrNull(1)?.toIntOrNull() ?: continue
+                    val saved = parts.drop(2)
+                    if (dataRows in 1..50) addTable(dataRows, saved)
+                }
+            }
         }
     }
 
-    private class Parser(private val s: String, private val degrees: Boolean) {
+    private class Parser(
+        private val s: String,
+        private val vars: Map<String, Double>,
+        private val cells: (String) -> Double,
+        private val degrees: Boolean
+    ) {
         private var i = 0
 
         fun parse(): Double {
@@ -347,6 +455,9 @@ class MainActivity : Activity() {
             if (i < s.length) throw IllegalArgumentException("inattendu: ${s[i]}")
             return v
         }
+
+        private fun angle(x: Double): Double =
+            if (degrees) Math.toRadians(x) else x
 
         private fun expression(): Double {
             var v = term()
@@ -360,10 +471,10 @@ class MainActivity : Activity() {
 
         private fun term(): Double {
             var v = unary()
-            while (i < s.length && (s[i] == '×' || s[i] == '÷')) {
+            while (i < s.length && (s[i] == '×' || s[i] == '÷' || s[i] == '*' || s[i] == '/')) {
                 val op = s[i++]
                 val r = unary()
-                v = if (op == '×') v * r else {
+                v = if (op == '×' || op == '*') v * r else {
                     if (r == 0.0) throw ArithmeticException("division par zéro")
                     v / r
                 }
@@ -403,16 +514,14 @@ class MainActivity : Activity() {
             return when {
                 c.isDigit() || c == '.' -> number()
                 c == 'π' -> { i++; Math.PI }
-                c == '√' -> { i++; applyFunc("√", argument()) }
-                c == '(' -> parenthesized()
-                c.isLetter() -> {
-                    val start = i
-                    while (i < s.length && s[i].isLetter()) i++
-                    when (val name = s.substring(start, i)) {
-                        "sin", "cos", "tan", "ln", "log" -> applyFunc(name, argument())
-                        else -> throw IllegalArgumentException(name)
-                    }
+                c == '√' -> {
+                    i++
+                    val x = if (i < s.length && s[i] == '(') parenthesized() else postfix()
+                    if (x < 0) throw ArithmeticException("√")
+                    Math.sqrt(x)
                 }
+                c == '(' -> parenthesized()
+                c.isLetter() -> identifier()
                 else -> throw IllegalArgumentException("inattendu: $c")
             }
         }
@@ -425,8 +534,67 @@ class MainActivity : Activity() {
             return v
         }
 
-        private fun argument(): Double =
-            if (i < s.length && s[i] == '(') parenthesized() else postfix()
+        private fun identifier(): Double {
+            val start = i
+            while (i < s.length && s[i].isLetterOrDigit()) i++
+            val id = s.substring(start, i)
+            if (i < s.length && s[i] == '(') {
+                i++
+                val args = mutableListOf<Double>()
+                if (i < s.length && s[i] != ')') {
+                    while (true) {
+                        val refStart = i
+                        while (i < s.length && (s[i].isLetterOrDigit() || s[i] == ':')) i++
+                        val token = s.substring(refStart, i)
+                        val next = if (i < s.length) s[i] else ')'
+                        val refs = token.split(':')
+                        val isRef = refs.size == 1 && refs[0].matches(Regex("[a-hA-H]\\d+"))
+                        val isRange = refs.size == 2 && refs.all { it.matches(Regex("[a-hA-H]\\d+")) }
+                        if ((isRef || isRange) && (next == ';' || next == ')')) {
+                            if (isRange) args.addAll(rangeValues(token))
+                            else args.add(cells(token.lowercase(Locale.US)))
+                        } else {
+                            i = refStart
+                            args.add(expression())
+                        }
+                        if (i < s.length && s[i] == ';') {
+                            i++
+                            continue
+                        }
+                        break
+                    }
+                }
+                if (i >= s.length || s[i] != ')') throw IllegalArgumentException(") attendue")
+                i++
+                return applyFunc(id.lowercase(Locale.US), args)
+            }
+            if (id.matches(Regex("[a-hA-H]\\d+"))) return cells(id.lowercase(Locale.US))
+            return vars[id.lowercase(Locale.US)]
+                ?: throw IllegalArgumentException("inconnu: $id")
+        }
+
+        private fun rangeValues(token: String): List<Double> {
+            val parts = token.split(':')
+            val (c1, r1) = parseRef(parts[0])
+            val (c2, r2) = parseRef(parts[1])
+            val out = mutableListOf<Double>()
+            if (c1 == c2) {
+                for (r in minOf(r1, r2)..maxOf(r1, r2)) out.add(cells("$c1$r"))
+            } else if (r1 == r2) {
+                for (c in minOf(c1, c2)..maxOf(c1, c2)) out.add(cells("$c$r1"))
+            } else {
+                throw IllegalArgumentException("plage invalide: $token")
+            }
+            return out
+        }
+
+        private fun parseRef(ref: String): Pair<Char, Int> {
+            val t = ref.lowercase(Locale.US)
+            return t[0] to t.substring(1).toInt()
+        }
+
+        private fun single(args: List<Double>): Double =
+            if (args.size == 1) args[0] else throw IllegalArgumentException("un argument attendu")
 
         private fun number(): Double {
             val start = i
@@ -440,14 +608,32 @@ class MainActivity : Activity() {
             return t.toDoubleOrNull() ?: throw IllegalArgumentException("nombre invalide: $t")
         }
 
-        private fun applyFunc(name: String, x: Double): Double = when (name) {
-            "sin" -> Math.sin(if (degrees) Math.toRadians(x) else x)
-            "cos" -> Math.cos(if (degrees) Math.toRadians(x) else x)
-            "tan" -> Math.tan(if (degrees) Math.toRadians(x) else x)
-            "ln" -> if (x <= 0) throw ArithmeticException("ln") else Math.log(x)
-            "log" -> if (x <= 0) throw ArithmeticException("log") else Math.log10(x)
-            "√" -> if (x < 0) throw ArithmeticException("√") else Math.sqrt(x)
-            else -> throw IllegalArgumentException(name)
+        private fun applyFunc(name: String, args: List<Double>): Double = when (name) {
+            "somme" -> args.sum()
+            "moyenne" -> if (args.isEmpty()) 0.0 else args.sum() / args.size
+            "min" -> args.minOrNull() ?: 0.0
+            "max" -> args.maxOrNull() ?: 0.0
+            "nb" -> args.size.toDouble()
+            "abs" -> Math.abs(single(args))
+            "sin" -> Math.sin(angle(single(args)))
+            "cos" -> Math.cos(angle(single(args)))
+            "tan" -> Math.tan(angle(single(args)))
+            "ln" -> {
+                val x = single(args)
+                if (x <= 0) throw ArithmeticException("ln")
+                Math.log(x)
+            }
+            "log" -> {
+                val x = single(args)
+                if (x <= 0) throw ArithmeticException("log")
+                Math.log10(x)
+            }
+            "sqrt" -> {
+                val x = single(args)
+                if (x < 0) throw ArithmeticException("√")
+                Math.sqrt(x)
+            }
+            else -> throw IllegalArgumentException("fonction inconnue: $name")
         }
     }
 }
