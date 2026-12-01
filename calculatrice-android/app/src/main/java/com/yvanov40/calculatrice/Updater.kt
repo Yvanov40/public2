@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -44,8 +45,10 @@ class Updater(private val activity: Activity) {
         return fallbackLatest()
     }
 
+    // Le dépôt publie aussi d'autres applis (ex. mini-launcher-vNN) : on parcourt
+    // les releases et on ne retient que celles de la calculatrice (tag « vX.Y »).
     private fun releaseLatest(): Pair<String, String>? {
-        val conn = URL("https://api.github.com/repos/$REPO/releases/latest")
+        val conn = URL("https://api.github.com/repos/$REPO/releases?per_page=50")
             .openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 10000
@@ -54,17 +57,26 @@ class Updater(private val activity: Activity) {
             conn.setRequestProperty("Accept", "application/vnd.github+json")
             if (conn.responseCode != 200) return null
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            val tag = json.optString("tag_name", "").removePrefix("v").trim()
-            if (tag.isEmpty()) return null
-            val assets = json.optJSONArray("assets") ?: return null
-            for (i in 0 until assets.length()) {
-                val asset = assets.optJSONObject(i) ?: continue
-                val name = asset.optString("name", "")
-                val url = asset.optString("browser_download_url", "")
-                if (name.endsWith(".apk", true) && url.isNotEmpty()) return tag to url
+            val releases = JSONArray(body)
+            var best: Pair<String, String>? = null
+            for (r in 0 until releases.length()) {
+                val json = releases.optJSONObject(r) ?: continue
+                if (json.optBoolean("draft") || json.optBoolean("prerelease")) continue
+                val rawTag = json.optString("tag_name", "").trim()
+                if (!CALC_TAG.matches(rawTag)) continue
+                val tag = rawTag.removePrefix("v")
+                val assets = json.optJSONArray("assets") ?: continue
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name", "")
+                    val url = asset.optString("browser_download_url", "")
+                    if (name.endsWith(".apk", true) && url.isNotEmpty()) {
+                        if (best == null || compareVersions(tag, best.first) > 0) best = tag to url
+                        break
+                    }
+                }
             }
-            return null
+            return best
         } finally {
             conn.disconnect()
         }
@@ -164,5 +176,6 @@ class Updater(private val activity: Activity) {
 
     companion object {
         private const val REPO = "Yvanov40/public2"
+        private val CALC_TAG = Regex("""v\d+(\.\d+)*""")
     }
 }
