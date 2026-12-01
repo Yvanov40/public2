@@ -19,6 +19,12 @@
             style="@style/TopKey"
             android:text="@string/deg" />
 
+        <TextView
+            android:id="@+id/btnUpdate"
+            style="@style/TopKey"
+            android:layout_marginStart="8dp"
+            android:text="@string/update" />
+
         <Space
             android:layout_width="0dp"
             android:layout_height="1dp"

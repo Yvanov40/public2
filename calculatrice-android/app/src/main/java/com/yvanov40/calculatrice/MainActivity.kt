@@ -59,6 +59,10 @@ class MainActivity : Activity() {
             degrees = !degrees
             tvAngle.text = if (degrees) getString(R.string.deg) else "RAD"
         }
+        findViewById<TextView>(R.id.btnUpdate).setOnClickListener { v ->
+            vibrate(v)
+            Updater(this).checkAndInstall()
+        }
         findViewById<TextView>(R.id.btnHelp).setOnClickListener { v ->
             vibrate(v)
             AlertDialog.Builder(this)

@@ -10,6 +10,9 @@ avec variables, tableaux et formules façon Excel :
   plages (`A1:A4`), plus `√`, `sin`, `cos`, `tan`, `ln`, `log`, `π`, `^`, `%`
 - Barre de fonctions insérables au curseur, bascule DEG/RAD, retour haptique
 - La feuille est sauvegardée automatiquement (réouverture fidèle)
+- **Mise à jour dans l'appli** : le bouton ⇩ MAJ vérifie la dernière version
+  (release GitHub, sinon `apk/version.json` sur `main`), télécharge l'APK et lance
+  l'installation (autorisation « sources inconnues » demandée une seule fois)
 
 ## Obtenir l'APK tout de suite
 
@@ -23,6 +26,15 @@ l'APK automatiquement :
 
 La dernière version compilée est aussi déposée dans
 `calculatrice-android/apk/calculatrice-debug.apk` (téléchargement direct).
+
+## Publier une release GitHub
+
+Le workflow `.github/workflows/calculatrice-release.yml` crée une release avec
+l'APK en pièce jointe — c'est ce que lit le bouton ⇩ MAJ de l'appli :
+
+- soit pousser un tag : `git tag v3.2 && git push origin v3.2`
+- soit onglet **Actions → Calculatrice — publication (Release GitHub) → Run workflow**
+  en indiquant la version (ex. `v3.2`)
 
 ## Compilation manuelle
 

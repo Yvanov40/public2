@@ -1,11 +1,14 @@
 <resources>
     <string name="app_name">Calculatrice</string>
     <string name="deg">DEG</string>
+    <string name="update">⇩ MAJ</string>
     <string name="help">Aide</string>
     <string name="add_line">＋ Ligne</string>
     <string name="add_table">＋ Tableau</string>
     <string name="clear_all">Tout effacer</string>
     <string name="add_table_row">＋ une ligne</string>
     <string name="table_title">Tableau</string>
-    <string name="help_message">• Chaque ligne est calculée de haut en bas, le résultat s\u2019affiche à droite.\n\n• Variable : écris tva = 20 puis réutilise-la (ex. prix × (1+tva/100)).\n\n• « ＋ Tableau » insère une grille : chaque case accepte un nombre ou une =formule.\n\n• Références : A1, B3 — plages : A1:A4. Une ligne utilise le tableau placé juste au-dessus d\u2019elle.\n\n• Fonctions : SOMME, MOYENNE, MIN, MAX, NB, ABS, √, sin, cos, tan, ln, log. Puissances : ^ — Pourcentages : % — Constante : π.\n\n• Exemple : =SOMME(A1:A4)×1.2</string>
+    <string name="help_message">• Chaque ligne est calculée de haut en bas, le résultat s\u2019affiche à droite.\n\n• Variable : écris tva = 20 puis réutilise-la (ex. prix × (1+tva/100)).\n\n• « ＋ Tableau » insère une grille : chaque case accepte un nombre ou une =formule.\n\n• Références : A1, B3 — plages : A1:A4. Une ligne utilise le tableau placé juste au-dessus d\u2019elle.\n\n• Fonctions : SOMME, MOYENNE, MIN, MAX, NB, ABS, √, sin, cos, tan, ln, log. Puissances : ^ — Pourcentages : % — Constante : π.\n\n• Exemple : =SOMME(A1:A4)×1.2
+
+• ⇩ MAJ : vérifie la dernière version publiée sur le dépôt GitHub, la télécharge et lance l\'installation.</string>
 </resources>
