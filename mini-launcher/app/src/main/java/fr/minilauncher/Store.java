@@ -248,6 +248,10 @@ final class Store {
     int clockAlign() { return num(CLOCK_ALIGN, 0); }         // 0 gauche, 1 centre, 2 droite
     boolean clockDate() { return flag(CLOCK_DATE, true); }
     int clockStyle() { return num("clockStyle", 0); }
+    boolean clockInfo() { return flag("clockInfo", true); }   // batterie et prochaine alarme
+    String dateApp() { return text("dateApp"); }              // appli ouverte en touchant la date
+    boolean menuNotifs() { return flag("menuNotifs", true); } // notifications dans le menu d'une appli
+    boolean searchCalc() { return flag("searchCalc", true); }
     /** Appli ouverte en touchant l'horloge (null : l'horloge du téléphone). */
     String clockApp() { return text("clockApp"); }
     int cols() { return num(COLS, 4); }
@@ -318,6 +322,20 @@ final class Store {
             prefs.edit().putString("counts", o.toString()).putString("last", key).apply();
         } catch (JSONException ignored) {
         }
+        // Lancements par heure de la journée (pour les applis suggérées).
+        try {
+            JSONObject hours = new JSONObject(prefs.getString("hours", "{}"));
+            JSONArray h = hours.optJSONArray(key);
+            if (h == null || h.length() != 24) {
+                h = new JSONArray();
+                for (int i = 0; i < 24; i++) h.put(0);
+            }
+            int now = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            h.put(now, h.optInt(now, 0) + 1);
+            hours.put(key, h);
+            prefs.edit().putString("hours", hours.toString()).apply();
+        } catch (JSONException ignored) {
+        }
         // Historique des lancements, du plus récent au plus ancien (pour les applis récentes).
         try {
             JSONArray old = new JSONArray(prefs.getString("recent", "[]"));
@@ -333,6 +351,106 @@ final class Store {
             prefs.edit().putString("recent", now.toString()).apply();
         } catch (JSONException ignored) {
         }
+    }
+
+    /**
+     * Clés des applis les plus probables à cette heure-ci : celles lancées d'habitude à cette
+     * heure (et aux heures voisines), l'usage général départage.
+     */
+    List<String> suggested(int max) {
+        int now = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        Map<String, Double> score = new LinkedHashMap<>();
+        try {
+            JSONObject hours = new JSONObject(prefs.getString("hours", "{}"));
+            for (Iterator<String> it = hours.keys(); it.hasNext(); ) {
+                String k = it.next();
+                JSONArray h = hours.optJSONArray(k);
+                if (h == null || h.length() != 24) continue;
+                double s = 3.0 * h.optInt(now) + 1.5 * (h.optInt((now + 23) % 24) + h.optInt((now + 1) % 24))
+                        + 0.5 * (h.optInt((now + 22) % 24) + h.optInt((now + 2) % 24));
+                if (s > 0) score.put(k, s);
+            }
+        } catch (JSONException ignored) {
+        }
+        for (Map.Entry<String, Integer> u : usage()) {
+            score.merge(u.getKey(), 0.05 * u.getValue(), Double::sum);
+        }
+        List<Map.Entry<String, Double>> list = new ArrayList<>(score.entrySet());
+        list.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Double> e : list) {
+            if (out.size() >= max) break;
+            out.add(e.getKey());
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------ applis masquées
+
+    /** Applis masquées de l'alphabet et de la recherche (elles restent là où on les a posées). */
+    java.util.Set<String> hidden() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        String v = text("hidden");
+        if (v != null) for (String k : v.split("\n")) if (!k.isEmpty()) out.add(k);
+        return out;
+    }
+
+    void setHidden(List<String> keys) {
+        setText("hidden", keys.isEmpty() ? null : android.text.TextUtils.join("\n", keys));
+    }
+
+    <T extends AppRepository.AppEntry> List<AppRepository.AppEntry> visible(List<T> apps) {
+        java.util.Set<String> h = hidden();
+        List<AppRepository.AppEntry> out = new ArrayList<>(apps.size());
+        for (AppRepository.AppEntry e : apps) if (h.isEmpty() || !h.contains(key(e.component))) out.add(e);
+        return out;
+    }
+
+    // ------------------------------------------------------------ sauvegarde
+
+    /** Tous les réglages (accueil, dossiers, gestes, apparence…) en un texte JSON. */
+    String exportJson(Context c) throws JSONException {
+        JSONObject root = new JSONObject();
+        root.put("app", "MiniLauncher");
+        root.put("version", version(c));
+        JSONObject values = new JSONObject();
+        for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+            Object v = e.getValue();
+            JSONObject o = new JSONObject();
+            if (v instanceof Boolean) o.put("t", "b").put("v", (Boolean) v);
+            else if (v instanceof Integer) o.put("t", "i").put("v", (Integer) v);
+            else if (v instanceof Long) o.put("t", "l").put("v", (Long) v);
+            else if (v instanceof Float) o.put("t", "f").put("v", (double) (Float) v);
+            else if (v instanceof String) o.put("t", "s").put("v", (String) v);
+            else continue;
+            values.put(e.getKey(), o);
+        }
+        root.put("values", values);
+        return root.toString(1);
+    }
+
+    /** Remplace tous les réglages par ceux d'une sauvegarde. Renvoie le nombre de réglages lus. */
+    int importJson(String json) throws JSONException {
+        JSONObject root = new JSONObject(json);
+        if (!"MiniLauncher".equals(root.optString("app"))) throw new JSONException("pas une sauvegarde Mini Launcher");
+        JSONObject values = root.getJSONObject("values");
+        SharedPreferences.Editor ed = prefs.edit().clear();
+        int n = 0;
+        for (Iterator<String> it = values.keys(); it.hasNext(); ) {
+            String k = it.next();
+            JSONObject o = values.getJSONObject(k);
+            switch (o.optString("t")) {
+                case "b": ed.putBoolean(k, o.getBoolean("v")); break;
+                case "i": ed.putInt(k, o.getInt("v")); break;
+                case "l": ed.putLong(k, o.getLong("v")); break;
+                case "f": ed.putFloat(k, (float) o.getDouble("v")); break;
+                case "s": ed.putString(k, o.getString("v")); break;
+                default: continue;
+            }
+            n++;
+        }
+        ed.commit();
+        return n;
     }
 
     /** Applis lancées depuis le launcher : {clé, heure}, de la plus récente à la plus ancienne. */

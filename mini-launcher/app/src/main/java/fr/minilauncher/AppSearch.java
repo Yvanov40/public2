@@ -28,8 +28,9 @@ final class AppSearch {
     private AppSearch() {
     }
 
-    static void show(Activity a, List<AppRepository.AppEntry> apps) {
+    static void show(Activity a, List<AppRepository.AppEntry> all) {
         Store store = Store.get(a);
+        List<AppRepository.AppEntry> apps = store.visible(all); // sans les applis masquées
         Map<String, Integer> usage = new HashMap<>();
         for (Map.Entry<String, Integer> u : store.usage()) usage.put(u.getKey(), u.getValue());
 
@@ -81,12 +82,25 @@ final class AppSearch {
                 row.setOnLongClickListener(v -> place(a, s, app));
                 s.content.addView(row);
             }
-            if (!query.isEmpty() && shown.isEmpty()) {
-                Sheet.Item web = new Sheet.Item("Rechercher « " + q.getText().toString().trim() + " » sur le web");
-                web.subtitle = "Aucune appli ne correspond";
-                View row = s.row(web);
-                row.setOnClickListener(v -> web(a, s, q.getText().toString().trim()));
-                s.content.addView(row);
+            if (!query.isEmpty()) {
+                String typed = q.getText().toString().trim();
+                // Calcul tapé (« 12*3,5 ») : le résultat, à toucher pour le copier.
+                Double result = store.searchCalc() ? calc(typed) : null;
+                if (result != null) {
+                    String text = format(result);
+                    Sheet.Item it = new Sheet.Item("= " + text);
+                    it.subtitle = "Toucher pour copier";
+                    it.selected = shown.isEmpty();
+                    View row = s.row(it);
+                    row.setOnClickListener(v -> {
+                        android.content.ClipboardManager cm = a.getSystemService(android.content.ClipboardManager.class);
+                        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("résultat", text));
+                        android.widget.Toast.makeText(a, text + " copié", android.widget.Toast.LENGTH_SHORT).show();
+                        s.dialog.dismiss();
+                    });
+                    s.content.addView(row);
+                }
+                chips(a, s, typed);
             }
         };
 
@@ -225,6 +239,156 @@ final class AppSearch {
                 row.addView(new View(a), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
             }
         }
+    }
+
+    /** Chercher le texte tapé ailleurs : web, Play Store, YouTube, Maps. */
+    private static void chips(Activity a, Sheet s, String text) {
+        android.widget.LinearLayout row = new android.widget.LinearLayout(a);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setPadding(s.px(14), s.px(6), s.px(14), s.px(4));
+        String[] names = {"Web", "Play Store", "YouTube", "Maps"};
+        for (int i = 0; i < names.length; i++) {
+            int which = i;
+            android.widget.TextView chip = s.text(names[i], 13, s.accent);
+            chip.setGravity(android.view.Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setPadding(s.px(4), s.px(9), s.px(4), s.px(9));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(Sheet.FIELD);
+            bg.setCornerRadius(s.px(16));
+            android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
+            mask.setColor(0xFFFFFFFF);
+            mask.setCornerRadius(s.px(16));
+            chip.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(Sheet.RIPPLE), bg, mask));
+            chip.setOnClickListener(v -> elsewhere(a, s, which, text));
+            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(s.px(3), 0, s.px(3), 0);
+            row.addView(chip, lp);
+        }
+        s.content.addView(row);
+    }
+
+    private static void elsewhere(Activity a, Sheet s, int which, String text) {
+        if (which == 0) {
+            web(a, s, text);
+            return;
+        }
+        s.dialog.dismiss();
+        String q = android.net.Uri.encode(text);
+        Intent[] tries;
+        if (which == 1) {
+            tries = new Intent[]{view("market://search?q=" + q), view("https://play.google.com/store/search?q=" + q)};
+        } else if (which == 2) {
+            tries = new Intent[]{new Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube")
+                    .putExtra("query", text), view("https://www.youtube.com/results?search_query=" + q)};
+        } else {
+            tries = new Intent[]{view("geo:0,0?q=" + q), view("https://www.google.com/maps/search/" + q)};
+        }
+        for (Intent i : tries) {
+            try {
+                a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private static Intent view(String uri) {
+        return new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri));
+    }
+
+    // ------------------------------------------------------------ calculatrice
+
+    private static String format(double v) {
+        if (Math.abs(v - Math.rint(v)) < 1e-9 && Math.abs(v) < 1e15) return String.valueOf((long) Math.rint(v));
+        String s = String.format(java.util.Locale.FRANCE, "%.6f", v);
+        s = s.replaceAll("0+$", "");
+        return s.endsWith(",") ? s.substring(0, s.length() - 1) : s;
+    }
+
+    /** Résultat d'un calcul simple (+ − × ÷ % ^ parenthèses), ou null si ce n'en est pas un. */
+    static Double calc(String text) {
+        String e = text.replace(" ", "").replace(',', '.').replace('×', '*').replace('x', '*')
+                .replace('÷', '/').replace('−', '-');
+        if (e.isEmpty() || !e.matches("[0-9+\\-*/().%^]+") || !e.matches(".*[0-9].*")
+                || !e.matches(".*[+\\-*/%^].*") || e.matches("[+\\-]?[0-9.]+")) return null;
+        try {
+            int[] pos = {0};
+            double v = sum(e, pos);
+            if (pos[0] != e.length() || Double.isNaN(v) || Double.isInfinite(v)) return null;
+            return v;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private static double sum(String e, int[] p) {
+        double v = product(e, p);
+        while (p[0] < e.length()) {
+            char c = e.charAt(p[0]);
+            if (c == '+') {
+                p[0]++;
+                v += product(e, p);
+            } else if (c == '-') {
+                p[0]++;
+                v -= product(e, p);
+            } else break;
+        }
+        return v;
+    }
+
+    private static double product(String e, int[] p) {
+        double v = power(e, p);
+        while (p[0] < e.length()) {
+            char c = e.charAt(p[0]);
+            if (c == '*') {
+                p[0]++;
+                v *= power(e, p);
+            } else if (c == '/') {
+                p[0]++;
+                v /= power(e, p);
+            } else break;
+        }
+        return v;
+    }
+
+    private static double power(String e, int[] p) {
+        double v = unary(e, p);
+        if (p[0] < e.length() && e.charAt(p[0]) == '^') {
+            p[0]++;
+            v = Math.pow(v, power(e, p));
+        }
+        return v;
+    }
+
+    private static double unary(String e, int[] p) {
+        if (p[0] < e.length() && e.charAt(p[0]) == '-') {
+            p[0]++;
+            return -unary(e, p);
+        }
+        if (p[0] < e.length() && e.charAt(p[0]) == '+') {
+            p[0]++;
+            return unary(e, p);
+        }
+        double v;
+        if (p[0] < e.length() && e.charAt(p[0]) == '(') {
+            p[0]++;
+            v = sum(e, p);
+            if (p[0] >= e.length() || e.charAt(p[0]) != ')') throw new IllegalArgumentException();
+            p[0]++;
+        } else {
+            int start = p[0];
+            while (p[0] < e.length() && (Character.isDigit(e.charAt(p[0])) || e.charAt(p[0]) == '.')) p[0]++;
+            if (start == p[0]) throw new IllegalArgumentException();
+            v = Double.parseDouble(e.substring(start, p[0]));
+        }
+        while (p[0] < e.length() && e.charAt(p[0]) == '%') { // 20% = 0,2
+            p[0]++;
+            v /= 100.0;
+        }
+        return v;
     }
 
     private static boolean wordStarts(String label, String q) {

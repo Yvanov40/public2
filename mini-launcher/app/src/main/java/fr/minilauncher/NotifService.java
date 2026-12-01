@@ -11,19 +11,53 @@ import java.util.Map;
 
 /**
  * Facultatif (« Accès aux notifications ») : compte les notifications de chaque appli pour
- * afficher des pastilles. Ne lit ni n'enregistre leur contenu.
+ * afficher des pastilles. Leur contenu n'est jamais enregistré ; il est seulement affiché dans
+ * le menu de l'appli (appui long) si l'option est activée.
  */
 public final class NotifService extends NotificationListenerService {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static NotifService instance;
+
+    /** Notifications en cours d'une appli (les plus récentes d'abord), pour son menu. */
+    static java.util.List<StatusBarNotification> of(String pkg) {
+        java.util.List<StatusBarNotification> out = new java.util.ArrayList<>();
+        NotifService s = instance;
+        if (s == null) return out;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            if (all != null) {
+                for (StatusBarNotification sbn : all) {
+                    Notification n = sbn.getNotification();
+                    if (!sbn.getPackageName().equals(pkg) || sbn.isOngoing()
+                            || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+                    out.add(sbn);
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        out.sort((a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+        return out;
+    }
+
+    static void dismiss(String key) {
+        NotifService s = instance;
+        if (s == null) return;
+        try {
+            s.cancelNotification(key);
+        } catch (RuntimeException ignored) {
+        }
+    }
 
     @Override
     public void onListenerConnected() {
+        instance = this;
         recount();
     }
 
     @Override
     public void onListenerDisconnected() {
+        instance = null;
         Badges.set(new HashMap<>(), false);
     }
 

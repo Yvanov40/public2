@@ -44,6 +44,13 @@ public final class HomeActivity extends Activity
     private View scrim;
     private android.app.WallpaperManager.OnColorsChangedListener colorsListener;
     private TextClock clockTime, clockDate;
+    private android.widget.TextView clockInfo; // batterie et prochaine alarme
+    private final android.content.BroadcastReceiver infoReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, Intent i) {
+            updateClockInfo(i);
+        }
+    };
 
     private int pendingWidgetId = -1;
     private AppWidgetProviderInfo pendingInfo;
@@ -53,7 +60,7 @@ public final class HomeActivity extends Activity
         public void onAppsChanged(List<AppRepository.AppEntry> apps) {
             if (isDestroyed()) return;
             grid.setApps(apps);
-            strip.setApps(apps);
+            strip.setApps(Store.get(HomeActivity.this).visible(apps));
         }
     };
 
@@ -103,7 +110,7 @@ public final class HomeActivity extends Activity
             android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener,
                     new android.os.Handler(android.os.Looper.getMainLooper()));
         }
-        home.setClock(clockBox, this::openAlarms);
+        home.setClock(clockBox, this::onClockTap);
         // La grille commence juste sous l'horloge.
         clockBox.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateGridTop());
         setContentView(home);
@@ -111,7 +118,7 @@ public final class HomeActivity extends Activity
         Badges.addListener(badgeListener);
         repository = AppRepository.get(this);
         grid.setApps(repository.cached());
-        strip.setApps(repository.cached());
+        strip.setApps(Store.get(this).visible(repository.cached()));
         grid.reload();
     }
 
@@ -168,6 +175,8 @@ public final class HomeActivity extends Activity
         clockTime.setShadowLayer(6 * dp, 0, dp, shadow);
         clockDate.setTextColor(color);
         clockDate.setShadowLayer(6 * dp, 0, dp, shadow);
+        clockInfo.setTextColor(color);
+        clockInfo.setShadowLayer(6 * dp, 0, dp, shadow);
         scrim.setVisibility(withScrim ? View.VISIBLE : View.GONE);
         if (HomeGrid.darkText != darkText) {
             HomeGrid.darkText = darkText;
@@ -213,7 +222,7 @@ public final class HomeActivity extends Activity
         clockTime.setGravity(g);
         clockDate.setGravity(g);
         // Ordre : heure puis date, sauf « Date en tête ». (La carte peut les avoir gardées.)
-        for (View v : new View[]{clockTime, clockDate}) {
+        for (View v : new View[]{clockTime, clockDate, clockInfo}) {
             if (v.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) v.getParent()).removeView(v);
         }
         clockBox.removeAllViews();
@@ -291,6 +300,11 @@ public final class HomeActivity extends Activity
             clockBox.addView(clockTime);
             clockBox.addView(clockDate);
         }
+        clockInfo.setGravity(g);
+        clockInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(12, Math.min(15, store.clockSize() * 0.22f)));
+        clockInfo.setTypeface(dateFace);
+        clockInfo.setPadding(0, (int) (4 * dp), 0, 0);
+        clockBox.addView(clockInfo);
         if (style == 5) {
             android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
             card.setColor(HomeGrid.darkText ? 0x55FFFFFF : 0x44000000);
@@ -304,12 +318,70 @@ public final class HomeActivity extends Activity
             clockBox.setPadding((int) (16 * dp), (int) (44 * dp), (int) (16 * dp), 0);
             inner.addView(clockTime);
             inner.addView(clockDate);
+            inner.addView(clockInfo);
             clockBox.addView(inner);
         }
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) clockBox.getLayoutParams();
         lp.gravity = Gravity.TOP | g;
         clockBox.setLayoutParams(lp);
+        updateClockInfo(null);
         updateGridTop();
+    }
+
+    /** Ligne d'infos sous la date : batterie (⚡ en charge) et prochaine alarme. */
+    private void updateClockInfo(Intent battery) {
+        if (clockInfo == null) return;
+        if (!Store.get(this).clockInfo()) {
+            clockInfo.setVisibility(View.GONE);
+            return;
+        }
+        StringBuilder b = new StringBuilder();
+        try {
+            if (battery == null) {
+                battery = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            }
+            if (battery != null) {
+                int level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+                int scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                int status = battery.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+                boolean charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
+                if (level >= 0 && scale > 0) b.append(charging ? "⚡ " : "").append(level * 100 / scale).append(" %");
+            }
+            android.app.AlarmManager am = getSystemService(android.app.AlarmManager.class);
+            android.app.AlarmManager.AlarmClockInfo next = am == null ? null : am.getNextAlarmClock();
+            if (next != null) {
+                long t = next.getTriggerTime();
+                boolean soon = t - System.currentTimeMillis() < 20 * 3600 * 1000L;
+                String when = android.text.format.DateFormat.format(soon ? "HH:mm" : "EEE HH:mm", t).toString();
+                if (b.length() > 0) b.append("   ·   ");
+                b.append("Alarme ").append(when);
+            }
+        } catch (RuntimeException ignored) {
+        }
+        clockInfo.setText(b);
+        clockInfo.setVisibility(b.length() > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    /** Toucher la date : l'agenda (ou l'appli choisie). Ailleurs sur l'horloge : l'appli Horloge. */
+    private void onClockTap(float x, float y) {
+        int[] box = new int[2], d = new int[2];
+        home.getLocationOnScreen(box);
+        clockDate.getLocationOnScreen(d);
+        float top = d[1] - box[1];
+        boolean onDate = clockDate.getVisibility() == View.VISIBLE && y >= top - 6 && y <= top + clockDate.getHeight() + 6;
+        if (!onDate) {
+            openAlarms();
+            return;
+        }
+        AppRepository.AppEntry app = appByKey(Store.get(this).dateApp());
+        if (app != null && Launcher.launch(this, app, null, home)) return;
+        try {
+            startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            openAlarms();
+        }
     }
 
     /** Toucher l'horloge : l'appli choisie dans les réglages, sinon l'horloge du téléphone. */
@@ -370,6 +442,9 @@ public final class HomeActivity extends Activity
         box.addView(date);
         clockTime = time;
         clockDate = date;
+        clockInfo = new android.widget.TextView(this);
+        clockInfo.setTextColor(Color.WHITE);
+        clockInfo.setAlpha(0.85f);
         box.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START));
@@ -385,7 +460,15 @@ public final class HomeActivity extends Activity
             widgetHost.startListening();
         } catch (RuntimeException ignored) {
         }
+        try {
+            android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            f.addAction(android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(infoReceiver, f, RECEIVER_NOT_EXPORTED);
+            else registerReceiver(infoReceiver, f);
+        } catch (RuntimeException ignored) {
+        }
         Store.get(this).pruneFolders();
+        strip.setApps(Store.get(this).visible(repository.cached())); // applis masquées à jour
         applyClockSettings();
         applyAppearance();
         KeepAliveService.sync(this);
@@ -398,6 +481,10 @@ public final class HomeActivity extends Activity
     @Override
     protected void onStop() {
         super.onStop();
+        try {
+            unregisterReceiver(infoReceiver);
+        } catch (RuntimeException ignored) {
+        }
         try {
             widgetHost.stopListening();
         } catch (RuntimeException ignored) {
@@ -459,7 +546,26 @@ public final class HomeActivity extends Activity
             home.openRecents(home.getWidth() / 2f, home.getHeight() * 0.55f, null);
             return;
         }
+        if (Actions.actionFor(this, gesture) == Actions.SUGGESTED) {
+            showSuggestions();
+            return;
+        }
         Actions.runGesture(this, gesture);
+    }
+
+    /** Cercle des applis les plus probables à cette heure-ci. */
+    void showSuggestions() {
+        List<AppRepository.AppEntry> apps = new ArrayList<>();
+        for (String k : Store.get(this).suggested(10)) {
+            AppRepository.AppEntry e = appByKey(k);
+            if (e != null && apps.size() < 8) apps.add(e);
+        }
+        if (apps.isEmpty()) {
+            Toast.makeText(this, "Pas encore assez d'habitudes : ouvre tes applis depuis le launcher",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        home.openApps("Suggestions", apps, home.getWidth() / 2f, home.getHeight() * 0.55f);
     }
 
     private AppRepository.AppEntry appByKey(String key) {

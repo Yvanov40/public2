@@ -195,7 +195,7 @@ final class HomeView extends FrameLayout {
     private long lastTapTime;
     private float lastTapX, lastTapY;
     private View clockView;
-    private Runnable onClockTap;
+    private ClockTap onClockTap;
 
     private final Runnable longPress = () -> {
         if (decided && !folderForwarding) return;
@@ -336,7 +336,11 @@ final class HomeView extends FrameLayout {
         return host;
     }
 
-    void setClock(View clock, Runnable onTap) {
+    interface ClockTap {
+        void onTap(float x, float y);
+    }
+
+    void setClock(View clock, ClockTap onTap) {
         clockView = clock;
         onClockTap = onTap;
     }
@@ -518,7 +522,7 @@ final class HomeView extends FrameLayout {
                 }
                 if (!decided) {
                     if (touchedItem == null && onClock(downX, downY) && onClockTap != null) {
-                        onClockTap.run();
+                        onClockTap.onTap(downX, downY);
                     } else if (touchedItem != null && touchedItem.folder != null) {
                         // Dossier à icônes directes : la mini-icône touchée s'ouvre ; ailleurs (ou
                         // sur « +n »), le cercle du dossier s'ouvre et reste affiché.
@@ -605,6 +609,12 @@ final class HomeView extends FrameLayout {
         } else if (Math.abs(dx) > 1.3f * Math.abs(dy)) {
             host.onGesture(dx < 0 ? "gLeft" : "gRight");
         }
+    }
+
+    /** Cercle d'applis hors dossier (suggestions) : il reste ouvert et attend un toucher. */
+    void openApps(String title, List<AppRepository.AppEntry> apps, float x, float y) {
+        folderWheel.open(title, Store.get(getContext()).accent(), apps, x, y, false);
+        folderWheel.makeSticky();
     }
 
     /** Ouvre un dossier (ou sous-dossier) avec ses réglages, centré en (x, y). */
