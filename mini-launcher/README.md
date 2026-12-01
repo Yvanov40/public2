@@ -104,6 +104,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   assombrissement en halo, icône qui se resserre sous le doigt.
   Alphabet : carte en verre derrière les applis de la lettre, survol progressif, halos.
   Widgets : coins arrondis, marge et fond en verre communs (Réglages > Accueil > Widgets).
+  Recherche : champ arrondi avec loupe et croix, lettres trouvées en couleur d'accent,
+  premier résultat encadré (« ↵ »), section « Récentes », résultats en fondu.
 - Horloge : afficher, style (classique, fine, grasse, empilée, date en tête, carte,
   numérique, une ligne), appli ouverte au toucher, taille, position, date.
 - Grille : colonnes, lignes, taille des icônes, noms, opacité des icônes et des widgets.

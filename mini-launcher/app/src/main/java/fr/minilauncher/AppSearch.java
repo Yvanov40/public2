@@ -36,7 +36,8 @@ final class AppSearch {
         boolean grid = store.searchGrid();
         int pos = store.searchPos();
         Sheet s = new Sheet(a, null, pos);
-        EditText q = s.addSearch("⌕   Rechercher une appli");
+        android.widget.TextView[] clear = {null};
+        EditText q = field(a, s, clear);
         int max = grid ? (pos == Sheet.CENTER ? 8 : 12) : MAX;
         // Une seule appli trouvée : elle s'ouvre après une courte pause dans la frappe.
         Runnable[] autoOpen = {null};
@@ -47,10 +48,17 @@ final class AppSearch {
             s.content.removeAllViews();
             shown.clear();
             String query = Sheet.fold(q.getText().toString().trim());
+            clear[0].setVisibility(q.getText().length() > 0 ? View.VISIBLE : View.INVISIBLE);
             if (query.isEmpty()) {
                 for (Object[] r : Recents.load(a, apps)) {
                     if (shown.size() >= max) break;
                     shown.add((AppRepository.AppEntry) r[0]);
+                }
+                if (!shown.isEmpty()) {
+                    android.widget.TextView head = s.text("RÉCENTES", 11, Sheet.MUTED);
+                    head.setLetterSpacing(0.12f);
+                    head.setPadding(s.px(24), s.px(2), s.px(24), s.px(6));
+                    s.content.addView(head);
                 }
             } else {
                 List<AppRepository.AppEntry> found = rank(apps, query, usage);
@@ -66,27 +74,36 @@ final class AppSearch {
                 }
             }
             if (grid) {
-                grid(a, s, shown, !query.isEmpty());
+                grid(a, s, shown, !query.isEmpty(), query);
             } else for (int i = 0; i < shown.size(); i++) {
                 AppRepository.AppEntry app = shown.get(i);
-                if (i > 0) s.addDivider();
-                Sheet.Item it = new Sheet.Item(app.label);
-                it.icon = app.icon;
-                if (i == 0 && !query.isEmpty()) {
-                    it.selected = true;           // ouverte par Entrée
-                    it.subtitle = "Entrée pour ouvrir";
-                }
-                View row = s.row(it);
+                View row = listRow(a, s, app, query, i == 0 && !query.isEmpty());
                 row.setOnClickListener(v -> open(a, s, app));
                 row.setOnLongClickListener(v -> place(a, s, app));
                 s.content.addView(row);
             }
             if (!query.isEmpty() && shown.isEmpty()) {
-                Sheet.Item web = new Sheet.Item("Rechercher « " + q.getText().toString().trim() + " » sur le web");
-                web.subtitle = "Aucune appli ne correspond";
-                View row = s.row(web);
-                row.setOnClickListener(v -> web(a, s, q.getText().toString().trim()));
-                s.content.addView(row);
+                String typed = q.getText().toString().trim();
+                android.widget.TextView none = s.text("Aucune appli pour « " + typed + " »", 14, Sheet.MUTED);
+                none.setGravity(android.view.Gravity.CENTER);
+                none.setPadding(s.px(22), s.px(10), s.px(22), s.px(10));
+                s.content.addView(none);
+                android.widget.TextView web = s.text("Chercher sur le web   ↵", 15, s.accent);
+                web.setGravity(android.view.Gravity.CENTER);
+                web.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+                web.setPadding(s.px(16), s.px(12), s.px(16), s.px(12));
+                web.setBackground(pill(s, (s.accent & 0x00FFFFFF) | 0x26000000, (s.accent & 0x00FFFFFF) | 0x66000000, 18));
+                web.setOnClickListener(v -> web(a, s, typed));
+                android.widget.LinearLayout.LayoutParams wl = new android.widget.LinearLayout.LayoutParams(
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+                wl.setMargins(s.px(18), 0, s.px(18), s.px(6));
+                s.content.addView(web, wl);
+            }
+            // Les résultats changent en fondu, sans à-coup.
+            if (store.speedFactor() != 0f && s.dialog.isShowing()) {
+                s.content.setAlpha(0.55f);
+                s.content.animate().alpha(1f).setDuration(130).start();
             }
         };
 
@@ -177,8 +194,118 @@ final class AppSearch {
         return out;
     }
 
+    /** Fond arrondi avec ondulation au toucher, liseré facultatif (0 = aucun). */
+    private static android.graphics.drawable.Drawable pill(Sheet s, int color, int stroke, int radiusDp) {
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(s.px(radiusDp));
+        bg.setColor(color);
+        if (stroke != 0) bg.setStroke(Math.max(1, s.px(1)), stroke);
+        android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
+        mask.setCornerRadius(s.px(radiusDp));
+        mask.setColor(0xFFFFFFFF);
+        return new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Sheet.RIPPLE), bg, mask);
+    }
+
+    /** Champ de recherche : loupe, saisie, croix pour effacer ; liseré d'accent. */
+    private static EditText field(Activity a, Sheet s, android.widget.TextView[] clear) {
+        android.widget.LinearLayout box = new android.widget.LinearLayout(a);
+        box.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        box.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(Sheet.FIELD);
+        bg.setCornerRadius(s.px(24));
+        bg.setStroke(Math.max(1, s.px(1.2f)), (s.accent & 0x00FFFFFF) | 0x88000000);
+        box.setBackground(bg);
+        box.setPadding(s.px(16), 0, s.px(6), 0);
+        android.widget.TextView glass = s.text("⌕", 20, s.accent);
+        box.addView(glass);
+        EditText e = new EditText(a);
+        e.setHint("Rechercher une appli");
+        e.setHintTextColor(Sheet.MUTED);
+        e.setTextColor(Sheet.TEXT);
+        e.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16.5f);
+        e.setSingleLine(true);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        e.setBackground(null);
+        e.setPadding(s.px(12), s.px(13), s.px(8), s.px(13));
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            android.graphics.drawable.GradientDrawable cursor = new android.graphics.drawable.GradientDrawable();
+            cursor.setColor(s.accent);
+            cursor.setSize(s.px(2), s.px(20));
+            e.setTextCursorDrawable(cursor);
+        }
+        box.addView(e, new android.widget.LinearLayout.LayoutParams(0,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.TextView x = s.text("✕", 14, Sheet.MUTED);
+        x.setGravity(android.view.Gravity.CENTER);
+        x.setBackground(pill(s, 0, 0, 18));
+        x.setVisibility(View.INVISIBLE);
+        x.setOnClickListener(v -> e.setText(""));
+        box.addView(x, new android.widget.LinearLayout.LayoutParams(s.px(38), s.px(38)));
+        clear[0] = x;
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(s.px(16), s.px(2), s.px(16), s.px(12));
+        s.panel.addView(box, s.panel.indexOfChild((View) s.content.getParent()), lp);
+        return e;
+    }
+
+    /** Le nom de l'appli avec la partie tapée en couleur d'accent. */
+    private static CharSequence mark(String label, String query, int accent) {
+        if (query == null || query.isEmpty()) return label;
+        String folded = Sheet.fold(label);
+        if (folded.length() != label.length()) return label;
+        int at = folded.indexOf(query);
+        // De préférence au début d'un mot.
+        for (int i = folded.indexOf(query); i >= 0; i = folded.indexOf(query, i + 1)) {
+            if (i == 0 || !Character.isLetterOrDigit(folded.charAt(i - 1))) {
+                at = i;
+                break;
+            }
+        }
+        if (at < 0) return label;
+        android.text.SpannableString sp = new android.text.SpannableString(label);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(accent), at, at + query.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, at + query.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sp;
+    }
+
+    /** Ligne de la liste : icône, nom (partie tapée en couleur), « ↵ » sur celle qu'Entrée ouvre. */
+    private static View listRow(Activity a, Sheet s, AppRepository.AppEntry app, String query, boolean first) {
+        android.widget.LinearLayout r = new android.widget.LinearLayout(a);
+        r.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(s.px(54));
+        r.setPadding(s.px(14), s.px(6), s.px(14), s.px(6));
+        r.setBackground(first ? pill(s, (s.accent & 0x00FFFFFF) | 0x26000000, (s.accent & 0x00FFFFFF) | 0x55000000, 18)
+                : pill(s, 0, 0, 18));
+        android.widget.ImageView icon = new android.widget.ImageView(a);
+        icon.setImageDrawable(Sheet.copy(app.icon));
+        android.widget.LinearLayout.LayoutParams il = new android.widget.LinearLayout.LayoutParams(s.px(38), s.px(38));
+        il.rightMargin = s.px(14);
+        r.addView(icon, il);
+        android.widget.TextView name = s.text("", 16, Sheet.TEXT);
+        name.setText(mark(app.label, query, s.accent));
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        r.addView(name, new android.widget.LinearLayout.LayoutParams(0,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (first) r.addView(s.text("↵", 17, s.accent));
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(s.px(10), s.px(1), s.px(10), s.px(1));
+        r.setLayoutParams(lp);
+        return r;
+    }
+
     /** Grille d'icônes (4 par ligne), la première mise en avant quand on a tapé quelque chose. */
-    private static void grid(Activity a, Sheet s, List<AppRepository.AppEntry> apps, boolean highlightFirst) {
+    private static void grid(Activity a, Sheet s, List<AppRepository.AppEntry> apps, boolean highlightFirst,
+                             String query) {
         int cols = 4;
         android.widget.LinearLayout row = null;
         for (int i = 0; i < apps.size(); i++) {
@@ -193,18 +320,15 @@ final class AppSearch {
             cell.setOrientation(android.widget.LinearLayout.VERTICAL);
             cell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             cell.setPadding(s.px(2), s.px(8), s.px(2), s.px(8));
-            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setCornerRadius(s.px(18));
-            bg.setColor(i == 0 && highlightFirst ? ((s.accent & 0x00FFFFFF) | 0x33000000) : 0);
-            android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
-            mask.setCornerRadius(s.px(18));
-            mask.setColor(0xFFFFFFFF);
-            cell.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Sheet.RIPPLE), bg, mask));
+            boolean first = i == 0 && highlightFirst;
+            cell.setBackground(first
+                    ? pill(s, (s.accent & 0x00FFFFFF) | 0x2B000000, (s.accent & 0x00FFFFFF) | 0x66000000, 18)
+                    : pill(s, 0, 0, 18));
             android.widget.ImageView icon = new android.widget.ImageView(a);
             icon.setImageDrawable(Sheet.copy(app.icon));
             cell.addView(icon, new android.widget.LinearLayout.LayoutParams(s.px(40), s.px(40)));
-            android.widget.TextView name = s.text(app.label, 11, Sheet.TEXT);
+            android.widget.TextView name = s.text("", 11, Sheet.TEXT);
+            name.setText(mark(app.label, query, s.accent));
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             name.setGravity(android.view.Gravity.CENTER);
