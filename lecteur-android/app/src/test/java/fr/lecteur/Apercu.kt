@@ -38,7 +38,7 @@ class TestApp : Application() {
 
 /**
  * Banc d'essai des écrans : lance Wire avec des données d'exemple et enregistre une image de chaque écran
- * (build/apercu/*.png). Sert à vérifier le design sans téléphone.
+ * (dossier build/apercu). Sert à vérifier le design sans téléphone.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
