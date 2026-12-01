@@ -14,7 +14,7 @@
         <item name="lecteurCornerS">8dp</item>
         <item name="lecteurStroke">0dp</item>
         <item name="lecteurHeaderAppearance">@style/TextAppearance.Lecteur.Header</item>
-        <item name="lecteurTileBg">?attr/colorSurfaceContainerHigh</item>
+        <item name="lecteurTileBg">@color/tile_bg</item>
     </style>
 
     <!-- Titres de section -->

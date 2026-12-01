@@ -6,7 +6,8 @@
     android:background="?attr/selectableItemBackgroundBorderless"
     android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:paddingVertical="4dp">
+    android:paddingVertical="4dp"
+    android:stateListAnimator="@animator/press_scale">
 
     <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/avatar"

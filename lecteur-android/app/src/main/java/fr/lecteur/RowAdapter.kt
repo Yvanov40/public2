@@ -189,6 +189,17 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         }
     }
 
+    /** Titre d'épisode : la pastille « non écouté » prend la couleur de l'appli. */
+    private fun dotted(v: View, text: String): CharSequence {
+        if (!text.startsWith("● ")) return text
+        return android.text.SpannableString(text).apply {
+            setSpan(
+                android.text.style.ForegroundColorSpan(MaterialColors.getColor(v, com.google.android.material.R.attr.colorPrimary)),
+                0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+    }
+
     /** Barre d'avancement sur une vignette : fraction 0..1 (0 = cachée). */
     private fun setProgress(root: View, fraction: Float) {
         val bar = root.findViewById<LinearProgressIndicator>(R.id.progress) ?: return
@@ -230,7 +241,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         var subText: String? = null
         when (row) {
             is Row.Entry -> {
-                title.text = (if (row.selected) "✓ " else "") + row.title
+                title.text = if (row.selected) "✓ " + row.title else dotted(v, row.title)
                 subText = row.subtitle
                 markSelected(v, row.selected)
                 setProgress(v, if (row.progress in 0.001f..0.999f) row.progress else 0f)
@@ -399,7 +410,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             }
             is Row.Entry -> {
                 val et = v.findViewById<TextView>(R.id.title)
-                et.text = (if (row.selected) "✓ " else "") + row.title
+                et.text = if (row.selected) "✓ " + row.title else dotted(v, row.title)
                 et.setTextColor(MaterialColors.getColor(v, if (row.playing) com.google.android.material.R.attr.colorPrimary
                     else com.google.android.material.R.attr.colorOnSurface))
                 setProgress(v, if (row.progress in 0.001f..0.999f) row.progress else 0f)
@@ -496,6 +507,11 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     }
                     // Bulle avec pastille de couleur (même composant que les autres choix, fiable au toucher)
                     val chip = com.google.android.material.chip.Chip(v.context).apply {
+                        setChipDrawable(
+                            ChipDrawable.createFromAttributes(
+                                v.context, null, 0, com.google.android.material.R.style.Widget_Material3_Chip_Filter
+                            )
+                        )
                         text = label
                         chipIcon = swatch
                         isChipIconVisible = true

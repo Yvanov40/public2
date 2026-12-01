@@ -8,7 +8,8 @@
     app:cardCornerRadius="?attr/lecteurCornerS"
     app:cardElevation="0dp"
     app:strokeColor="?attr/colorOutlineVariant"
-    app:strokeWidth="?attr/lecteurStroke">
+    app:strokeWidth="?attr/lecteurStroke"
+    android:stateListAnimator="@animator/press_scale">
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -983,6 +983,7 @@ class MainActivity : AppCompatActivity() {
                     ensureLoads()
                     renderAll()
                     lists[0]?.scrollToPosition(0)
+                    lists[0]?.let { l -> l.alpha = 0f; l.animate().alpha(1f).setDuration(180).start() }
                 })
             }
         } else {
@@ -3983,6 +3984,8 @@ class MainActivity : AppCompatActivity() {
         updateNowPlaying()
         updateMiniPlay()
         updateCastBar()
+        ui.removeCallbacks(miniTick)
+        ui.post(miniTick)
     }
 
     private val screenOffLater = Runnable { playerView.keepScreenOn = false }
