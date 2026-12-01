@@ -247,6 +247,9 @@ final class Store {
     int clockSize() { return num(CLOCK_SIZE, 60); }          // sp
     int clockAlign() { return num(CLOCK_ALIGN, 0); }         // 0 gauche, 1 centre, 2 droite
     boolean clockDate() { return flag(CLOCK_DATE, true); }
+    int clockStyle() { return num("clockStyle", 0); }
+    /** Appli ouverte en touchant l'horloge (null : l'horloge du téléphone). */
+    String clockApp() { return text("clockApp"); }
     int cols() { return num(COLS, 4); }
     int rowsSetting() { return num(ROWS, 0); }               // 0 = automatique
     int iconSize() { return num(ICON, 52); }                 // dp

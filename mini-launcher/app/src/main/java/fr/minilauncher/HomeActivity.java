@@ -8,6 +8,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
@@ -201,25 +202,151 @@ public final class HomeActivity extends Activity
     /** Applique les réglages de l'horloge (taille, alignement, date, masquée). */
     private void applyClockSettings() {
         Store store = Store.get(this);
+        float dp = getResources().getDisplayMetrics().density;
         clockBox.setVisibility(store.clock() ? View.VISIBLE : View.GONE);
-        clockTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, store.clockSize());
-        clockDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(13, store.clockSize() * 0.3f));
+        int size = store.clockSize();
+        int style = store.clockStyle();
         clockDate.setVisibility(store.clockDate() ? View.VISIBLE : View.GONE);
         int align = store.clockAlign();
         int g = align == 1 ? Gravity.CENTER_HORIZONTAL : align == 2 ? Gravity.END : Gravity.START;
         clockBox.setGravity(g);
+        clockTime.setGravity(g);
+        clockDate.setGravity(g);
+        // Ordre : heure puis date, sauf « Date en tête ». (La carte peut les avoir gardées.)
+        for (View v : new View[]{clockTime, clockDate}) {
+            if (v.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) v.getParent()).removeView(v);
+        }
+        clockBox.removeAllViews();
+        clockBox.setBackground(null);
+        clockBox.setPadding((int) (28 * dp), (int) (48 * dp), (int) (28 * dp), 0);
+        clockTime.setLetterSpacing(0f);
+        clockDate.setLetterSpacing(0f);
+        clockTime.setIncludeFontPadding(true);
+        clockTime.setLineSpacing(0, 1f);
+        String time = "HH:mm", time12 = "h:mm", date = "EEE d MMM";
+        Typeface face = Typeface.create("sans-serif", Typeface.NORMAL);
+        Typeface dateFace = Typeface.create("sans-serif", Typeface.NORMAL);
+        float dateSize = Math.max(13, size * 0.3f);
+        boolean dateFirst = false;
+        switch (style) {
+            case 1: // Fine
+                face = Typeface.create("sans-serif-thin", Typeface.NORMAL);
+                size = (int) (size * 1.25f);
+                dateFace = Typeface.create("sans-serif-light", Typeface.NORMAL);
+                break;
+            case 2: // Grasse
+                face = Typeface.create("sans-serif-black", Typeface.NORMAL);
+                clockTime.setLetterSpacing(-0.03f);
+                dateFace = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+                break;
+            case 3: // Empilée
+                face = Typeface.create("sans-serif-light", Typeface.NORMAL);
+                time = "HH\nmm";
+                time12 = "hh\nmm";
+                size = (int) (size * 1.3f);
+                clockTime.setIncludeFontPadding(false);
+                clockTime.setLineSpacing(0, 0.82f);
+                break;
+            case 4: // Date en tête
+                face = Typeface.create("sans-serif-light", Typeface.NORMAL);
+                date = "EEEE d MMMM";
+                dateFace = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+                clockDate.setLetterSpacing(0.18f);
+                dateSize = Math.max(12, size * 0.22f);
+                dateFirst = true;
+                break;
+            case 5: // Carte
+                face = Typeface.create("sans-serif-light", Typeface.NORMAL);
+                size = (int) (size * 0.8f);
+                date = "EEEE d MMMM";
+                break;
+            case 6: // Numérique
+                face = Typeface.MONOSPACE;
+                clockTime.setLetterSpacing(0.05f);
+                dateFace = Typeface.MONOSPACE;
+                date = "EEE dd/MM";
+                break;
+            case 7: // Une ligne
+                face = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+                size = (int) (size * 0.5f);
+                time = "HH:mm  ·  EEE d MMM";
+                time12 = "h:mm  ·  EEE d MMM";
+                break;
+            default:
+                break;
+        }
+        clockTime.setFormat24Hour(time);
+        clockTime.setFormat12Hour(time12);
+        clockDate.setFormat24Hour(date);
+        clockDate.setFormat12Hour(date);
+        clockTime.setTypeface(face);
+        clockDate.setTypeface(dateFace);
+        clockTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        clockDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, dateSize);
+        if (style == 7) clockDate.setVisibility(View.GONE);
+        if (dateFirst) {
+            clockBox.addView(clockDate);
+            clockBox.addView(clockTime);
+        } else {
+            clockBox.addView(clockTime);
+            clockBox.addView(clockDate);
+        }
+        if (style == 5) {
+            android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
+            card.setColor(HomeGrid.darkText ? 0x55FFFFFF : 0x44000000);
+            card.setCornerRadius(26 * dp);
+            LinearLayout inner = new LinearLayout(this);
+            inner.setOrientation(LinearLayout.VERTICAL);
+            inner.setGravity(g);
+            inner.setBackground(card);
+            inner.setPadding((int) (22 * dp), (int) (14 * dp), (int) (22 * dp), (int) (16 * dp));
+            clockBox.removeAllViews();
+            clockBox.setPadding((int) (16 * dp), (int) (44 * dp), (int) (16 * dp), 0);
+            inner.addView(clockTime);
+            inner.addView(clockDate);
+            clockBox.addView(inner);
+        }
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) clockBox.getLayoutParams();
         lp.gravity = Gravity.TOP | g;
         clockBox.setLayoutParams(lp);
         updateGridTop();
     }
 
+    /** Toucher l'horloge : l'appli choisie dans les réglages, sinon l'horloge du téléphone. */
     private void openAlarms() {
+        AppRepository.AppEntry app = appByKey(Store.get(this).clockApp());
+        if (app == null) app = defaultClockApp();
+        if (app != null && Launcher.launch(this, app, null, home)) return;
         try {
             startActivity(new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (ActivityNotFoundException ignored) {
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Choisis l'appli de l'horloge dans Réglages > Accueil", Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** L'appli Horloge installée : celle qui gère les alarmes, ou une appli « clock ». */
+    private AppRepository.AppEntry defaultClockApp() {
+        String pkg = null;
+        try {
+            android.content.pm.ResolveInfo r = getPackageManager().resolveActivity(
+                    new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0);
+            if (r != null && r.activityInfo != null && !"android".equals(r.activityInfo.packageName)) {
+                pkg = r.activityInfo.packageName;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        AppRepository.AppEntry guess = null;
+        for (AppRepository.AppEntry e : repository.cached()) {
+            String p = e.component.getPackageName();
+            if (p.equals(pkg)) return e;
+            if (guess == null && p.contains("deskclock")) guess = e;
+        }
+        if (guess != null) return guess;
+        for (AppRepository.AppEntry e : repository.cached()) {
+            if (e.component.getPackageName().toLowerCase().contains("clock")) return e;
+        }
+        return null;
     }
 
     private LinearLayout clock() {

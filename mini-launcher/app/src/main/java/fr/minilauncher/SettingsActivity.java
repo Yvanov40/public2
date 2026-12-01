@@ -301,8 +301,9 @@ public final class SettingsActivity extends Activity {
 
         // ---------------------------------------------------------- horloge
         section("Horloge");
-        toggle("Afficher l'horloge", "La toucher ouvre les alarmes", store.clock(),
-                on -> store.setFlag(Store.CLOCK, on));
+        toggle("Afficher l'horloge", null, store.clock(), on -> store.setFlag(Store.CLOCK, on));
+        choice("Style", CLOCK_STYLES, store.clockStyle(), i -> store.setNum("clockStyle", i));
+        clockAppRow();
         slider("Taille", 30, 110, store.clockSize(), "%d", v -> store.setNum(Store.CLOCK_SIZE, v));
         choice("Position", new String[]{"À gauche", "Au centre", "À droite"}, store.clockAlign(),
                 i -> store.setNum(Store.CLOCK_ALIGN, i));
@@ -485,6 +486,36 @@ public final class SettingsActivity extends Activity {
 
     private int px(float v) {
         return (int) (v * dp);
+    }
+
+    static final String[] CLOCK_STYLES = {"Classique", "Fine (grands chiffres légers)", "Grasse",
+            "Empilée (heures sur minutes)", "Date en tête", "Carte (fond arrondi)", "Numérique",
+            "Une ligne (heure · date)"};
+
+    /** « Au toucher » : l'horloge du téléphone par défaut, ou une appli au choix. */
+    private void clockAppRow() {
+        String key = store.clockApp();
+        String name = "Horloge (par défaut)";
+        if (key != null) {
+            for (AppRepository.AppEntry e : AppRepository.get(this).cached()) {
+                if (Store.key(e.component).equals(key)) name = e.label;
+            }
+        }
+        LinearLayout r = row("Au toucher, ouvrir", null, TEXT);
+        r.addView(valueText(name));
+        clickable(r, v -> Menus.choose(this, "Toucher l'horloge ouvre", new String[]{"Horloge (par défaut)",
+                "Choisir une appli…"}, key == null ? 0 : 1, i -> {
+            if (i == 0) {
+                store.setText("clockApp", null);
+                showPage(currentPage);
+            } else {
+                Menus.pickApp(this, "Appli ouverte par l'horloge", AppRepository.get(this).cached(), app -> {
+                    store.setText("clockApp", Store.key(app.component));
+                    showPage(currentPage);
+                });
+            }
+        }));
+        addRow(r);
     }
 
     private void pageMiseAJour() {

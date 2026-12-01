@@ -24,7 +24,7 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
 
 ## Accueil
 
-- Horloge (toucher = alarmes) puis une grille d'applis, de dossiers et de widgets.
+- Horloge (toucher = appli Horloge, ou l'appli choisie) puis une grille d'applis, de dossiers et de widgets.
 - **Appui long sur une zone vide** : ajouter une appli, créer un dossier, ajouter un widget,
   fond d'écran, réglages.
 - **Applis** : toucher = ouvrir ; appui long puis glisser = déplacer ; appui long sans
@@ -99,7 +99,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   couleur des lettres, toujours visible, largeur de la zone tactile.
 - Lisibilité : icônes de la barre d'état et texte de l'accueil (horloge, noms) automatiques
   selon la clarté du fond d'écran, ou forcés clair/foncé ; voile sombre en haut.
-- Horloge : afficher, taille, position, date.
+- Horloge : afficher, style (classique, fine, grasse, empilée, date en tête, carte,
+  numérique, une ligne), appli ouverte au toucher, taille, position, date.
 - Grille : colonnes, lignes, taille des icônes, noms, opacité des icônes et des widgets.
 - Favoris : nombre, complément automatique.
 - Dossiers : fond et opacité du cercle, taille des icônes et du cercle, noms des applis,
