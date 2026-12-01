@@ -57,15 +57,6 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
 - **Lettres dessinées** : dessiner un tracé dans le vide ouvre l'appli associée ; un tracé
   inconnu demande à quelle appli l'associer. Les lignes droites restent des gestes (ils se
   déclenchent au lever du doigt).
-- **Applis suggérées** (action de geste) : un cercle des applis les plus probables à cette
-  heure-ci, d'après les habitudes de lancement heure par heure.
-- **Sous l'horloge** : batterie (⚡ en charge) et prochaine alarme ; toucher l'heure ouvre
-  l'horloge, toucher la date ouvre l'agenda (applis au choix).
-- **Recherche** : calculatrice (« 12*3,5 », toucher le résultat le copie) et envoi du texte
-  vers le web, le Play Store, YouTube ou Maps.
-- **Notifications dans le menu d'une appli** : toucher ouvre, maintenir efface.
-- **Applis masquées** : retirées de l'alphabet et de la recherche (Réglages > Panneaux et
-  recherche). **Sauvegarde** : tous les réglages dans un fichier, à restaurer plus tard.
 
 ## Pastilles de notification
 

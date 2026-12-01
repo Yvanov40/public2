@@ -88,9 +88,6 @@ final class Menus {
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         s.content.addView(head);
 
-        // Notifications en cours de l'appli : toucher l'ouvre au bon endroit, maintenir l'efface.
-        if (store.menuNotifs()) notifications(s, a, cn.getPackageName());
-
         // Raccourcis de l'appli (« Nouveau message », « Itinéraire »…), en lignes serrées
         List<android.content.pm.ShortcutInfo> shortcuts = Shortcuts.of(a, cn);
         for (int i = 0; i < shortcuts.size(); i++) {
@@ -140,52 +137,6 @@ final class Menus {
 
         addTiles(s, a, acts, true);
         s.show();
-    }
-
-    private static void notifications(Sheet s, Activity a, String pkg) {
-        List<android.service.notification.StatusBarNotification> list = NotifService.of(pkg);
-        for (int i = 0; i < Math.min(3, list.size()); i++) {
-            android.service.notification.StatusBarNotification sbn = list.get(i);
-            android.app.Notification n = sbn.getNotification();
-            CharSequence title = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
-            CharSequence text = n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
-            String line = (title == null ? "" : title.toString())
-                    + (title != null && text != null ? " — " : "") + (text == null ? "" : text.toString());
-            line = line.replace('\n', ' ').trim();
-            if (line.isEmpty()) continue;
-            Drawable d = null;
-            try {
-                if (n.getSmallIcon() != null) d = n.getSmallIcon().loadDrawable(a);
-                if (d != null) {
-                    d = d.mutate();
-                    d.setTint(s.accent);
-                }
-            } catch (RuntimeException ignored) {
-            }
-            android.view.View r = compactRow(s, a, d, line);
-            r.setOnClickListener(v -> {
-                s.dialog.dismiss();
-                try {
-                    if (n.contentIntent == null) return;
-                    if (android.os.Build.VERSION.SDK_INT >= 34) {
-                        android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
-                        o.setPendingIntentBackgroundActivityStartMode(
-                                android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-                        n.contentIntent.send(a, 0, null, null, null, null, o.toBundle());
-                    } else {
-                        n.contentIntent.send();
-                    }
-                    if ((n.flags & android.app.Notification.FLAG_AUTO_CANCEL) != 0) NotifService.dismiss(sbn.getKey());
-                } catch (Exception ignored) {
-                }
-            });
-            r.setOnLongClickListener(v -> {
-                NotifService.dismiss(sbn.getKey());
-                r.setVisibility(android.view.View.GONE);
-                return true;
-            });
-            s.content.addView(r);
-        }
     }
 
     /** Ligne serrée : petite icône + texte. */

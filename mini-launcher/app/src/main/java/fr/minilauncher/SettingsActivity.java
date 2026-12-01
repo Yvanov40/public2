@@ -131,7 +131,6 @@ public final class SettingsActivity extends Activity {
                 new Tile("●", "Pastilles", "Notifications sur les icônes", this::pagePastilles),
                 new Tile("◐", "Apparence", "Lisibilité, couleur, effets", this::pageApparence),
                 new Tile("⌕", "Panneaux et recherche", "Thème, position, grille", this::pagePanneaux),
-                new Tile("⇄", "Sauvegarde", "Enregistrer ou restaurer tous les réglages", this::pageSauvegarde),
                 new Tile("↓", "Mise à jour", "Télécharger et installer la dernière version", this::pageMiseAJour),
         };
     }
@@ -304,10 +303,7 @@ public final class SettingsActivity extends Activity {
         section("Horloge");
         toggle("Afficher l'horloge", null, store.clock(), on -> store.setFlag(Store.CLOCK, on));
         choice("Style", CLOCK_STYLES, store.clockStyle(), i -> store.setNum("clockStyle", i));
-        appRow("Toucher l'heure ouvre", "clockApp", "Horloge (par défaut)", "Appli ouverte par l'heure");
-        appRow("Toucher la date ouvre", "dateApp", "Agenda (par défaut)", "Appli ouverte par la date");
-        toggle("Batterie et prochaine alarme", "Une ligne discrète sous la date", store.clockInfo(),
-                on -> store.setFlag("clockInfo", on));
+        clockAppRow();
         slider("Taille", 30, 110, store.clockSize(), "%d", v -> store.setNum(Store.CLOCK_SIZE, v));
         choice("Position", new String[]{"À gauche", "Au centre", "À droite"}, store.clockAlign(),
                 i -> store.setNum(Store.CLOCK_ALIGN, i));
@@ -433,16 +429,14 @@ public final class SettingsActivity extends Activity {
         });
         addRow(badgeApp);
         toggle("Afficher les pastilles", null, store.badges(), on -> store.setFlag(Store.BADGES, on));
-        toggle("Notifications dans le menu d'une appli", "Appui long sur l'appli : toucher une notification "
-                + "l'ouvre, la maintenir l'efface", store.menuNotifs(), on -> store.setFlag("menuNotifs", on));
         choice("Style", new String[]{"Point", "Nombre"}, store.badgeStyle(), i -> store.setNum(Store.BADGE_STYLE, i));
         int[] badgeSwatches = Badges.COLORS.clone();
         badgeSwatches[badgeSwatches.length - 1] = accent;
         colorChoice("Couleur", Badges.COLOR_NAMES, badgeSwatches,
                 store.badgeColor() == 0 ? accent : store.badgeColor(),
                 c -> store.setNum(Store.BADGE_COLOR, c == accent ? 0 : (0xFF000000 | c)));
-        note("L'accès aux notifications sert à compter les notifications de chaque appli et, si l'option "
-                + "est activée, à les afficher dans son menu ; leur contenu n'est jamais enregistré ni envoyé. S'il est grisé : Paramètres > Applis > Mini "
+        note("L'accès aux notifications sert seulement à compter les notifications de chaque appli ; "
+                + "leur contenu n'est ni lu ni gardé. S'il est grisé : Paramètres > Applis > Mini "
                 + "Launcher > ⋮ > « Autoriser les paramètres restreints ». Avec cet accès, Play Protect "
                 + "bloque l'installation des mises à jour : couper son analyse le temps de l'installation.");
     }
@@ -483,9 +477,6 @@ public final class SettingsActivity extends Activity {
                 store.searchAutoOpen(), on -> store.setFlag(Store.SEARCH_AUTO, on));
         choice("Recherche : affichage", new String[]{"Liste", "Grille d'icônes"}, store.searchGrid() ? 1 : 0,
                 i -> store.setFlag(Store.SEARCH_GRID, i == 1));
-        toggle("Calculatrice dans la recherche", "Taper « 12*3,5 » affiche le résultat",
-                store.searchCalc(), on -> store.setFlag("searchCalc", on));
-        hiddenAppsRow();
         note("Les panneaux : recherche, menus d'appui long, choix d'applis, de couleurs, de widgets. "
                 + "Le bouton Accueil ou Retour les ferme.");
     }
@@ -501,99 +492,30 @@ public final class SettingsActivity extends Activity {
             "Empilée (heures sur minutes)", "Date en tête", "Carte (fond arrondi)", "Numérique",
             "Une ligne (heure · date)"};
 
-    /** Ligne « ouvrir telle appli » : celle par défaut, ou une appli au choix. */
-    private void appRow(String title, String prefKey, String defaultName, String pickTitle) {
-        String key = store.text(prefKey);
-        String name = defaultName;
+    /** « Au toucher » : l'horloge du téléphone par défaut, ou une appli au choix. */
+    private void clockAppRow() {
+        String key = store.clockApp();
+        String name = "Horloge (par défaut)";
         if (key != null) {
             for (AppRepository.AppEntry e : AppRepository.get(this).cached()) {
                 if (Store.key(e.component).equals(key)) name = e.label;
             }
         }
-        LinearLayout r = row(title, null, TEXT);
+        LinearLayout r = row("Au toucher, ouvrir", null, TEXT);
         r.addView(valueText(name));
-        clickable(r, v -> Menus.choose(this, title, new String[]{defaultName, "Choisir une appli…"},
-                key == null ? 0 : 1, i -> {
-                    if (i == 0) {
-                        store.setText(prefKey, null);
-                        showPage(currentPage);
-                    } else {
-                        Menus.pickApp(this, pickTitle, AppRepository.get(this).cached(), app -> {
-                            store.setText(prefKey, Store.key(app.component));
-                            showPage(currentPage);
-                        });
-                    }
-                }));
+        clickable(r, v -> Menus.choose(this, "Toucher l'horloge ouvre", new String[]{"Horloge (par défaut)",
+                "Choisir une appli…"}, key == null ? 0 : 1, i -> {
+            if (i == 0) {
+                store.setText("clockApp", null);
+                showPage(currentPage);
+            } else {
+                Menus.pickApp(this, "Appli ouverte par l'horloge", AppRepository.get(this).cached(), app -> {
+                    store.setText("clockApp", Store.key(app.component));
+                    showPage(currentPage);
+                });
+            }
+        }));
         addRow(r);
-    }
-
-    // ------------------------------------------------------------ sauvegarde
-
-    private static final int REQ_EXPORT = 71, REQ_IMPORT = 72;
-
-    private void pageSauvegarde() {
-        section("Sauvegarde");
-        action("Enregistrer mes réglages", "Accueil, dossiers, gestes, apparence… dans un fichier", v -> {
-            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/json")
-                    .putExtra(Intent.EXTRA_TITLE, "mini-launcher-" + android.text.format.DateFormat.format(
-                            "yyyy-MM-dd", System.currentTimeMillis()) + ".json");
-            try {
-                startActivityForResult(i, REQ_EXPORT);
-            } catch (ActivityNotFoundException e) {
-                Toast.makeText(this, "Aucun gestionnaire de fichiers", Toast.LENGTH_SHORT).show();
-            }
-        });
-        action("Restaurer une sauvegarde", "Remplace tous les réglages actuels", v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-            try {
-                startActivityForResult(i, REQ_IMPORT);
-            } catch (ActivityNotFoundException e) {
-                Toast.makeText(this, "Aucun gestionnaire de fichiers", Toast.LENGTH_SHORT).show();
-            }
-        });
-        note("À faire avant de changer de téléphone ou de tout réorganiser : la restauration remet "
-                + "l'accueil, les dossiers et sous-dossiers, les gestes et l'apparence. Les widgets et "
-                + "les lettres dessinées ne sont pas dans le fichier ; les autorisations se redonnent à la main.");
-    }
-
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
-        try {
-            if (request == REQ_EXPORT) {
-                try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                    out.write(store.exportJson(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                }
-                Toast.makeText(this, "Réglages enregistrés", Toast.LENGTH_SHORT).show();
-            } else if (request == REQ_IMPORT) {
-                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
-                try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
-                    byte[] buf = new byte[16 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-                }
-                int n = store.importJson(b.toString("UTF-8"));
-                Toast.makeText(this, n + " réglages restaurés", Toast.LENGTH_LONG).show();
-                recreate();
-            }
-        } catch (Exception e) {
-            Toast.makeText(this, "Échec : " + (e.getMessage() == null ? e.toString() : e.getMessage()),
-                    Toast.LENGTH_LONG).show();
-        }
-    }
-
-    /** Applis masquées de l'alphabet et de la recherche. */
-    private void hiddenAppsRow() {
-        int n = store.hidden().size();
-        action("Applis masquées", n == 0 ? "Aucune : toutes sont dans l'alphabet et la recherche"
-                : n + " masquée" + (n > 1 ? "s" : "") + " de l'alphabet et de la recherche", v ->
-                Menus.pickApps(this, "Applis à masquer", AppRepository.get(this).cached(),
-                        new java.util.ArrayList<>(store.hidden()), keys -> {
-                            store.setHidden(keys);
-                            showPage(currentPage);
-                        }));
     }
 
     private void pageMiseAJour() {
