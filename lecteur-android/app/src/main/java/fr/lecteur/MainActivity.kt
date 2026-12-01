@@ -1898,9 +1898,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun podcastRows(pp: PodPage, rows: MutableList<Row>) {
         val p = pp.podcast
-        rows += Row.ChannelHeader(Chan(p.feedUrl, p.title, p.artwork), p.author, Store.isPodSubscribed(p.feedUrl), {
+        rows += Row.ChannelHeader(Chan(p.feedUrl, p.title, p.artwork), p.author, Store.isPodSubscribed(p.feedUrl), square = true) {
             togglePodcast(pp.podcast)
-        }, square = true)
+        }
         val eps = pp.episodes
         when {
             pp.error != null -> rows += Row.Note("Impossible de lire ce flux : ${pp.error}\nVérifie que c'est bien l'adresse d'un flux RSS.")

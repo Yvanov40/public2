@@ -31,9 +31,10 @@ sealed class Row {
         val onClick: () -> Unit, val onToggle: () -> Unit, val kind: String = "Chaîne"
     ) : Row()
     class ChannelHeader(
-        val c: Chan, val subs: String?, val subscribed: Boolean, val onToggle: () -> Unit,
+        val c: Chan, val subs: String?, val subscribed: Boolean,
         /** Pochette carrée (podcast) plutôt que ronde (chaîne). */
-        val square: Boolean = false
+        val square: Boolean = false,
+        val onToggle: () -> Unit
     ) : Row()
     class Entry(
         val title: String,

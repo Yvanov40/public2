@@ -103,7 +103,7 @@ object Ui {
         if (Settings.font != "system" || Settings.style == "magazine") return null
         return displayFaces.getOrPut(weight) {
             try {
-                Typeface.Builder(ctx.resources, R.font.outfit).setFontVariationSettings("'wght' $weight").build()
+                Typeface.Builder(ctx.assets, "outfit.ttf").setFontVariationSettings("'wght' $weight").build()
             } catch (_: Exception) {
                 Typeface.DEFAULT_BOLD
             }
