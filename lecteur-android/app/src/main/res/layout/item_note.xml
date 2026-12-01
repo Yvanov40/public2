@@ -7,11 +7,19 @@
     android:paddingHorizontal="32dp"
     android:paddingVertical="20dp">
 
+    <fr.lecteur.SkeletonView
+        android:id="@+id/skeleton"
+        android:layout_width="match_parent"
+        android:layout_height="208dp"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@+id/icon"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_marginBottom="12dp"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/note_icon_bg"
+        android:padding="16dp"
         android:importantForAccessibility="no" />
 
     <TextView

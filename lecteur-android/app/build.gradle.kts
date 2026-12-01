@@ -55,6 +55,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "3g"
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 it.systemProperty("apercu.dir", layout.buildDirectory.dir("apercu").get().asFile.absolutePath)
                 it.testLogging {
                     events("failed", "standardOut", "standardError")

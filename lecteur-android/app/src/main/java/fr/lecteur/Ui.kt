@@ -87,7 +87,64 @@ object Ui {
             "soft" -> 24 * d
             "sharp" -> 2 * d
             "magazine" -> 0f
-            else -> 10 * d
+            else -> 20 * d
         }
+    }
+
+    // ——— Police des titres (Outfit) ———
+
+    private val displayFaces = HashMap<Int, Typeface>()
+
+    /**
+     * Police des titres de Wire (Outfit), à la graisse voulue. Null si l'utilisateur a choisi sa propre police
+     * dans les réglages (elle s'applique alors partout) ou en style Magazine (titres à empattements).
+     */
+    fun display(ctx: android.content.Context, weight: Int = 700): Typeface? {
+        if (Settings.font != "system" || Settings.style == "magazine") return null
+        return displayFaces.getOrPut(weight) {
+            try {
+                Typeface.Builder(ctx.resources, R.font.outfit).setFontVariationSettings("'wght' $weight").build()
+            } catch (_: Exception) {
+                Typeface.DEFAULT_BOLD
+            }
+        }
+    }
+
+    /** Met un texte en police de titre. */
+    fun title(tv: TextView, weight: Int = 700) {
+        display(tv.context, weight)?.let { tv.typeface = it }
+    }
+
+    // ——— Bulles pleines ———
+
+    /** Bulle au style Wire : pleine, sans contour ; sélectionnée = couleur principale. */
+    fun styleChip(chip: com.google.android.material.chip.Chip, checked: Boolean) {
+        val ctx = chip.context
+        fun c(attr: Int) = com.google.android.material.color.MaterialColors.getColor(chip, attr)
+        val outline = Settings.style == "sharp"
+        val bg = when {
+            checked -> c(com.google.android.material.R.attr.colorPrimary)
+            outline -> android.graphics.Color.TRANSPARENT
+            else -> c(com.google.android.material.R.attr.colorSurfaceContainerHigh)
+        }
+        val fg = if (checked) c(com.google.android.material.R.attr.colorOnPrimary) else c(com.google.android.material.R.attr.colorOnSurface)
+        chip.chipBackgroundColor = android.content.res.ColorStateList.valueOf(bg)
+        chip.setTextColor(fg)
+        chip.chipIconTint = android.content.res.ColorStateList.valueOf(fg)
+        chip.chipStrokeWidth = if (outline && !checked) ctx.resources.displayMetrics.density else 0f
+        chip.chipCornerRadius = chipCorner(ctx)
+        chip.isCheckedIconVisible = false
+        display(ctx, 500)?.let { chip.typeface = it }
+    }
+
+    /** Couleur d'ambiance tirée d'une image (sombre, pour un fond). */
+    fun ambientOf(bmp: android.graphics.Bitmap): Int {
+        val p = androidx.palette.graphics.Palette.from(bmp).generate()
+        return p.getVibrantColor(p.getDarkVibrantColor(p.getMutedColor(p.getDominantColor(0xFF404040.toInt()))))
+    }
+
+    fun blend(a: Int, b: Int, t: Float): Int {
+        fun ch(shift: Int) = (((a shr shift) and 0xFF) * (1 - t) + ((b shr shift) and 0xFF) * t).toInt()
+        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 }

@@ -30,7 +30,11 @@ sealed class Row {
         val c: Chan, val subs: String?, val subscribed: Boolean,
         val onClick: () -> Unit, val onToggle: () -> Unit, val kind: String = "Chaîne"
     ) : Row()
-    class ChannelHeader(val c: Chan, val subs: String?, val subscribed: Boolean, val onToggle: () -> Unit) : Row()
+    class ChannelHeader(
+        val c: Chan, val subs: String?, val subscribed: Boolean, val onToggle: () -> Unit,
+        /** Pochette carrée (podcast) plutôt que ronde (chaîne). */
+        val square: Boolean = false
+    ) : Row()
     class Entry(
         val title: String,
         val subtitle: String?,
@@ -43,7 +47,11 @@ sealed class Row {
         /** Peut s'afficher en tuile quand la disposition « Cartes » est choisie. */
         val tile: Boolean = false,
         /** Coché en sélection multiple. */
-        val selected: Boolean = false
+        val selected: Boolean = false,
+        /** Avancement de la lecture, 0 à 1 (barre sous la vignette). */
+        val progress: Float = 0f,
+        /** En cours de lecture : titre dans la couleur de l'appli. */
+        val playing: Boolean = false
     ) : Row()
     class Choice(val title: String, val sub: String?, val labels: List<String>, val selected: Int, val onSelect: (Int) -> Unit) : Row()
     class Slider(
@@ -66,7 +74,11 @@ sealed class Row {
     ) : Row()
     /** Grille de petites tuiles (accès rapide, comme Spotify). */
     class QuickItem(val title: String, val thumb: String?, val icon: Int, val onClick: () -> Unit, val onLong: (() -> Unit)? = null)
-    class Quick(val items: List<QuickItem>, val labels: Pair<String, String>? = null) : Row()
+    class Quick(
+        val items: List<QuickItem>, val labels: Pair<String, String>? = null,
+        /** Version basse, sans image (raccourcis discrets). */
+        val compact: Boolean = false
+    ) : Row()
     class Progress(
         val title: String,
         val state: String,
@@ -176,6 +188,25 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         }
     }
 
+    /** Barre d'avancement sur une vignette : fraction 0..1 (0 = cachée). */
+    private fun setProgress(root: View, fraction: Float) {
+        val bar = root.findViewById<LinearProgressIndicator>(R.id.progress) ?: return
+        if (fraction <= 0f) { bar.visibility = View.GONE; return }
+        bar.visibility = View.VISIBLE
+        bar.setIndicatorColor(MaterialColors.getColor(bar, com.google.android.material.R.attr.colorPrimary))
+        bar.setProgressCompat((fraction.coerceIn(0.02f, 1f) * 1000).toInt(), false)
+    }
+
+    /** Avancement d'une vidéo / d'un épisode d'après la position retenue. */
+    private fun progressOf(id: String, durationSec: Long): Float {
+        val pos = Store.position(id)
+        return when {
+            pos < 0 -> 1f
+            pos > 0 && durationSec > 0 -> pos / (durationSec * 1000f)
+            else -> 0f
+        }
+    }
+
     /** Fond coché (sélection multiple) ou fond normal avec effet au toucher. */
     private fun markSelected(v: View, selected: Boolean) {
         if (selected) {
@@ -201,11 +232,13 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 title.text = (if (row.selected) "✓ " else "") + row.title
                 subText = row.subtitle
                 markSelected(v, row.selected)
+                setProgress(v, if (row.progress in 0.001f..0.999f) row.progress else 0f)
                 shape(img, false, 12f)
                 Thumbs.load(img, row.thumb, row.icon)
-                title.setTextColor(MaterialColors.getColor(v, com.google.android.material.R.attr.colorOnSurface))
+                title.setTextColor(MaterialColors.getColor(v, if (row.playing) com.google.android.material.R.attr.colorPrimary
+                    else com.google.android.material.R.attr.colorOnSurface))
                 v.alpha = if (row.dim && !row.selected) 0.45f else 1f
-                v.findViewById<TextView>(R.id.title).textSize = 16f * Settings.tileScale
+                v.findViewById<TextView>(R.id.title).textSize = 15f * Settings.tileScale
                 sub.textSize = 12f * Settings.tileScale
                 v.setOnClickListener { row.onClick() }
                 val long = row.onLong
@@ -224,6 +257,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 )
                 v.alpha = 1f
                 markSelected(v, false)
+                setProgress(v, 0f)
                 v.setOnClickListener { row.onClick() }
                 val long = row.onLong
                 if (long != null) v.setOnLongClickListener { long(); true } else v.setOnLongClickListener(null)
@@ -245,16 +279,23 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         }
         when (val row = row0) {
             is Row.Header -> {
-                v.findViewById<TextView>(R.id.text).text = row.text
+                val t = v.findViewById<TextView>(R.id.text)
+                t.text = row.text
+                if (Settings.style != "sharp") Ui.title(t, 700)
                 val b = v.findViewById<Button>(R.id.action)
                 b.visibility = if (row.action != null) View.VISIBLE else View.GONE
-                b.text = row.action
+                b.text = row.action?.let { "$it  ›" }
+                b.setTextColor(MaterialColors.getColor(b, com.google.android.material.R.attr.colorOnSurfaceVariant))
                 b.setOnClickListener { row.onAction?.invoke() }
             }
             is Row.Note -> {
-                v.findViewById<TextView>(R.id.text).text = row.text
+                val loading = row.text == "Chargement…" || row.text == "Recherche…"
+                v.findViewById<View>(R.id.skeleton).visibility = if (loading) View.VISIBLE else View.GONE
+                val text = v.findViewById<TextView>(R.id.text)
+                text.text = row.text
+                text.visibility = if (loading) View.GONE else View.VISIBLE
                 val icon = v.findViewById<ImageView>(R.id.icon)
-                icon.visibility = if (row.icon != 0) View.VISIBLE else View.GONE
+                icon.visibility = if (row.icon != 0 && !loading) View.VISIBLE else View.GONE
                 if (row.icon != 0) icon.setImageResource(row.icon)
             }
             is Row.Chips -> {
@@ -266,8 +307,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                         text = s
                         isCheckable = s in row.selected
                         isChecked = s in row.selected
-                        isCheckedIconVisible = false
-                        chipCornerRadius = Ui.chipCorner(context)
+                        Ui.styleChip(this, s in row.selected)
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
                         ).apply { marginEnd = (8 * d).toInt() }
@@ -286,6 +326,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     card.findViewById<TextView>(R.id.title).text = item.title
                     card.findViewById<TextView>(R.id.sub).text = item.meta ?: item.uploader
                     Thumbs.load(card.findViewById(R.id.thumb), item.thumb, R.drawable.ic_video)
+                    setProgress(card, progressOf(item.url, item.duration))
                     card.setOnClickListener { row.onClick(item) }
                     card.setOnLongClickListener { row.onLong(item); true }
                     Ui.applyFont(card)
@@ -333,6 +374,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 dur.text = ds
                 dur.visibility = if (ds.isEmpty()) View.GONE else View.VISIBLE
                 Thumbs.load(v.findViewById(R.id.thumb), row.v.thumb, R.drawable.ic_video)
+                setProgress(v, progressOf(row.v.url, row.v.duration))
                 v.setOnClickListener { row.onClick() }
                 v.setOnLongClickListener { row.onLong(); true }
             }
@@ -344,7 +386,10 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 v.setOnClickListener { row.onClick() }
             }
             is Row.ChannelHeader -> {
-                v.findViewById<TextView>(R.id.name).text = row.c.name
+                val name = v.findViewById<TextView>(R.id.name)
+                name.text = row.c.name
+                Ui.title(name, 700)
+                shape(v.findViewById(R.id.avatar), !row.square, 20f)
                 val sub = v.findViewById<TextView>(R.id.sub)
                 sub.text = row.subs
                 sub.visibility = if (row.subs == null) View.GONE else View.VISIBLE
@@ -352,7 +397,11 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 styleSubscribe(v.findViewById(R.id.subscribe), row.subscribed, row.onToggle)
             }
             is Row.Entry -> {
-                v.findViewById<TextView>(R.id.title).text = (if (row.selected) "✓ " else "") + row.title
+                val et = v.findViewById<TextView>(R.id.title)
+                et.text = (if (row.selected) "✓ " else "") + row.title
+                et.setTextColor(MaterialColors.getColor(v, if (row.playing) com.google.android.material.R.attr.colorPrimary
+                    else com.google.android.material.R.attr.colorOnSurface))
+                setProgress(v, if (row.progress in 0.001f..0.999f) row.progress else 0f)
                 markSelected(v, row.selected)
                 val sub = v.findViewById<TextView>(R.id.sub)
                 sub.text = row.subtitle
@@ -380,7 +429,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     chip.text = label
                     chip.isCheckable = true
                     chip.isChecked = i == row.selected
-                    chip.chipCornerRadius = Ui.chipCorner(v.context)
+                    Ui.styleChip(chip, i == row.selected)
                     chip.layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
                     ).apply { marginEnd = (8 * d).toInt() }
@@ -446,14 +495,14 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     }
                     // Bulle avec pastille de couleur (même composant que les autres choix, fiable au toucher)
                     val chip = com.google.android.material.chip.Chip(v.context).apply {
-                        chipCornerRadius = Ui.chipCorner(v.context)
                         text = label
                         chipIcon = swatch
                         isChipIconVisible = true
                         chipIconSize = 22 * d
                         isCheckable = true
                         isChecked = i == row.selected
-                        isCheckedIconVisible = false
+                        Ui.styleChip(this, i == row.selected)
+                        chipIconTint = null
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
                         ).apply { marginEnd = (8 * d).toInt() }
@@ -529,6 +578,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                             setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall)
                             setTextColor(MaterialColors.getColor(box, com.google.android.material.R.attr.colorOnSurfaceVariant))
                             Ui.applyFont(this)
+                            Ui.title(this, 600)
                         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                             if (i == 1) marginStart = (8 * d).toInt()
                         })
@@ -546,13 +596,24 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                         (tile.layoutParams as LinearLayout.LayoutParams).apply {
                             if (i == 0) marginEnd = (4 * d).toInt() else marginStart = (4 * d).toInt()
                         }
-                        tile.findViewById<TextView>(R.id.title).text = q.title
+                        val qt = tile.findViewById<TextView>(R.id.title)
+                        qt.text = q.title
                         // Case vide (colonne plus courte que l'autre)
                         tile.visibility = if (q.title.isEmpty()) View.INVISIBLE else View.VISIBLE
-                        Thumbs.load(tile.findViewById(R.id.thumb), q.thumb, q.icon)
+                        val qi = tile.findViewById<ImageView>(R.id.thumb)
+                        Thumbs.load(qi, q.thumb, q.icon)
+                        if (row.compact) {
+                            // Raccourci discret : plus bas, petite icône, texte normal
+                            tile.layoutParams.height = (44 * d).toInt()
+                            qi.layoutParams = qi.layoutParams.apply { width = (44 * d).toInt(); height = (44 * d).toInt() }
+                            qi.background = null
+                            qt.textSize = 13f
+                            qt.maxLines = 1
+                        }
                         tile.setOnClickListener { q.onClick() }
                         q.onLong?.let { l -> tile.setOnLongClickListener { l(); true } }
                         Ui.applyFont(tile)
+                        Ui.title(qt, if (row.compact) 500 else 600)
                         line.addView(tile)
                     }
                     // Tuile vide pour garder deux colonnes
@@ -561,7 +622,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 }
             }
             is Row.MusicHeader -> {
-                v.findViewById<TextView>(R.id.title).text = row.title
+                v.findViewById<TextView>(R.id.title).apply { text = row.title; textSize = 26f; Ui.title(this, 700) }
                 val sub = v.findViewById<TextView>(R.id.sub)
                 sub.text = row.sub
                 sub.visibility = if (row.sub.isNullOrEmpty()) View.GONE else View.VISIBLE

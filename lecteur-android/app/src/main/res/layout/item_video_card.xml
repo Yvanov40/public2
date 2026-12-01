@@ -27,6 +27,17 @@
                 android:layout_height="match_parent"
                 android:importantForAccessibility="no"
                 android:scaleType="centerCrop" />
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:max="1000"
+                android:visibility="gone"
+                app:trackColor="#66000000"
+                app:trackCornerRadius="0dp"
+                app:trackThickness="3dp" />
         </com.google.android.material.card.MaterialCardView>
 
         <TextView

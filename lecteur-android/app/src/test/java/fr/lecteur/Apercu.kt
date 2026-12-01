@@ -131,7 +131,17 @@ class Apercu {
     private fun shot(a: Activity, name: String) {
         val v = a.window.decorView
         val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(bmp))
+        // Rendu fidèle (coins arrondis, ombres) quand c'est possible, sinon dessin simple
+        var ok = false
+        try {
+            var result = -1
+            android.view.PixelCopy.request(a.window, bmp, { result = it }, android.os.Handler(Looper.getMainLooper()))
+            repeat(20) { if (result == -1) { Thread.sleep(50); shadowOf(Looper.getMainLooper()).idle() } }
+            ok = result == android.view.PixelCopy.SUCCESS
+        } catch (e: Throwable) {
+            println("PixelCopy indisponible : $e")
+        }
+        if (!ok) v.draw(Canvas(bmp))
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("Aperçu : $name (${v.width}x${v.height})")
     }

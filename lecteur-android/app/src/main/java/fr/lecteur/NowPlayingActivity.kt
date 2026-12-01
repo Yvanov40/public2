@@ -148,6 +148,7 @@ class NowPlayingActivity : AppCompatActivity() {
         timerBtn = findViewById(R.id.timerBtn)
         Ui.applyFont(root)
         title.isSelected = true // défilement des titres longs
+        Ui.title(title, 700)
 
         // Pochette carrée, la plus grande possible
         val frame = coverCard.parent as FrameLayout

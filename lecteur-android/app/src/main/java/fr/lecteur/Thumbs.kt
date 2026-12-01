@@ -99,6 +99,8 @@ object Thumbs {
         }
         view.tag = url
         view.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        view.animate().cancel()
+        view.alpha = 1f
         if (placeholder != 0) view.setImageResource(placeholder) else view.setImageDrawable(null)
         if (url == null) return
         cache.get(url)?.let { show(view, it); return }
@@ -109,12 +111,12 @@ object Thumbs {
                     if (Build.VERSION.SDK_INT < 29) return@execute
                     val bmp = app.contentResolver.loadThumbnail(Uri.parse(url), Size(480, 270), null)
                     cache.put(url, bmp)
-                    main.post { if (view.tag == url) show(view, bmp) }
+                    main.post { if (view.tag == url) show(view, bmp, fade = true) }
                     return@execute
                 }
                 val bmp = fetch(app, url) ?: return@execute
                 cache.put(url, bmp)
-                main.post { if (view.tag == url) show(view, bmp) }
+                main.post { if (view.tag == url) show(view, bmp, fade = true) }
             } catch (_: Exception) {
             }
         }
@@ -138,8 +140,14 @@ object Thumbs {
         }
     }
 
-    private fun show(view: ImageView, bmp: Bitmap) {
+    private fun show(view: ImageView, bmp: Bitmap, fade: Boolean = false) {
         view.scaleType = ImageView.ScaleType.CENTER_CROP
         view.setImageBitmap(bmp)
+        // Apparition en fondu quand l'image vient d'être téléchargée
+        view.animate().cancel()
+        if (fade) {
+            view.alpha = 0f
+            view.animate().alpha(1f).setDuration(180).start()
+        } else view.alpha = 1f
     }
 }

@@ -309,6 +309,8 @@ class MainActivity : AppCompatActivity() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updateMiniPlay()
             updateKeepScreenOn()
+            ui.removeCallbacks(miniTick)
+            if (isPlaying) ui.post(miniTick)
         }
 
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) = updateChips()
@@ -332,6 +334,7 @@ class MainActivity : AppCompatActivity() {
 
         root = findViewById(R.id.root)
         Ui.applyFont(root)
+        setupAmbient()
         playerView = findViewById(R.id.player)
         nowPanel = findViewById(R.id.nowPanel)
         nowTitle = findViewById(R.id.nowTitle)
@@ -790,7 +793,6 @@ class MainActivity : AppCompatActivity() {
         val pp = podPage
         when {
             v == SETTINGS -> {
-                rows += Row.Header("Réglages")
                 settingsRows(rows)
             }
             pp != null && pp.page == phys -> podcastRows(pp, rows)
@@ -818,6 +820,95 @@ class MainActivity : AppCompatActivity() {
         if (phys == pager.currentItem) {
             updateBubbles()
             updateSearchBar()
+            updateTopTitle()
+            updateAmbient()
+        }
+    }
+
+    // ——— Titre d'en-tête et fond d'ambiance ———
+
+    private fun greeting(): String {
+        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return when (h) { in 5..11 -> "Bonjour"; in 12..17 -> "Bon après-midi"; else -> "Bonsoir" }
+    }
+
+    /** Grand titre en haut : salutation sur l'accueil, nom de la bulle ailleurs, rien sur une page qui a son en-tête. */
+    private fun updateTopTitle() {
+        val phys = pager.currentItem
+        val t = findViewById<TextView>(R.id.topTitle)
+        Ui.title(t, 700)
+        t.text = when {
+            settingsOpen -> "Réglages"
+            podPage?.page == phys || channelPage?.page == phys -> ""
+            phys != 0 -> when (libFilter) { "video" -> "Vidéos téléchargées"; "audio" -> "Audio téléchargé"; "podcast" -> "Épisodes téléchargés"; "folders" -> "Sur le téléphone"; else -> "Téléchargés" }
+            homeFilter == "music" -> if (musicStack.isNotEmpty()) "" else "Musique"
+            homeFilter == "videos" -> "Vidéos"
+            homeFilter == "podcasts" -> "Podcasts"
+            else -> greeting()
+        }
+    }
+
+    private var ambientColor = 0
+    private var ambientKey: String? = "?"
+    private var ambientAnim: android.animation.ValueAnimator? = null
+    private val ambientGradient = android.graphics.drawable.GradientDrawable(
+        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0)
+    )
+
+    /** Fond d'ambiance : un dégradé en haut de l'écran, à la couleur de l'appli ou de la pochette de la page ouverte. */
+    private fun setupAmbient() {
+        val surface = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface)
+        val layers = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(surface), ambientGradient))
+        layers.setLayerHeight(1, (340 * resources.displayMetrics.density).toInt())
+        layers.setLayerGravity(1, android.view.Gravity.TOP)
+        root.background = layers
+        // Fondu du bas : la liste s'efface avant les bulles
+        findViewById<View>(R.id.bottomFade).background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(surface and 0x00FFFFFF, surface)
+        )
+    }
+
+    private fun applyAmbient(color: Int, animate: Boolean) {
+        val surface = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface)
+        fun set(c: Int) {
+            ambientColor = c
+            ambientGradient.colors = intArrayOf(Ui.blend(surface, c, 0.42f), Ui.blend(surface, c, 0.16f), surface)
+        }
+        ambientAnim?.cancel()
+        if (!animate || ambientColor == 0) { set(color); return }
+        val from = ambientColor
+        ambientAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 350
+            addUpdateListener { set(Ui.blend(from, color, it.animatedValue as Float)) }
+            start()
+        }
+    }
+
+    private fun updateAmbient() {
+        val phys = pager.currentItem
+        val art: String? = when {
+            settingsOpen -> null
+            podPage?.page == phys -> podPage?.podcast?.artwork
+            channelPage?.page == phys -> channelPage?.chan?.avatar
+            phys == 0 && homeFilter == "music" -> when (val m = musicStack.lastOrNull()) {
+                is MPage.AlbumP -> m.album.thumb
+                is MPage.ArtistP -> m.artist.thumb
+                else -> null
+            }
+            else -> null
+        }
+        val key = art ?: if (settingsOpen) "settings" else "accent"
+        if (key == ambientKey) return
+        ambientKey = key
+        val accent = MaterialColors.getColor(root, com.google.android.material.R.attr.colorPrimary)
+        if (art == null) {
+            applyAmbient(if (settingsOpen) MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface) else accent, true)
+            return
+        }
+        Thumbs.get(this, art) { bmp ->
+            if (ambientKey != key) return@get
+            applyAmbient(if (bmp != null) Ui.ambientOf(bmp) else accent, true)
         }
     }
 
@@ -834,8 +925,7 @@ class MainActivity : AppCompatActivity() {
             text = label
             isCheckable = true
             isChecked = checked
-            isCheckedIconVisible = false
-            chipCornerRadius = Ui.chipCorner(this@MainActivity)
+            Ui.styleChip(this, checked)
             if (icon != 0) {
                 chipIcon = ContextCompat.getDrawable(this@MainActivity, icon)
                 isChipIconVisible = true
@@ -849,6 +939,8 @@ class MainActivity : AppCompatActivity() {
                 .apply { marginEnd = (8 * d).toInt() }
             setOnClickListener { onClick() }
             Ui.applyFont(this)
+            Ui.title(this, 500)
+            textSize = 14.5f
         }
     }
 
@@ -873,8 +965,12 @@ class MainActivity : AppCompatActivity() {
         findViewById<com.google.android.material.button.MaterialButton>(R.id.searchBubble).apply {
             isVisible = phys == 0
             backgroundTintList = android.content.res.ColorStateList.valueOf(
-                if (searchOpen) MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondaryContainer)
-                else android.graphics.Color.TRANSPARENT
+                MaterialColors.getColor(this, if (searchOpen) com.google.android.material.R.attr.colorPrimary
+                    else com.google.android.material.R.attr.colorSurfaceContainerHigh)
+            )
+            iconTint = android.content.res.ColorStateList.valueOf(
+                MaterialColors.getColor(this, if (searchOpen) com.google.android.material.R.attr.colorOnPrimary
+                    else com.google.android.material.R.attr.colorOnSurface)
             )
         }
         if (phys == 0) {
@@ -1162,8 +1258,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             Row.QuickItem("Sur le téléphone", null, R.drawable.ic_folder, { openLib("folders") })
         }
-        rows += Row.Header("Sur cet appareil")
-        rows += Row.Quick(items)
+        rows += Row.Quick(items, compact = true)
     }
 
     /** « Album - La fête est finie » → « La fête est finie » (titres YouTube Music). */
@@ -1599,7 +1694,9 @@ class MainActivity : AppCompatActivity() {
             (if (pos == 0L) "● " else "") + e.title, sub, e.image ?: e.podcastArt, R.drawable.ic_audio,
             onClick = { if (sl != null) selToggle(key, e, list, i) else playEpisodes(list, i) },
             onLong = { if (sl != null) selRange(list, i) else selStart(true, list, i) },
-            dim = pos < 0, tile = true, selected = sl?.keys?.contains(key) == true
+            dim = pos < 0, tile = true, selected = sl?.keys?.contains(key) == true,
+            progress = if (pos > 0 && e.duration > 0) pos / (e.duration * 1000f) else 0f,
+            playing = player.currentMediaItem?.mediaId == key
         )
     }
 
@@ -1801,9 +1898,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun podcastRows(pp: PodPage, rows: MutableList<Row>) {
         val p = pp.podcast
-        rows += Row.ChannelHeader(Chan(p.feedUrl, p.title, p.artwork), p.author, Store.isPodSubscribed(p.feedUrl)) {
+        rows += Row.ChannelHeader(Chan(p.feedUrl, p.title, p.artwork), p.author, Store.isPodSubscribed(p.feedUrl), {
             togglePodcast(pp.podcast)
-        }
+        }, square = true)
         val eps = pp.episodes
         when {
             pp.error != null -> rows += Row.Note("Impossible de lire ce flux : ${pp.error}\nVérifie que c'est bien l'adresse d'un flux RSS.")
@@ -2020,6 +2117,7 @@ class MainActivity : AppCompatActivity() {
                 podPage = pp
             }
             "album" -> {
+                podPage = null
                 show(MUSIC)
                 musicStack += MPage.AlbumP(Store.savedAlbums().first()).also { it.tracks = tracks }
             }
@@ -3909,10 +4007,59 @@ class MainActivity : AppCompatActivity() {
         nowSub.text = m.artist
         nowSub.isVisible = !m.artist.isNullOrEmpty()
         miniTitle.text = m.title
+        Ui.title(miniTitle, 600)
         miniSub.text = m.artist
         miniSub.isVisible = !m.artist.isNullOrEmpty()
         val art = m.artworkUri?.toString()
         if (miniThumb.tag != art || art == null) Thumbs.load(miniThumb, art, R.drawable.ic_audio)
+        tintMini(art)
+        updateMiniProgress()
+    }
+
+    private var miniTintKey: String? = "?"
+
+    /** Bandeau de lecture à la couleur de la pochette (comme l'écran « Lecture en cours »). */
+    private fun tintMini(art: String?) {
+        if (art == miniTintKey) return
+        miniTintKey = art
+        val card = miniPlayer as com.google.android.material.card.MaterialCardView
+        fun apply(bg: Int, fg: Int) {
+            card.setCardBackgroundColor(bg)
+            miniTitle.setTextColor(fg)
+            miniSub.setTextColor((fg and 0x00FFFFFF) or (0xB8 shl 24))
+            val tint = android.content.res.ColorStateList.valueOf(fg)
+            listOf(R.id.miniVideo, R.id.miniClose).forEach { findViewById<ImageButton>(it).imageTintList = tint }
+            miniPlay.imageTintList = tint
+            findViewById<LinearProgressIndicator>(R.id.miniProgress).apply {
+                setIndicatorColor(fg)
+                trackColor = (fg and 0x00FFFFFF) or (0x33 shl 24)
+            }
+        }
+        val defBg = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSecondaryContainer)
+        val defFg = MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSecondaryContainer)
+        if (art == null) { apply(defBg, defFg); return }
+        Thumbs.get(this, art) { bmp ->
+            if (miniTintKey != art) return@get
+            if (bmp == null) { apply(defBg, defFg); return@get }
+            // Couleur de la pochette, assombrie pour que le texte blanc reste lisible
+            val c = Ui.blend(Ui.ambientOf(bmp), android.graphics.Color.BLACK, 0.45f)
+            apply(c, android.graphics.Color.WHITE)
+        }
+    }
+
+    private val miniTick = object : Runnable {
+        override fun run() {
+            updateMiniProgress()
+            if (miniPlayer.isVisible && player.isPlaying) ui.postDelayed(this, 1000)
+        }
+    }
+
+    private fun updateMiniProgress() {
+        val bar = findViewById<LinearProgressIndicator>(R.id.miniProgress)
+        val d = player.duration
+        val known = d > 0 && !player.isCurrentMediaItemLive
+        bar.visibility = if (known) View.VISIBLE else View.INVISIBLE
+        if (known) bar.setProgressCompat((player.currentPosition * 1000 / d).toInt().coerceIn(0, 1000), false)
     }
 
     private fun updateCastBar() {
