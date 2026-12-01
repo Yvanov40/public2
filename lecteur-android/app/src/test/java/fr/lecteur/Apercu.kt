@@ -143,6 +143,9 @@ class Apercu {
 
     private fun run(prefix: String) {
         seed()
+        // Pas de service de lecture en arrière-plan dans le banc d'essai
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).declareComponentUnbindable(android.content.ComponentName(app, PlaybackService::class.java))
         val c = Robolectric.buildActivity(MainActivity::class.java).setup()
         val a = c.get()
         settle(20)
