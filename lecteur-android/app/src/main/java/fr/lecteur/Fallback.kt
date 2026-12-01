@@ -58,20 +58,57 @@ object Fallback {
         }
     }
 
-    private fun pipedList(): List<String> = piped ?: (pipedDefaults + runCatching {
-        val arr = JSONArray(get("https://piped-instances.kavin.rocks/"))
-        (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("api_url")?.trimEnd('/')?.ifEmpty { null } }
-    }.getOrDefault(emptyList())).distinct().also { piped = it }
+    /** Pour les listes publiques : 6 s au plus, un site lent ne doit pas tout bloquer. */
+    private val quick by lazy {
+        DownloaderImpl.instance.client.newBuilder().callTimeout(6, java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+
+    private fun getQuick(url: String): String {
+        val req = okhttp3.Request.Builder().url(url).header("User-Agent", DownloaderImpl.USER_AGENT).build()
+        quick.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            return r.body?.string() ?: throw IOException("réponse vide")
+        }
+    }
+
+    /** Si une liste n'a pas pu être téléchargée, on réessaie au bout de 10 minutes (en attendant : liste intégrée). */
+    @Volatile private var pipedRetry = 0L
+    @Volatile private var invidiousRetry = 0L
+
+    private fun pipedList(): List<String> {
+        piped?.let { if (it.size > pipedDefaults.size || System.currentTimeMillis() < pipedRetry) return it }
+        val live = runCatching {
+            val arr = JSONArray(getQuick("https://piped-instances.kavin.rocks/"))
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("api_url")?.trimEnd('/')?.ifEmpty { null } }
+        }.getOrDefault(emptyList())
+        if (live.isEmpty()) pipedRetry = System.currentTimeMillis() + 10 * 60_000L
+        return (pipedDefaults + live).distinct().also { piped = it }
+    }
 
     /** Liste publique Invidious : seulement les serveurs https qui acceptent l'API. */
-    private fun invidiousList(): List<String> = invidious ?: (invidiousDefaults + runCatching {
-        val arr = JSONArray(get("https://api.invidious.io/instances.json?sort_by=health"))
-        (0 until arr.length()).mapNotNull { i ->
-            val o = arr.optJSONArray(i)?.optJSONObject(1) ?: return@mapNotNull null
-            if (o.optString("type") != "https" || !o.optBoolean("api")) null
-            else o.optString("uri").trimEnd('/').ifEmpty { null }
+    private fun invidiousList(): List<String> {
+        invidious?.let { if (it.size > invidiousDefaults.size || System.currentTimeMillis() < invidiousRetry) return it }
+        val live = runCatching {
+            val arr = JSONArray(getQuick("https://api.invidious.io/instances.json?sort_by=health"))
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONArray(i)?.optJSONObject(1) ?: return@mapNotNull null
+                if (o.optString("type") != "https" || !o.optBoolean("api")) null
+                else o.optString("uri").trimEnd('/').ifEmpty { null }
+            }
+        }.getOrDefault(emptyList())
+        if (live.isEmpty()) invidiousRetry = System.currentTimeMillis() + 10 * 60_000L
+        return (invidiousDefaults + live).distinct().also { invidious = it }
+    }
+
+    /** Relais intégrés à l'appli, sans rien télécharger. */
+    fun defaults(max: Int): List<Relay> {
+        val mixed = mutableListOf<Relay>()
+        for (i in 0 until maxOf(pipedDefaults.size, invidiousDefaults.size)) {
+            invidiousDefaults.getOrNull(i)?.let { mixed += Relay("invidious", it) }
+            pipedDefaults.getOrNull(i)?.let { mixed += Relay("piped", it) }
         }
-    }.getOrDefault(emptyList())).distinct().also { invidious = it }
+        return mixed.take(max)
+    }
 
     /** Relais en échec récent : mis de côté 30 minutes. */
     private val benched = java.util.concurrent.ConcurrentHashMap<Relay, Long>()

@@ -36,7 +36,9 @@ object Diagnostic {
         val job = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async {
             runCatching { Fallback.relays(max, includeBenched = true) }.getOrDefault(emptyList())
         }
-        return kotlinx.coroutines.withTimeoutOrNull(15_000) { job.await() } ?: emptyList()
+        // Au pire (listes publiques injoignables) : au moins les relais intégrés
+        return kotlinx.coroutines.withTimeoutOrNull(15_000) { job.await() }
+            ?: runCatching { Fallback.defaults(max) }.getOrDefault(emptyList())
     }
 
     suspend fun run(ctx: Context, out: (String) -> Unit) {
