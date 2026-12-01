@@ -1,0 +1,11 @@
+<resources>
+    <color name="background">#141218</color>
+    <color name="panel">#1B1A21</color>
+    <color name="text">#E6E0E9</color>
+    <color name="preview">#938F99</color>
+    <color name="key">#26242B</color>
+    <color name="key_soft">#1E1D24</color>
+    <color name="accent">#7DABA3</color>
+    <color name="on_accent">#10201D</color>
+    <color name="key_soft_text">#C9CDD6</color>
+</resources>
