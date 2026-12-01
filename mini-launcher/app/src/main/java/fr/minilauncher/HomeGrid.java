@@ -202,7 +202,10 @@ final class HomeGrid extends FrameLayout {
             viewItems.put(v, it);
             // Transparence réglable (Réglages > Accueil > Grille).
             v.setAlpha((it.widget ? store.widgetAlpha() : store.iconAlpha()) / 100f);
-            if (it.widget) sizeWidget((AppWidgetHostView) v, it);
+            if (it.widget) {
+                styleWidget(v);
+                sizeWidget((AppWidgetHostView) v, it);
+            }
         }
         for (int i = getChildCount() - 1; i >= 0; i--) {
             if (!kept.contains(getChildAt(i))) removeViewAt(i);
@@ -454,9 +457,39 @@ final class HomeGrid extends FrameLayout {
         return v;
     }
 
+    /** Habillage commun des widgets : marge, coins arrondis, fond en verre facultatif. */
+    private void styleWidget(View v) {
+        int pad = (int) (store.widgetPad() * dp);
+        float radius = store.widgetRadius() * dp;
+        int bgStyle = store.widgetBg();
+        if (bgStyle == 0) {
+            v.setBackground(null);
+        } else {
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(bgStyle == 1 ? 0x66101218 : 0x40FFFFFF);
+            g.setCornerRadius(radius);
+            g.setStroke(Math.max(1, (int) (dp * 0.8f)), 0x2EFFFFFF);
+            v.setBackground(new android.graphics.drawable.InsetDrawable(g, pad));
+        }
+        v.setPadding(pad, pad, pad, pad);
+        if (radius <= 0) {
+            v.setClipToOutline(false);
+            return;
+        }
+        v.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline o) {
+                o.setRoundRect(pad, pad, view.getWidth() - pad, view.getHeight() - pad, radius);
+            }
+        });
+        v.setClipToOutline(true);
+        v.invalidateOutline();
+    }
+
     @SuppressWarnings("deprecation")
     private void sizeWidget(AppWidgetHostView v, Store.HomeItem it) {
-        int wDp = (int) (it.w * cellW / dp), hDp = (int) (it.h * cellH / dp);
+        int wDp = (int) (it.w * cellW / dp) - 2 * store.widgetPad();
+        int hDp = (int) (it.h * cellH / dp) - 2 * store.widgetPad();
         if (Build.VERSION.SDK_INT >= 31) {
             v.updateAppWidgetSize(new Bundle(), Collections.singletonList(new SizeF(wDp, hDp)));
         } else {

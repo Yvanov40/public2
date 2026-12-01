@@ -70,6 +70,7 @@ final class AlphaStripView extends View {
 
     private static final class Cell {
         float x, y;
+        float glow; // 0…1 : survol, animé
         AppRepository.AppEntry app;
     }
 
@@ -77,6 +78,9 @@ final class AlphaStripView extends View {
     private final Store store;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG); // liseré clair, effet verre
+    private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.RectF card = new android.graphics.RectF();
     private final Map<String, Integer> usageCounts = new HashMap<>();
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -148,6 +152,10 @@ final class AlphaStripView extends View {
         label.setTextAlign(Paint.Align.CENTER);
         label.setTextSize(11 * getResources().getDisplayMetrics().scaledDensity);
         label.setShadowLayer(3 * dp, 0, dp, 0xCC000000);
+        label.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
+        edge.setColor(Color.WHITE);
         setHapticFeedbackEnabled(true);
     }
 
@@ -518,7 +526,17 @@ final class AlphaStripView extends View {
     protected void onDraw(Canvas canvas) {
         boolean active = phase != PHASE_IDLE;
         if (active) {
-            canvas.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * 0.8f), 0, 0, 0));
+            // Assombrissement en halo, plus léger près de la lettre touchée.
+            float dim = store.dimPercent() / 100f * 0.8f;
+            if (dim > 0f) {
+                float ox = stripX(side), oy = current >= 0 ? entryY(current) : getHeight() / 2f;
+                float reach = (float) Math.hypot(getWidth(), getHeight()) * 0.8f;
+                veil.setShader(new android.graphics.RadialGradient(ox, oy, Math.max(1f, reach),
+                        new int[]{Color.argb((int) (255 * dim * 0.75f), 0, 0, 0),
+                                Color.argb((int) (255 * Math.min(1f, dim * 1.15f)), 0, 0, 0)},
+                        new float[]{0.1f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawPaint(veil);
+            }
         } else if (!store.alphaVisible() || !store.alphaOn()) {
             return;
         }
@@ -536,6 +554,10 @@ final class AlphaStripView extends View {
             fill.setAlpha(bgAlpha);
             rect.set(x0 - 13 * dp, top() - 12 * dp, x0 + 13 * dp, bottom() + 12 * dp);
             canvas.drawRoundRect(rect, 13 * dp, 13 * dp, fill);
+            if (active) {
+                edge.setAlpha(40);
+                canvas.drawRoundRect(rect, 13 * dp, 13 * dp, edge);
+            }
         }
         float size = Math.min(12 * dp, (bottom() - top()) / Math.max(1, entries.size()) * 0.72f);
         int fg = store.stripFg();
@@ -561,6 +583,8 @@ final class AlphaStripView extends View {
             }
             if (sel && !empty) {
                 fill.setColor(accent);
+                fill.setAlpha(60);
+                canvas.drawCircle(x, y, size * 1.3f * z, fill); // halo
                 fill.setAlpha(255);
                 canvas.drawCircle(x, y, size * 0.95f * z, fill);
             }
@@ -590,8 +614,12 @@ final class AlphaStripView extends View {
             float bx = side == LEFT ? stripX(LEFT) + 40 * dp : stripX(RIGHT) - 40 * dp;
             float by = entryY(current);
             fill.setColor(e.group ? e.color : accent);
+            fill.setAlpha(60);
+            canvas.drawCircle(bx, by, 28 * dp, fill); // halo
             fill.setAlpha(255);
             canvas.drawCircle(bx, by, 22 * dp, fill);
+            edge.setAlpha(90);
+            canvas.drawCircle(bx, by, 22 * dp, edge);
             text.setShadowLayer(0, 0, 0, 0);
             text.setColor(0xFF111320);
             text.setTextSize((e.group ? 13 : 22) * dp);
@@ -599,6 +627,25 @@ final class AlphaStripView extends View {
         }
 
         float half = 23 * dp;
+        // Carte en verre derrière les applis de la lettre, comme l'anneau des dossiers.
+        if (!cells.isEmpty()) {
+            float l = Float.MAX_VALUE, tp = Float.MAX_VALUE, r = -Float.MAX_VALUE, b = -Float.MAX_VALUE;
+            for (Cell c : cells) {
+                l = Math.min(l, c.x);
+                r = Math.max(r, c.x);
+                tp = Math.min(tp, c.y);
+                b = Math.max(b, c.y);
+            }
+            float ease = 1f - (1f - t) * (1f - t);
+            card.set(l - 38 * dp, tp - 42 * dp, r + 38 * dp, b + 44 * dp);
+            card.inset(card.width() * 0.04f * (1f - ease), card.height() * 0.04f * (1f - ease));
+            fill.setColor(0xFF000000 | store.folderBg());
+            fill.setAlpha((int) (255 * store.folderBgAlpha() / 100f * ease));
+            canvas.drawRoundRect(card, 24 * dp, 24 * dp, fill);
+            edge.setAlpha((int) (46 * ease));
+            canvas.drawRoundRect(card, 24 * dp, 24 * dp, edge);
+        }
+        boolean moving = false;
         for (int i = 0; i < cells.size(); i++) {
             Cell c = cells.get(i);
             float k = Math.max(0f, Math.min(1f, t * 1.5f - 0.5f * i / Math.max(1, cells.size())));
@@ -606,11 +653,22 @@ final class AlphaStripView extends View {
             int alpha = (int) (255 * k);
             float iy = c.y - 8 * dp;
             boolean h = i == hoverCell;
-            float hh = half * (h ? 1.14f : 1f) * (0.7f + 0.3f * k);
-            if (h) {
+            // Survol progressif : l'icône grossit et son halo apparaît en douceur.
+            float target = h ? 1f : 0f;
+            if (Math.abs(target - c.glow) > 0.01f) {
+                c.glow += (target - c.glow) * 0.32f;
+                moving = true;
+            } else c.glow = target;
+            float hh = half * (1f + 0.16f * c.glow) * (0.7f + 0.3f * k);
+            if (c.glow > 0.01f) {
                 fill.setColor(accent);
-                fill.setAlpha(90);
-                canvas.drawCircle(c.x, iy, 33 * dp, fill);
+                fill.setAlpha((int) (45 * c.glow));
+                canvas.drawCircle(c.x, iy, hh + 14 * dp * c.glow, fill);
+                fill.setAlpha((int) (115 * c.glow));
+                canvas.drawCircle(c.x, iy, hh + 7 * dp, fill);
+            }
+            if (h) {
+                // rien de plus : le halo suffit
             } else if (i == 0 && phase == PHASE_LETTERS && store.alphaLearn() && preferred(current) != null) {
                 // Anneau : c'est elle qui s'ouvre si on lâche le doigt sur la lettre.
                 ring.setColor(accent);
@@ -633,7 +691,7 @@ final class AlphaStripView extends View {
             CharSequence name = TextUtils.ellipsize(c.app.label, label, 70 * dp, TextUtils.TruncateAt.END);
             canvas.drawText(name, 0, name.length(), c.x, c.y + 32 * dp, label);
         }
-        if (t < 1f) postInvalidateOnAnimation();
+        if (t < 1f || moving) postInvalidateOnAnimation();
     }
 
     private void drawCentered(Canvas canvas, String s, float x, float y, Paint paint) {

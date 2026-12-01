@@ -318,6 +318,15 @@ public final class SettingsActivity extends Activity {
         toggle("Nom des applis", null, store.labels(), on -> store.setFlag(Store.LABELS, on));
         slider("Opacité des icônes", 10, 100, store.iconAlpha(), "%d %%", v -> store.setNum(Store.ICON_ALPHA, v));
         slider("Opacité des widgets", 10, 100, store.widgetAlpha(), "%d %%", v -> store.setNum(Store.WIDGET_ALPHA, v));
+
+        // ---------------------------------------------------------- widgets
+        section("Widgets");
+        slider("Coins arrondis", 0, 32, store.widgetRadius(), "%d dp", v -> store.setNum("widgetRadius", v));
+        slider("Marge autour", 0, 16, store.widgetPad(), "%d dp", v -> store.setNum("widgetPad", v));
+        choice("Fond", new String[]{"Aucun", "Verre sombre", "Verre clair"}, store.widgetBg(),
+                i -> store.setNum("widgetBg", i));
+        note("Tous les widgets prennent les mêmes coins et la même marge, pour un accueil régulier. "
+                + "Le fond en verre va bien aux widgets transparents (horloge, météo en texte).");
         note("Lignes à 0 : automatique, selon la taille de l'écran.");
     }
 

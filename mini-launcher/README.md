@@ -102,6 +102,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.
+  Alphabet : carte en verre derrière les applis de la lettre, survol progressif, halos.
+  Widgets : coins arrondis, marge et fond en verre communs (Réglages > Accueil > Widgets).
 - Horloge : afficher, style (classique, fine, grasse, empilée, date en tête, carte,
   numérique, une ligne), appli ouverte au toucher, taille, position, date.
 - Grille : colonnes, lignes, taille des icônes, noms, opacité des icônes et des widgets.

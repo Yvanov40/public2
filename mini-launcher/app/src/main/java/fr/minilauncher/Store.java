@@ -262,7 +262,10 @@ final class Store {
     int maxFav() { return num(MAXFAV, 8); }
 
     /** Multiplicateur de durée des animations. */
-    boolean blur() { return flag("blur", true); }            // flou du fond derrière les panneaux
+    boolean blur() { return flag("blur", true); }
+    int widgetRadius() { return num("widgetRadius", 18); }   // dp : coins arrondis des widgets
+    int widgetPad() { return num("widgetPad", 4); }          // dp : marge autour de chaque widget
+    int widgetBg() { return num("widgetBg", 0); }            // 0 aucun, 1 verre sombre, 2 verre clair            // flou du fond derrière les panneaux
 
     float speedFactor() {
         switch (speed()) {
