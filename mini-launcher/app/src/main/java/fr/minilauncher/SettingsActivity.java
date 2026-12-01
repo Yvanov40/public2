@@ -463,6 +463,8 @@ public final class SettingsActivity extends Activity {
         choice("Animations", new String[]{"Aucune", "Normales", "Rapides", "Lentes"}, store.speed(),
                 i -> store.setNum(Store.SPEED, i));
         toggle("Vibrations", null, store.haptic(), on -> store.setFlag(Store.HAPTIC, on));
+        toggle("Flou derrière les panneaux", "Menus et recherche façon verre dépoli (Android 12+, "
+                + "si le téléphone l'autorise)", store.blur(), on -> store.setFlag("blur", on));
     }
 
     private void pagePanneaux() {

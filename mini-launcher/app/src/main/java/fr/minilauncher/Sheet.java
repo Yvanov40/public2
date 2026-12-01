@@ -168,6 +168,7 @@ final class Sheet {
         float r = st.panelRadius() * dp;
         bg.setCornerRadii(center ? new float[]{r, r, r, r, r, r, r, r}
                 : top ? new float[]{0, 0, 0, 0, r, r, r, r} : new float[]{r, r, r, r, 0, 0, 0, 0});
+        bg.setStroke(Math.max(1, px(0.8f)), 0x24FFFFFF); // liseré clair, effet verre
         panel.setBackground(bg);
         panel.setClipToOutline(true);
         panel.setPadding(0, top ? px(44) : center ? px(14) : px(10), 0, px(center ? 10 : 16));
@@ -376,12 +377,41 @@ final class Sheet {
             }
             w.setDimAmount(0.55f);
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            // Android 12+ : le fond devient flou derrière le panneau (si le téléphone le permet).
+            Store st = Store.get(activity);
+            if (android.os.Build.VERSION.SDK_INT >= 31 && st.blur()) {
+                try {
+                    WindowManager wm = activity.getSystemService(WindowManager.class);
+                    if (wm != null && wm.isCrossWindowBlurEnabled()) {
+                        w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                        w.getAttributes().setBlurBehindRadius(px(22));
+                        w.setDimAmount(0.38f);
+                    }
+                } catch (RuntimeException ignored) {
+                }
+            }
         }
+        cascade();
         OPEN.add(new java.lang.ref.WeakReference<>(this));
         dialog.setOnDismissListener(d -> {
             for (int i = OPEN.size() - 1; i >= 0; i--) if (OPEN.get(i).get() == this) OPEN.remove(i);
         });
         dialog.show();
+    }
+
+    /** Les lignes du panneau apparaissent l'une après l'autre, en glissant légèrement. */
+    private void cascade() {
+        float f = Store.get(activity).speedFactor();
+        if (f == 0f) return;
+        int n = Math.min(content.getChildCount(), 12);
+        for (int i = 0; i < n; i++) {
+            View v = content.getChildAt(i);
+            v.setAlpha(0f);
+            v.setTranslationY(px(top ? -10 : 10));
+            v.animate().alpha(1f).translationY(0f).setStartDelay((long) ((40 + 22 * i) * f))
+                    .setDuration((long) (200 * f)).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
+                    .start();
+        }
     }
 
     // ------------------------------------------------------------ raccourcis

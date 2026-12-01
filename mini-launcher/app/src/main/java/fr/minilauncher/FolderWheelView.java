@@ -43,6 +43,9 @@ final class FolderWheelView extends View {
     private final android.graphics.RectF panel = new android.graphics.RectF();
     private boolean panelUp;
     private final TextPaint rowText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);  // liseré clair, effet verre
+    private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);  // assombrissement en halo
+    private boolean glowMoving;
 
     void setStyle(int s) {
         style = Math.max(0, Math.min(3, s));
@@ -55,6 +58,7 @@ final class FolderWheelView extends View {
     private static final class Spot {
         float x, y;
         float l, t, r, b; // case touchable (styles en panneau)
+        float glow;       // 0…1 : survol, animé
         AppRepository.AppEntry app;
     }
 
@@ -266,7 +270,12 @@ final class FolderWheelView extends View {
         band.setStrokeCap(Paint.Cap.ROUND);
         text.setColor(Color.WHITE);
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
+        text.setTextSize(13.5f * getResources().getDisplayMetrics().scaledDensity);
+        text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        small.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        small.setShadowLayer(3 * dp, 0, dp * 0.5f, 0x99000000);
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
         small.setColor(Color.WHITE);
         small.setTextAlign(Paint.Align.CENTER);
         small.setTextSize(10 * getResources().getDisplayMetrics().scaledDensity);
@@ -632,7 +641,17 @@ final class FolderWheelView extends View {
         float t = f == 0f ? 1f : Math.min(1f, (now - openedAt) / (220f * f));
         float ease = 1f - (1f - t) * (1f - t);
         float td = f == 0f ? 1f : Math.min(1f, (now - dimAt) / (200f * f));
-        canvas.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * (1f - (1f - td) * (1f - td))), 0, 0, 0));
+        // Assombrissement en halo : un peu plus clair autour du dossier, plus dense au loin.
+        float dim = store.dimPercent() / 100f * (1f - (1f - td) * (1f - td));
+        if (dim > 0f) {
+            float reach = (float) Math.hypot(getWidth(), getHeight()) * 0.75f;
+            float ox = parents.isEmpty() ? cx : parents.peekLast().cx, oy = parents.isEmpty() ? cy : parents.peekLast().cy;
+            veil.setShader(new android.graphics.RadialGradient(ox, oy, Math.max(1f, reach),
+                    new int[]{Color.argb((int) (255 * dim * 0.78f), 0, 0, 0), Color.argb((int) (255 * Math.min(1f, dim * 1.12f)), 0, 0, 0)},
+                    new float[]{0.15f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawPaint(veil);
+        }
+        glowMoving = false;
         boolean animating = t < 1f || td < 1f;
 
         // Retour : le sous-dossier se replie vers son centre et s'efface, le parent revient.
@@ -664,7 +683,7 @@ final class FolderWheelView extends View {
             hover = hv;
         }
         drawLevel(canvas, ease, outgoing != null ? 0.28f + 0.72f * back : 1f, true);
-        if (animating) postInvalidateOnAnimation();
+        if (animating || glowMoving) postInvalidateOnAnimation();
     }
 
     /** Dessine le niveau courant : déploiement {@code ease}, opacité {@code a}. */
@@ -679,33 +698,57 @@ final class FolderWheelView extends View {
             fill.setAlpha((int) (255 * store.folderBgAlpha() / 100f * ease * a));
             float rr = 22 * dp;
             canvas.drawRoundRect(panel, rr, rr, fill);
+            edge.setColor(Color.WHITE);
+            edge.setAlpha((int) (46 * ease * a));
+            canvas.drawRoundRect(panel, rr, rr, edge);
         }
         for (float[] arc : arcs) {
             float r = arc[0] * (0.5f + 0.5f * ease);
+            float hw = band.getStrokeWidth() / 2f;
+            edge.setColor(Color.WHITE);
             if (arc[2] >= 360f) {
                 canvas.drawCircle(cx, cy, r, band);
+                edge.setAlpha((int) (46 * ease * a));
+                canvas.drawCircle(cx, cy, r + hw, edge);
+                edge.setAlpha((int) (20 * ease * a));
+                if (r - hw > 4 * dp) canvas.drawCircle(cx, cy, r - hw, edge);
             } else {
                 oval.set(cx - r, cy - r, cx + r, cy + r);
                 canvas.drawArc(oval, arc[1], arc[2], false, band);
+                edge.setAlpha((int) (46 * ease * a));
+                oval.set(cx - r - hw, cy - r - hw, cx + r + hw, cy + r + hw);
+                canvas.drawArc(oval, arc[1], arc[2], false, edge);
             }
         }
 
         float half = iconPx / 2f;
+        // Léger rebond en fin de déploiement.
+        float spring = ease < 1f ? ease + 0.09f * (float) Math.sin(ease * Math.PI) : 1f;
         for (int i = 0; i < spots.size(); i++) {
             Spot s = spots.get(i);
             float k = Math.max(0f, Math.min(1f, ease * 1.4f - 0.4f * i / Math.max(1, spots.size())));
             if (k <= 0f) continue;
-            float x = cx + (s.x - cx) * (0.5f + 0.5f * k), y = cy + (s.y - cy) * (0.5f + 0.5f * k);
-            boolean h = i == hover;
-            float hh = half * (h ? 1.18f : 1f) * (0.6f + 0.4f * k);
-            if (h) {
+            float ks = Math.min(1.06f, k * spring / Math.max(0.0001f, ease));
+            float x = cx + (s.x - cx) * (0.5f + 0.5f * ks), y = cy + (s.y - cy) * (0.5f + 0.5f * ks);
+            // Survol progressif : l'icône grossit et son halo apparaît en douceur.
+            float target = full && i == hover ? 1f : 0f;
+            if (Math.abs(target - s.glow) > 0.01f) {
+                s.glow += (target - s.glow) * 0.32f;
+                glowMoving = true;
+            } else s.glow = target;
+            float gl = full ? s.glow : 0f;
+            float hh = half * (1f + 0.2f * gl) * (0.6f + 0.4f * k);
+            if (gl > 0.01f) {
                 fill.setColor(store.accent());
-                fill.setAlpha((int) (110 * a));
                 if (style == LIST || style == GRID) {
+                    fill.setAlpha((int) (105 * gl * a));
                     oval.set(s.l + 3 * dp, s.t + 3 * dp, s.r - 3 * dp, s.b - 3 * dp);
                     canvas.drawRoundRect(oval, 14 * dp, 14 * dp, fill);
                 } else {
-                    canvas.drawCircle(x, y, hh + 7 * dp, fill);
+                    fill.setAlpha((int) (45 * gl * a));
+                    canvas.drawCircle(x, y, hh + 13 * dp * gl, fill);
+                    fill.setAlpha((int) (120 * gl * a));
+                    canvas.drawCircle(x, y, hh + 6 * dp, fill);
                 }
             }
             Drawable icon = s.app.icon;
@@ -733,16 +776,27 @@ final class FolderWheelView extends View {
         small.setAlpha(255);
 
         // Centre : la pastille du dossier, avec le nom de l'appli survolée ou du dossier.
+        float cr = 26 * dp * (0.6f + 0.4f * Math.min(1.05f, spring));
         fill.setColor(color);
+        fill.setAlpha((int) (70 * a));
+        canvas.drawCircle(cx, cy, cr + 5 * dp, fill); // halo de la couleur du dossier
         fill.setAlpha((int) (255 * a));
-        canvas.drawCircle(cx, cy, 26 * dp * (0.6f + 0.4f * ease), fill);
+        canvas.drawCircle(cx, cy, cr, fill);
+        edge.setColor(Color.WHITE);
+        edge.setAlpha((int) (90 * a));
+        canvas.drawCircle(cx, cy, cr, edge);
         if (!full) return;
-        if (!parents.isEmpty()) {
-            // Flèche de retour dans la pastille d'un sous-dossier.
-            text.setAlpha((int) (200 * a));
-            canvas.drawText("‹", cx - 1 * dp, cy + 7 * dp, text);
-            text.setAlpha(255);
-        }
+        // Dans la pastille : l'initiale du dossier, ou la flèche de retour d'un sous-dossier.
+        String mark = !parents.isEmpty() ? "‹" : folder == null || folder.isEmpty() ? "" : folder.substring(0, 1).toUpperCase();
+        boolean lightDisc = Color.luminance(color) > 0.55f;
+        float ts = text.getTextSize();
+        text.setTextSize(ts * 1.35f);
+        text.setColor(lightDisc ? 0xFF15171C : Color.WHITE);
+        text.setAlpha((int) (235 * a));
+        canvas.drawText(mark, cx - (parents.isEmpty() ? 0 : dp), cy + text.getTextSize() * 0.35f, text);
+        text.setTextSize(ts);
+        text.setColor(Color.WHITE);
+        text.setAlpha(255);
         // Grille et liste montrent déjà les noms ; nom du dossier seulement s'il est affiché.
         boolean hoverName = hover >= 0 && (style == CIRCLE || style == COLUMN);
         String title = hoverName ? spots.get(hover).app.label : showName ? folder : null;
@@ -754,8 +808,11 @@ final class FolderWheelView extends View {
         else if (ty < Math.max(safe.top, 24 * dp) + 30 * dp) ty = cy + 52 * dp;
         fill.setColor(0xF01B1D26);
         fill.setAlpha((int) (0xF0 * a));
-        oval.set(cx - tw / 2 - 12 * dp, ty - 20 * dp, cx + tw / 2 + 12 * dp, ty + 8 * dp);
-        canvas.drawRoundRect(oval, 14 * dp, 14 * dp, fill);
+        oval.set(cx - tw / 2 - 14 * dp, ty - 20 * dp, cx + tw / 2 + 14 * dp, ty + 9 * dp);
+        canvas.drawRoundRect(oval, 15 * dp, 15 * dp, fill);
+        edge.setColor(Color.WHITE);
+        edge.setAlpha((int) (40 * a));
+        canvas.drawRoundRect(oval, 15 * dp, 15 * dp, edge);
         text.setAlpha((int) (255 * a));
         canvas.drawText(s, 0, s.length(), cx, ty, text);
         text.setAlpha(255);

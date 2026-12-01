@@ -262,6 +262,8 @@ final class Store {
     int maxFav() { return num(MAXFAV, 8); }
 
     /** Multiplicateur de durée des animations. */
+    boolean blur() { return flag("blur", true); }            // flou du fond derrière les panneaux
+
     float speedFactor() {
         switch (speed()) {
             case 0: return 0f;

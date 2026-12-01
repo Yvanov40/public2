@@ -82,6 +82,7 @@ final class HomeView extends FrameLayout {
         // Appui long dans le vide : menu de l'accueil.
         if (decided || touchedItem != null) return;
         decided = true;
+        releasePress();
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         host().onHomeLongPress();
     };
@@ -206,6 +207,7 @@ final class HomeView extends FrameLayout {
             folderWheel().close();
         }
         decided = true;
+        releasePress();
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         if (touchedItem != null) {
             if (toChildren) {
@@ -336,6 +338,10 @@ final class HomeView extends FrameLayout {
         return host;
     }
 
+    private void releasePress() {
+        grid.release();
+    }
+
     void setClock(View clock, Runnable onTap) {
         clockView = clock;
         onClockTap = onTap;
@@ -450,6 +456,7 @@ final class HomeView extends FrameLayout {
                     return strip.handleTouch(e);
                 }
                 if (toChildren) super.dispatchTouchEvent(e);
+                if (touchedItem != null) grid.press(touchedItem);
                 pendingSwipe = false;
                 trail.clear();
                 trail.add(new float[]{x, y, e.getEventTime()});
@@ -475,6 +482,7 @@ final class HomeView extends FrameLayout {
                     return true;
                 }
                 if (decided || !far) return true;
+                grid.release();
                 decided = true;
                 removeCallbacks(longPress);
                 removeCallbacks(homeMenu);
@@ -506,6 +514,7 @@ final class HomeView extends FrameLayout {
             case MotionEvent.ACTION_UP:
                 removeCallbacks(longPress);
                 removeCallbacks(homeMenu);
+                grid.release();
                 if (pendingSwipe) {
                     trail.add(new float[]{x, y, e.getEventTime()});
                     finishSwipe();
@@ -563,6 +572,7 @@ final class HomeView extends FrameLayout {
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(longPress);
                 removeCallbacks(homeMenu);
+                grid.release();
                 pendingSwipe = false;
                 trail.clear();
                 invalidate();

@@ -692,6 +692,30 @@ final class HomeGrid extends FrameLayout {
     }
 
     /** Redessine les icônes (pastilles de notification). */
+    private View pressedView;
+
+    /** Retour tactile : l'icône touchée se resserre légèrement, puis reprend sa taille. */
+    void press(Store.HomeItem it) {
+        release();
+        if (it == null || it.widget || store.speedFactor() == 0f) return;
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            if (e.getValue() == it) {
+                pressedView = e.getKey();
+                pressedView.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start();
+                return;
+            }
+        }
+    }
+
+    void release() {
+        if (pressedView == null) return;
+        View v = pressedView;
+        pressedView = null;
+        if (v == dragView) return; // le déplacement gère sa propre taille
+        v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+    }
+
     void invalidateIcons() {
         for (int i = 0; i < getChildCount(); i++) {
             View c = getChildAt(i);
