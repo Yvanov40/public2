@@ -20,6 +20,9 @@ object Suggest {
         private set
     @Volatile private var at = 0L
 
+    /** Banc d'essai des écrans : propositions fournies directement. */
+    internal fun preview(r: Result) { cache = r; at = System.currentTimeMillis() }
+
     /** À recalculer au bout de 3 h, ou quand on tire vers le bas pour actualiser. */
     fun stale() = cache == null || System.currentTimeMillis() - at > 3 * 3600_000L
 

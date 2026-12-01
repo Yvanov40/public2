@@ -1,0 +1,66 @@
+name: Aperçus Wire
+
+# Captures d'écran des vrais écrans de l'appli (sans téléphone), pour vérifier le design
+on:
+  push:
+    paths:
+      - 'lecteur-android/**'
+      - '.github/workflows/lecteur-apercu.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lecteur-apercu
+  cancel-in-progress: true
+
+jobs:
+  apercus:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lecteur-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: false
+      - name: Dernière version de NewPipeExtractor
+        id: npe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/TeamNewPipe/NewPipeExtractor/releases/latest | jq -r .tag_name || true)
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then TAG=v0.24.8; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Captures
+        run: gradle testDebugUnitTest --tests "fr.lecteur.Apercu" -PnpeVersion=${{ steps.npe.outputs.tag }}
+      - name: Regrouper
+        if: always()
+        run: |
+          cd app/build/apercu 2>/dev/null && ls -la && tar czf ../../../apercus.tgz *.png || echo "aucune capture"
+      - name: Retirer les anciennes captures
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view lecteur-apercu -R "${{ github.repository }}" --json assets -q '.assets[].name' 2>/dev/null \
+            | xargs -r -n1 gh release delete-asset lecteur-apercu -R "${{ github.repository }}" -y || true
+      - name: Publier
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lecteur-apercu
+          name: Aperçus Wire
+          prerelease: true
+          make_latest: false
+          body: "Captures d'écran automatiques (${{ github.sha }})."
+          files: lecteur-android/apercus.tgz
+          fail_on_unmatched_files: false

@@ -2000,6 +2000,35 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ——— Banc d'essai des écrans (appelé seulement par les tests de capture) ———
+
+    internal fun apercu(what: String, eps: List<Episode> = emptyList(), tracks: List<Track> = emptyList(), vids: List<Vid> = emptyList()) {
+        when (what) {
+            "data" -> {
+                podFeedJob?.cancel(); podFeed = eps; podFeedTime = System.currentTimeMillis()
+                feedJob?.cancel(); feed = vids
+                subsFeed = vids.reversed(); subsFeedTime = System.currentTimeMillis()
+            }
+            "home" -> { podPage = null; channelPage = null; musicStack.clear(); settingsOpen = false; show(ALL) }
+            "music" -> { podPage = null; musicStack.clear(); settingsOpen = false; show(MUSIC) }
+            "videos" -> { podPage = null; musicStack.clear(); settingsOpen = false; show(HOME) }
+            "podcasts" -> { podPage = null; musicStack.clear(); settingsOpen = false; subsMode = "pod"; show(SUBS) }
+            "podcast" -> {
+                val pp = PodPage(pager.currentItem, Store.podcasts().first())
+                pp.episodes = eps
+                podJob?.cancel()
+                podPage = pp
+            }
+            "album" -> {
+                show(MUSIC)
+                musicStack += MPage.AlbumP(Store.savedAlbums().first()).also { it.tracks = tracks }
+            }
+            "settings" -> settingsOpen = true
+        }
+        renderAll()
+        refreshUi()
+    }
+
     // ——— Sélection multiple ———
 
     private fun keyOf(o: Any): String = when (o) {
