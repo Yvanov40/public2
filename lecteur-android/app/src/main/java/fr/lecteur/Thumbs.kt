@@ -103,6 +103,7 @@ object Thumbs {
         view.alpha = 1f
         if (placeholder != 0) view.setImageResource(placeholder) else view.setImageDrawable(null)
         if (url == null) return
+        if (url.startsWith("wire-station:")) { show(view, station(view.context, url.removePrefix("wire-station:"))); return }
         cache.get(url)?.let { show(view, it); return }
         val app = view.context.applicationContext
         pool.execute {
@@ -120,6 +121,27 @@ object Thumbs {
             } catch (_: Exception) {
             }
         }
+    }
+
+    /** Vignette d'une station de radio : dégradé à ses couleurs et son nom court. */
+    private fun station(ctx: android.content.Context, key: String): Bitmap {
+        cache.get("wire-station:$key")?.let { return it }
+        val (c1, c2, label) = Radio.look(key)
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), c1, c2, android.graphics.Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
+        p.shader = null
+        p.color = android.graphics.Color.WHITE
+        p.typeface = Ui.display(ctx, 800) ?: android.graphics.Typeface.DEFAULT_BOLD
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        p.textSize = if (label.length <= 5) 78f else 58f
+        val y = size / 2f - (p.descent() + p.ascent()) / 2
+        cv.drawText(label, size / 2f, y, p)
+        cache.put("wire-station:$key", bmp)
+        return bmp
     }
 
     /** Récupère l'image (pour en extraire les couleurs). */

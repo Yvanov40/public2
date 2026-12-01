@@ -289,6 +289,52 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             bindTile(v, row0)
             return
         }
+        try {
+            bindRow(holder, v, row0)
+        } finally {
+            group(v, position)
+        }
+    }
+
+    /** Réglages et lignes d'action : regroupés en blocs aux coins arrondis (comme les réglages d'Android). */
+    private fun groupable(r: Row?) = r is Row.Choice || r is Row.Slider || r is Row.Toggle || r is Row.Colors ||
+        (r is Row.Entry && r.thumb == null && !r.tile && r.progress == 0f)
+
+    private fun group(v: View, position: Int) {
+        val lp = v.layoutParams as? RecyclerView.LayoutParams ?: return
+        val d = v.resources.displayMetrics.density
+        val row = rows.getOrNull(position)
+        if (!groupable(row)) {
+            if (lp.leftMargin != 0 || lp.bottomMargin != 0) {
+                lp.setMargins(0, 0, 0, 0); v.layoutParams = lp
+            }
+            if (row !is Row.Entry && v.background is android.graphics.drawable.RippleDrawable &&
+                (v.getTag(R.id.title) == "groupe")) v.background = null
+            return
+        }
+        val first = !groupable(rows.getOrNull(position - 1))
+        val last = !groupable(rows.getOrNull(position + 1))
+        val big = 22 * d
+        val small = 5 * d
+        val top = if (first) big else small
+        val bottom = if (last) big else small
+        val shape = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+            setColor(MaterialColors.getColor(v, com.google.android.material.R.attr.colorSurfaceContainer))
+        }
+        val sel = (row as? Row.Entry)?.selected == true
+        if (sel) shape.setColor(MaterialColors.getColor(v, com.google.android.material.R.attr.colorSecondaryContainer))
+        val ripple = android.graphics.drawable.RippleDrawable(
+            ColorStateList.valueOf((MaterialColors.getColor(v, com.google.android.material.R.attr.colorOnSurface) and 0x00FFFFFF) or (0x1F shl 24)),
+            shape, shape
+        )
+        v.background = ripple
+        v.setTag(R.id.title, "groupe")
+        lp.setMargins((12 * d).toInt(), 0, (12 * d).toInt(), (if (last) 6 else 2).let { (it * d).toInt() })
+        v.layoutParams = lp
+    }
+
+    private fun bindRow(holder: RecyclerView.ViewHolder, v: View, row0: Row) {
         when (val row = row0) {
             is Row.Header -> {
                 val t = v.findViewById<TextView>(R.id.text)

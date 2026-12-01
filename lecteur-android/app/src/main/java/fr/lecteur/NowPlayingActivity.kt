@@ -304,10 +304,23 @@ class NowPlayingActivity : AppCompatActivity() {
                     p.getDarkVibrantColor(p.getDarkMutedColor(p.getMutedColor(0xFF303030.toInt())))
                 }
                 val bottom = blend(base, Color.BLACK, 0.75f)
-                root.background = GradientDrawable(
+                val shade = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(base, bottom)
+                    intArrayOf(
+                        (blend(base, Color.BLACK, 0.25f) and 0x00FFFFFF) or (0x99 shl 24),
+                        (blend(base, Color.BLACK, 0.55f) and 0x00FFFFFF) or (0xCC shl 24),
+                        (bottom and 0x00FFFFFF) or (0xF2 shl 24)
+                    )
                 )
+                root.background = if (bmp == null) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(base, bottom))
+                else {
+                    // Pochette très floutée en fond (réduite à quelques pixels puis agrandie en douceur), assombrie
+                    val tiny = android.graphics.Bitmap.createScaledBitmap(
+                        android.graphics.Bitmap.createScaledBitmap(bmp, 64, 64, true), 12, 12, true
+                    )
+                    val blur = android.graphics.drawable.BitmapDrawable(resources, tiny).apply { isFilterBitmap = true }
+                    android.graphics.drawable.LayerDrawable(arrayOf(blur, shade))
+                }
                 // Barres du téléphone assorties au dégradé
                 @Suppress("DEPRECATION")
                 window.statusBarColor = base

@@ -1780,7 +1780,7 @@ class MainActivity : AppCompatActivity() {
         val playing = player.currentMediaItem?.mediaId
         rows += Row.Header("Radio en direct", "Webradios FIP") { radioMenu() }
         rows += Row.Quick(Radio.main.mapIndexed { i, st ->
-            Row.QuickItem((if (st.mediaId == playing) "▶ " else "") + st.name, null, R.drawable.ic_radio, { playRadio(Radio.main, i) })
+            Row.QuickItem((if (st.mediaId == playing) "▶ " else "") + st.name, st.art, R.drawable.ic_radio, { playRadio(Radio.main, i) })
         })
     }
 
