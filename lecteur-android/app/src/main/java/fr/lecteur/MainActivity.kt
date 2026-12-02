@@ -3811,6 +3811,14 @@ class MainActivity : AppCompatActivity() {
             if (abs(dy) < 60 * density || abs(dy) < abs(dx) * 1.5f || abs(vy) < 400) return 0
             return if (dy > 0) 1 else -1
         }
+        /** Glissé horizontal franc : 1 = vers la gauche (suivant), -1 = vers la droite (précédent), 0 = non. */
+        fun horizontal(e1: MotionEvent?, e2: MotionEvent, vx: Float): Int {
+            if (e1 == null) return 0
+            val dy = e2.y - e1.y
+            val dx = e2.x - e1.x
+            if (abs(dx) < 70 * density || abs(dx) < abs(dy) * 1.5f || abs(vx) < 400) return 0
+            return if (dx < 0) 1 else -1
+        }
         // Vidéo : vers le haut → plein écran ; vers le bas → sort du plein écran, sinon passe en audio
         // Double appui à gauche / à droite : −10 s / +10 s (sans faire clignoter les commandes)
         // Plein écran : glisser verticalement à gauche → luminosité, à droite → volume
@@ -3886,6 +3894,12 @@ class MainActivity : AppCompatActivity() {
 
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
                 if (zone > 0) return true // c'était un réglage de luminosité / volume
+                if (horizontal(e1, e2, vx) != 0) {
+                    val dir = horizontal(e1, e2, vx)
+                    if (if (dir > 0) Playback.skipNext() else Playback.skipPrevious())
+                        flash(if (dir > 0) "Suivant ⏭" else "⏮ Précédent", dir)
+                    return true
+                }
                 when (vertical(e1, e2, vy)) {
                     -1 -> if (!fullscreen) {
                         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -3906,6 +3920,17 @@ class MainActivity : AppCompatActivity() {
         // Mini-lecteur : vers le haut → vidéo (ou écran « en cours » pour l'audio)
         val miniDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                // Gauche / droite sur le bandeau : titre suivant / précédent
+                val h = horizontal(e1, e2, vx)
+                if (h != 0) {
+                    val d = resources.displayMetrics.density
+                    miniPlayer.animate().translationX(-h * 40 * d).alpha(0.4f).setDuration(110).withEndAction {
+                        miniPlayer.translationX = h * 40 * d
+                        miniPlayer.animate().translationX(0f).alpha(1f).setDuration(170).start()
+                    }.start()
+                    if (h > 0) Playback.skipNext() else Playback.skipPrevious()
+                    return true
+                }
                 if (vertical(e1, e2, vy) != -1) return false
                 openFromMini()
                 return true

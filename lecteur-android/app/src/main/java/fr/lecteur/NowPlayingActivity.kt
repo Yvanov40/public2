@@ -108,6 +108,17 @@ class NowPlayingActivity : AppCompatActivity() {
                 if (e1 == null) return false
                 val dy = e2.y - e1.y
                 val dx = e2.x - e1.x
+                // Gauche / droite : titre suivant / précédent
+                if (Math.abs(dx) > 80 * density && Math.abs(dx) > Math.abs(dy) * 1.5f && Math.abs(vx) > 400) {
+                    // Pas sur la barre de progression (on y fait glisser le curseur)
+                    val bar = findViewById<View>(R.id.seek)
+                    if (bar != null) {
+                        val r = android.graphics.Rect(); bar.getGlobalVisibleRect(r)
+                        if (r.contains(e1.rawX.toInt(), e1.rawY.toInt())) return false
+                    }
+                    swipeSkip(if (dx < 0) 1 else -1)
+                    return true
+                }
                 if (dy < 90 * density || dy < Math.abs(dx) * 1.5f || vy < 500) return false
                 // Pas pendant qu'on fait défiler les paroles
                 val lyr = findViewById<View>(R.id.lyricsScroll)
@@ -116,6 +127,17 @@ class NowPlayingActivity : AppCompatActivity() {
                 return true
             }
         })
+    }
+
+    /** Petite glissade de la pochette dans le sens du geste, puis titre suivant / précédent. */
+    private fun swipeSkip(dir: Int) {
+        val art = findViewById<View>(R.id.coverCard)
+        val d = resources.displayMetrics.density
+        art?.animate()?.translationX(-dir * 60 * d)?.alpha(0.3f)?.setDuration(120)?.withEndAction {
+            art.translationX = dir * 60 * d
+            art.animate().translationX(0f).alpha(1f).setDuration(180).start()
+        }?.start()
+        if (dir > 0) Playback.skipNext() else Playback.skipPrevious()
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {

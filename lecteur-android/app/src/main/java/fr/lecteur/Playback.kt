@@ -342,7 +342,53 @@ object Playback {
         changed()
     }
 
+    /** Vidéos déjà vues dans cette session, pour revenir en arrière d'un geste. */
+    private val history = ArrayDeque<String>()
+    private var goingBack = false
+
+    /** Titre suivant (geste ou bouton), pour la musique comme pour les vidéos. */
+    fun skipNext(): Boolean {
+        if (Caster.isCasting) { Caster.next(); return true }
+        if (Music.active) { Music.next(); return true }
+        val p = PlayerHolder.peek() ?: return false
+        if (p.hasNextMediaItem()) { p.seekToNextMediaItem(); return true }
+        queue.removeFirstOrNull()?.let { playQueued(it); return true }
+        // Pas de file d'attente : on enchaîne sur une suggestion, même si l'enchaînement auto est coupé
+        val cur = PlayerHolder.current ?: return false
+        val watched = Store.watched().map { it.url }.toSet()
+        val sug = related.firstOrNull { it.url !in watched && it.url != cur.url }
+            ?: related.firstOrNull { it.url != cur.url } ?: return false
+        startYoutube(sug.url, !PlayerHolder.videoMode)
+        return true
+    }
+
+    /** Titre précédent ; après quelques secondes de lecture, revient d'abord au début. */
+    fun skipPrevious(): Boolean {
+        if (Caster.isCasting) { Caster.previous(); return true }
+        if (Music.active) { Music.previous(); return true }
+        val p = PlayerHolder.peek() ?: return false
+        if (p.hasPreviousMediaItem() && p.currentPosition < 5_000) { p.seekToPreviousMediaItem(); return true }
+        val prev = history.removeLastOrNull()
+        if (prev == null || p.currentPosition > 5_000) {
+            if (prev != null) history.addLast(prev)
+            p.seekTo(0)
+            return true
+        }
+        goingBack = true
+        startYoutube(prev, !PlayerHolder.videoMode)
+        return true
+    }
+
     fun startYoutube(url: String, audioOnly: Boolean) {
+        // Mémorise la vidéo qu'on quitte (sauf quand on revient justement en arrière)
+        PlayerHolder.current?.url?.takeIf { it != url && !Music.active }?.let { from ->
+            if (!goingBack) {
+                history.remove(from)
+                history.addLast(from)
+                while (history.size > 50) history.removeFirst()
+            }
+        }
+        goingBack = false
         autoJob?.cancel()
         autoJob = scope.launch {
             try {
