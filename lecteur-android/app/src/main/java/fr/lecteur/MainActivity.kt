@@ -3970,6 +3970,10 @@ class MainActivity : AppCompatActivity() {
 
         rows += Row.Header("Données")
         rows += Row.Entry(
+            "Synchroniser avec l'ordinateur", Sync.subtitle(this), null, R.drawable.ic_retry,
+            onClick = { Sync.start(this, root, { play(it) }, { playEpisodes(listOf(it), 0) }) { renderAll() } }
+        )
+        rows += Row.Entry(
             "Importer des abonnements…", "Podcast Addict et autres (OPML), NewPipe (JSON), Google Takeout (CSV)",
             null, R.drawable.ic_download, onClick = { importLauncher.launch(arrayOf("*/*")) }
         )

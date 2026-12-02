@@ -387,6 +387,26 @@ fun SettingsScreen() {
                 Switch(relays, { relays = it; Store.setSetting("relays", it) })
             }
         }
+        item { SectionTitle("Téléphone") }
+        item {
+            val ips = remember { Sync.addresses().mapNotNull { it.hostAddress }.joinToString(", ") }
+            SettingRow(
+                "Synchronisation avec le téléphone : code ${Sync.code}",
+                "Sur le téléphone : Réglages → Synchroniser avec l'ordinateur (même Wi-Fi, Wire ouvert ici). " +
+                    (if (Sync.lastSync > 0) "Dernière : ${Fmt.ago(Sync.lastSync) ?: "à l'instant"} avec ${Sync.lastDevice}." else "Jamais synchronisé.") +
+                    (if (ips.isNotEmpty()) " Adresse : $ips" else "") +
+                    (if (Sync.port != Sync.PORT) " (port ${Sync.port})" else "")
+            ) {
+                OutlinedButton(onClick = { Sync.newCode() }) { Text("Nouveau code") }
+            }
+        }
+        Sync.offer?.let { o ->
+            item {
+                SettingRow("Reprendre : ${o.title}", listOfNotNull(o.sub, "à ${time(o.position)} sur ${o.device}").joinToString(" · ")) {
+                    Button(onClick = { Sync.resume(o) }) { Text("Reprendre") }
+                }
+            }
+        }
         item { SectionTitle("Mes données") }
         item {
             SettingRow("Importer depuis le téléphone",

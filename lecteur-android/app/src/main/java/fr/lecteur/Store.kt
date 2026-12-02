@@ -19,6 +19,7 @@ object Store {
         prefs = ctx.getSharedPreferences("store", Context.MODE_PRIVATE)
         positions = null
         played = null
+        times = null
     }
 
     class Download(
@@ -65,6 +66,7 @@ object Store {
             JSONObject().put("url", it.url).put("title", it.title).put("uploader", it.uploader)
                 .put("uploaderUrl", it.uploaderUrl).put("thumb", it.thumb).put("duration", it.duration)
         }))
+        touch()
     }
 
     @Synchronized fun clearSearches() = put("searches", JSONArray())
@@ -108,6 +110,24 @@ object Store {
 
     private var positions: LinkedHashMap<String, Long>? = null
     private var played: LinkedHashSet<String>? = null
+    /** Moment (ms) de la dernière mise à jour de chaque position : la plus récente gagne à la synchronisation. */
+    private var times: LinkedHashMap<String, Long>? = null
+
+    private fun timesMap(): LinkedHashMap<String, Long> = times ?: LinkedHashMap<String, Long>().also { m ->
+        try {
+            val o = JSONObject(prefs.getString("posTime", "{}")!!)
+            o.keys().forEach { k -> m[k] = o.optLong(k) }
+        } catch (_: Exception) {
+        }
+        times = m
+    }
+
+    private fun saveTimes(m: LinkedHashMap<String, Long>) {
+        while (m.size > 9000) m.remove(m.keys.first())
+        val o = JSONObject()
+        m.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("posTime", o.toString()).apply()
+    }
 
     private fun positionsMap(): LinkedHashMap<String, Long> = positions ?: LinkedHashMap<String, Long>().also { m ->
         try {
@@ -159,15 +179,20 @@ object Store {
     @Synchronized fun setPositions(ids: Collection<String>, ms: Long) {
         val set = playedSet()
         val m = positionsMap()
+        val tm = timesMap()
+        val now = System.currentTimeMillis()
         ids.forEach { id ->
             m.remove(id)
             set.remove(id)
+            tm.remove(id)
             if (ms < 0) set += id else if (ms != 0L) m[id] = ms // les plus récents à la fin
+            if (ms != 0L) tm[id] = now
         }
         // Limite la taille : on garde les 600 dernières positions
         while (m.size > 600) m.remove(m.keys.first())
         savePositions(m)
         savePlayed(set)
+        saveTimes(tm)
     }
 
     /** Date (ms) de la dernière nouveauté vue pour un flux ou une chaîne. */
@@ -203,6 +228,7 @@ object Store {
                 .put("duration", x.duration).put("image", x.image).put("podcastTitle", x.podcastTitle)
                 .put("podcastArt", x.podcastArt).put("feedUrl", x.feedUrl)
         }))
+        touch()
     }
 
     /** Identifiants des lectures commencées, la plus récente d'abord. */
@@ -220,8 +246,10 @@ object Store {
     }
 
     @Synchronized fun recentTracks(): List<Track> = tracks("recentTracks")
-    @Synchronized fun addRecentTrack(t: Track) =
+    @Synchronized fun addRecentTrack(t: Track) {
         saveTracks("recentTracks", (listOf(t) + recentTracks().filterNot { it.url == t.url }).take(60))
+        touch()
+    }
 
     // Albums et artistes : enregistrés (« Mes albums », « Mes artistes ») et récents
     private fun albumJson(a: Music.Album) = JSONObject().put("url", a.url).put("title", a.title)
@@ -339,4 +367,192 @@ object Store {
     }
 
     @Synchronized fun removeFolder(uri: String) = put("folders", JSONArray(folders().filterNot { it == uri }))
+
+    // ——— Synchronisation avec l'ordinateur (voir Sync.kt) ———
+    /** Moment de la dernière activité (vidéo vue, titre ou épisode écouté) : départage les historiques. */
+    private fun touch() = prefs.edit().putLong("recentAt", System.currentTimeMillis()).apply()
+
+    /** Seuls les liens YouTube et les épisodes se partagent (pas les fichiers du téléphone). */
+    private fun syncable(id: String) = id.startsWith("http") || id.startsWith("pod:")
+
+    private fun vidJson(v: Vid) = JSONObject().put("url", v.url).put("title", v.title).put("uploader", v.uploader)
+        .put("uploaderUrl", v.uploaderUrl).put("thumb", v.thumb).put("duration", v.duration)
+
+    private fun vidOf(o: JSONObject) = Vid(
+        o.optString("url"), o.optString("title"), o.str("uploader"), o.str("uploaderUrl"), o.str("thumb"), o.optLong("duration")
+    )
+
+    private fun epJson(x: Episode) = JSONObject().put("title", x.title).put("audioUrl", x.audioUrl).put("date", x.date)
+        .put("duration", x.duration).put("image", x.image).put("podcastTitle", x.podcastTitle)
+        .put("podcastArt", x.podcastArt).put("feedUrl", x.feedUrl)
+
+    fun episodeOf(o: JSONObject) = Episode(
+        o.optString("title"), o.optString("audioUrl"), o.optLong("date"), o.optLong("duration"),
+        o.str("image"), o.optString("podcastTitle"), o.str("podcastArt"), o.optString("feedUrl")
+    )
+
+    /** Dernière vidéo ou dernier épisode commencé, pour « Reprendre » sur l'autre appareil. */
+    @Synchronized fun lastPlayed(): JSONObject? {
+        playedSet()
+        val m = positionsMap()
+        val tm = timesMap()
+        val ids = m.filter { (k, v) -> v > 0 && syncable(k) }.keys.reversed().sortedByDescending { tm[it] ?: 0L }
+        if (ids.isEmpty()) return null
+        val vids = watched().associateBy { it.url }
+        val eps = recentEpisodes().associateBy { "pod:" + it.audioUrl }
+        for (id in ids.take(30)) {
+            val pos = m[id] ?: continue
+            val base = JSONObject().put("id", id).put("position", pos).put("updatedAt", tm[id] ?: 0L)
+            val v = vids[id]
+            if (v != null) {
+                return base.put("kind", "video").put("url", v.url).put("title", v.title).put("sub", v.uploader).put("thumb", v.thumb)
+            }
+            val e = eps[id]
+            if (e != null) {
+                return base.put("kind", "episode").put("url", e.audioUrl).put("title", e.title).put("sub", e.podcastTitle)
+                    .put("thumb", e.image ?: e.podcastArt).put("episode", epJson(e))
+            }
+        }
+        return null
+    }
+
+    /** Tout ce qui se synchronise, au format partagé avec Wire pour ordinateur (version 1). */
+    @Synchronized fun exportSync(device: String): JSONObject {
+        val set = playedSet()
+        val m = positionsMap()
+        val tm = timesMap()
+        val pos = JSONObject()
+        m.forEach { (k, v) -> if (v > 0 && syncable(k)) pos.put(k, JSONObject().put("ms", v).put("t", tm[k] ?: 0L)) }
+        set.forEach { k -> if (syncable(k)) pos.put(k, JSONObject().put("ms", -1L).put("t", tm[k] ?: 0L)) }
+        val o = JSONObject().put("app", "wire-sync").put("version", 1).put("device", device)
+            .put("time", System.currentTimeMillis()).put("recentAt", prefs.getLong("recentAt", 0))
+            .put("subs", JSONArray(subs().map { JSONObject().put("url", it.url).put("name", it.name).put("avatar", it.avatar) }))
+            .put("podcasts", JSONArray(podcasts().map {
+                JSONObject().put("feedUrl", it.feedUrl).put("title", it.title).put("author", it.author).put("artwork", it.artwork)
+            }))
+            .put("likes", JSONArray(likes().filterNot { it.local }.map(::trackJson)))
+            .put("recentTracks", JSONArray(recentTracks().filterNot { it.local }.map(::trackJson)))
+            .put("playlists", JSONArray(playlists().map { p ->
+                JSONObject().put("id", p.id).put("name", p.name).put("tracks", JSONArray(p.tracks.filterNot { it.local }.map(::trackJson)))
+            }))
+            .put("savedAlbums", JSONArray(savedAlbums().map(::albumJson)))
+            .put("savedArtists", JSONArray(savedArtists().map(::artistJson)))
+            .put("watched", JSONArray(watched().filter { syncable(it.url) }.map(::vidJson)))
+            .put("recentEpisodes", JSONArray(recentEpisodes().map(::epJson)))
+            .put("positions", pos)
+        lastPlayed()?.let { o.put("last", it) }
+        return o
+    }
+
+    /**
+     * Fusionne les données venues de l'ordinateur : listes réunies (sans doublon), historiques
+     * mêlés (le plus récent d'abord), positions : la plus récente gagne. Rend le nombre d'éléments nouveaux.
+     */
+    @Synchronized fun importSync(o: JSONObject): Int {
+        var n = 0
+        fun list(k: String): List<JSONObject> =
+            o.optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+
+        list("subs").forEach { c ->
+            val url = c.optString("url")
+            if (url.isNotEmpty() && !isSubscribed(url)) {
+                subscribe(Chan(url, c.optString("name").ifEmpty { url }, c.str("avatar"))); n++
+            }
+        }
+        list("podcasts").forEach { p ->
+            val feed = p.optString("feedUrl").ifEmpty { p.optString("feed") }
+            if (feed.isNotEmpty() && !isPodSubscribed(feed)) {
+                subscribePodcast(Podcast(feed, p.optString("title").ifEmpty { feed }, p.str("author"), p.str("artwork") ?: p.str("art"))); n++
+            }
+        }
+        val lk = likes()
+        val haveLikes = lk.map { it.url }.toHashSet()
+        val newLikes = list("likes").map(::trackOf).filter { it.url.isNotEmpty() && haveLikes.add(it.url) }
+        if (newLikes.isNotEmpty()) { saveTracks("likes", lk + newLikes); n += newLikes.size }
+
+        val al = savedAlbums()
+        val haveAl = al.map { it.url }.toHashSet()
+        val newAl = list("savedAlbums").map {
+            Music.Album(it.optString("url"), it.optString("title"), it.str("artist"), it.str("thumb"), it.optLong("count", -1))
+        }.filter { it.url.isNotEmpty() && haveAl.add(it.url) }
+        if (newAl.isNotEmpty()) { saveAlbums("savedAlbums", al + newAl); n += newAl.size }
+
+        val ar = savedArtists()
+        val haveAr = ar.map { it.url }.toHashSet()
+        val newAr = list("savedArtists").map { Music.Artist(it.optString("url"), it.optString("name"), it.str("thumb")) }
+            .filter { it.url.isNotEmpty() && haveAr.add(it.url) }
+        if (newAr.isNotEmpty()) { saveArtists("savedArtists", ar + newAr); n += newAr.size }
+
+        val pls = playlists().toMutableList()
+        var plChanged = false
+        list("playlists").forEach { po ->
+            val id = po.optString("id")
+            if (id.isEmpty()) return@forEach
+            val a = po.optJSONArray("tracks") ?: JSONArray()
+            val tr = (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::trackOf) }.filter { it.url.isNotEmpty() }
+            val i = pls.indexOfFirst { it.id == id }
+            if (i < 0) {
+                pls += Playlist(id, po.optString("name").ifEmpty { "Playlist" }, tr.distinctBy { it.url }); n++; plChanged = true
+            } else {
+                val cur = pls[i]
+                val have = cur.tracks.map { it.url }.toHashSet()
+                val add = tr.filter { have.add(it.url) }
+                if (add.isNotEmpty()) { pls[i] = Playlist(id, cur.name, cur.tracks + add); n += add.size; plChanged = true }
+            }
+        }
+        if (plChanged) savePlaylists(pls)
+
+        // Historiques : celui de l'appareil le plus récemment utilisé passe devant
+        val localAt = prefs.getLong("recentAt", 0)
+        val remoteAt = o.optLong("recentAt")
+        val remoteFirst = remoteAt > localAt
+        fun <T> merge(local: List<T>, remote: List<T>, key: (T) -> String, max: Int): List<T>? {
+            val have = local.map(key).toHashSet()
+            val fresh = remote.filter { key(it).isNotEmpty() && key(it) !in have }
+            if (fresh.isEmpty()) return null
+            n += fresh.size
+            val mine = local.associateBy(key)
+            return (if (remoteFirst) remote + local else local + remote).filter { key(it).isNotEmpty() }
+                .distinctBy(key).map { mine[key(it)] ?: it }.take(max)
+        }
+        merge(watched(), list("watched").map(::vidOf), { it.url }, 50)?.let { l -> put("watched", JSONArray(l.map(::vidJson))) }
+        merge(recentTracks(), list("recentTracks").map(::trackOf), { it.url }, 60)?.let { l -> saveTracks("recentTracks", l) }
+        merge(recentEpisodes(), list("recentEpisodes").map(::episodeOf), { it.audioUrl }, 40)?.let { l ->
+            put("recentEps", JSONArray(l.map(::epJson)))
+        }
+        if (remoteFirst) prefs.edit().putLong("recentAt", remoteAt).apply()
+
+        // Positions de lecture : la plus récente gagne
+        val pos = o.optJSONObject("positions")
+        if (pos != null) {
+            val set = playedSet()
+            val m = positionsMap()
+            val tm = timesMap()
+            var changed = 0
+            for (id in pos.keys()) {
+                val e = pos.optJSONObject(id) ?: continue
+                val ms = e.optLong("ms")
+                val t = e.optLong("t")
+                if (ms == 0L || !syncable(id)) continue
+                val cur = if (id in set) -1L else m[id] ?: 0L
+                val ct = tm[id] ?: 0L
+                if (cur == ms) {
+                    if (t > ct) tm[id] = t
+                } else if (cur == 0L || t > ct) {
+                    m.remove(id); set.remove(id); tm.remove(id)
+                    if (ms < 0) set += id else m[id] = ms
+                    if (t > 0) tm[id] = t
+                    changed++
+                }
+            }
+            if (changed > 0) {
+                while (m.size > 600) m.remove(m.keys.first())
+                savePositions(m)
+                savePlayed(set)
+                n += changed
+            }
+            saveTimes(tm)
+        }
+        return n
+    }
 }

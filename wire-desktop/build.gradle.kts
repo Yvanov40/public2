@@ -27,6 +27,8 @@ dependencies {
     implementation("org.json:json:20240303")
     implementation("net.sf.kxml:kxml2:2.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.8.1")
+    // Synchronisation avec le téléphone : annonce sur le réseau local (mDNS)
+    implementation("org.jmdns:jmdns:3.5.9")
 }
 
 kotlin {
@@ -57,7 +59,7 @@ compose.desktop {
             packageVersion = appVersion
             description = "Lecteur personnel : vidéos, musique, podcasts, radio"
             vendor = "Wire"
-            modules("java.net.http", "java.sql", "jdk.unsupported", "java.naming", "jdk.crypto.ec")
+            modules("java.net.http", "java.sql", "jdk.unsupported", "java.naming", "jdk.crypto.ec", "jdk.httpserver", "java.logging")
             macOS {
                 bundleID = "fr.wire.desktop"
                 iconFile.set(project.file("icons/wire.icns"))

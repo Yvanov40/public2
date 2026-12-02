@@ -141,6 +141,16 @@ fun HomeScreen() {
     val vidById = watched.associateBy { it.url }
     val resume = Store.started().mapNotNull { id -> vidById[id]?.let { Triple(id, it, null as Episode?) } ?: epById[id]?.let { Triple(id, null, it) } }.take(20)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        // Ce qui était en cours sur le téléphone (après une synchronisation)
+        Sync.offer?.let { o ->
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Depuis ${o.device} · Reprendre : ${o.title} · à ${time(o.position)}", Modifier.weight(1f))
+                    TextButton(onClick = { Sync.offer = null }) { Text("Ignorer") }
+                    Button(onClick = { Sync.resume(o) }) { Text("Reprendre") }
+                }
+            }
+        }
         if (resume.isNotEmpty()) {
             item { SectionTitle("Reprendre") }
             item {
