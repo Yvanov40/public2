@@ -41,7 +41,7 @@ jobs:
           if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then TAG=v0.24.8; fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Captures
-        run: gradle testDebugUnitTest --tests "fr.lecteur.Apercu" -PnpeVersion=${{ steps.npe.outputs.tag }}
+        run: gradle testDebugUnitTest --tests "fr.lecteur.GainTest" --tests "fr.lecteur.Apercu" -PnpeVersion=${{ steps.npe.outputs.tag }}
       - name: Regrouper
         if: always()
         run: |
