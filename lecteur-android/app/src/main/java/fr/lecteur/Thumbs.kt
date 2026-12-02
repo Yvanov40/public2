@@ -107,7 +107,7 @@ object Thumbs {
         }
         if (host.contains("ytimg.com")) {
             val m = Regex("/(default|mqdefault|hqdefault|sddefault|hq720)(_live)?\\.(jpg|webp)").find(url)
-            if (m != null) return url.substringBefore('?').replace(m.value, "/maxresdefault.jpg")
+            if (m != null) return url.substringBefore('?').replace(m.value, "/maxresdefault." + m.groupValues[3])
         }
         return url
     }
@@ -132,7 +132,7 @@ object Thumbs {
             try {
                 // maxresdefault n'existe pas pour toutes les vidéos : on essaie sddefault, puis l'image d'origine
                 val bmp = fetch(app, hi)
-                    ?: (if (hi.contains("maxresdefault")) fetch(app, hi.replace("maxresdefault", "sddefault")) else null)
+                    ?: (if (hi.contains("maxresdefault")) fetch(app, hi.replace("maxresdefault", "sddefault")) ?: fetch(app, hi.replace("maxresdefault", "hqdefault")) else null)
                     ?: url?.let { fetch(app, it) }
                     ?: return@execute
                 cache.put(hi, bmp)
