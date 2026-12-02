@@ -205,6 +205,7 @@ const lecteur = window.lecteur = (() => {
 
   function fermer() {
     sauver();
+    $('#b-surl').hidden = true;
     systeme(false);
     jeton++;
     iframe.classList.remove('visible');
@@ -285,6 +286,7 @@ const lecteur = window.lecteur = (() => {
     }
     styleLivre();
     brancherDoc();
+    peindreSurlignes();
     if (R.mode === 'defilement' && chap < spine.length - 1) ajouterSuite();
     mettreEnPage();
     // attendre les polices et les images avant de calculer les pages
@@ -371,6 +373,7 @@ const lecteur = window.lecteur = (() => {
     if (t.sombre && R.imagesSombre === 'attenuer') r.push(`img, svg image { filter: brightness(.78) contrast(1.08); }`);
     if (t.sombre && R.imagesSombre === 'inverser') r.push(`img, svg image { filter: invert(.9) hue-rotate(180deg); }`);
     r.push(`::selection { background: rgba(224, 134, 106, .35); }`);
+    r.push(`mark.liseuse-surl { background: ${t.sombre ? 'rgba(255, 196, 0, .30)' : 'rgba(255, 214, 0, .50)'} !important; color: inherit !important; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`);
     r.push(`mark.liseuse-trouve { background: #ffd54f !important; color: #111 !important; border-radius: 2px; }`);
     r.push(`hr { border: 0; border-top: 1px solid rgba(128,128,128,.4); }`);
     r.push(`hr.scene { border: 0 !important; text-align: center; height: auto; } hr.scene::after { content: "* * *"; letter-spacing: .4em; color: ${t.doux}; }`);
@@ -666,7 +669,7 @@ const lecteur = window.lecteur = (() => {
       if (toucher(e.target, e.clientX)) e.preventDefault();
     });
     doc.addEventListener('keydown', clavier);
-    doc.addEventListener('selectionchange', () => { });
+    doc.addEventListener('selectionchange', majBoutonSurl);
     if (R.mode === 'defilement') {
       let attente;
       doc.addEventListener('scroll', () => {
@@ -688,6 +691,9 @@ const lecteur = window.lecteur = (() => {
     const a = cible && cible.closest && cible.closest('a[href]');
     if (a && !(lienExterne(a) && !R.liensExternes)) { lien(a); return true; }
     if (menusOn) { menus(false); return true; }
+    const largeurT = win.innerWidth || W;
+    const marque = cible && cible.closest && cible.closest('mark.liseuse-surl');
+    if (marque && x >= largeurT * 0.3 && x <= largeurT * 0.7) { proposerRetrait(marque.getAttribute('data-s')); return true; }
     const img = cible && cible.closest && cible.closest('img, image');
     if (img) { ouvrirImage(img); return true; }
     if (cible && cible.id === 'liseuse-suite') { tourner(1); return true; }
@@ -1230,6 +1236,171 @@ const lecteur = window.lecteur = (() => {
     });
   }
 
+  // ================================================================ surlignage (livres du dossier Apprentissage)
+  // Un passage est repéré par le fichier du chapitre et sa position dans le texte du chapitre ;
+  // il est peint avec des <mark> qui n'ajoutent aucun texte (la mise en page ne bouge pas).
+
+  const BLOCS = 'p,li,h1,h2,h3,h4,h5,h6,blockquote,div,td,th,dd,dt,pre,figcaption,section,article';
+
+  function surlignable() { return !!(livre && !livre.revisions && app.apprentissage && app.apprentissage(livre.id)); }
+  function surlignes() { return livre ? Store.get('surl:' + livre.id, []) : []; }
+  function sauverSurlignes(l) {
+    if (l.length) Store.set('surl:' + livre.id, l);
+    else Store.del('surl:' + livre.id);
+    app.revisionsModifiees = true;
+  }
+
+  function textes() {
+    const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    const noeuds = [];
+    let tout = '';
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const p = n.parentNode && n.parentNode.nodeName.toLowerCase();
+      if (p === 'style' || p === 'script') continue;
+      if (n.parentNode && n.parentNode.id === 'liseuse-suite') continue;
+      noeuds.push([n, tout.length]);
+      tout += n.data;
+    }
+    return { noeuds, tout };
+  }
+
+  /** Position (en caractères) d'un point de la page dans le texte du chapitre. */
+  function decalage(node, off, noeuds) {
+    const pt = doc.createRange();
+    pt.setStart(node, off);
+    let acc = 0;
+    for (const [n] of noeuds) {
+      if (n === node) return acc + off;
+      if (pt.comparePoint(n, 0) >= 0) return acc;
+      acc += n.length;
+    }
+    return acc;
+  }
+
+  /** Texte lisible d'un passage : un retour à la ligne à chaque nouveau paragraphe. */
+  function texteAffiche(d, f, noeuds) {
+    let out = '', bloc = null;
+    for (const [n, deb] of noeuds) {
+      const a = Math.max(d, deb), b = Math.min(f, deb + n.length);
+      if (a >= b) continue;
+      const bl = n.parentNode && n.parentNode.closest ? n.parentNode.closest(BLOCS) : null;
+      if (bloc !== null && bl !== bloc && out && !out.endsWith('\n')) out += '\n';
+      bloc = bl;
+      out += n.data.slice(a - deb, b - deb);
+    }
+    return out.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  }
+
+  function peindre(s, tx) {
+    const fin = s.d + s.n;
+    const ignorables = /^(table|tbody|thead|tfoot|tr|ul|ol|dl|colgroup)$/i;
+    for (const [n, deb] of tx.noeuds) {
+      const a = Math.max(s.d, deb) - deb, b = Math.min(fin, deb + n.length) - deb;
+      if (a >= b) continue;
+      let mid = n;
+      if (a > 0) mid = mid.splitText(a);
+      if (b - a < mid.length) mid.splitText(b - a);
+      if (!mid.data.trim() && mid.parentNode && ignorables.test(mid.parentNode.nodeName)) continue;
+      const m = doc.createElementNS('http://www.w3.org/1999/xhtml', 'mark');
+      m.setAttribute('class', 'liseuse-surl');
+      m.setAttribute('data-s', s.i);
+      mid.parentNode.insertBefore(m, mid);
+      m.appendChild(mid);
+    }
+  }
+
+  function effacerPeinture(id) {
+    doc.querySelectorAll(`mark.liseuse-surl[data-s="${id}"]`).forEach(m => {
+      const p = m.parentNode;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+      p.normalize();
+    });
+  }
+
+  function peindreSurlignes() {
+    if (!doc || !doc.body || !livre) return;
+    const href = spine[chap].href;
+    const l = surlignes();
+    let change = false;
+    for (const s of l) {
+      if (s.h !== href) continue;
+      const tx = textes();
+      // le texte a pu changer (livre reconverti) : on retrouve le passage par son début
+      if (s.k && tx.tout.substr(s.d, s.k.length) !== s.k) {
+        const p = tx.tout.indexOf(s.k);
+        if (p < 0) continue;
+        s.d = p;
+        change = true;
+      }
+      peindre(s, tx);
+    }
+    if (change) Store.set('surl:' + livre.id, l);
+  }
+
+  function selectionActive() {
+    if (!win || !doc) return null;
+    const sel = win.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !sel.toString().trim()) return null;
+    return sel;
+  }
+
+  function majBoutonSurl() {
+    const b = $('#b-surl');
+    b.hidden = !(surlignable() && selectionActive() && app.ecran === 'lecteur');
+  }
+
+  function surligner() {
+    const sel = selectionActive();
+    if (!sel) return;
+    const r = sel.getRangeAt(0);
+    let tx = textes();
+    let d = decalage(r.startContainer, r.startOffset, tx.noeuds);
+    let f = decalage(r.endContainer, r.endOffset, tx.noeuds);
+    while (d < f && /\s/.test(tx.tout[d])) d++;
+    while (f > d && /\s/.test(tx.tout[f - 1])) f--;
+    // jamais de mot coupé
+    const lettre = c => !!c && /[\p{L}\p{N}'’-]/u.test(c);
+    while (d > 0 && lettre(tx.tout[d - 1]) && lettre(tx.tout[d])) d--;
+    while (f < tx.tout.length && lettre(tx.tout[f]) && lettre(tx.tout[f - 1])) f++;
+    sel.removeAllRanges();
+    $('#b-surl').hidden = true;
+    if (f - d < 2) return;
+    const href = spine[chap].href;
+    let l = surlignes();
+    // un passage qui en chevauche d'autres les absorbe
+    const touches = l.filter(s => s.h === href && s.d <= f && s.d + s.n >= d);
+    for (const s of touches) {
+      d = Math.min(d, s.d);
+      f = Math.max(f, s.d + s.n);
+      effacerPeinture(s.i);
+    }
+    l = l.filter(s => !touches.includes(s));
+    tx = textes();
+    const s = {
+      i: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      h: href, c: chap, ct: titreDuChapitre(chap),
+      d, n: f - d, k: tx.tout.slice(d, Math.min(f, d + 60)),
+      x: texteAffiche(d, f, tx.noeuds), t: Date.now()
+    };
+    l.push(s);
+    sauverSurlignes(l);
+    peindre(s, tx);
+    app.toast(l.length === 1 ? 'Surligné : retrouvez-le dans « Mes révisions »' : `Surligné · ${l.length} passages dans ce livre`);
+  }
+
+  async function proposerRetrait(id) {
+    const s = surlignes().find(x => x.i === id);
+    if (!s) return;
+    const extrait = s.x.length > 280 ? s.x.slice(0, 280) + '…' : s.x;
+    const v = await app.dialogue('Passage surligné', `<p style="white-space:pre-line;font-style:italic">${esc(extrait)}</p>`,
+      [{ texte: 'Retirer', classe: 'lien danger-texte', valeur: 'retirer' }, { texte: 'Garder', classe: 'plein', valeur: null }]);
+    if (v !== 'retirer') return;
+    sauverSurlignes(surlignes().filter(x => x.i !== id));
+    effacerPeinture(id);
+    app.toast('Surlignage retiré');
+  }
+
   // ================================================================ thème et réglages
 
   function appliquerTheme() {
@@ -1380,6 +1551,8 @@ const lecteur = window.lecteur = (() => {
     $('#l-toc').onclick = () => ouvrirTiroir('toc');
     $('#l-cherche').onclick = () => ouvrirTiroir('cherche');
     $('#l-signet').onclick = basculerSignet;
+    // pointerdown : agir avant que le toucher n'efface la sélection
+    $('#b-surl').addEventListener('pointerdown', e => { e.preventDefault(); surligner(); });
     $('#l-aa').onclick = () => { majPanneau(); app.ouvrirFeuille($('#panneau-aa'), { sansVoile: true }); menus(false); };
     $('#l-lum').onclick = () => { majPanneau(); app.ouvrirFeuille($('#panneau-lum'), { sansVoile: true }); menus(false); };
     $('#l-chap-prec').onclick = () => { if (chap > 0) charger(chap - 1, { fraction: 0 }); };

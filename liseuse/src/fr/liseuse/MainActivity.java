@@ -1506,6 +1506,56 @@ public final class MainActivity extends Activity {
             volumeActif = oui;
         }
 
+        // ---------------------------------------------------------------- livre « Mes révisions » (passages surlignés)
+
+        /**
+         * Construit le livre des révisions. json : { titre, auteur, chapitres: [ { titre, html, toc: [ {n, titre, id} ] } ] }.
+         * Le HTML est déjà échappé par l'interface ; les liens internes utilisent EpubBuilder.lienAncre.
+         */
+        @JavascriptInterface
+        public void revisions(final String json) {
+            travail.execute(new Runnable() {
+                @Override
+                public void run() {
+                    final String id = "revisions";
+                    File tmp = new File(biblio.epub(id).getPath() + ".tmp");
+                    try {
+                        JSONObject o = new JSONObject(json);
+                        OutputStream os = new FileOutputStream(tmp);
+                        EpubBuilder ep;
+                        try {
+                            ep = new EpubBuilder(os);
+                            ep.titre = o.optString("titre", "Mes révisions");
+                            ep.auteur = o.optString("auteur", "");
+                            org.json.JSONArray ch = o.optJSONArray("chapitres");
+                            for (int i = 0; ch != null && i < ch.length(); i++) {
+                                JSONObject c = ch.getJSONObject(i);
+                                ep.nouveauChapitre(c.optString("titre"));
+                                org.json.JSONArray toc = c.optJSONArray("toc");
+                                for (int k = 0; toc != null && k < toc.length(); k++) {
+                                    JSONObject t = toc.getJSONObject(k);
+                                    ep.entreeToc(t.optInt("n", 1), t.optString("titre"), t.optString("id", null));
+                                }
+                                ep.html().append(c.optString("html"));
+                                ep.marquerContenu();
+                            }
+                            ep.finir(new AndroidImages().couverture(ep.titre, ep.auteur));
+                        } finally {
+                            os.close();
+                        }
+                        JSONObject ancien = biblio.trouver(id);
+                        JSONObject l = enregistrer(tmp, tmp, "epub", "Mes révisions.epub", id, ancien);
+                        l.put("revisions", true);
+                        biblio.ajouter(l);
+                        evenement(obj("type", "revisions", "id", id));
+                    } catch (Throwable e) {
+                        tmp.delete();
+                        evenement(obj("type", "revisions-erreur", "message", message(e)));
+                    }
+                }
+            });
+        }
+
         // ---------------------------------------------------------------- construction d'un EPUB depuis un PDF
 
         @JavascriptInterface

@@ -439,5 +439,10 @@ public final class EpubBuilder {
             + "aside.note p { text-indent: 0; }\n"
             + "aside.note p.num { float: left; margin-right: .4em; }\n"
             + ".textbox { border: 1px solid rgba(128,128,128,.4); padding: .4em .6em; margin: .6em 0; }\n"
-            + ".math { font-style: italic; }\n";
+            + ".math { font-style: italic; }\n"
+            + "blockquote.passage { font-style: normal; margin: .9em 0; padding: .1em 0 .1em .8em; border-left: 3px solid #d9a400; }\n"
+            + "p.livre-rev { text-indent: 0; text-align: center; font-style: italic; margin-bottom: 1.2em; }\n"
+            + "ol.sommaire-rev { padding-left: 1.4em; } ol.sommaire-rev li { margin: .5em 0; } ol.sommaire-rev a { text-decoration: none; }\n"
+            + "ol.sommaire-rev small, p.intro-rev { color: #888; }\n"
+            + "p.intro-rev { text-indent: 0; text-align: center; font-size: .9em; }\n";
 }

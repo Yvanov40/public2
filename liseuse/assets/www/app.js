@@ -276,6 +276,7 @@ function couleursBarres() {
 
 function chargerLivres() {
   try { app.livres = A ? JSON.parse(A.livres()) : (window.LIVRES_TEST || []); } catch (e) { app.livres = []; }
+  try { majRevisions(); } catch (e) { console.error(e); }
   afficherBiblio();
 }
 
@@ -422,7 +423,78 @@ const NOMS_TRI = { recent: 'Lus récemment', ajout: 'Ajoutés récemment', titre
 
 // ================================================================ dossiers
 
-function dossiers() { return Store.get('dossiers', []); }
+// dossier « Apprentissage » : toujours présent, impossible à supprimer ou à renommer.
+// Ses livres peuvent être surlignés ; le livre « Mes révisions » rassemble les passages.
+const ID_APPR = 'apprentissage', ID_REV = 'revisions';
+function dossiers() {
+  const l = Store.get('dossiers', []);
+  if (!l.some(d => d.id === ID_APPR)) {
+    l.unshift({ id: ID_APPR, nom: 'Apprentissage', parent: null, couleur: '#2e7d4f', systeme: true });
+    Store.set('dossiers', l);
+  }
+  return l;
+}
+function estApprentissage(idLivre) {
+  if (idLivre === ID_REV) return false;
+  const d = dossierDe(idLivre);
+  return !!d && descendants(ID_APPR).includes(d);
+}
+app.apprentissage = estApprentissage;
+app.revisionsModifiees = false;
+
+/** Reconstruit le livre « Mes révisions » si les passages surlignés ont changé. */
+function majRevisions() {
+  if (!A || !A.revisions) return;
+  const ran = rangement();
+  const dans = new Set(descendants(ID_APPR));
+  const livres = app.livres.filter(l => l.id !== ID_REV && dans.has(ran[l.id]))
+    .map(l => ({ l, p: Store.get('surl:' + l.id, []) })).filter(x => x.p.length)
+    .sort((a, b) => a.l.titre.localeCompare(b.l.titre, 'fr', { numeric: true }));
+  const existe = app.livres.some(l => l.id === ID_REV);
+  if (!livres.length) {
+    if (existe) {
+      A.supprimer(ID_REV);
+      ['pos:', 'signets:', 'pages:'].forEach(k => Store.del(k + ID_REV));
+      Store.del('revisionsSig');
+      app.livres = app.livres.filter(l => l.id !== ID_REV);
+    }
+    return;
+  }
+  const sig = JSON.stringify(livres.map(x => [x.l.id, x.l.titre, x.l.auteur, x.p.map(s => s.i + ':' + s.d + ':' + s.n)]));
+  if (existe && Store.get('revisionsSig', '') === sig) return;
+  Store.set('revisionsSig', sig);
+  const x = s => esc(String(s || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''));
+  const total = livres.reduce((n, l) => n + l.p.length, 0);
+  const chapitres = [];
+  let som = `<h1 class="titre-doc" id="rev-sommaire">Mes révisions</h1>
+<p class="intro-rev">${total} passage${total > 1 ? 's' : ''} surligné${total > 1 ? 's' : ''} · ${livres.length} livre${livres.length > 1 ? 's' : ''} · mis à jour le ${x(new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}</p>
+<ol class="sommaire-rev">`;
+  const toc = [{ n: 1, titre: 'Sommaire', id: 'rev-sommaire' }];
+  livres.forEach((b, k) => {
+    const p = b.p.slice().sort((u, v) => (u.c - v.c) || (u.d - v.d));
+    const groupes = [];
+    for (const s of p) {
+      const g = groupes[groupes.length - 1];
+      if (g && g.h === s.h) g.l.push(s);
+      else groupes.push({ h: s.h, t: s.ct || 'Chapitre', l: [s] });
+    }
+    const tocLivre = [{ n: 1, titre: b.l.titre, id: `rev-${k}` }];
+    let h = `<h1 id="rev-${k}">${x(b.l.titre)}</h1>` + (b.l.auteur ? `<p class="livre-rev">${x(b.l.auteur)}</p>` : '');
+    som += `<li><a href="@@A:rev-${k}@@"><strong>${x(b.l.titre)}</strong></a><br/><small>${b.l.auteur ? x(b.l.auteur) + ' · ' : ''}${p.length} passage${p.length > 1 ? 's' : ''}</small>`;
+    if (groupes.length > 1) som += '<ol>' + groupes.map((g, j) => `<li><a href="@@A:rev-${k}-${j}@@">${x(g.t)}</a> <small>(${g.l.length})</small></li>`).join('') + '</ol>';
+    som += '</li>\n';
+    groupes.forEach((g, j) => {
+      h += `<h2 id="rev-${k}-${j}">${x(g.t)}</h2>\n`;
+      tocLivre.push({ n: 2, titre: g.t, id: `rev-${k}-${j}` });
+      for (const s of g.l) h += `<blockquote class="passage">${String(s.x || '').split('\n').map(t => `<p>${x(t)}</p>`).join('')}</blockquote>\n`;
+    });
+    chapitres.push({ titre: b.l.titre, html: h, toc: tocLivre });
+  });
+  som += '</ol>';
+  chapitres.unshift({ titre: 'Sommaire', html: som, toc });
+  A.revisions(JSON.stringify({ titre: 'Mes révisions', auteur: 'Apprentissage', chapitres }));
+}
+
 function sauverDossiers(l) { Store.set('dossiers', l); }
 function rangement() { return Store.get('rangement', {}); }
 function sauverRangement(r) { Store.set('rangement', r); }
@@ -518,11 +590,12 @@ async function deplacerLivres(ids, idsDossiers) {
   sauverRangement(r);
   if (idsDossiers && idsDossiers.length) {
     const l = dossiers();
-    for (const d of l) if (idsDossiers.includes(d.id)) d.parent = cible || null;
+    for (const d of l) if (idsDossiers.includes(d.id) && !d.systeme) d.parent = cible || null;
     sauverDossiers(l);
   }
   const nom = cible ? (dossierParId(cible) || {}).nom : 'la bibliothèque';
   toast(`Déplacé dans « ${nom} »`);
+  try { majRevisions(); } catch (e) { console.error(e); }
   afficherBiblio();
   return true;
 }
@@ -532,6 +605,15 @@ async function actionsDossier(id) {
   if (!d) return;
   app.dossierEdite = id;
   const n = nbLivresDans(id);
+  if (d.systeme) {
+    await dialogue(d.nom, `<p>${n} livre${n > 1 ? 's' : ''} dans ce dossier.</p>
+      <p>Les livres rangés ici peuvent être <strong>surlignés</strong> : sélectionnez un passage pendant la lecture puis touchez « Surligner ». Tous les passages sont réunis dans le livre <strong>« Mes révisions »</strong>, avec un sommaire, pour réviser facilement.</p>
+      <p>Ce dossier ne peut pas être supprimé.</p>
+      <label>Couleur</label><div class="nuancier" id="couleurs-dossier">${COULEURS_DOSSIER.map(c => `<button class="pastille${c === d.couleur ? ' actif' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>`,
+      [{ texte: 'Fermer', classe: 'plein', valeur: null }]);
+    afficherBiblio();
+    return;
+  }
   const v = await dialogue(d.nom, `<p>${n} livre${n > 1 ? 's' : ''} dans ce dossier.</p>
     <label>Couleur</label><div class="nuancier" id="couleurs-dossier">${COULEURS_DOSSIER.map(c => `<button class="pastille${c === d.couleur ? ' actif' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>`,
     [{ texte: 'Supprimer', classe: 'lien danger-texte', valeur: 'suppr' }, { texte: 'Déplacer', valeur: 'depl' }, { texte: 'Renommer', valeur: 'renom' }, { texte: 'Fermer', classe: 'plein', valeur: null }]);
@@ -550,6 +632,7 @@ async function actionsDossier(id) {
 }
 
 function supprimerDossiers(ids) {
+  ids = ids.filter(id => id !== ID_APPR);
   let l = dossiers();
   const r = rangement();
   for (const id of ids) {
@@ -585,7 +668,7 @@ function htmlDossier(d) {
   const minis = couvs.map(l => `<img src="/couv/${esc(l.id)}?v=${l.convertiLe || 0}" alt="" onerror="this.remove()">`).join('');
   const detail = (n ? `${n} livre${n > 1 ? 's' : ''}` : 'Vide') + (sd ? ` · ${sd} dossier${sd > 1 ? 's' : ''}` : '');
   const choisi = app.selection && app.selection.has('d:' + d.id) ? ' choisi' : '';
-  return `<div class="carte dossier${choisi}" data-dossier="${esc(d.id)}" role="button" tabindex="0">
+  return `<div class="carte dossier${choisi}${d.systeme ? ' systeme' : ''}" data-dossier="${esc(d.id)}" role="button" tabindex="0">
     <div class="couv dossier-couv" style="--dc:${esc(d.couleur || COULEURS_DOSSIER[0])}">
       <svg class="dossier-ico"><use href="#i-dossier"/></svg><div class="minis">${minis}</div><span class="nb">${n}</span>
     </div>
@@ -603,7 +686,7 @@ function htmlLivre(l, avecChemin) {
   const nouveau = !p && Date.now() - (l.ajoute || 0) < 3 * 86400000 ? '<span class="nouveau">Nouveau</span>' : '';
   const formats = { docx: 'Word', pdf: l.original ? 'PDF tel quel' : 'PDF converti', epub: 'EPUB', txt: 'Texte' };
   const dos = avecChemin ? dossierDe(l.id) : null;
-  const meta = [formats[l.format] || '', l.taille ? taille(l.taille) : '', dos ? '📁 ' + esc(cheminDossier(dos).map(d => d.nom).join(' › ')) : ''].filter(Boolean).join(' · ');
+  const meta = [l.revisions ? 'Passages surlignés' : formats[l.format] || '', l.taille ? taille(l.taille) : '', dos ? '📁 ' + esc(cheminDossier(dos).map(d => d.nom).join(' › ')) : ''].filter(Boolean).join(' · ');
   const choisi = app.selection && app.selection.has(l.id) ? ' choisi' : '';
   return `<div class="carte${choisi}" data-id="${esc(l.id)}" role="button" tabindex="0">
     ${htmlCouverture(l)}
@@ -634,12 +717,15 @@ function afficherBiblio() {
   if (st !== 'tous') { liste = liste.filter(l => statut(l.id) === st); dossiersVus = []; }
   $('#statuts').innerHTML = app.livres.length ? Object.keys(NOMS_STATUT).map(k =>
     `<button class="statut${k === st ? ' actif' : ''}" data-statut="${k}">${NOMS_STATUT[k]} <span>${compte[k]}</span></button>`).join('') : '';
-  dossiersVus.sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+  dossiersVus.sort((a, b) => (b.systeme ? 1 : 0) - (a.systeme ? 1 : 0) || a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+  // « Mes révisions » en tête du dossier Apprentissage
+  const iRev = liste.findIndex(l => l.id === ID_REV);
+  if (iRev > 0) liste.unshift(liste.splice(iRev, 1)[0]);
   const grille = $('#grille');
   grille.classList.toggle('liste', app.prefs.affichage === 'liste');
   appliquerColonnes();
   grille.classList.toggle('en-selection', !!app.selection);
-  $('#vide').hidden = app.livres.length > 0 || dossiers().length > 0;
+  $('#vide').hidden = app.livres.length > 0 || dossiers().some(d => !d.systeme);
   $('#b-vue use').setAttribute('href', app.prefs.affichage === 'liste' ? '#i-grille' : '#i-liste');
 
   // titre et fil d'Ariane
@@ -671,6 +757,10 @@ function afficherBiblio() {
   } else cont.innerHTML = '';
 
   let h = dossiersVus.map(htmlDossier).join('');
+  if (app.dossier === ID_APPR && !filtre && !app.livres.some(l => l.id === ID_REV)) {
+    h = `<div class="aide-appr">${liste.length ? 'Pendant la lecture, sélectionnez un passage puis touchez <strong>Surligner</strong>. Le livre « Mes révisions » apparaîtra ici avec tous vos passages et un sommaire.'
+      : 'Rangez ici les livres que vous voulez apprendre (menu ⋮ d\'un livre → « Mettre en apprentissage »). Vous pourrez y surligner des passages : ils seront réunis dans le livre « Mes révisions », avec un sommaire.'}</div>` + h;
+  }
   if (app.prefs.tri === 'genre' && !filtre) {
     // regroupement par genre, avec un intertitre par genre
     let courant;
@@ -761,7 +851,7 @@ async function actionSelection(action) {
     if (!ok) return;
     for (const id of tous) {
       if (A) A.supprimer(id);
-      ['pos:', 'signets:', 'pages:'].forEach(k => Store.del(k + id));
+      ['pos:', 'signets:', 'pages:', 'surl:'].forEach(k => Store.del(k + id));
     }
     const r = rangement();
     for (const id of tous) delete r[id];
@@ -981,6 +1071,10 @@ function ouvrirLivre(id) {
 
 function fermerLivre() {
   lecteur.fermer();
+  if (app.revisionsModifiees) {
+    app.revisionsModifiees = false;
+    try { majRevisions(); } catch (e) { console.error(e); }
+  }
   Store.del('ouvert');
   appliquerApparence();
   montrer('biblio');
@@ -1068,6 +1162,20 @@ app.evenement = function (e) {
     if (e.message) toast(e.message, 3500);
     return;
   }
+  if (e.type === 'revisions') {
+    const r = rangement();
+    r[ID_REV] = ID_APPR;
+    sauverRangement(r);
+    Store.del('pages:' + ID_REV);
+    try { app.livres = JSON.parse(A.livres()); } catch (x) { /* rien */ }
+    afficherBiblio();
+    return;
+  }
+  if (e.type === 'revisions-erreur') {
+    Store.del('revisionsSig');
+    toast('« Mes révisions » n\'a pas pu être mis à jour : ' + (e.message || ''), 4000);
+    return;
+  }
   if (e.type === 'pdf-choix') {
     choisirModePdf(e);
     return;
@@ -1153,6 +1261,8 @@ function actionsLivre(id) {
   $('#a-lu').textContent = statut(l.id) === 'lu' ? 'Marquer comme non lu' : 'Marquer comme lu';
   $('#a-genre').textContent = 'Genre : ' + (genreDe(l.id) || 'non classé');
   $('[data-action=vers-epub]').hidden = !l.original;
+  $('[data-action=apprentissage]').hidden = l.id === ID_REV || !!l.original;
+  $('#a-appr').textContent = estApprentissage(l.id) ? 'Retirer de l\'apprentissage' : 'Mettre en apprentissage';
   $('[data-action=autre-appli]').hidden = !(l.original || l.sourceExt === 'pdf');
   $('[data-action=pdf-origine]').hidden = !(l.sourceExt === 'pdf' && !l.original);
   ouvrirFeuille($('#actions-livre'));
@@ -1175,6 +1285,16 @@ async function faireAction(action) {
   fermerFeuilles();
   if (action === 'lire') ouvrirLivre(l.id);
   else if (action === 'deplacer') deplacerLivres([l.id], []);
+  else if (action === 'apprentissage') {
+    const r = rangement();
+    const dedans = estApprentissage(l.id);
+    if (dedans) delete r[l.id];
+    else r[l.id] = ID_APPR;
+    sauverRangement(r);
+    toast(dedans ? 'Retiré de l\'apprentissage (les passages surlignés sont gardés)' : 'Dans « Apprentissage » : vous pouvez surligner ce livre');
+    try { majRevisions(); } catch (e) { console.error(e); }
+    afficherBiblio();
+  }
   else if (action === 'lu') {
     if (statut(l.id) === 'lu') Store.del('pos:' + l.id);
     else Store.set('pos:' + l.id, Object.assign(position(l.id) || { c: 0, f: 0 }, { p: 1, t: Date.now() }));
@@ -1232,7 +1352,7 @@ async function faireAction(action) {
       [{ texte: 'Annuler', valeur: false }, { texte: 'Supprimer', classe: 'danger', valeur: true }]);
     if (ok) {
       if (A) A.supprimer(l.id);
-      ['pos:', 'signets:', 'pages:'].forEach(k => Store.del(k + l.id));
+      ['pos:', 'signets:', 'pages:', 'surl:'].forEach(k => Store.del(k + l.id));
       chargerLivres();
       toast('Livre supprimé');
     }
