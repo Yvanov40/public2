@@ -2988,8 +2988,20 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    /**
+     * Musique lancée : on reste sur la page, le bandeau du bas suffit (petit rebond pour le signaler).
+     * L'écran « Lecture en cours » s'ouvre en touchant le bandeau.
+     */
     private fun openNowPlayingSoon() {
-        startActivity(Intent(this, NowPlayingActivity::class.java))
+        refreshUi()
+        miniPlayer.post {
+            if (!miniPlayer.isVisible) return@post
+            miniPlayer.animate().cancel()
+            miniPlayer.scaleX = 0.94f; miniPlayer.scaleY = 0.94f
+            miniPlayer.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(android.view.animation.OvershootInterpolator(2.5f)).start()
+        }
+        renderAll()
     }
 
     private fun albumRow(a: Music.Album, kind: String) = Row.Track(
