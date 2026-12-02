@@ -42,6 +42,7 @@ public final class HomeActivity extends Activity
     private AppWidgetManager widgetManager;
     private LinearLayout clockBox;
     private View scrim;
+    private View wallDim, bottomScrim; // assombrissement du fond, voile dégradé en bas
     private android.app.WallpaperManager.OnColorsChangedListener colorsListener;
     private TextClock clockTime, clockDate;
 
@@ -98,6 +99,15 @@ public final class HomeActivity extends Activity
                 new int[]{0x80000000, 0x40000000, 0x00000000}));
         home.addView(scrim, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 (int) (150 * getResources().getDisplayMetrics().density), Gravity.TOP));
+        bottomScrim = new View(this);
+        bottomScrim.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0x99000000, 0x4D000000, 0x00000000}));
+        home.addView(bottomScrim, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                (int) (260 * getResources().getDisplayMetrics().density), Gravity.BOTTOM));
+        wallDim = new View(this);
+        home.addView(wallDim, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 27) {
             colorsListener = (colors, which) -> applyAppearance();
             android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener,
@@ -169,6 +179,10 @@ public final class HomeActivity extends Activity
         clockDate.setTextColor(color);
         clockDate.setShadowLayer(6 * dp, 0, dp, shadow);
         scrim.setVisibility(withScrim ? View.VISIBLE : View.GONE);
+        Store.updateAutoAccent(this);
+        Store look = Store.get(this);
+        bottomScrim.setVisibility(look.bottomScrim() ? View.VISIBLE : View.GONE);
+        wallDim.setBackgroundColor(Color.argb((int) (255 * Math.min(90, look.wallDim()) / 100f), 0, 0, 0));
         if (HomeGrid.darkText != darkText) {
             HomeGrid.darkText = darkText;
             grid.reload();
@@ -181,6 +195,15 @@ public final class HomeActivity extends Activity
         grid.invalidateIcons();
         strip.invalidate();
         folderWheel.invalidate();
+        // Le temps que les nouvelles pastilles fassent leur petit saut.
+        if (Store.get(this).speedFactor() != 0f) {
+            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            a.setDuration(Badges.POP_MS + 60);
+            a.addUpdateListener(v -> {
+                if (!isDestroyed()) grid.invalidateIcons();
+            });
+            a.start();
+        }
     };
 
     @Override

@@ -108,6 +108,14 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   premier résultat encadré (« ↵ »), section « Récentes », résultats en fondu.
   Réglages : tuiles colorées, lueur en haut de page, cartes à liseré, interrupteurs en
   pilule, valeurs en pastilles, transitions entre les pages.
+- Icônes (Réglages > Apparence) : forme commune (rond, carré arrondi, goutte…), noir et blanc
+  ou teintées, packs d'icônes (format ADW / Nova). Éteint par défaut.
+- Couleur d'accent automatique (suit le fond d'écran, Android 12+), ambiances en un toucher,
+  réglages en thème clair ou sombre.
+- Noms des applis : police, taille, une ou deux lignes. Fond d'écran : assombrissement, voile
+  dégradé en bas. Ouverture des applis : agrandissement ou révélation depuis l'icône.
+- Menus : pictogrammes dessinés et une couleur par action. Pastilles : contour et petit saut
+  à l'arrivée d'une notification. Cadre de redimensionnement et repères de grille soignés.
 - Horloge : afficher, style (classique, fine, grasse, empilée, date en tête, carte,
   numérique, une ligne), appli ouverte au toucher, taille, position, date.
 - Grille : colonnes, lignes, taille des icônes, noms, opacité des icônes et des widgets.

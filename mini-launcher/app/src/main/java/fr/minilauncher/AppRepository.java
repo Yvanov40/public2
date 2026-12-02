@@ -81,8 +81,11 @@ final class AppRepository {
     }
 
     private void loadFromDisk() {
-        String json = context.getSharedPreferences("apps_cache", Context.MODE_PRIVATE).getString("list", null);
+        android.content.SharedPreferences cache = context.getSharedPreferences("apps_cache", Context.MODE_PRIVATE);
+        String json = cache.getString("list", null);
         if (json == null) return;
+        // Icônes gardées avec un autre habillage (forme, pack…) : on ne les reprend pas.
+        boolean sameStyle = Icons.signature(context).equals(cache.getString("sig", "0:0::0"));
         List<AppEntry> list = new ArrayList<>();
         try {
             org.json.JSONArray a = new org.json.JSONArray(json);
@@ -93,7 +96,7 @@ final class AppRepository {
                 if (cn == null) continue;
                 Drawable icon = null;
                 java.io.File f = new java.io.File(dir, fileOf(cn.flattenToShortString()));
-                if (f.exists()) {
+                if (sameStyle && f.exists()) {
                     android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getPath());
                     if (b != null) {
                         icon = new android.graphics.drawable.BitmapDrawable(context.getResources(), b);
@@ -140,7 +143,22 @@ final class AppRepository {
             } catch (java.io.IOException | RuntimeException ignored) {
             }
         }
-        context.getSharedPreferences("apps_cache", Context.MODE_PRIVATE).edit().putString("list", a.toString()).apply();
+        context.getSharedPreferences("apps_cache", Context.MODE_PRIVATE).edit().putString("list", a.toString())
+                .putString("sig", styleSig).apply();
+    }
+
+    private volatile String styleSig = "";
+
+    /** L'habillage des icônes a changé : on oublie celles gardées et on les refait. */
+    void restyle(Callback callback) {
+        executor.execute(() -> {
+            synchronized (iconCache) {
+                iconCache.clear();
+                diskIcons.clear();
+            }
+            savedThisRun.clear();
+        });
+        refresh(callback);
     }
 
     List<AppEntry> cached() {
@@ -151,6 +169,16 @@ final class AppRepository {
     void refresh(Callback callback) {
         executor.execute(() -> {
             PackageManager pm = context.getPackageManager();
+            String sig = Icons.signature(context);
+            if (!sig.equals(styleSig) && !styleSig.isEmpty()) {
+                // Réglage changé depuis le dernier passage : tout est à refaire.
+                synchronized (iconCache) {
+                    iconCache.clear();
+                    diskIcons.clear();
+                }
+                savedThisRun.clear();
+            }
+            styleSig = sig;
             Intent query = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
             List<ResolveInfo> infos = pm.queryIntentActivities(query, 0);
             List<AppEntry> list = new ArrayList<>(infos.size());
@@ -190,6 +218,7 @@ final class AppRepository {
                 } catch (RuntimeException ex) {
                     continue;
                 }
+                d = Icons.style(context, e.component, d);
                 e.icon = d;
                 e.diskIcon = false;
                 synchronized (iconCache) {

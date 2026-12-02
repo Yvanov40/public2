@@ -274,7 +274,8 @@ final class Menus {
 
     private static android.view.View tile(Sheet s, Activity a, String glyph, String label, boolean danger,
                                           Runnable action, boolean compact) {
-        int color = danger ? Sheet.DANGER : s.accent;
+        // Chaque action a sa couleur et son pictogramme dessiné.
+        int color = danger ? Sheet.DANGER : Picto.colorFor(glyph, s.accent);
         android.widget.LinearLayout t = new android.widget.LinearLayout(a);
         t.setOrientation(android.widget.LinearLayout.VERTICAL);
         t.setGravity(android.view.Gravity.CENTER);
@@ -282,18 +283,28 @@ final class Menus {
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setColor(Sheet.FIELD);
         bg.setCornerRadius(s.px(18));
+        bg.setStroke(Math.max(1, s.px(0.8f)), 0x1AFFFFFF);
         android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
         mask.setColor(0xFFFFFFFF);
         mask.setCornerRadius(s.px(18));
         t.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(Sheet.RIPPLE), bg, mask));
-        android.widget.TextView g = s.text(glyph, compact ? 15 : 18, color);
+        boolean drawn = Picto.has(glyph);
+        android.widget.TextView g = s.text(drawn ? "" : glyph, compact ? 15 : 18, color);
         g.setGravity(android.view.Gravity.CENTER);
         g.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         android.graphics.drawable.GradientDrawable gb = new android.graphics.drawable.GradientDrawable();
         gb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        gb.setColor((color & 0x00FFFFFF) | 0x26000000);
-        g.setBackground(gb);
+        gb.setColor((color & 0x00FFFFFF) | 0x2B000000);
+        if (drawn) {
+            android.graphics.drawable.LayerDrawable both = new android.graphics.drawable.LayerDrawable(
+                    new Drawable[]{gb, new Picto(glyph, color)});
+            int in = s.px(compact ? 7 : 9);
+            both.setLayerInset(1, in, in, in, in);
+            g.setBackground(both);
+        } else {
+            g.setBackground(gb);
+        }
         t.addView(g, new android.widget.LinearLayout.LayoutParams(s.px(compact ? 30 : 38), s.px(compact ? 30 : 38)));
         android.widget.TextView l = s.text(label, compact ? 12 : 13, danger ? Sheet.DANGER : Sheet.TEXT);
         l.setGravity(android.view.Gravity.CENTER);

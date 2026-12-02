@@ -127,6 +127,7 @@ final class HomeGrid extends FrameLayout {
         float bottom = h - Math.max(safe.bottom, 16 * dp) - 8 * dp;
         int wanted = store.rowsSetting();
         float iconCell = (store.iconSize() + (store.labels() ? 40 : 20)) * dp;
+        if (store.labels()) iconCell += labelExtra(store, getResources().getDisplayMetrics().scaledDensity);
         if (wanted > 0) {
             rows = wanted;
             cellH = (bottom - top) / rows;
@@ -854,17 +855,23 @@ final class HomeGrid extends FrameLayout {
         p.setColor((color & 0x00FFFFFF) | 0x22000000);
         canvas.drawRoundRect(r, 18 * dp, 18 * dp, p);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(2.5f * dp);
+        // Halo doux autour du cadre, puis le trait net.
+        p.setStrokeWidth(8 * dp);
+        p.setColor((color & 0x00FFFFFF) | 0x33000000);
+        canvas.drawRoundRect(r, 18 * dp, 18 * dp, p);
+        p.setStrokeWidth(2.2f * dp);
         p.setColor(color);
         canvas.drawRoundRect(r, 18 * dp, 18 * dp, p);
         float[][] hs = {{f[2] - 3 * dp, (f[1] + f[3]) / 2}, {(f[0] + f[2]) / 2, f[3] - 3 * dp}, {f[2] - 3 * dp, f[3] - 3 * dp}};
         for (float[] h : hs) {
+            // Poignée : halo, disque blanc, point de la couleur du cadre.
             p.setStyle(Paint.Style.FILL);
+            p.setColor((color & 0x00FFFFFF) | 0x40000000);
+            canvas.drawCircle(h[0], h[1], 15 * dp, p);
             p.setColor(Color.WHITE);
-            canvas.drawCircle(h[0], h[1], 11 * dp, p);
-            p.setStyle(Paint.Style.STROKE);
+            canvas.drawCircle(h[0], h[1], 10 * dp, p);
             p.setColor(color);
-            canvas.drawCircle(h[0], h[1], 11 * dp, p);
+            canvas.drawCircle(h[0], h[1], 4 * dp, p);
         }
         String s = resizeW + " × " + resizeH;
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -988,12 +995,46 @@ final class HomeGrid extends FrameLayout {
         if (dragView == null && !externalDrag && resizeItem == null) return;
         // Pendant un déplacement : la grille en pointillés discrets.
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0x33FFFFFF);
+        // Repères en petites croix aux coins des cases, et le contour discret de chaque case.
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(1.4f * dp);
+        float arm = 4 * dp;
         for (int r = 0; r <= rows; r++) {
             for (int c = 0; c <= cols; c++) {
-                canvas.drawCircle(left + c * cellW, top + r * cellH, 2 * dp, p);
+                float x = left + c * cellW, y = top + r * cellH;
+                p.setColor(0x55FFFFFF);
+                canvas.drawLine(x - arm, y, x + arm, y, p);
+                canvas.drawLine(x, y - arm, x, y + arm, p);
+                if (r < rows && c < cols) {
+                    p.setColor(0x12FFFFFF);
+                    canvas.drawRoundRect(x + 5 * dp, y + 5 * dp, x + cellW - 5 * dp, y + cellH - 5 * dp,
+                            14 * dp, 14 * dp, p);
+                }
             }
         }
+    }
+
+    /** Place en plus sous l'icône quand le nom est plus grand que la normale ou sur deux lignes. */
+    static float labelExtra(Store s, float scaledDensity) {
+        return Math.max(0, s.labelSize() - 12) * scaledDensity * 1.2f
+                + (s.labelTwoLines() ? s.labelSize() * scaledDensity * 1.15f : 0);
+    }
+
+    /** Le nom sous une icône : une ligne coupée par « … », ou deux lignes coupées à un espace. */
+    static void drawLabel(Canvas canvas, TextPaint paint, String text, float cx, float y, float maxW, boolean two) {
+        if (!two || paint.measureText(text) <= maxW) {
+            CharSequence s = TextUtils.ellipsize(text, paint, maxW, TextUtils.TruncateAt.END);
+            canvas.drawText(s, 0, s.length(), cx, y, paint);
+            return;
+        }
+        int fit = paint.breakText(text, true, maxW, null);
+        int cut = text.lastIndexOf(' ', fit);
+        if (cut <= 0) cut = fit;
+        String first = text.substring(0, cut).trim();
+        CharSequence rest = TextUtils.ellipsize(text.substring(cut).trim(), paint, maxW, TextUtils.TruncateAt.END);
+        canvas.drawText(first, cx, y, paint);
+        canvas.drawText(rest, 0, rest.length(), cx, y + paint.getTextSize() * 1.15f, paint);
     }
 
     /**
@@ -1012,6 +1053,8 @@ final class HomeGrid extends FrameLayout {
         private final TextPaint big = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RectF r = new android.graphics.RectF();
         private final Rect tb = new Rect();
+        private float labelExtra;
+        private boolean twoLines;
 
         private final boolean large;
         /** Mini-icônes dessinées : {gauche, haut, droite, bas, index} (index -2 = « +n »). */
@@ -1029,7 +1072,11 @@ final class HomeGrid extends FrameLayout {
             dp = getResources().getDisplayMetrics().density;
             label.setColor(darkText ? 0xFF15171C : Color.WHITE);
             label.setTextAlign(Paint.Align.CENTER);
-            label.setTextSize(12 * getResources().getDisplayMetrics().scaledDensity);
+            Store st = Store.get(c);
+            label.setTextSize(st.labelSize() * getResources().getDisplayMetrics().scaledDensity);
+            label.setTypeface(Store.labelTypeface(st.labelFont()));
+            labelExtra = labelExtra(st, getResources().getDisplayMetrics().scaledDensity);
+            twoLines = st.labelTwoLines();
             label.setShadowLayer(3 * dp, 0, dp, darkText ? 0x88FFFFFF : 0xCC000000);
             big.setTextAlign(Paint.Align.CENTER);
             big.setFakeBoldText(true);
@@ -1038,7 +1085,7 @@ final class HomeGrid extends FrameLayout {
         @Override
         protected void onDraw(Canvas canvas) {
             float half = iconDp * dp / 2f;
-            float block = 2 * half + (showLabel ? 22 * dp : 0);
+            float block = 2 * half + (showLabel ? 22 * dp + labelExtra : 0);
             float cx = getWidth() / 2f, iy = Math.max(4 * dp, (getHeight() - block) / 2f) + half;
             float corner = g.shape == 1 ? half : half * 0.45f;
             r.set(cx - half, iy - half, cx + half, iy + half);
@@ -1083,6 +1130,13 @@ final class HomeGrid extends FrameLayout {
                     paint.setStrokeWidth(2 * dp);
                     canvas.drawRoundRect(r, corner, corner, paint);
                     paint.setStyle(Paint.Style.FILL);
+                } else if (tileAlpha > 0) {
+                    // Liseré clair, comme l'anneau du dossier ouvert.
+                    paint.setColor(0x30FFFFFF);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(Math.max(1f, 0.8f * dp));
+                    canvas.drawRoundRect(r, corner, corner, paint);
+                    paint.setStyle(Paint.Style.FILL);
                 }
                 if (g.style == 1) {
                     // Première appli en grand, nombre d'applis en pastille.
@@ -1115,8 +1169,7 @@ final class HomeGrid extends FrameLayout {
             }
             Badges.draw(getContext(), canvas, cx, iy, half, Badges.count(getContext(), apps));
             if (!showLabel || !g.showName) return;
-            CharSequence s = TextUtils.ellipsize(g.name, label, getWidth() - 8 * dp, TextUtils.TruncateAt.END);
-            canvas.drawText(s, 0, s.length(), cx, iy + half + 18 * dp, label);
+            drawLabel(canvas, label, g.name, cx, iy + half + 6 * dp + label.getTextSize(), getWidth() - 8 * dp, twoLines);
         }
 
         /**
@@ -1135,6 +1188,12 @@ final class HomeGrid extends FrameLayout {
                 paint.setColor(g.color);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2 * dp);
+                canvas.drawRoundRect(box, corner, corner, paint);
+                paint.setStyle(Paint.Style.FILL);
+            } else if (tileAlpha > 0) {
+                paint.setColor(0x30FFFFFF);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1f, 0.8f * dp));
                 canvas.drawRoundRect(box, corner, corner, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
@@ -1204,6 +1263,8 @@ final class HomeGrid extends FrameLayout {
         private final float dp;
         private final int iconDp;
         private final boolean showLabel;
+        private float labelExtra;
+        private boolean twoLines;
 
         AppIconView(Context c, AppRepository.AppEntry app, int iconDp, boolean showLabel) {
             super(c);
@@ -1213,14 +1274,18 @@ final class HomeGrid extends FrameLayout {
             dp = getResources().getDisplayMetrics().density;
             label.setColor(darkText ? 0xFF15171C : Color.WHITE);
             label.setTextAlign(Paint.Align.CENTER);
-            label.setTextSize(12 * getResources().getDisplayMetrics().scaledDensity);
+            Store st = Store.get(c);
+            label.setTextSize(st.labelSize() * getResources().getDisplayMetrics().scaledDensity);
+            label.setTypeface(Store.labelTypeface(st.labelFont()));
+            labelExtra = labelExtra(st, getResources().getDisplayMetrics().scaledDensity);
+            twoLines = st.labelTwoLines();
             label.setShadowLayer(3 * dp, 0, dp, darkText ? 0x88FFFFFF : 0xCC000000);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             float half = iconDp * dp / 2f;
-            float block = 2 * half + (showLabel ? 22 * dp : 0);
+            float block = 2 * half + (showLabel ? 22 * dp + labelExtra : 0);
             float cx = getWidth() / 2f, iy = Math.max(4 * dp, (getHeight() - block) / 2f) + half;
             Drawable icon = app.icon;
             if (icon != null) {
@@ -1229,8 +1294,7 @@ final class HomeGrid extends FrameLayout {
             }
             Badges.draw(getContext(), canvas, cx, iy, half, Badges.count(getContext(), app));
             if (!showLabel) return;
-            CharSequence s = TextUtils.ellipsize(app.label, label, getWidth() - 8 * dp, TextUtils.TruncateAt.END);
-            canvas.drawText(s, 0, s.length(), cx, iy + half + 18 * dp, label);
+            drawLabel(canvas, label, app.label, cx, iy + half + 6 * dp + label.getTextSize(), getWidth() - 8 * dp, twoLines);
         }
     }
 }

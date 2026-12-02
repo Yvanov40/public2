@@ -30,11 +30,48 @@ import android.widget.Toast;
  */
 public final class SettingsActivity extends Activity {
 
-    private static final int BG = 0xFF0F1015;
-    private static final int CARD = 0xFF1A1C23;
-    private static final int DIVIDER = 0xFF272A34;
-    private static final int TEXT = 0xFFF2F3F7;
-    private static final int MUTED = 0xFF8C92A3;
+    // Palette des réglages : sombre par défaut, claire au choix (voir applyPalette).
+    private static int BG = 0xFF0F1015;
+    private static int CARD = 0xFF1A1C23;
+    private static int DIVIDER = 0xFF272A34;
+    private static int TEXT = 0xFFF2F3F7;
+    private static int MUTED = 0xFF8C92A3;
+    private static int STROKE = 0x1AFFFFFF;  // liseré des cartes
+    private static int RIPPLE = 0x22FFFFFF;
+    private static int PILL = 0xFF1F212A;    // pastille « Réglages »
+    private static int OFF = 0xFF3A3D48;     // interrupteur éteint, fond des curseurs
+    private static int SUBTLE = 0xFF5C6273;  // chevrons, pied de page
+    private boolean light;
+
+    /** Ambiances : {couleur d'accent (0 = suit le fond d'écran), fond des dossiers et de l'alphabet}. */
+    private static final String[] AMBIANCE_NAMES = {"Automatique (fond d'écran)", "Nuit bleue", "Forêt",
+            "Crépuscule", "Ambre", "Lavande", "Noir et blanc"};
+    private static final int[][] AMBIANCES = {{0, 0x1B1D26}, {0xFF8FA6FF, 0x182040}, {0xFF7EE0A1, 0x183424},
+            {0xFFFF8FA3, 0x3A1420}, {0xFFFFB86B, 0x2A1E12}, {0xFFC9A7FF, 0x241A38}, {0xFFFFFFFF, 0x000000}};
+
+    static final String[] SETTINGS_THEMES = {"Sombre", "Clair", "Comme le téléphone"};
+
+    private void applyPalette() {
+        int mode = store.num("settingsTheme", 0);
+        light = mode == 1 || (mode == 2 && (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                != android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        BG = light ? 0xFFF1F2F6 : 0xFF0F1015;
+        CARD = light ? 0xFFFFFFFF : 0xFF1A1C23;
+        DIVIDER = light ? 0xFFE6E8EE : 0xFF272A34;
+        TEXT = light ? 0xFF15171C : 0xFFF2F3F7;
+        MUTED = light ? 0xFF687083 : 0xFF8C92A3;
+        STROKE = light ? 0x14000000 : 0x1AFFFFFF;
+        RIPPLE = light ? 0x18000000 : 0x22FFFFFF;
+        PILL = light ? 0xFFFFFFFF : 0xFF1F212A;
+        OFF = light ? 0xFFC9CDD6 : 0xFF3A3D48;
+        SUBTLE = light ? 0xFF9AA1B1 : 0xFF5C6273;
+    }
+
+    /** Sur fond clair, les couleurs pastel sont foncées pour rester lisibles. */
+    private int ink(int color) {
+        return light ? blend(color | 0xFF000000, 0xFF000000, 0.42f) : color;
+    }
     private static final int DANGER = 0xFFFF8F8F;
 
     private static final int[] ACCENTS = {
@@ -85,12 +122,18 @@ public final class SettingsActivity extends Activity {
         AppRepository.get(this).refresh(apps -> {
         }); // pour le choix d'une appli dans les gestes
         dp = getResources().getDisplayMetrics().density;
-        accent = store.accent();
+        Store.updateAutoAccent(this);
+        applyPalette();
+        accent = ink(store.accent());
 
         Window w = getWindow();
         w.setStatusBarColor(BG);
         w.setNavigationBarColor(BG);
         w.setBackgroundDrawable(new ColorDrawable(BG));
+        if (light) {
+            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | (android.os.Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
+        }
 
         int open = savedInstanceState == null ? -1 : savedInstanceState.getInt("page", -1);
         String wanted = getIntent().getStringExtra(EXTRA_PAGE);
@@ -159,8 +202,8 @@ public final class SettingsActivity extends Activity {
     private static final int[] TILE_COLORS = {0xFF8FA6FF, 0xFF7EE0A1, 0xFFFFB86B, 0xFFC9A7FF, 0xFFFFE07A,
             0xFFFF8FA3, 0xFF6FD3FF, 0xFFB3E36B, 0xFFBFC4CC};
 
-    private static int tileColor(int index) {
-        return TILE_COLORS[index % TILE_COLORS.length];
+    private int tileColor(int index) {
+        return ink(TILE_COLORS[index % TILE_COLORS.length]);
     }
 
     private int shownPage = -2; // dernière page affichée (pour n'animer que les changements)
@@ -234,7 +277,8 @@ public final class SettingsActivity extends Activity {
 
     /** Pastille ronde colorée avec un symbole (tuiles, tête de page). */
     private TextView glyph(String symbol, int color, int sizeDp) {
-        TextView icon = text(symbol, sizeDp * 0.46f, color);
+        boolean drawn = Picto.has(symbol);
+        TextView icon = text(drawn ? "" : symbol, sizeDp * 0.46f, color);
         icon.setGravity(Gravity.CENTER);
         icon.setIncludeFontPadding(false);
         icon.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
@@ -242,7 +286,15 @@ public final class SettingsActivity extends Activity {
         ib.setShape(GradientDrawable.OVAL);
         ib.setColor((color & 0x00FFFFFF) | 0x2B000000);
         ib.setStroke(Math.max(1, px(1)), (color & 0x00FFFFFF) | 0x40000000);
-        icon.setBackground(ib);
+        if (drawn) {
+            android.graphics.drawable.LayerDrawable both = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{ib, new Picto(symbol, color)});
+            int in = px(sizeDp * 0.25f);
+            both.setLayerInset(1, in, in, in, in);
+            icon.setBackground(both);
+        } else {
+            icon.setBackground(ib);
+        }
         icon.setLayoutParams(new LinearLayout.LayoutParams(px(sizeDp), px(sizeDp)));
         return icon;
     }
@@ -271,11 +323,11 @@ public final class SettingsActivity extends Activity {
         bg.setOrientation(GradientDrawable.Orientation.TL_BR);
         bg.setColors(new int[]{blend(CARD, color, 0.13f), CARD});
         bg.setCornerRadius(px(22));
-        bg.setStroke(Math.max(1, px(0.8f)), 0x1AFFFFFF);
+        bg.setStroke(Math.max(1, px(0.8f)), STROKE);
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(px(22));
-        c.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), bg, mask));
+        c.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE), bg, mask));
         c.setOnClickListener(l);
         pressScale(c);
 
@@ -316,13 +368,13 @@ public final class SettingsActivity extends Activity {
         back.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         back.setPadding(px(16), px(9), px(18), px(9));
         GradientDrawable bb = new GradientDrawable();
-        bb.setColor(0xFF1F212A);
+        bb.setColor(PILL);
         bb.setCornerRadius(px(20));
-        bb.setStroke(Math.max(1, px(0.8f)), 0x1AFFFFFF);
+        bb.setStroke(Math.max(1, px(0.8f)), STROKE);
         GradientDrawable bm = new GradientDrawable();
         bm.setColor(Color.WHITE);
         bm.setCornerRadius(px(20));
-        back.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), bb, bm));
+        back.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE), bb, bm));
         back.setOnClickListener(v -> showHome());
         pressScale(back);
         page.addView(back, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -563,6 +615,64 @@ public final class SettingsActivity extends Activity {
                 + "l'accueil comprend l'horloge et le nom des applis. Si un bandeau clair apparaît "
                 + "derrière les touches du bas, choisis « Toujours claires » pour elles.");
 
+        // ---------------------------------------------------------- icônes
+        section("Icônes");
+        Runnable restyle = () -> AppRepository.get(this).restyle(apps -> {
+        });
+        choice("Forme", Icons.SHAPES, store.iconShape(), i -> {
+            store.setNum("iconShape", i);
+            restyle.run();
+        });
+        choice("Couleurs", Icons.COLORS, store.iconColors(), i -> {
+            store.setNum("iconColors", i);
+            restyle.run();
+        });
+        java.util.List<String[]> packs = Icons.packs(this);
+        String[] packNames = new String[packs.size() + 1];
+        packNames[0] = "Aucun";
+        int packIndex = 0;
+        for (int i = 0; i < packs.size(); i++) {
+            packNames[i + 1] = packs.get(i)[1];
+            if (packs.get(i)[0].equals(store.iconPack())) packIndex = i + 1;
+        }
+        choice("Pack d'icônes", packNames, packIndex, i -> {
+            store.setText("iconPack", i == 0 ? null : packs.get(i - 1)[0]);
+            restyle.run();
+        });
+        note("La forme met toutes les icônes dans le même gabarit ; les anciennes icônes sont posées sur "
+                + "une plaque claire. « Teintées » utilise le dessin à thème de l'appli quand elle en a un. "
+                + "Un pack d'icônes s'installe depuis le Play Store, puis se choisit ici ; les applis qu'il "
+                + "ne connaît pas gardent leur icône. Le changement se voit au retour sur l'accueil.");
+
+        // ---------------------------------------------------------- noms
+        section("Noms des applis");
+        choice("Police", Store.LABEL_FONTS, store.labelFont(), i -> store.setNum("labelFont", i));
+        slider("Taille", 9, 16, store.labelSize(), "%d", v -> store.setNum("labelSize", v));
+        toggle("Sur deux lignes", "Les noms longs passent à la ligne au lieu d'être coupés",
+                store.labelTwoLines(), on -> store.setFlag("labelTwoLines", on));
+
+        // ---------------------------------------------------------- fond d'écran
+        section("Fond d'écran");
+        slider("Assombrir le fond", 0, 80, store.wallDim(), "%d %%", v -> store.setNum("wallDim", v));
+        toggle("Voile sombre en bas", "Dégradé qui détache les icônes du bas de l'écran",
+                store.bottomScrim(), on -> store.setFlag("bottomScrim", on));
+
+        // ---------------------------------------------------------- ambiances
+        section("Ambiance");
+        action("Appliquer une ambiance", "Couleur d'accent, dossiers et alphabet assortis, en un toucher",
+                v -> Menus.choose(this, "Ambiance", AMBIANCE_NAMES, -1, i -> {
+                    store.setNum(Store.ACCENT, AMBIANCES[i][0]);
+                    store.setNum(Store.F_BG, AMBIANCES[i][1]);
+                    store.setNum(Store.STRIP_BG, AMBIANCES[i][1]);
+                    store.setNum(Store.STRIP_FG, 0xFFFFFFFF);
+                    restyle.run();
+                    recreate();
+                }));
+        choice("Thème des réglages", SETTINGS_THEMES, store.num("settingsTheme", 0), i -> {
+            store.setNum("settingsTheme", i);
+            recreate();
+        });
+
         // ---------------------------------------------------------- effets
         section("Effets");
         accentChoice();
@@ -570,6 +680,8 @@ public final class SettingsActivity extends Activity {
         choice("Animations", new String[]{"Aucune", "Normales", "Rapides", "Lentes"}, store.speed(),
                 i -> store.setNum(Store.SPEED, i));
         toggle("Vibrations", null, store.haptic(), on -> store.setFlag(Store.HAPTIC, on));
+        choice("Ouverture des applis", new String[]{"Agrandissement depuis l'icône", "Révélation depuis l'icône"},
+                store.launchAnim(), i -> store.setNum("launchAnim", i));
         toggle("Flou derrière les panneaux", "Menus et recherche façon verre dépoli (Android 12+, "
                 + "si le téléphone l'autorise)", store.blur(), on -> store.setFlag("blur", on));
     }
@@ -733,7 +845,7 @@ public final class SettingsActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(CARD);
         bg.setCornerRadius(px(22));
-        bg.setStroke(Math.max(1, px(0.8f)), 0x17FFFFFF);
+        bg.setStroke(Math.max(1, px(0.8f)), STROKE);
         card.setBackground(bg);
         card.setClipToOutline(true);
         page.addView(card);
@@ -791,7 +903,7 @@ public final class SettingsActivity extends Activity {
     private void clickable(View v, View.OnClickListener l) {
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, mask));
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE), null, mask));
         v.setOnClickListener(l);
     }
 
@@ -819,7 +931,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private TextView chevron() {
-        TextView t = text("›", 22, 0xFF5C6273);
+        TextView t = text("›", 22, SUBTLE);
         t.setPadding(px(8), 0, 0, px(2));
         return t;
     }
@@ -861,7 +973,7 @@ public final class SettingsActivity extends Activity {
         trackOn.setColor(accent);
         trackOn.setCornerRadius(px(14));
         GradientDrawable trackOff = new GradientDrawable();
-        trackOff.setColor(0xFF3A3D48);
+        trackOff.setColor(OFF);
         trackOff.setCornerRadius(px(14));
         android.graphics.drawable.StateListDrawable track = new android.graphics.drawable.StateListDrawable();
         track.addState(new int[]{android.R.attr.state_checked}, trackOn);
@@ -896,7 +1008,7 @@ public final class SettingsActivity extends Activity {
         bar.setProgress(Math.max(0, Math.min(max - min, value - min)));
         bar.setProgressTintList(ColorStateList.valueOf(accent));
         bar.setThumbTintList(ColorStateList.valueOf(accent));
-        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF3A3D48));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(OFF));
         bar.setPadding(px(18), px(10), px(18), px(4));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -1024,14 +1136,25 @@ public final class SettingsActivity extends Activity {
     }
 
     private void accentChoice() {
-        LinearLayout r = row("Couleur d'accent", "Lettres, survol, réglages", TEXT);
-        View dot = swatch(accent);
+        LinearLayout r = row("Couleur d'accent", store.accentAuto() ? "Automatique : suit le fond d'écran"
+                : "Lettres, survol, réglages", TEXT);
+        View dot = swatch(store.accent());
         r.addView(dot);
         r.addView(chevron());
-        clickable(r, v -> Sheet.colors(this, "Couleur d'accent", ACCENT_NAMES, ACCENTS, accent, which -> {
-            store.setNum(Store.ACCENT, ACCENTS[which]);
-            recreate(); // toute la page reprend la nouvelle couleur
-        }));
+        // En tête de liste : la couleur tirée du fond d'écran (elle le suit toute seule).
+        String[] names = new String[ACCENT_NAMES.length + 1];
+        int[] colors = new int[ACCENTS.length + 1];
+        names[0] = "Automatique (fond d'écran)";
+        colors[0] = Store.autoAccentColor();
+        System.arraycopy(ACCENT_NAMES, 0, names, 1, ACCENT_NAMES.length);
+        System.arraycopy(ACCENTS, 0, colors, 1, ACCENTS.length);
+        clickable(r, v -> Sheet.colors(this, "Couleur d'accent", names, colors,
+                store.accentAuto() ? colors[0] : store.accent(), which -> {
+                    store.setNum(Store.ACCENT, which == 0 ? 0 : ACCENTS[which - 1]);
+                    AppRepository.get(this).restyle(apps -> {
+                    }); // les icônes teintées suivent
+                    recreate(); // toute la page reprend la nouvelle couleur
+                }));
         addRow(r);
     }
 
@@ -1042,7 +1165,7 @@ public final class SettingsActivity extends Activity {
             v = " " + p.versionName;
         } catch (Exception ignored) {
         }
-        TextView t = text("Mini Launcher" + v, 12, 0xFF5C6273);
+        TextView t = text("Mini Launcher" + v, 12, SUBTLE);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, px(28), 0, px(8));
         page.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,

@@ -29,7 +29,17 @@ final class Badges {
     private Badges() {
     }
 
+    /** Heure d'arrivée d'une nouvelle notification, par appli : la pastille « saute » un instant. */
+    private static final Map<String, Long> popAt = new HashMap<>();
+    private static String drawPkg; // appli dont on vient de demander le nombre (pour l'animation)
+    static final long POP_MS = 420;
+
     static void set(Map<String, Integer> c, boolean isConnected) {
+        long now = android.os.SystemClock.uptimeMillis();
+        for (Map.Entry<String, Integer> e : c.entrySet()) {
+            Integer old = counts.get(e.getKey());
+            if (connected && (old == null || e.getValue() > old)) popAt.put(e.getKey(), now);
+        }
         counts = new HashMap<>(c);
         connected = isConnected;
         for (Runnable r : new ArrayList<>(listeners)) r.run();
@@ -59,6 +69,7 @@ final class Badges {
     }
 
     static int count(Context c, String pkg) {
+        drawPkg = pkg;
         if (!Store.get(c).badges()) return 0;
         Integer n = counts.get(pkg);
         return n == null ? 0 : n;
@@ -73,6 +84,7 @@ final class Badges {
         if (!Store.get(c).badges()) return 0;
         int sum = 0;
         for (AppRepository.AppEntry e : apps) sum += count(c, e);
+        drawPkg = null; // un total (dossier, lettre) ne saute pas
         return sum;
     }
 
@@ -86,18 +98,32 @@ final class Badges {
      * {@code half}. Style : point ou nombre (réglage).
      */
     static void draw(Context c, Canvas canvas, float x, float y, float half, int n) {
+        String pkg = drawPkg;
+        drawPkg = null;
         if (n <= 0) return;
         float dp = c.getResources().getDisplayMetrics().density;
         boolean number = Store.get(c).badgeStyle() == 1;
         float bx = x + half * 0.78f, by = y - half * 0.78f;
-        fill.setColor(color(c));
+        // Arrivée d'une notification : la pastille grossit puis revient, avec un petit rebond.
+        float pop = 1f;
+        Long at = pkg == null ? null : popAt.get(pkg);
+        if (at != null) {
+            float t = (android.os.SystemClock.uptimeMillis() - at) / (float) POP_MS;
+            if (t >= 1f) popAt.remove(pkg);
+            else pop = 1f + 0.55f * (float) Math.sin(Math.PI * t) * (1f - t * 0.5f);
+        }
         if (!number) {
-            float r = Math.max(4.5f * dp, half * 0.2f);
-            fill.setShadowLayer(2 * dp, 0, dp * 0.5f, 0x66000000);
+            float r = Math.max(4.5f * dp, half * 0.2f) * pop;
+            // Contour sombre : la pastille se détache de l'icône.
+            fill.setColor(0xD914161C);
+            canvas.drawCircle(bx, by, r + 1.6f * dp, fill);
+            fill.setColor(color(c));
             canvas.drawCircle(bx, by, r, fill);
-            fill.clearShadowLayer();
             return;
         }
+        fill.setColor(color(c));
+        canvas.save();
+        canvas.scale(pop, pop, bx, by);
         String s = n > 99 ? "99+" : String.valueOf(n);
         text.setColor(Color.WHITE);
         text.setFakeBoldText(true);
@@ -106,10 +132,13 @@ final class Badges {
         text.getTextBounds(s, 0, s.length(), tb);
         float h = text.getTextSize() * 1.45f;
         float w = Math.max(h, tb.width() + h * 0.6f);
-        fill.setShadowLayer(2 * dp, 0, dp * 0.5f, 0x66000000);
+        float o = 1.6f * dp;
+        fill.setColor(0xD914161C);
+        canvas.drawRoundRect(bx - w / 2 - o, by - h / 2 - o, bx + w / 2 + o, by + h / 2 + o, h / 2 + o, h / 2 + o, fill);
+        fill.setColor(color(c));
         canvas.drawRoundRect(bx - w / 2, by - h / 2, bx + w / 2, by + h / 2, h / 2, h / 2, fill);
-        fill.clearShadowLayer();
         canvas.drawText(s, bx, by + tb.height() / 2f - tb.bottom, text);
+        canvas.restore();
     }
 
     /** Petit point à côté d'une lettre de l'alphabet. */

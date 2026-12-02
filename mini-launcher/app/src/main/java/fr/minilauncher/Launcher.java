@@ -28,8 +28,12 @@ final class Launcher {
         if (from != null && bounds != null) {
             int[] loc = new int[2];
             from.getLocationOnScreen(loc);
-            options = ActivityOptions.makeScaleUpAnimation(from, bounds.left - loc[0], bounds.top - loc[1],
-                    bounds.width(), bounds.height()).toBundle();
+            // Au choix : l'appli grandit depuis l'icône, ou se dévoile en cercle depuis l'icône.
+            options = (Store.get(context).launchAnim() == 1
+                    ? ActivityOptions.makeClipRevealAnimation(from, bounds.left - loc[0], bounds.top - loc[1],
+                    bounds.width(), bounds.height())
+                    : ActivityOptions.makeScaleUpAnimation(from, bounds.left - loc[0], bounds.top - loc[1],
+                    bounds.width(), bounds.height())).toBundle();
         }
         try {
             context.startActivity(intent, options);

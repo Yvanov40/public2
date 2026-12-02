@@ -49,6 +49,7 @@ final class Store {
 
     private Store(Context context) {
         prefs = context.getSharedPreferences("roue", Context.MODE_PRIVATE);
+        updateAutoAccent(context);
     }
 
     static String key(ComponentName cn) {
@@ -255,7 +256,58 @@ final class Store {
     int iconSize() { return num(ICON, 52); }                 // dp
     boolean labels() { return flag(LABELS, true); }
     int band() { return num(BAND, 18); }                     // % de la largeur
-    int accent() { return num(ACCENT, 0xFF8FA6FF); }
+    /** 0 enregistré = automatique : la couleur d'accent suit le fond d'écran. */
+    int accent() {
+        int v = num(ACCENT, 0xFF8FA6FF);
+        return v == 0 ? autoAccent : v;
+    }
+    boolean accentAuto() { return num(ACCENT, 0xFF8FA6FF) == 0; }
+    private static int autoAccent = 0xFF8FA6FF;
+    static int autoAccentColor() { return autoAccent; }
+
+    /** Relit la couleur du système (Android 12+ : palette tirée du fond d'écran). */
+    static void updateAutoAccent(Context c) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                autoAccent = c.getColor(android.R.color.system_accent1_200);
+            } else if (android.os.Build.VERSION.SDK_INT >= 27) {
+                android.app.WallpaperColors w = android.app.WallpaperManager.getInstance(c)
+                        .getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM);
+                if (w != null) {
+                    float[] hsv = new float[3];
+                    android.graphics.Color.colorToHSV(w.getPrimaryColor().toArgb(), hsv);
+                    hsv[1] = Math.max(0.35f, Math.min(0.6f, hsv[1]));
+                    hsv[2] = 1f;
+                    autoAccent = android.graphics.Color.HSVToColor(hsv);
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    // Habillage des icônes (voir Icons).
+    int iconShape() { return num("iconShape", 0); }
+    int iconColors() { return num("iconColors", 0); }
+    String iconPack() { return text("iconPack"); }
+    // Noms des applis sur l'accueil.
+    int labelSize() { return num("labelSize", 12); }          // sp
+    int labelFont() { return num("labelFont", 0); }           // voir LABEL_FONTS
+    boolean labelTwoLines() { return flag("labelTwoLines", false); }
+    static final String[] LABEL_FONTS = {"Normale", "Moyenne", "Grasse", "Fine", "Condensée", "Avec empattements"};
+    static android.graphics.Typeface labelTypeface(int i) {
+        switch (i) {
+            case 1: return android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
+            case 2: return android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD);
+            case 3: return android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL);
+            case 4: return android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL);
+            case 5: return android.graphics.Typeface.create("serif", android.graphics.Typeface.NORMAL);
+            default: return android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL);
+        }
+    }
+    // Fond d'écran.
+    int wallDim() { return num("wallDim", 0); }               // % d'assombrissement de tout le fond
+    boolean bottomScrim() { return flag("bottomScrim", false); }
+    int launchAnim() { return num("launchAnim", 0); }         // 0 agrandissement, 1 révélation
     int dimPercent() { return num(DIM, 65); }
     int speed() { return num(SPEED, 1); }                    // 0 aucune, 1 normale, 2 rapide, 3 lente
     boolean haptic() { return flag(HAPTIC, true); }
