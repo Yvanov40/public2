@@ -195,6 +195,19 @@ class Apercu {
     @Config(qualifiers = "w392dp-h2600dp-night-xhdpi")
     fun pageEntiere() = run("page")
 
+    /** Les autres styles (Réglages → Style). */
+    @Test
+    @Config(qualifiers = "w392dp-h850dp-night-xhdpi")
+    fun styleDoux() { Settings.style = "soft"; run("doux") }
+
+    @Test
+    @Config(qualifiers = "w392dp-h850dp-night-xhdpi")
+    fun styleNet() { Settings.style = "sharp"; run("net") }
+
+    @Test
+    @Config(qualifiers = "w392dp-h850dp-night-xhdpi")
+    fun styleMagazine() { Settings.style = "magazine"; run("magazine") }
+
     /** Thème clair. */
     @Test
     @Config(qualifiers = "w392dp-h850dp-notnight-xhdpi")
