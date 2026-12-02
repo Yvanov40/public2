@@ -155,13 +155,49 @@ public final class SettingsActivity extends Activity {
         page.setPadding(px(16), px(28), px(16), px(32));
     }
 
-    private void showContent() {
+    /** Couleur propre à chaque tuile (repère visuel), reprise en tête de sa page. */
+    private static final int[] TILE_COLORS = {0xFF8FA6FF, 0xFF7EE0A1, 0xFFFFB86B, 0xFFC9A7FF, 0xFFFFE07A,
+            0xFFFF8FA3, 0xFF6FD3FF, 0xFFB3E36B, 0xFFBFC4CC};
+
+    private static int tileColor(int index) {
+        return TILE_COLORS[index % TILE_COLORS.length];
+    }
+
+    private int shownPage = -2; // dernière page affichée (pour n'animer que les changements)
+
+    /** {@code glow} : couleur de la lueur en haut de l'écran. */
+    private void showContent(int glow) {
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
+        GradientDrawable light = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{(glow & 0x00FFFFFF) | 0x2E000000, (glow & 0x00FFFFFF) | 0x0A000000, 0x00000000});
+        light.setGradientType(GradientDrawable.LINEAR_GRADIENT);
+        android.graphics.drawable.LayerDrawable bg = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{new ColorDrawable(BG), light});
+        bg.setLayerHeight(1, px(360));
+        bg.setLayerGravity(1, Gravity.TOP);
+        scroll.setBackground(bg);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(page);
         setContentView(scroll);
+
+        // Changement de page : l'ensemble glisse, puis les cartes arrivent en cascade.
+        float f = store.speedFactor();
+        boolean changed = shownPage != currentPage;
+        int dir = shownPage == -2 ? 0 : currentPage >= 0 ? 1 : -1;
+        shownPage = currentPage;
+        if (!changed || f == 0f) return;
+        android.view.animation.Interpolator ease = new android.view.animation.DecelerateInterpolator(1.8f);
+        page.setTranslationX(dir * px(36));
+        page.setAlpha(0f);
+        page.animate().translationX(0f).alpha(1f).setDuration((long) (240 * f)).setInterpolator(ease).start();
+        int n = Math.min(page.getChildCount(), 14);
+        for (int i = 0; i < n; i++) {
+            View v = page.getChildAt(i);
+            v.setTranslationY(px(14));
+            v.animate().translationY(0f).setStartDelay((long) (18 * i * f)).setDuration((long) (260 * f))
+                    .setInterpolator(ease).start();
+        }
     }
 
     /** L'écran principal : une grille de tuiles, deux par ligne. */
@@ -181,7 +217,7 @@ public final class SettingsActivity extends Activity {
                 page.addView(row, rl);
             }
             int index = i;
-            View tile = tile(ts[i], v -> showPage(index));
+            View tile = tile(ts[i], tileColor(i), v -> showPage(index));
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, px(132), 1f);
             if (i % 2 == 0) tl.rightMargin = px(6);
             else tl.leftMargin = px(6);
@@ -193,30 +229,57 @@ public final class SettingsActivity extends Activity {
             row.addView(new View(this), tl);
         }
         versionFooter();
-        showContent();
+        showContent(accent);
     }
 
-    private View tile(Tile t, View.OnClickListener l) {
+    /** Pastille ronde colorée avec un symbole (tuiles, tête de page). */
+    private TextView glyph(String symbol, int color, int sizeDp) {
+        TextView icon = text(symbol, sizeDp * 0.46f, color);
+        icon.setGravity(Gravity.CENTER);
+        icon.setIncludeFontPadding(false);
+        icon.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        GradientDrawable ib = new GradientDrawable();
+        ib.setShape(GradientDrawable.OVAL);
+        ib.setColor((color & 0x00FFFFFF) | 0x2B000000);
+        ib.setStroke(Math.max(1, px(1)), (color & 0x00FFFFFF) | 0x40000000);
+        icon.setBackground(ib);
+        icon.setLayoutParams(new LinearLayout.LayoutParams(px(sizeDp), px(sizeDp)));
+        return icon;
+    }
+
+    /** L'élément se resserre sous le doigt et reprend sa taille au lâcher. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void pressScale(View v) {
+        v.setOnTouchListener((view, e) -> {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) {
+                view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start();
+            } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(180)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+            }
+            return false;
+        });
+    }
+
+    private View tile(Tile t, int color, View.OnClickListener l) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(px(16), px(16), px(14), px(14));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(CARD);
+        // Carte légèrement teintée de la couleur de la tuile, liseré clair.
+        bg.setOrientation(GradientDrawable.Orientation.TL_BR);
+        bg.setColors(new int[]{blend(CARD, color, 0.13f), CARD});
         bg.setCornerRadius(px(22));
+        bg.setStroke(Math.max(1, px(0.8f)), 0x1AFFFFFF);
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(px(22));
         c.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), bg, mask));
         c.setOnClickListener(l);
+        pressScale(c);
 
-        TextView icon = text(t.icon, 20, accent);
-        icon.setGravity(Gravity.CENTER);
-        icon.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        GradientDrawable ib = new GradientDrawable();
-        ib.setShape(GradientDrawable.OVAL);
-        ib.setColor((accent & 0x00FFFFFF) | 0x26000000);
-        icon.setBackground(ib);
-        c.addView(icon, new LinearLayout.LayoutParams(px(42), px(42)));
+        c.addView(glyph(t.icon, color, 44));
 
         View spacer = new View(this);
         c.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
@@ -234,22 +297,57 @@ public final class SettingsActivity extends Activity {
         return c;
     }
 
+    /** Mélange deux couleurs opaques ({@code t} = part de la seconde). */
+    private static int blend(int a, int b, float t) {
+        int r = (int) (Color.red(a) + (Color.red(b) - Color.red(a)) * t);
+        int g = (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * t);
+        int bl = (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t);
+        return Color.rgb(r, g, bl);
+    }
+
     /** Une page : le retour vers les tuiles, le titre, puis les cartes du thème. */
     private void showPage(int index) {
         Tile t = tiles()[index];
         currentPage = index;
         newPage();
-        TextView back = text("‹  Réglages", 16, accent);
-        back.setPadding(px(6), px(8), px(16), px(8));
-        clickable(back, v -> showHome());
+        int color = tileColor(index);
+        // Retour : une pastille « ‹ Réglages ».
+        TextView back = text("‹   Réglages", 15, TEXT);
+        back.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        back.setPadding(px(16), px(9), px(18), px(9));
+        GradientDrawable bb = new GradientDrawable();
+        bb.setColor(0xFF1F212A);
+        bb.setCornerRadius(px(20));
+        bb.setStroke(Math.max(1, px(0.8f)), 0x1AFFFFFF);
+        GradientDrawable bm = new GradientDrawable();
+        bm.setColor(Color.WHITE);
+        bm.setCornerRadius(px(20));
+        back.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), bb, bm));
+        back.setOnClickListener(v -> showHome());
+        pressScale(back);
         page.addView(back, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
-        TextView title = text(t.title, 28, TEXT);
+        // Titre de la page, avec la pastille de sa tuile.
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(px(4), px(18), 0, px(2));
+        TextView g = glyph(t.icon, color, 46);
+        ((LinearLayout.LayoutParams) g.getLayoutParams()).rightMargin = px(14);
+        head.addView(g);
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        TextView title = text(t.title, 26, TEXT);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        title.setPadding(px(6), px(4), 0, px(4));
-        page.addView(title);
+        title.setIncludeFontPadding(false);
+        titles.addView(title);
+        TextView sum = text(t.summary, 13, MUTED);
+        sum.setPadding(0, px(3), 0, 0);
+        titles.addView(sum);
+        head.addView(titles, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        page.addView(head);
         t.build.run();
-        showContent();
+        showContent(color);
         refreshStatus();
     }
 
@@ -592,27 +690,50 @@ public final class SettingsActivity extends Activity {
     }
 
     private void header() {
-        TextView title = text("Mini Launcher", 30, TEXT);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(px(4), px(10), 0, px(10));
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(px(58), px(58));
+        ll.rightMargin = px(16);
+        head.addView(logo, ll);
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        TextView title = text("Mini Launcher", 28, TEXT);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        title.setPadding(px(6), px(8), 0, 0);
-        page.addView(title);
-        TextView sub = text("Réglages · version " + Store.version(this), 15, MUTED);
-        sub.setPadding(px(6), px(2), 0, px(6));
-        page.addView(sub);
+        title.setIncludeFontPadding(false);
+        titles.addView(title);
+        // Version dans une petite pastille de la couleur d'accent.
+        TextView sub = text("Réglages  ·  version " + Store.version(this), 12.5f, accent);
+        sub.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        sub.setPadding(px(10), px(4), px(10), px(4));
+        GradientDrawable chip = new GradientDrawable();
+        chip.setColor((accent & 0x00FFFFFF) | 0x24000000);
+        chip.setCornerRadius(px(12));
+        sub.setBackground(chip);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        sl.topMargin = px(7);
+        titles.addView(sub, sl);
+        head.addView(titles, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        page.addView(head);
     }
 
     private void section(String name) {
         TextView t = text(name.toUpperCase(), 12, accent);
-        t.setLetterSpacing(0.08f);
+        t.setLetterSpacing(0.1f);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setPadding(px(14), px(22), 0, px(8));
+        t.setPadding(px(14), px(24), 0, px(9));
         page.addView(t);
 
         card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(CARD);
-        bg.setCornerRadius(px(20));
+        bg.setCornerRadius(px(22));
+        bg.setStroke(Math.max(1, px(0.8f)), 0x17FFFFFF);
         card.setBackground(bg);
         card.setClipToOutline(true);
         page.addView(card);
@@ -675,12 +796,26 @@ public final class SettingsActivity extends Activity {
     }
 
     private TextView valueText(String s) {
-        TextView t = text(s, 15, accent);
+        TextView t = text(s, 14, accent);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setMaxWidth(px(170));
-        t.setPadding(px(10), 0, 0, 0);
+        t.setPadding(px(11), px(5), px(11), px(5));
+        t.setBackground(chipBg());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = px(10);
+        t.setLayoutParams(lp);
         return t;
+    }
+
+    /** Fond des valeurs : pastille de la couleur d'accent, très légère. */
+    private GradientDrawable chipBg() {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor((accent & 0x00FFFFFF) | 0x1F000000);
+        g.setCornerRadius(px(12));
+        return g;
     }
 
     private TextView chevron() {
@@ -716,9 +851,25 @@ public final class SettingsActivity extends Activity {
         LinearLayout r = row(title, subtitle, TEXT);
         Switch s = new Switch(this);
         s.setChecked(value);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        s.setThumbTintList(new ColorStateList(states, new int[]{accent, 0xFFB8BCC8}));
-        s.setTrackTintList(new ColorStateList(states, new int[]{(accent & 0x00FFFFFF) | 0x77000000, 0xFF3A3D48}));
+        // Interrupteur en pilule : piste pleine de la couleur d'accent, bouton blanc.
+        GradientDrawable knob = new GradientDrawable();
+        knob.setShape(GradientDrawable.OVAL);
+        knob.setColor(Color.WHITE);
+        knob.setSize(px(22), px(22));
+        s.setThumbDrawable(new android.graphics.drawable.InsetDrawable(knob, px(3)));
+        GradientDrawable trackOn = new GradientDrawable();
+        trackOn.setColor(accent);
+        trackOn.setCornerRadius(px(14));
+        GradientDrawable trackOff = new GradientDrawable();
+        trackOff.setColor(0xFF3A3D48);
+        trackOff.setCornerRadius(px(14));
+        android.graphics.drawable.StateListDrawable track = new android.graphics.drawable.StateListDrawable();
+        track.addState(new int[]{android.R.attr.state_checked}, trackOn);
+        track.addState(new int[]{}, trackOff);
+        s.setTrackDrawable(track);
+        s.setThumbTintList(null);
+        s.setTrackTintList(null);
+        s.setSwitchMinWidth(px(50));
         s.setOnCheckedChangeListener((b, on) -> onChange.set(on));
         r.addView(s);
         clickable(r, v -> s.toggle());
@@ -733,7 +884,11 @@ public final class SettingsActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setPadding(px(18), 0, px(18), 0);
         top.addView(text(title, 16, TEXT), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView val = text(String.format(format, value), 15, accent);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView val = text(String.format(format, value), 14, accent);
+        val.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        val.setPadding(px(11), px(4), px(11), px(4));
+        val.setBackground(chipBg());
         top.addView(val);
         box.addView(top);
         SeekBar bar = new SeekBar(this);

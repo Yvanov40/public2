@@ -106,6 +106,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   Widgets : coins arrondis, marge et fond en verre communs (Réglages > Accueil > Widgets).
   Recherche : champ arrondi avec loupe et croix, lettres trouvées en couleur d'accent,
   premier résultat encadré (« ↵ »), section « Récentes », résultats en fondu.
+  Réglages : tuiles colorées, lueur en haut de page, cartes à liseré, interrupteurs en
+  pilule, valeurs en pastilles, transitions entre les pages.
 - Horloge : afficher, style (classique, fine, grasse, empilée, date en tête, carte,
   numérique, une ligne), appli ouverte au toucher, taille, position, date.
 - Grille : colonnes, lignes, taille des icônes, noms, opacité des icônes et des widgets.
