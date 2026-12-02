@@ -339,7 +339,24 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             is Row.Header -> {
                 val t = v.findViewById<TextView>(R.id.text)
                 t.text = row.text
-                if (Settings.style != "sharp") Ui.title(t, 700)
+                Ui.title(t, if (Settings.style == "soft") 600 else 700)
+                // Net : filet fin au-dessus de chaque section ; Magazine : filet épais, comme dans un journal
+                val d = v.resources.displayMetrics.density
+                v.background = when (Settings.style) {
+                    "sharp", "magazine" -> {
+                        val line = MaterialColors.getColor(v, com.google.android.material.R.attr.colorOnSurface)
+                        val thick = if (Settings.style == "magazine") 2.5f * d else 1f * d
+                        val rule = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(if (Settings.style == "sharp") (line and 0x00FFFFFF) or (0x40 shl 24) else line)
+                        }
+                        android.graphics.drawable.LayerDrawable(arrayOf(rule)).apply {
+                            setLayerHeight(0, thick.toInt().coerceAtLeast(1))
+                            setLayerGravity(0, android.view.Gravity.TOP)
+                            setLayerInset(0, (16 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), 0)
+                        }
+                    }
+                    else -> null
+                }
                 val b = v.findViewById<Button>(R.id.action)
                 b.visibility = if (row.action != null) View.VISIBLE else View.GONE
                 b.text = row.action?.let { "$it  ›" }

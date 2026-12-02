@@ -84,8 +84,8 @@ object Ui {
     fun chipCorner(ctx: android.content.Context): Float {
         val d = ctx.resources.displayMetrics.density
         return when (Settings.style) {
-            "soft" -> 24 * d
-            "sharp" -> 2 * d
+            "soft" -> 100 * d
+            "sharp" -> 0f
             "magazine" -> 0f
             else -> 20 * d
         }
@@ -99,8 +99,16 @@ object Ui {
      * Police des titres de Wire (Outfit), à la graisse voulue. Null si l'utilisateur a choisi sa propre police
      * dans les réglages (elle s'applique alors partout) ou en style Magazine (titres à empattements).
      */
+    private var serifFace: Typeface? = null
+
     fun display(ctx: android.content.Context, weight: Int = 700): Typeface? {
-        if (Settings.font != "system" || Settings.style == "magazine") return null
+        if (Settings.font != "system") return null
+        // Magazine : grands titres à empattements (DM Serif Display)
+        if (Settings.style == "magazine") return serifFace ?: try {
+            Typeface.createFromAsset(ctx.assets, "dmserif.ttf")
+        } catch (_: Exception) {
+            Typeface.SERIF
+        }.also { serifFace = it }
         return displayFaces.getOrPut(weight) {
             try {
                 Typeface.Builder(ctx.assets, "outfit.ttf").setFontVariationSettings("'wght' $weight").build()
@@ -117,24 +125,44 @@ object Ui {
 
     // ——— Bulles pleines ———
 
-    /** Bulle au style Wire : pleine, sans contour ; sélectionnée = couleur principale. */
+    /**
+     * Bulle au style choisi :
+     * Moderne = pleine, sélection en couleur ; Doux = pastel en pilule ; Net = contour fin, sélection noir/blanc ;
+     * Magazine = texte seul, sélection inversée.
+     */
     fun styleChip(chip: com.google.android.material.chip.Chip, checked: Boolean) {
         val ctx = chip.context
+        val d = ctx.resources.displayMetrics.density
         fun c(attr: Int) = com.google.android.material.color.MaterialColors.getColor(chip, attr)
-        val outline = Settings.style == "sharp"
-        val bg = when {
-            checked -> c(com.google.android.material.R.attr.colorPrimary)
-            outline -> android.graphics.Color.TRANSPARENT
-            else -> c(com.google.android.material.R.attr.colorSurfaceContainerHigh)
+        val surface = c(com.google.android.material.R.attr.colorSurface)
+        val onSurface = c(com.google.android.material.R.attr.colorOnSurface)
+        val primary = c(com.google.android.material.R.attr.colorPrimary)
+        var stroke = 0f
+        val (bg, fg) = when (Settings.style) {
+            "soft" -> if (checked) c(com.google.android.material.R.attr.colorPrimaryContainer) to c(com.google.android.material.R.attr.colorOnPrimaryContainer)
+                else ((primary and 0x00FFFFFF) or (0x24 shl 24)) to onSurface
+            "sharp" -> if (checked) onSurface to surface
+                else { stroke = d; android.graphics.Color.TRANSPARENT to onSurface }
+            "magazine" -> if (checked) onSurface to surface
+                else android.graphics.Color.TRANSPARENT to c(com.google.android.material.R.attr.colorOnSurfaceVariant)
+            else -> if (checked) primary to c(com.google.android.material.R.attr.colorOnPrimary)
+                else c(com.google.android.material.R.attr.colorSurfaceContainerHigh) to onSurface
         }
-        val fg = if (checked) c(com.google.android.material.R.attr.colorOnPrimary) else c(com.google.android.material.R.attr.colorOnSurface)
         chip.chipBackgroundColor = android.content.res.ColorStateList.valueOf(bg)
         chip.setTextColor(fg)
         chip.chipIconTint = android.content.res.ColorStateList.valueOf(fg)
-        chip.chipStrokeWidth = if (outline && !checked) ctx.resources.displayMetrics.density else 0f
+        chip.chipStrokeWidth = stroke
+        if (stroke > 0) chip.chipStrokeColor = android.content.res.ColorStateList.valueOf((onSurface and 0x00FFFFFF) or (0x55 shl 24))
         chip.chipCornerRadius = chipCorner(ctx)
         chip.isCheckedIconVisible = false
-        display(ctx, 500)?.let { chip.typeface = it }
+        // Magazine : bulles en police normale (les empattements sont pour les titres)
+        if (Settings.style == "magazine") chip.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        else display(ctx, 500)?.let { chip.typeface = it }
+        if (Settings.style == "sharp") {
+            chip.isAllCaps = true
+            chip.letterSpacing = 0.06f
+            chip.textSize = 12.5f
+        }
     }
 
     /** Couleur d'ambiance tirée d'une image (sombre, pour un fond). */
@@ -146,5 +174,12 @@ object Ui {
     fun blend(a: Int, b: Int, t: Float): Int {
         fun ch(shift: Int) = (((a shr shift) and 0xFF) * (1 - t) + ((b shr shift) and 0xFF) * t).toInt()
         return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
+    /** Dégradé d'ambiance en haut de l'écran : fort en Doux, normal en Moderne, aucun en Net et Magazine. */
+    fun ambientStrength(): Float = when (Settings.style) {
+        "soft" -> 0.55f
+        "sharp", "magazine" -> 0f
+        else -> 0.42f
     }
 }

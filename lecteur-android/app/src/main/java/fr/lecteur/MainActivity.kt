@@ -840,7 +840,13 @@ class MainActivity : AppCompatActivity() {
     private fun updateTopTitle() {
         val phys = pager.currentItem
         val t = findViewById<TextView>(R.id.topTitle)
-        Ui.title(t, 700)
+        Ui.title(t, if (Settings.style == "soft") 600 else 800)
+        when (Settings.style) {
+            "sharp" -> { t.isAllCaps = true; t.letterSpacing = 0.08f; t.textSize = 21f }
+            "magazine" -> { t.textSize = 33f; t.letterSpacing = -0.01f }
+            "soft" -> t.textSize = 28f
+            else -> t.textSize = 27f
+        }
         t.text = when {
             settingsOpen -> "Réglages"
             podPage?.page == phys || channelPage?.page == phys -> ""
@@ -863,7 +869,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupAmbient() {
         val surface = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface)
         val layers = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(surface), ambientGradient))
-        layers.setLayerHeight(1, (340 * resources.displayMetrics.density).toInt())
+        layers.setLayerHeight(1, ((if (Settings.style == "soft") 460 else 340) * resources.displayMetrics.density).toInt())
         layers.setLayerGravity(1, android.view.Gravity.TOP)
         root.background = layers
         // Fondu du bas : la liste s'efface avant les bulles
@@ -875,9 +881,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyAmbient(color: Int, animate: Boolean) {
         val surface = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface)
+        val k = Ui.ambientStrength()
         fun set(c: Int) {
             ambientColor = c
-            ambientGradient.colors = intArrayOf(Ui.blend(surface, c, 0.42f), Ui.blend(surface, c, 0.16f), surface)
+            ambientGradient.colors = intArrayOf(Ui.blend(surface, c, k), Ui.blend(surface, c, k * 0.4f), surface)
         }
         ambientAnim?.cancel()
         if (!animate || ambientColor == 0) { set(color); return }
@@ -966,7 +973,10 @@ class MainActivity : AppCompatActivity() {
         box.removeAllViews()
         // Retour et recherche : boutons ronds fixes, à gauche des bulles (ne défilent pas)
         findViewById<View>(R.id.backBubble).isVisible = back
+        val btnCorner = (if (Settings.style == "sharp" || Settings.style == "magazine") 0f else 22f) * resources.displayMetrics.density
+        findViewById<com.google.android.material.button.MaterialButton>(R.id.backBubble).cornerRadius = btnCorner.toInt()
         findViewById<com.google.android.material.button.MaterialButton>(R.id.searchBubble).apply {
+            cornerRadius = btnCorner.toInt()
             isVisible = phys == 0
             backgroundTintList = android.content.res.ColorStateList.valueOf(
                 MaterialColors.getColor(this, if (searchOpen) com.google.android.material.R.attr.colorPrimary
@@ -4070,8 +4080,19 @@ class MainActivity : AppCompatActivity() {
                 trackColor = (fg and 0x00FFFFFF) or (0x33 shl 24)
             }
         }
+        val d = resources.displayMetrics.density
+        card.radius = when (Settings.style) { "soft" -> 32f * d; "sharp", "magazine" -> 0f; else -> 16f * d }
         val defBg = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSecondaryContainer)
         val defFg = MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSecondaryContainer)
+        if (Settings.style == "sharp") {
+            // Net : bandeau noir et blanc avec un contour fin, sans couleur de pochette
+            card.strokeWidth = d.toInt().coerceAtLeast(1)
+            card.strokeColor = (MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSurface) and 0x00FFFFFF) or (0x55 shl 24)
+            apply(MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface),
+                MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSurface))
+            return
+        }
+        card.strokeWidth = 0
         if (art == null) { apply(defBg, defFg); return }
         Thumbs.get(this, art) { bmp ->
             if (miniTintKey != art) return@get
