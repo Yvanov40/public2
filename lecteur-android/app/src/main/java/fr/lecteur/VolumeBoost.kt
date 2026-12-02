@@ -8,7 +8,87 @@ import com.google.android.material.slider.Slider
 
 /** Fenêtre « Volume de Wire » : 100 à 200 % (amplification au-delà de 100 %). */
 object VolumeBoost {
-    fun label() = "Volume · ${Settings.boost} %"
+    fun label() = "Son · ${Settings.boost} %" + if (eqOn()) " · EQ" else ""
+
+    private fun eqOn() = Settings.eqBass != 0 || Settings.eqVoice != 0 || Settings.eqTreble != 0
+
+    /** Réglages tout faits : basses, voix, aigus (dB). */
+    private val presets = listOf(
+        "Normal" to Triple(0, 0, 0),
+        "Basses" to Triple(6, 0, 1),
+        "Voix" to Triple(-3, 5, 2),
+        "Clair" to Triple(0, 2, 5),
+        "Doux" to Triple(2, -2, -5),
+        "Fête" to Triple(7, -1, 4)
+    )
+
+    private fun addEq(a: Activity, box: LinearLayout, onChange: () -> Unit) {
+        val d = a.resources.displayMetrics.density
+        box.addView(TextView(a).apply {
+            text = "Égaliseur"
+            textSize = 18f
+            setPadding(0, (20 * d).toInt(), 0, (4 * d).toInt())
+            Ui.title(this, 700)
+        })
+        val sliders = mutableListOf<Slider>()
+        var syncing = false
+        val group = com.google.android.material.chip.ChipGroup(a).apply { isSingleLine = false }
+        fun refreshChips() {
+            val cur = Triple(Settings.eqBass, Settings.eqVoice, Settings.eqTreble)
+            for (i in 0 until group.childCount) {
+                val c = group.getChildAt(i) as com.google.android.material.chip.Chip
+                Ui.styleChip(c, presets[i].second == cur)
+            }
+        }
+        fun apply() {
+            PlayerHolder.applyBoost()
+            refreshChips()
+            onChange()
+        }
+        presets.forEach { (name, v) ->
+            group.addView(com.google.android.material.chip.Chip(a).apply {
+                text = name
+                setOnClickListener {
+                    Settings.eqBass = v.first; Settings.eqVoice = v.second; Settings.eqTreble = v.third
+                    syncing = true
+                    sliders[0].value = v.first.toFloat(); sliders[1].value = v.second.toFloat(); sliders[2].value = v.third.toFloat()
+                    syncing = false
+                    apply()
+                }
+            })
+        }
+        box.addView(group)
+        listOf(
+            Triple("Basses", Settings.eqBass) { x: Int -> Settings.eqBass = x },
+            Triple("Voix", Settings.eqVoice) { x: Int -> Settings.eqVoice = x },
+            Triple("Aigus", Settings.eqTreble) { x: Int -> Settings.eqTreble = x }
+        ).forEach { (name, cur, save) ->
+            val label = TextView(a).apply { textSize = 13f; alpha = 0.8f }
+            fun show(x: Int) { label.text = "$name · " + (if (x > 0) "+$x" else "$x") + " dB" }
+            show(cur)
+            val sl = Slider(a).apply {
+                valueFrom = -12f; valueTo = 12f; stepSize = 1f
+                value = cur.toFloat().coerceIn(-12f, 12f)
+                setLabelFormatter { v -> (if (v > 0) "+" else "") + v.toInt() + " dB" }
+                addOnChangeListener { _, v, _ ->
+                    show(v.toInt())
+                    if (syncing) return@addOnChangeListener
+                    save(v.toInt())
+                    apply()
+                }
+            }
+            sliders += sl
+            box.addView(label)
+            box.addView(sl)
+        }
+        refreshChips()
+        box.addView(TextView(a).apply {
+            textSize = 13f
+            alpha = 0.7f
+            text = "Voix : rend les podcasts plus clairs. Basses : plus de rondeur au casque. Réglé pour tout ce que Wire joue."
+            setPadding(0, 0, 0, (8 * d).toInt())
+        })
+    }
 
     /** « 150 % », et un avertissement si le téléphone refuse l'amplification. */
     private fun status(pct: Int): String =
@@ -46,9 +126,10 @@ object VolumeBoost {
         box.addView(shown)
         box.addView(slider)
         box.addView(hint)
+        addEq(a, box, onChange)
         MaterialAlertDialogBuilder(a)
-            .setTitle("Volume de Wire")
-            .setView(box)
+            .setTitle("Son de Wire")
+            .setView(android.widget.ScrollView(a).apply { addView(box) })
             .setPositiveButton("OK", null)
             .show()
     }

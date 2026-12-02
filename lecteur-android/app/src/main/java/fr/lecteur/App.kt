@@ -10,6 +10,7 @@ class App : Application() {
         super.onCreate()
         Store.init(this)
         Settings.init(this)
+        Stats.init(this)
         Settings.applyNightMode()
         // v22 : l'égaliseur de volume est remis à « désactivé » (grésillements signalés)
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)

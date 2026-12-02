@@ -312,6 +312,7 @@ object Music {
     fun stop() {
         if (!active) return
         active = false
+        radio = false
         generation++
         resolving.clear()
         inPlayer.clear()
@@ -323,6 +324,8 @@ object Music {
         if (list.isEmpty()) return
         val first = list.getOrElse(start) { list[0] }
         Playback.startedLocal()
+        radio = false
+        radioJob?.cancel()
         active = true
         generation++
         resolving.clear()
@@ -474,6 +477,8 @@ object Music {
         index = ti
         val t = tracks.getOrNull(ti) ?: return
         Store.addRecentTrack(t)
+        Stats.played(t)
+        extendRadio()
         PlayerHolder.current = if (t.local) null else Vid(t.url, t.title, t.artist, t.artistUrl, t.thumb, t.duration)
         prefetchNext()
         // On ne garde pas indéfiniment les titres déjà joués dans le lecteur
@@ -562,6 +567,56 @@ object Music {
         original = original + t
         prefetchNext()
         Playback.notifyChanged()
+    }
+
+    // ——— Radio d'un titre : une écoute sans fin de morceaux proches ———
+    var radio = false
+        private set
+    private var radioJob: kotlinx.coroutines.Job? = null
+
+    private fun videoId(url: String) = Regex("[?&]v=([A-Za-z0-9_-]{11})").find(url)?.groupValues?.get(1)
+        ?: Regex("youtu\\.be/([A-Za-z0-9_-]{11})").find(url)?.groupValues?.get(1)
+
+    /** Mix YouTube Music du titre (comme la « radio » du titre), sinon titres de l'artiste. */
+    suspend fun mixFor(t: Track): List<Track> = withContext(Dispatchers.IO) {
+        val id = videoId(t.url)
+        val mix = if (id == null) emptyList() else try {
+            val info = PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$id&list=RDAMVM$id")
+            info.relatedItems.map(::track)
+        } catch (_: Exception) {
+            try {
+                StreamInfo.getInfo(ServiceList.YouTube, fix(t.url)).relatedItems.filterIsInstance<StreamInfoItem>()
+                    .filter { it.duration in 60..900 }.map(::track)
+            } catch (_: Exception) { emptyList() }
+        }
+        mix.ifEmpty { t.artist?.let { a -> searchRaw("$a", "music_songs").filterIsInstance<StreamInfoItem>().map(::track) }.orEmpty() }
+            .filter { it.url != t.url }
+    }
+
+    /** Lance la radio de [t] : le titre, puis des morceaux proches, rallongée au fur et à mesure. */
+    fun startRadio(t: Track, onReady: () -> Unit = {}) {
+        radioJob?.cancel()
+        radioJob = Playback.scope.launch {
+            val mix = mixFor(t)
+            play(listOf(t) + mix.distinctBy { it.url }, 0)
+            radio = true
+            onReady()
+        }
+    }
+
+    /** Il reste peu de titres : on rallonge avec le mix du titre en cours. */
+    private fun extendRadio() {
+        if (!radio || radioJob?.isActive == true || tracks.size - index > 4) return
+        val cur = current ?: return
+        radioJob = Playback.scope.launch {
+            val known = tracks.map { it.url }.toSet()
+            val more = mixFor(cur).filter { it.url !in known }.distinctBy { it.url }.take(25)
+            if (more.isEmpty() || !radio) return@launch
+            tracks = tracks + more
+            original = original + more
+            prefetchNext()
+            Playback.notifyChanged()
+        }
     }
 
     fun upcoming(): List<Pair<Int, Track>> = tracks.withIndex().drop(index + 1).map { it.index to it.value }

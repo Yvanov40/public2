@@ -39,12 +39,14 @@ object Gain : BaseAudioProcessor() {
         if (n == 0) return
         val out = replaceOutputBuffer(n)
         val g = factor
+        // Avec l'égaliseur, on garde l'adoucissement des crêtes même à 100 %
+        val raw = g == 1f && Eq.flat
         if (inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) {
-            while (input.remaining() >= 4) out.putFloat(if (g == 1f) input.float else soft(input.float * g))
+            while (input.remaining() >= 4) out.putFloat(if (raw) input.float else soft(input.float * g))
         } else {
             while (input.remaining() >= 2) {
                 val s = input.short
-                if (g == 1f) out.putShort(s) else out.putShort((soft(s / 32768f * g) * 32767f).toInt().toShort())
+                if (raw) out.putShort(s) else out.putShort((soft(s / 32768f * g) * 32767f).toInt().toShort())
             }
         }
         input.position(input.limit())

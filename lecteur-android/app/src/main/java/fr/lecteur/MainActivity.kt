@@ -129,6 +129,7 @@ class MainActivity : AppCompatActivity() {
         class PlaylistP(val id: String) : MPage()
         class GenreP(val genre: Music.Genre) : MPage() { var playlists: List<Music.Album>? = null; var error: String? = null }
         object Genres : MPage()
+        class Recap(val month: String) : MPage()
         object Liked : MPage()
         object Recent : MPage()
         class LocalAlbumP(val album: Music.LocalAlbum) : MPage()
@@ -1297,6 +1298,95 @@ class MainActivity : AppCompatActivity() {
         rows += Row.Cards(Music.genres.map { g -> Row.Card(g.name, null, g.art, onClick = { pushMusic(MPage.GenreP(g)) }) })
     }
 
+    // ——— Récap du mois ———
+    private fun fmtMinutes(m: Long) = if (m >= 60) "${m / 60} h" + (if (m % 60 > 0) " ${m % 60} min" else "") else "$m min"
+
+    /** Lien vers le récap : ce mois-ci s'il y a assez d'écoute, sinon le mois dernier. */
+    private fun recapEntry(rows: MutableList<Row>) {
+        val cur = Stats.monthKey()
+        val key = Stats.months().firstOrNull { it == cur && Stats.minutes(Stats.month(it)) >= 20 }
+            ?: Stats.months().firstOrNull { it < cur } ?: return
+        val m = Stats.month(key)
+        val top = Stats.top(m, "artists", 1).firstOrNull()?.id
+        val thumb = Stats.top(m, "tracks", 1).firstOrNull()?.data?.optString("thumb")?.ifEmpty { null }
+        rows += Row.Entry(
+            "Ton récap de ${Stats.monthName(key)}",
+            listOfNotNull(fmtMinutes(Stats.minutes(m)) + " d'écoute", top?.let { "$it en tête" }).joinToString(" · "),
+            thumb, R.drawable.ic_library,
+            onClick = { show(MUSIC); pushMusic(MPage.Recap(key)) }
+        )
+    }
+
+    private fun recapRows(key: String, rows: MutableList<Row>) {
+        val m = Stats.month(key)
+        val tracks = Stats.top(m, "tracks", 10).map { it to Track(
+            it.id, it.data.optString("title"), it.data.optString("artist").ifEmpty { null },
+            it.data.optString("artistUrl").ifEmpty { null }, it.data.optString("thumb").ifEmpty { null }, it.data.optLong("duration")
+        ) }
+        val list = tracks.map { it.second }
+        rows += Row.MusicHeader(
+            "Ton mois de ${Stats.monthName(key)}", key.substringBefore("-") + " · " + fmtMinutes(Stats.minutes(m)) + " d'écoute",
+            list.firstOrNull()?.thumb, false,
+            onPlay = if (list.isEmpty()) null else ({ Music.play(list, 0); openNowPlayingSoon() }),
+            onShuffle = if (list.size < 2) null else ({ Music.play(list, list.indices.random(), shuffled = true); openNowPlayingSoon() })
+        )
+        val parts = listOf("music" to "musique", "video" to "vidéos", "audio" to "podcasts et radio")
+            .mapNotNull { (k, l) -> Stats.minutes(m, k).takeIf { it > 0 }?.let { "${fmtMinutes(it)} de $l" } }
+        if (parts.isNotEmpty()) rows += Row.Note(parts.joinToString(" · "))
+        val counts = listOfNotNull(
+            m.optJSONObject("tracks")?.length()?.takeIf { it > 0 }?.let { "$it titres différents" },
+            m.optInt("videos").takeIf { it > 0 }?.let { "$it vidéos" },
+            m.optInt("episodes").takeIf { it > 0 }?.let { "$it épisodes" }
+        )
+        if (counts.isNotEmpty()) rows += Row.Note(counts.joinToString(" · "))
+
+        val artists = Stats.top(m, "artists", 5)
+        if (artists.isNotEmpty()) {
+            rows += Row.Header("Tes artistes")
+            artists.forEachIndexed { i, a ->
+                val url = a.data.optString("url").ifEmpty { null }
+                val thumb = tracks.firstOrNull { it.second.artist == a.id }?.second?.thumb
+                rows += Row.Track(a.id, "${a.n} écoute" + if (a.n > 1) "s" else "", thumb, number = "${i + 1}", round = true,
+                    onClick = { url?.let { pushMusic(MPage.ArtistP(Music.Artist(it, a.id, null))) } })
+            }
+        }
+        if (tracks.isNotEmpty()) {
+            rows += Row.Header("Tes titres", "Tout lancer") { Music.play(list, 0); openNowPlayingSoon() }
+            tracks.forEachIndexed { i, (st, t) ->
+                rows += Row.Track(t.title, listOfNotNull(t.artist, "${st.n} écoute" + if (st.n > 1) "s" else "").joinToString(" · "), t.thumb,
+                    number = "${i + 1}", onClick = { Music.play(list, i); openNowPlayingSoon() }, onLong = { trackMenu(t, null, i) })
+            }
+        }
+        val pods = Stats.top(m, "podcasts", 5)
+        if (pods.isNotEmpty()) {
+            rows += Row.Header("Tes podcasts")
+            pods.forEachIndexed { i, p ->
+                val feed = p.data.optString("feed").ifEmpty { null }
+                rows += Row.Track(p.id, "${p.n} épisode" + if (p.n > 1) "s" else "", p.data.optString("art").ifEmpty { null }, number = "${i + 1}",
+                    onClick = { feed?.let { openPodcast(Podcast(it, p.id, null, p.data.optString("art").ifEmpty { null })) } })
+            }
+        }
+        val chans = Stats.top(m, "channels", 5)
+        if (chans.isNotEmpty()) {
+            rows += Row.Header("Tes chaînes")
+            chans.forEachIndexed { i, c ->
+                val url = c.data.optString("url").ifEmpty { null }
+                rows += Row.Track(c.id, "${c.n} vidéo" + if (c.n > 1) "s" else "", null, number = "${i + 1}", round = true,
+                    onClick = { url?.let { openChannel(Chan(it, c.id, null)) } })
+            }
+        }
+        val others = Stats.months().filter { it != key }
+        if (others.isNotEmpty()) {
+            rows += Row.Header("Autres mois")
+            others.take(12).forEach { k ->
+                rows += Row.Track(Stats.label(k).replaceFirstChar { it.uppercase() }, fmtMinutes(Stats.minutes(Stats.month(k))) + " d'écoute", null,
+                    onClick = { pushMusic(MPage.Recap(k)) })
+            }
+        }
+        if (artists.isEmpty() && tracks.isEmpty() && pods.isEmpty() && chans.isEmpty())
+            rows += Row.Note("Pas encore assez d'écoute ce mois-ci. Reviens dans quelques jours !")
+    }
+
     private fun suggestPodcasts(rows: MutableList<Row>) {
         loadSuggest()
         val p = Suggest.cache?.podcasts.orEmpty()
@@ -1567,6 +1657,7 @@ class MainActivity : AppCompatActivity() {
 
         val watched = Store.watched()
         resumeRows(rows, watched)
+        recapEntry(rows)
         suggestMixed(rows)
         val albums = Store.recentAlbums() + Store.savedAlbums().filterNot { s -> Store.recentAlbums().any { it.url == s.url } }
         if (albums.size > 3) {
@@ -3220,6 +3311,10 @@ class MainActivity : AppCompatActivity() {
                     pushMusic(MPage.ArtistP(Music.Artist(u, t.artist ?: "Artiste", null)))
                 }
             }
+            opts.add(0, Opt(R.drawable.ic_radio, "Radio de ce titre") {
+                snack("Radio de « ${t.title} »…")
+                Music.startRadio(t) { openNowPlayingSoon() }
+            })
             opts += Opt(R.drawable.ic_download, "Télécharger") { startDownload(t.url, false, t.title) }
             opts += Opt(R.drawable.ic_video, "Voir le clip") { play(t.url) }
             opts += Opt(R.drawable.ic_share, "Partager le lien") {
@@ -3319,6 +3414,7 @@ class MainActivity : AppCompatActivity() {
         suggestTracks(rows)
         communityPlaylists(rows)
         genreRows(rows)
+        recapEntry(rows)
         val likes = Store.likes()
         val pls = Store.playlists()
         val recent = Store.recentTracks()
@@ -3412,6 +3508,7 @@ class MainActivity : AppCompatActivity() {
             tracks.indices.forEach { rows += trackRow(tracks, it, numbered, playlistId, onPlayed) }
         }
         when (page) {
+            is MPage.Recap -> recapRows(page.month, rows)
             is MPage.Genres -> {
                 rows += Row.Header("Genres et ambiances")
                 Music.genres.forEach { g ->

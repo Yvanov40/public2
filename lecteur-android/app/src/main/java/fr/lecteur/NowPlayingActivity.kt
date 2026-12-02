@@ -315,7 +315,7 @@ class NowPlayingActivity : AppCompatActivity() {
         shuffle.alpha = if (Music.shuffle) 1f else 0.45f
         repeat.alpha = if (Music.repeat != Music.Repeat.OFF) 1f else 0.45f
         repeat.setImageResource(if (Music.repeat == Music.Repeat.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
-        findViewById<TextView>(R.id.context).text = if (Caster.isCasting) "Diffusion sur ${Caster.deviceName ?: "l'enceinte"}" else if (Music.active) "Musique · ${Music.index + 1} / ${Music.tracks.size}" else "Lecture en cours"
+        findViewById<TextView>(R.id.context).text = if (Caster.isCasting) "Diffusion sur ${Caster.deviceName ?: "l'enceinte"}" else if (Music.active && Music.radio) "Radio · sans fin" else if (Music.active) "Musique · ${Music.index + 1} / ${Music.tracks.size}" else "Lecture en cours"
         timerBtn.text = Playback.sleepLabel() ?: "Minuteur"
 
         // Pochette et couleurs
@@ -390,8 +390,12 @@ class NowPlayingActivity : AppCompatActivity() {
                 lyricLine = line
                 for (i in 0 until lyricsBox.childCount) {
                     val tv = lyricsBox.getChildAt(i) as TextView
-                    tv.alpha = if (i == line) 1f else 0.45f
-                    tv.setTypeface(tv.typeface, if (i == line) Typeface.BOLD else Typeface.NORMAL)
+                    val on = i == line
+                    // Ligne chantée : nette et un peu plus grande ; les déjà chantées s'estompent davantage
+                    tv.pivotX = 0f
+                    tv.animate().alpha(if (on) 1f else if (i < line) 0.3f else 0.5f)
+                        .scaleX(if (on) 1.06f else 1f).scaleY(if (on) 1.06f else 1f).setDuration(260).start()
+                    tv.setTypeface(tv.typeface, if (on) Typeface.BOLD else Typeface.NORMAL)
                 }
                 lyricsBox.getChildAt(line.coerceAtLeast(0))?.let { v ->
                     lyricsScroll.smoothScrollTo(0, (v.top - lyricsScroll.height / 3).coerceAtLeast(0))
@@ -418,7 +422,7 @@ class NowPlayingActivity : AppCompatActivity() {
                 l.synced != null -> l.synced.forEach { (ms, text) ->
                     lyricsBox.addView(line(text.ifBlank { "♪" }, true).apply {
                         alpha = 0.45f
-                        setOnClickListener { player.seekTo(ms) }
+                        setOnClickListener { player.seekTo(ms); if (!player.isPlaying) player.play() }
                     })
                 }
                 else -> lyricsBox.addView(line(l.plain ?: "", false).apply { alpha = 1f })
@@ -431,7 +435,7 @@ class NowPlayingActivity : AppCompatActivity() {
     private fun line(text: String, big: Boolean) = TextView(this).apply {
         this.text = text
         setTextColor(Color.WHITE)
-        textSize = if (big) 22f else 17f
+        textSize = if (big) 25f else 17f
         setLineSpacing(0f, 1.15f)
         val d = resources.displayMetrics.density
         setPadding(0, (8 * d).toInt(), 0, (8 * d).toInt())

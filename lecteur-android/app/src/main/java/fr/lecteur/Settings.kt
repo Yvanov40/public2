@@ -73,6 +73,15 @@ object Settings {
         set(v) = p.edit().putBoolean("castHd", v).apply()
 
     /** Volume maximal de Wire, 100 à 200 %. */
+    var eqBass: Int
+        get() = p.getInt("eqBass", 0)
+        set(v) = p.edit().putInt("eqBass", v).apply()
+    var eqVoice: Int
+        get() = p.getInt("eqVoice", 0)
+        set(v) = p.edit().putInt("eqVoice", v).apply()
+    var eqTreble: Int
+        get() = p.getInt("eqTreble", 0)
+        set(v) = p.edit().putInt("eqTreble", v).apply()
     var boost: Int
         get() = p.getInt("boost", 100)
         set(v) = p.edit().putInt("boost", v).apply()

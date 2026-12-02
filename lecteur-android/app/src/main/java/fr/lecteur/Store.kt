@@ -59,6 +59,7 @@ object Store {
     }
 
     @Synchronized fun addWatched(v: Vid) {
+        if (watched().firstOrNull()?.url != v.url) Stats.video(v)
         val list = listOf(v) + watched().filterNot { it.url == v.url }.take(49)
         put("watched", JSONArray(list.map {
             JSONObject().put("url", it.url).put("title", it.title).put("uploader", it.uploader)
@@ -195,6 +196,7 @@ object Store {
     }
 
     @Synchronized fun addRecentEpisode(e: Episode) {
+        if (recentEpisodes().firstOrNull()?.audioUrl != e.audioUrl) Stats.episode(e)
         val list = listOf(e) + recentEpisodes().filterNot { it.audioUrl == e.audioUrl }
         put("recentEps", JSONArray(list.take(40).map { x ->
             JSONObject().put("title", x.title).put("audioUrl", x.audioUrl).put("date", x.date)

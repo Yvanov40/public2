@@ -44,7 +44,7 @@ object PlayerHolder {
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(arrayOf(Gain))
+                    .setAudioProcessors(arrayOf(Eq, Gain))
                     .build()
         }
         val p = ExoPlayer.Builder(app, renderers)
@@ -82,6 +82,7 @@ object PlayerHolder {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                WireWidget.update(app)
                 // Pendant une diffusion Chromecast, le son part sur l'enceinte
                 if (isPlaying && Caster.isCasting) {
                     handler.post { Caster.onLocalPlay(p) }
@@ -101,6 +102,10 @@ object PlayerHolder {
                     handler.removeCallbacks(sponsorCheck)
                     savePosition(p)
                 }
+            }
+
+            override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                WireWidget.update(app)
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -130,7 +135,11 @@ object PlayerHolder {
         saver = object : Runnable {
             override fun run() {
                 savePosition(p)
-                if (p.isPlaying) handler.postDelayed(this, 15_000)
+                if (p.isPlaying) {
+                    // Temps d'écoute pour le récap du mois
+                    Stats.listened(if (Music.active) "music" else if (videoMode) "video" else "audio", (15_000 * p.playbackParameters.speed).toLong())
+                    handler.postDelayed(this, 15_000)
+                }
             }
         }
         sponsorCheck = object : Runnable {
@@ -163,6 +172,7 @@ object PlayerHolder {
     /** Volume au-delà de 100 % (jusqu'à 200 %), appliqué par Wire lui-même. */
     fun applyBoost() {
         Gain.factor = Settings.boost.coerceIn(100, 200) / 100f
+        Eq.set(Settings.eqBass, Settings.eqVoice, Settings.eqTreble)
     }
 
     fun applyNormalize() {
