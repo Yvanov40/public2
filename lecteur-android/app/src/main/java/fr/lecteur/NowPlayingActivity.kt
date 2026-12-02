@@ -75,6 +75,7 @@ class NowPlayingActivity : AppCompatActivity() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh()
         override fun onIsPlayingChanged(isPlaying: Boolean) = refresh()
         override fun onPlaybackStateChanged(state: Int) = refresh()
+        override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) = updateSpeed()
     }
 
     private val tick = object : Runnable {
@@ -206,6 +207,8 @@ class NowPlayingActivity : AppCompatActivity() {
         findViewById<View>(R.id.queue).setOnClickListener { showQueue() }
         timerBtn.setOnClickListener { sleepDialog() }
         findViewById<View>(R.id.volumeBtn).setOnClickListener { VolumeBoost.show(this) }
+        findViewById<View>(R.id.speedBtn).setOnClickListener { v -> SpeedUi.menu(v, player) { updateSpeed() } }
+        updateSpeed()
         lyricsBtn.setOnClickListener {
             showLyrics = !showLyrics
             refresh()
@@ -341,6 +344,10 @@ class NowPlayingActivity : AppCompatActivity() {
     private fun blend(a: Int, b: Int, f: Float): Int {
         fun ch(x: Int, y: Int) = (x + (y - x) * f).toInt()
         return Color.rgb(ch(Color.red(a), Color.red(b)), ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
+    }
+
+    private fun updateSpeed() {
+        SpeedUi.style(findViewById(R.id.speedBtn), player.playbackParameters.speed, Color.WHITE)
     }
 
     private fun updateProgress() {

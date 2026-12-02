@@ -114,6 +114,15 @@
                     app:chipIcon="@drawable/ic_hd" />
 
                 <com.google.android.material.chip.Chip
+                    android:id="@+id/chipSpeed"
+                    style="@style/Widget.Material3.Chip.Assist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="Vitesse · 1×"
+                    app:chipIcon="@drawable/ic_speed" />
+
+                <com.google.android.material.chip.Chip
                     android:id="@+id/chipVolume"
                     style="@style/Widget.Material3.Chip.Assist"
                     android:layout_width="wrap_content"
@@ -544,6 +553,18 @@
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSecondaryContainer" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/miniSpeed"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginEnd="2dp"
+                android:gravity="center"
+                android:minWidth="40dp"
+                android:paddingHorizontal="8dp"
+                android:text="1×"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
             <ImageButton
                 android:id="@+id/miniVideo"

@@ -306,6 +306,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val listener = object : Player.Listener {
+        override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) = updateSpeedUi()
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updateMiniPlay()
             updateKeepScreenOn()
@@ -415,6 +417,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<Chip>(R.id.chipQueue).setOnClickListener { queueSheet() }
         findViewById<Chip>(R.id.chipQuality).setOnClickListener { qualityMenu() }
         findViewById<Chip>(R.id.chipVolume).setOnClickListener { VolumeBoost.show(this) { updateChips() } }
+        findViewById<Chip>(R.id.chipSpeed).setOnClickListener { v -> SpeedUi.menu(v, player) { updateSpeedUi() } }
+        findViewById<View>(R.id.miniSpeed).setOnClickListener { v -> SpeedUi.menu(v, player) { updateSpeedUi() } }
         miniPlayer.setOnLongClickListener { playerMenu(); true }
 
         // Mini-lecteur
@@ -3984,6 +3988,7 @@ class MainActivity : AppCompatActivity() {
         updateNowPlaying()
         updateMiniPlay()
         updateCastBar()
+        updateSpeedUi()
         ui.removeCallbacks(miniTick)
         ui.post(miniTick)
     }
@@ -4019,6 +4024,19 @@ class MainActivity : AppCompatActivity() {
         updateMiniProgress()
     }
 
+    private var miniFg = 0
+
+    /** Vitesse affichée partout (bandeau, sous la vidéo) ; en couleur quand elle n'est pas à 1×. */
+    private fun updateSpeedUi() {
+        val sp = player.playbackParameters.speed
+        val mini = findViewById<TextView>(R.id.miniSpeed)
+        SpeedUi.style(mini, sp, if (miniFg != 0) miniFg else MaterialColors.getColor(mini, com.google.android.material.R.attr.colorOnSecondaryContainer))
+        val chip = findViewById<Chip>(R.id.chipSpeed)
+        chip.text = "Vitesse · " + SpeedUi.label(sp)
+        Ui.styleChip(chip, sp != 1f)
+        chip.isCheckable = false
+    }
+
     private var miniTintKey: String? = "?"
 
     /** Bandeau de lecture à la couleur de la pochette (comme l'écran « Lecture en cours »). */
@@ -4027,6 +4045,8 @@ class MainActivity : AppCompatActivity() {
         miniTintKey = art
         val card = miniPlayer as com.google.android.material.card.MaterialCardView
         fun apply(bg: Int, fg: Int) {
+            miniFg = fg
+            updateSpeedUi()
             card.setCardBackgroundColor(bg)
             miniTitle.setTextColor(fg)
             miniSub.setTextColor((fg and 0x00FFFFFF) or (0xB8 shl 24))

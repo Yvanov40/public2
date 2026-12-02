@@ -308,10 +308,20 @@ private fun SleepMenu() {
 private fun SpeedMenu() {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) { Text("×" + Player.rate.toString().removeSuffix(".0")) }
+        // En couleur quand la vitesse n'est pas normale
+        val off = Player.rate != 1f
+        TextButton(
+            onClick = { open = true },
+            colors = if (off) androidx.compose.material3.ButtonDefaults.textButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary
+            ) else androidx.compose.material3.ButtonDefaults.textButtonColors()
+        ) { Text(Player.rate.toString().removeSuffix(".0").replace('.', ',') + "×", fontWeight = FontWeight.Bold) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { r ->
-                DropdownMenuItem(text = { Text("×" + r.toString().removeSuffix(".0")) }, onClick = { Player.changeRate(r); open = false })
+            listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f).forEach { r ->
+                DropdownMenuItem(
+                    text = { Text((if (r == Player.rate) "✓ " else "") + r.toString().removeSuffix(".0").replace('.', ',') + "×" + if (r == 1f) " (normale)" else "") },
+                    onClick = { Player.changeRate(r); open = false }
+                )
             }
         }
     }
