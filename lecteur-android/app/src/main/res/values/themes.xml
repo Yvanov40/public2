@@ -46,6 +46,10 @@
         <item name="lecteurStroke">0dp</item>
         <item name="lecteurHeaderAppearance">@style/TextAppearance.Lecteur.Header.Soft</item>
         <item name="lecteurTileBg">@color/tile_soft</item>
+        <item name="colorSurface">@color/soft_surface</item>
+        <item name="colorSurfaceContainer">@color/soft_container</item>
+        <item name="colorSurfaceContainerHigh">@color/soft_container_high</item>
+        <item name="android:windowBackground">@color/soft_surface</item>
     </style>
     <!-- Net : angles droits, fins contours, titres en petites capitales -->
     <style name="ThemeOverlay.Lecteur.Style.Sharp" parent="">

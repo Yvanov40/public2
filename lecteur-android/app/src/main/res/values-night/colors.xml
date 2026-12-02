@@ -9,4 +9,7 @@
     <color name="mag_container">#1F1C18</color>
     <color name="mag_container_high">#29251F</color>
     <color name="sharp_line">#4DFFFFFF</color>
+    <color name="soft_surface">#18141C</color>
+    <color name="soft_container">#221C27</color>
+    <color name="soft_container_high">#2C2533</color>
 </resources>
