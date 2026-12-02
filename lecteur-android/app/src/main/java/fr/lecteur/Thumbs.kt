@@ -78,7 +78,7 @@ object Thumbs {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= 640) sample *= 2
+        while (bounds.outWidth / (sample * 2) >= 700) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
         writeDisk(ctx, url, bmp)
@@ -90,6 +90,57 @@ object Thumbs {
     }
     private val pool = Executors.newFixedThreadPool(4)
     private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * Même image en grand, quand le serveur le permet :
+     * pochettes Google (lh3 / yt3, « =w120-h120… ») demandées en 1200 px, miniatures YouTube en « maxresdefault ».
+     */
+    fun hiRes(url: String?): String? {
+        if (url == null) return null
+        val host = Uri.parse(url).host.orEmpty()
+        if (host.endsWith("googleusercontent.com") || host.endsWith("ggpht.com")) {
+            val sized = Regex("=w\\d+-h\\d+[^/]*$")
+            if (sized.containsMatchIn(url)) return url.replace(sized, "=w1200-h1200-l90-rj")
+            val s = Regex("=s\\d+[^/]*$")
+            if (s.containsMatchIn(url)) return url.replace(s, "=s1200")
+            if (!url.substringAfterLast('/').contains('=')) return "$url=w1200-h1200-l90-rj"
+        }
+        if (host.contains("ytimg.com")) {
+            val m = Regex("/(default|mqdefault|hqdefault|sddefault|hq720)(_live)?\\.(jpg|webp)").find(url)
+            if (m != null) return url.substringBefore('?').replace(m.value, "/maxresdefault.jpg")
+        }
+        return url
+    }
+
+    /** Pour les grandes images (écran de lecture, en-têtes) : la version haute définition, sinon l'image d'origine. */
+    fun loadHi(view: ImageView, url: String?, placeholder: Int = 0) {
+        val hi = hiRes(url)
+        if (hi == null || hi == url) { load(view, url, placeholder); return }
+        // On montre tout de suite la petite si elle est déjà là, puis la grande la remplace
+        val small = url?.let { cache.get(it) }
+        if (view.tag == hi && cache.get(hi) != null) { show(view, cache.get(hi)); return }
+        view.tag = hi
+        view.animate().cancel()
+        view.alpha = 1f
+        if (small != null) show(view, small) else {
+            view.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            if (placeholder != 0) view.setImageResource(placeholder) else view.setImageDrawable(null)
+        }
+        cache.get(hi)?.let { show(view, it); return }
+        val app = view.context.applicationContext
+        pool.execute {
+            try {
+                // maxresdefault n'existe pas pour toutes les vidéos : on essaie sddefault, puis l'image d'origine
+                val bmp = fetch(app, hi)
+                    ?: (if (hi.contains("maxresdefault")) fetch(app, hi.replace("maxresdefault", "sddefault")) else null)
+                    ?: url?.let { fetch(app, it) }
+                    ?: return@execute
+                cache.put(hi, bmp)
+                main.post { if (view.tag == hi) show(view, bmp, fade = small == null) }
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     fun load(view: ImageView, url: String?, placeholder: Int = 0) {
         // Déjà affichée : on ne repasse pas par l'icône d'attente (pas de clignotement)

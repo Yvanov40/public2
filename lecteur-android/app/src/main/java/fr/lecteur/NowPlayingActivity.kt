@@ -300,7 +300,7 @@ class NowPlayingActivity : AppCompatActivity() {
         val art = m.artworkUri?.toString()
         if (art != artFor) {
             artFor = art
-            Thumbs.load(cover, art, R.drawable.ic_music)
+            Thumbs.loadHi(cover, art, R.drawable.ic_music)
             Thumbs.get(this, art) { bmp ->
                 if (art != artFor) return@get
                 val base = if (bmp == null) 0xFF303030.toInt() else Palette.from(bmp).generate().let { p ->

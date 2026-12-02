@@ -302,7 +302,7 @@ object Music {
             try {
                 val info = withContext(Dispatchers.IO) { StreamInfo.getInfo(t.url) }
                 return withContext(Dispatchers.IO) {
-                    Sources.build(info, t.mediaId, audioOnly = true, title = t.title, artist = t.artist, artwork = t.thumb)
+                    Sources.build(info, t.mediaId, audioOnly = true, title = t.title, artist = t.artist, artwork = Thumbs.hiRes(t.thumb))
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -315,7 +315,7 @@ object Music {
         // YouTube refuse : serveur relais
         val id = Fallback.videoId(t.url) ?: throw java.io.IOException("lien non reconnu")
         return withContext(Dispatchers.IO) {
-            Fallback.build(id, t.mediaId, audioOnly = true, title = t.title, artist = t.artist, artwork = t.thumb).source
+            Fallback.build(id, t.mediaId, audioOnly = true, title = t.title, artist = t.artist, artwork = Thumbs.hiRes(t.thumb)).source
         }
     }
 

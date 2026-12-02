@@ -439,7 +439,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             is Row.Channel -> {
                 v.findViewById<TextView>(R.id.name).text = row.c.name
                 v.findViewById<TextView>(R.id.sub).text = listOfNotNull(row.kind, row.subs).joinToString(" · ")
-                Thumbs.load(v.findViewById(R.id.avatar), row.c.avatar, R.drawable.ic_person)
+                Thumbs.loadHi(v.findViewById(R.id.avatar), row.c.avatar, R.drawable.ic_person)
                 styleSubscribe(v.findViewById(R.id.subscribe), row.subscribed, row.onToggle)
                 v.setOnClickListener { row.onClick() }
             }
@@ -691,7 +691,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 sub.visibility = if (row.sub.isNullOrEmpty()) View.GONE else View.VISIBLE
                 val img = v.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.thumb)
                 shape(img, row.round, 16f)
-                Thumbs.load(img, row.thumb, if (row.round) R.drawable.ic_person else R.drawable.ic_music)
+                Thumbs.loadHi(img, row.thumb, if (row.round) R.drawable.ic_person else R.drawable.ic_music)
                 val playAll = v.findViewById<View>(R.id.playAll)
                 val shuf = v.findViewById<View>(R.id.shuffleAll)
                 val more = v.findViewById<View>(R.id.more)
