@@ -341,6 +341,50 @@ object Music {
     }
 
     private suspend fun source(t: Track, viaFallback: Boolean = false): MediaSource {
+        if (t.local) return direct(t, viaFallback)
+        return try {
+            direct(t, viaFallback)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Cette vidéo est bloquée : on cherche une autre version du même morceau
+            alternative(t) ?: throw e
+        }
+    }
+
+    private fun words(s: String) = s.lowercase()
+        .replace(Regex("\\(.*?\\)|\\[.*?]"), " ")
+        .split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 1 }.toSet()
+
+    /** Une autre mise en ligne du même titre (audio officiel, clip, version paroles), jouable. */
+    private suspend fun alternative(t: Track): MediaSource? = withContext(Dispatchers.IO) {
+        val want = words(t.title)
+        if (want.isEmpty()) return@withContext null
+        val q = listOfNotNull(t.title, t.artist).joinToString(" ")
+        val found = (searchRaw(q, "music_songs") + searchRaw(q, "music_videos")).filterIsInstance<StreamInfoItem>().map(::track)
+        val bad = Fallback.videoId(t.url)
+        val candidates = found.filter { c ->
+            Fallback.videoId(c.url) != bad &&
+                want.all { it in words(c.title) } &&
+                (t.duration <= 0 || c.duration <= 0 || kotlin.math.abs(c.duration - t.duration) <= 25)
+        }.distinctBy { it.url }.take(4)
+        for (c in candidates) {
+            try {
+                val info = StreamInfo.getInfo(c.url)
+                val src = Sources.build(info, t.mediaId, audioOnly = true, title = t.title, artist = t.artist, artwork = Thumbs.hiRes(t.thumb))
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(app, "« ${t.title} » bloqué : autre version utilisée", Toast.LENGTH_SHORT).show()
+                }
+                return@withContext src
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+        null
+    }
+
+    private suspend fun direct(t: Track, viaFallback: Boolean): MediaSource {
         if (t.local) {
             val item = MediaItem.Builder()
                 .setUri(t.url)
