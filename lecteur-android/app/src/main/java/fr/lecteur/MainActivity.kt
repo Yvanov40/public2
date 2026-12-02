@@ -957,6 +957,75 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val filters = listOf("all", "music", "videos", "podcasts")
+
+    /** Change de bulle sur l'Accueil. dir : 1 = vient de la droite (glissé vers la gauche), -1 = de la gauche, 0 = fondu. */
+    private fun selectFilter(k: String, dir: Int) {
+        settingsOpen = false
+        homeFilter = k
+        if (k == "videos") subsMode = "yt"
+        if (k == "podcasts") subsMode = "pod"
+        ensureLoads()
+        renderAll()
+        lists[0]?.scrollToPosition(0)
+        lists[0]?.let { l ->
+            l.animate().cancel()
+            l.alpha = 0f
+            l.translationX = dir * 48 * resources.displayMetrics.density
+            l.animate().alpha(1f).translationX(0f).setDuration(200).start()
+        }
+        // La bulle choisie reste visible dans la rangée
+        findViewById<LinearLayout>(R.id.bubbles)?.let { box ->
+            val i = filters.indexOf(k)
+            box.post { (box.parent as? android.widget.HorizontalScrollView)?.smoothScrollTo(((box.getChildAt(i)?.left ?: 0) - (24 * resources.displayMetrics.density).toInt()).coerceAtLeast(0), 0) }
+        }
+    }
+
+    /** Le toucher commence-t-il sur quelque chose qui défile déjà de côté (carrousel, curseur, vidéo, bandeau) ? */
+    private fun startsOnSideScroller(x: Float, y: Float): Boolean {
+        fun walk(v: View): Boolean {
+            if (!v.isShown) return false
+            val r = android.graphics.Rect()
+            if (!v.getGlobalVisibleRect(r) || !r.contains(x.toInt(), y.toInt())) return false
+            if (v === playerView || v === miniPlayer) return true
+            if (v is com.google.android.material.slider.Slider || v is android.widget.SeekBar) return true
+            if (v !is ViewPager2 && (v.canScrollHorizontally(1) || v.canScrollHorizontally(-1))) {
+                // La liste verticale principale ne compte pas, seulement ce qui défile de côté
+                if (v !is RecyclerView || (v.layoutManager?.canScrollHorizontally() == true)) return true
+            }
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) if (walk(v.getChildAt(i))) return true
+            return false
+        }
+        return walk(window.decorView)
+    }
+
+    private var swipeBlocked = false
+    private val filterSwipe by lazy {
+        val d = resources.displayMetrics.density
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean {
+                swipeBlocked = pager.currentItem != 0 || canGoBack() || searchOpen || startsOnSideScroller(e.rawX, e.rawY)
+                return false
+            }
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (swipeBlocked || e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                if (abs(dx) < 80 * d || abs(dx) < abs(dy) * 2f || abs(vx) < 600) return false
+                val i = filters.indexOf(homeFilter).coerceAtLeast(0)
+                val j = if (dx < 0) i + 1 else i - 1
+                if (j !in filters.indices) return false
+                selectFilter(filters[j], if (dx < 0) 1 else -1)
+                return true
+            }
+        })
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        filterSwipe.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
     /** Une sous-page est ouverte sur l'écran courant (réglages, podcast, chaîne, album, dossier). */
     private fun canGoBack(): Boolean {
         val phys = pager.currentItem
@@ -991,16 +1060,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (phys == 0) {
             listOf("all" to "Tout", "music" to "Musique", "videos" to "Vidéos", "podcasts" to "Podcasts").forEach { (k, label) ->
-                box.addView(bubble(label, homeFilter == k && !settingsOpen) {
-                    settingsOpen = false
-                    homeFilter = k
-                    if (k == "videos") subsMode = "yt"
-                    if (k == "podcasts") subsMode = "pod"
-                    ensureLoads()
-                    renderAll()
-                    lists[0]?.scrollToPosition(0)
-                    lists[0]?.let { l -> l.alpha = 0f; l.animate().alpha(1f).setDuration(180).start() }
-                })
+                box.addView(bubble(label, homeFilter == k && !settingsOpen) { selectFilter(k, 0) })
             }
         } else {
             // Liste des fichiers : les bulles ramènent à l'accueil sur le bon type
