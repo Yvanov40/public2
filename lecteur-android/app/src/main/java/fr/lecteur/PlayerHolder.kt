@@ -36,7 +36,18 @@ object PlayerHolder {
         val sources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
             androidx.media3.datasource.DefaultDataSource.Factory(app, http)
         )
-        val p = ExoPlayer.Builder(app)
+        // Chaîne audio avec l'amplification de Wire (avant la vitesse et le saut des silences)
+        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(app) {
+            override fun buildAudioSink(
+                context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean
+            ): androidx.media3.exoplayer.audio.AudioSink =
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(Gain))
+                    .build()
+        }
+        val p = ExoPlayer.Builder(app, renderers)
             .setMediaSourceFactory(sources)
             .setAudioAttributes(attrs, true)
             .setHandleAudioBecomingNoisy(true)
@@ -80,8 +91,6 @@ object PlayerHolder {
                 if (android.os.Build.VERSION.SDK_INT >= 28) {
                     try { (dynamics as? android.media.audiofx.DynamicsProcessing)?.enabled = isPlaying && Settings.normalize } catch (_: Exception) {}
                 }
-                // Amplification : active seulement pendant la lecture (jamais en pause)
-                try { booster?.enabled = isPlaying && Settings.boost > 100 } catch (_: Exception) {}
                 if (isPlaying) {
                     Playback.onPlaying()
                     handler.postDelayed(saver, 15_000)
@@ -148,28 +157,12 @@ object PlayerHolder {
     }
 
     /** Égaliseur de volume : compresse les écarts (voix plus régulières), Android 9+. */
-    private var booster: android.media.audiofx.LoudnessEnhancer? = null
+    /** L'amplification de Wire marche partout (calcul fait par l'appli). */
+    val boostReady: Boolean get() = true
 
-    /** Volume au-delà de 100 % (jusqu'à 200 %) avec l'amplificateur d'Android. */
-    /** Vrai si l'amplificateur a pu être créé (sinon : indisponible sur ce téléphone). */
-    val boostReady: Boolean get() = booster != null
-
-    /** Vrai si l'amplification tourne réellement (pour l'affichage). */
-    val boostActive: Boolean get() = try { booster?.enabled == true } catch (_: Exception) { false }
-
+    /** Volume au-delà de 100 % (jusqu'à 200 %), appliqué par Wire lui-même. */
     fun applyBoost() {
-        try { booster?.release() } catch (_: Exception) {}
-        booster = null
-        val pct = Settings.boost
-        if (pct <= 100 || sessionId == 0) return
-        try {
-            val b = android.media.audiofx.LoudnessEnhancer(sessionId)
-            // 200 % ≈ deux fois plus fort à l'oreille ≈ +10 dB (gain en millièmes de décibel… par 100)
-            b.setTargetGain((pct - 100) * 10)
-            b.enabled = player?.isPlaying == true
-            booster = b
-        } catch (_: Exception) {
-        }
+        Gain.factor = Settings.boost.coerceIn(100, 200) / 100f
     }
 
     fun applyNormalize() {
