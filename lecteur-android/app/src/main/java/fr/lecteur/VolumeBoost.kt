@@ -10,6 +10,10 @@ import com.google.android.material.slider.Slider
 object VolumeBoost {
     fun label() = "Volume · ${Settings.boost} %"
 
+    /** « 150 % », et un avertissement si le téléphone refuse l'amplification. */
+    private fun status(pct: Int): String =
+        if (pct > 100 && !PlayerHolder.boostReady) "$pct %  ·  amplification refusée par le téléphone" else "$pct %"
+
     fun show(a: Activity, onChange: () -> Unit = {}) {
         val d = a.resources.displayMetrics.density
         val box = LinearLayout(a).apply {
@@ -18,7 +22,7 @@ object VolumeBoost {
         }
         val shown = TextView(a).apply {
             textSize = 28f
-            text = "${Settings.boost} %"
+            text = status(Settings.boost)
         }
         val hint = TextView(a).apply {
             textSize = 13f
@@ -35,7 +39,7 @@ object VolumeBoost {
             addOnChangeListener { _, v, _ ->
                 Settings.boost = v.toInt()
                 PlayerHolder.applyBoost()
-                shown.text = "${v.toInt()} %"
+                shown.text = status(v.toInt())
                 onChange()
             }
         }

@@ -46,6 +46,10 @@ object PlayerHolder {
             .build()
         // La vitesse choisie est retenue d'une vidéo à l'autre et entre les lancements
         p.playbackParameters = PlaybackParameters(prefs.getFloat("speed", 1f))
+        // Canal audio du lecteur : nécessaire pour l'amplification (il ne change presque jamais ensuite)
+        sessionId = p.audioSessionId
+        player = p
+        applyBoost()
         p.skipSilenceEnabled = Settings.skipSilence
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -147,6 +151,12 @@ object PlayerHolder {
     private var booster: android.media.audiofx.LoudnessEnhancer? = null
 
     /** Volume au-delà de 100 % (jusqu'à 200 %) avec l'amplificateur d'Android. */
+    /** Vrai si l'amplificateur a pu être créé (sinon : indisponible sur ce téléphone). */
+    val boostReady: Boolean get() = booster != null
+
+    /** Vrai si l'amplification tourne réellement (pour l'affichage). */
+    val boostActive: Boolean get() = try { booster?.enabled == true } catch (_: Exception) { false }
+
     fun applyBoost() {
         try { booster?.release() } catch (_: Exception) {}
         booster = null
@@ -154,8 +164,8 @@ object PlayerHolder {
         if (pct <= 100 || sessionId == 0) return
         try {
             val b = android.media.audiofx.LoudnessEnhancer(sessionId)
-            // 200 % = deux fois plus fort ≈ +6 dB
-            b.setTargetGain((2000 * kotlin.math.log10(pct / 100.0)).toInt())
+            // 200 % ≈ deux fois plus fort à l'oreille ≈ +10 dB (gain en millièmes de décibel… par 100)
+            b.setTargetGain((pct - 100) * 10)
             b.enabled = player?.isPlaying == true
             booster = b
         } catch (_: Exception) {
