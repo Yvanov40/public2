@@ -97,6 +97,57 @@ object Music {
         )
     }
 
+    // ——— Genres et playlists d'autres auditeurs ———
+    data class Genre(val key: String, val name: String, val queries: List<String>, val c1: Int, val c2: Int) {
+        val art get() = "wire-genre:$key"
+    }
+
+    val genres = listOf(
+        Genre("pop", "Pop", listOf("pop hits", "pop playlist"), 0xFFFF4081.toInt(), 0xFF7B1FA2.toInt()),
+        Genre("rock", "Rock", listOf("rock classics", "rock playlist"), 0xFFE53935.toInt(), 0xFF3E2723.toInt()),
+        Genre("indie", "Indie", listOf("indie rock", "indie pop playlist"), 0xFF26A69A.toInt(), 0xFF283593.toInt()),
+        Genre("rapfr", "Rap français", listOf("rap français", "rap fr playlist"), 0xFF424242.toInt(), 0xFFFF6F00.toInt()),
+        Genre("hiphop", "Hip-hop", listOf("hip hop", "rap us playlist"), 0xFFFFB300.toInt(), 0xFF4E342E.toInt()),
+        Genre("electro", "Électro", listOf("electro", "electronic playlist"), 0xFF00E5FF.toInt(), 0xFF311B92.toInt()),
+        Genre("house", "House & techno", listOf("house music", "techno playlist"), 0xFF7C4DFF.toInt(), 0xFF00897B.toInt()),
+        Genre("chill", "Chill", listOf("chill", "lofi chill playlist"), 0xFF80DEEA.toInt(), 0xFF5E35B1.toInt()),
+        Genre("jazz", "Jazz", listOf("jazz", "jazz classics playlist"), 0xFF1565C0.toInt(), 0xFF0D1B2A.toInt()),
+        Genre("soul", "Soul & R&B", listOf("soul", "rnb playlist"), 0xFFD81B60.toInt(), 0xFF4A148C.toInt()),
+        Genre("funk", "Funk & disco", listOf("funk", "disco playlist"), 0xFFFFD600.toInt(), 0xFFD84315.toInt()),
+        Genre("variete", "Chanson française", listOf("chanson française", "variété française playlist"), 0xFF1E88E5.toInt(), 0xFFE53935.toInt()),
+        Genre("reggae", "Reggae", listOf("reggae", "reggae roots playlist"), 0xFF43A047.toInt(), 0xFFFDD835.toInt()),
+        Genre("afro", "Afro", listOf("afrobeats", "afro playlist"), 0xFFFF7043.toInt(), 0xFF6D4C41.toInt()),
+        Genre("latino", "Latino", listOf("latino", "reggaeton playlist"), 0xFFFF5252.toInt(), 0xFFFFAB00.toInt()),
+        Genre("metal", "Métal", listOf("metal", "heavy metal playlist"), 0xFF212121.toInt(), 0xFF757575.toInt()),
+        Genre("folk", "Folk", listOf("folk", "acoustic folk playlist"), 0xFF8D6E63.toInt(), 0xFF33691E.toInt()),
+        Genre("classique", "Classique", listOf("musique classique", "classical playlist"), 0xFFBCAAA4.toInt(), 0xFF3E2723.toInt()),
+        Genre("annees80", "Années 80", listOf("80s hits", "années 80 playlist"), 0xFFE040FB.toInt(), 0xFF00B8D4.toInt()),
+        Genre("annees90", "Années 90", listOf("90s hits", "années 90 playlist"), 0xFF00C853.toInt(), 0xFF6200EA.toInt()),
+        Genre("focus", "Concentration", listOf("focus music", "musique pour travailler"), 0xFF546E7A.toInt(), 0xFF1A237E.toInt()),
+        Genre("sport", "Sport", listOf("workout music", "running playlist"), 0xFFFF1744.toInt(), 0xFFFF9100.toInt()),
+        Genre("soiree", "Soirée", listOf("party hits", "playlist soirée"), 0xFFF50057.toInt(), 0xFF2962FF.toInt()),
+        Genre("sommeil", "Sommeil", listOf("sleep music", "musique calme dormir"), 0xFF283593.toInt(), 0xFF000000.toInt()),
+    )
+
+    fun genre(key: String) = genres.firstOrNull { it.key == key }
+
+    /** Playlist faite par un auditeur (et pas une sélection officielle de YouTube Music) ? */
+    fun byListener(a: Album) = a.artist != null && !a.artist.equals("YouTube Music", true) && !a.artist.equals("YouTube", true)
+
+    /** Playlists trouvées pour plusieurs recherches, celles des auditeurs d'abord. */
+    suspend fun playlists(queries: List<String>, max: Int = 40): List<Album> = coroutineScope {
+        val found = queries.map { q -> async(Dispatchers.IO) { searchRaw(q, "music_playlists").filterIsInstance<PlaylistInfoItem>().map(::album) } }
+            .map { it.await() }
+        // On alterne les recherches pour varier
+        val mixed = mutableListOf<Album>()
+        val its = found.map { it.iterator() }
+        while (its.any { it.hasNext() }) its.forEach { if (it.hasNext()) mixed += it.next() }
+        val uniq = mixed.distinctBy { it.url }.filter { it.count != 0L }
+        (uniq.filter(::byListener) + uniq.filterNot(::byListener)).take(max)
+    }
+
+    suspend fun genrePlaylists(g: Genre) = playlists(g.queries)
+
     suspend fun songs(q: String): List<Track> = withContext(Dispatchers.IO) {
         searchRaw(q, "music_songs").filterIsInstance<StreamInfoItem>().map(::track)
     }

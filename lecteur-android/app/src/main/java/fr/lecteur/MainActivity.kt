@@ -127,6 +127,8 @@ class MainActivity : AppCompatActivity() {
             var songs: List<Track>? = null; var albums: List<Music.Album>? = null; var error: String? = null
         }
         class PlaylistP(val id: String) : MPage()
+        class GenreP(val genre: Music.Genre) : MPage() { var playlists: List<Music.Album>? = null; var error: String? = null }
+        object Genres : MPage()
         object Liked : MPage()
         object Recent : MPage()
         class LocalAlbumP(val album: Music.LocalAlbum) : MPage()
@@ -1196,6 +1198,43 @@ class MainActivity : AppCompatActivity() {
         rows += Row.Cards(t.take(15).mapIndexed { i, x ->
             Row.Card(x.title, x.artist, x.thumb, onClick = { Music.play(t, i); openNowPlayingSoon() }, onLong = { trackMenu(x, null, i) })
         })
+    }
+
+    // ——— Playlists d'autres auditeurs, par genre ———
+    private var community: List<Music.Album>? = null
+    private var communityAt = 0L
+    private var communityJob: kotlinx.coroutines.Job? = null
+
+    /** Playlists faites par d'autres auditeurs, autour des artistes que j'écoute. */
+    private fun communityPlaylists(rows: MutableList<Row>) {
+        val artists = (Store.savedArtists() + Store.recentArtists()).distinctBy { it.url }.map { it.name }
+            .ifEmpty { Store.recentTracks().mapNotNull { it.artist }.distinct() }
+        if (artists.isEmpty()) return
+        if ((community == null || System.currentTimeMillis() - communityAt > 6 * 3600_000L) && communityJob?.isActive != true) {
+            communityJob = lifecycleScope.launch {
+                try {
+                    val picks = artists.take(8).shuffled().take(3)
+                    community = Music.playlists(picks.map { "$it playlist" }, 18).filter(Music::byListener)
+                    communityAt = System.currentTimeMillis()
+                } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+                render(MUSIC)
+            }
+        }
+        val list = community.orEmpty()
+        if (list.isEmpty()) return
+        rows += Row.Header("Playlists d'autres auditeurs")
+        rows += Row.Cards(list.map { a -> playlistCard(a) })
+    }
+
+    private fun playlistCard(a: Music.Album) = Row.Card(
+        a.title, listOfNotNull(a.artist?.let { "par $it" }, a.count.takeIf { it > 0 }?.let { "$it titres" }).joinToString(" · ").ifEmpty { null },
+        a.thumb, onClick = { pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) }
+    )
+
+    /** Genres : une rangée de vignettes colorées, avec un lien vers la liste complète. */
+    private fun genreRows(rows: MutableList<Row>) {
+        rows += Row.Header("Explorer par genre", "Tout voir") { pushMusic(MPage.Genres) }
+        rows += Row.Cards(Music.genres.map { g -> Row.Card(g.name, null, g.art, onClick = { pushMusic(MPage.GenreP(g)) }) })
     }
 
     private fun suggestPodcasts(rows: MutableList<Row>) {
@@ -2969,6 +3008,17 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (musicStack.lastOrNull() === p) render(MUSIC)
             }
+            is MPage.GenreP -> lifecycleScope.launch {
+                try {
+                    p.playlists = Music.genrePlaylists(p.genre)
+                    if (p.playlists.isNullOrEmpty()) p.error = "Aucune playlist trouvée"
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    p.error = e.message ?: "erreur"
+                }
+                if (musicStack.lastOrNull() === p) render(MUSIC)
+            }
             else -> {}
         }
     }
@@ -3207,6 +3257,8 @@ class MainActivity : AppCompatActivity() {
         stripArtists(rows)
         deviceRows(rows, "music")
         suggestTracks(rows)
+        communityPlaylists(rows)
+        genreRows(rows)
         val likes = Store.likes()
         val pls = Store.playlists()
         val recent = Store.recentTracks()
@@ -3300,6 +3352,34 @@ class MainActivity : AppCompatActivity() {
             tracks.indices.forEach { rows += trackRow(tracks, it, numbered, playlistId, onPlayed) }
         }
         when (page) {
+            is MPage.Genres -> {
+                rows += Row.Header("Genres et ambiances")
+                Music.genres.forEach { g ->
+                    rows += Row.Track(g.name, "Playlists d'auditeurs", g.art, onClick = { pushMusic(MPage.GenreP(g)) })
+                }
+            }
+            is MPage.GenreP -> {
+                val g = page.genre
+                val pls = page.playlists
+                val first = pls?.firstOrNull()
+                rows += Row.MusicHeader(
+                    g.name, pls?.let { "${it.size} playlists d'auditeurs" } ?: "Playlists d'auditeurs", g.art, false,
+                    onPlay = first?.let { { playAlbum(it, false) } },
+                    onShuffle = pls?.takeIf { it.isNotEmpty() }?.let { l -> { playAlbum(l.random(), true) } }
+                )
+                when {
+                    page.error != null -> rows += Row.Note("Impossible de charger : ${page.error}")
+                    pls == null -> rows += Row.Note("Chargement…")
+                    else -> pls.forEach { a ->
+                        rows += Row.Track(
+                            a.title,
+                            listOfNotNull(a.artist?.let { "par $it" }, a.count.takeIf { it > 0 }?.let { "$it titres" }).joinToString(" · "),
+                            a.thumb, liked = Store.isAlbumSaved(a.url),
+                            onClick = { pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) }
+                        )
+                    }
+                }
+            }
             is MPage.AlbumP -> {
                 val t = page.tracks
                 when {

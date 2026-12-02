@@ -155,6 +155,7 @@ object Thumbs {
         if (placeholder != 0) view.setImageResource(placeholder) else view.setImageDrawable(null)
         if (url == null) return
         if (url.startsWith("wire-station:")) { show(view, station(view.context, url.removePrefix("wire-station:"))); return }
+        if (url.startsWith("wire-genre:")) { show(view, genre(view.context, url.removePrefix("wire-genre:"))); return }
         cache.get(url)?.let { show(view, it); return }
         val app = view.context.applicationContext
         pool.execute {
@@ -192,6 +193,47 @@ object Thumbs {
         val y = size / 2f - (p.descent() + p.ascent()) / 2
         cv.drawText(label, size / 2f, y, p)
         cache.put("wire-station:$key", bmp)
+        return bmp
+    }
+
+    /** Vignette d'un genre : dégradé, disque stylisé et nom en bas à gauche. */
+    private fun genre(ctx: android.content.Context, key: String): Bitmap {
+        cache.get("wire-genre:$key")?.let { return it }
+        val g = Music.genre(key)
+        val c1 = g?.c1 ?: 0xFF5E35B1.toInt()
+        val c2 = g?.c2 ?: 0xFF1A237E.toInt()
+        val size = 320
+        val f = size.toFloat()
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, f, f, c1, c2, android.graphics.Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, f, f, p)
+        p.shader = null
+        // Disque qui dépasse en haut à droite
+        p.color = 0x33FFFFFF
+        cv.drawCircle(f * 0.86f, f * 0.2f, f * 0.42f, p)
+        p.color = 0x22000000
+        cv.drawCircle(f * 0.86f, f * 0.2f, f * 0.12f, p)
+        p.style = android.graphics.Paint.Style.STROKE
+        p.strokeWidth = 3f
+        p.color = 0x22FFFFFF
+        cv.drawCircle(f * 0.86f, f * 0.2f, f * 0.3f, p)
+        p.style = android.graphics.Paint.Style.FILL
+        // Nom, sur une ou deux lignes
+        p.color = android.graphics.Color.WHITE
+        p.typeface = Ui.display(ctx, 800) ?: android.graphics.Typeface.DEFAULT_BOLD
+        p.textSize = 52f
+        val name = g?.name ?: key
+        val words = name.split(" ")
+        val lines = if (p.measureText(name) > f * 0.84f && words.size > 1) {
+            val half = (words.size + 1) / 2
+            listOf(words.take(half).joinToString(" "), words.drop(half).joinToString(" "))
+        } else listOf(name)
+        lines.forEach { while (p.measureText(it) > f * 0.86f && p.textSize > 30f) p.textSize -= 2f }
+        var y = f - 26f - (lines.size - 1) * p.textSize * 1.08f
+        lines.forEach { cv.drawText(it, 24f, y, p); y += p.textSize * 1.08f }
+        cache.put("wire-genre:$key", bmp)
         return bmp
     }
 
