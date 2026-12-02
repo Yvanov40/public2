@@ -26,15 +26,15 @@ class GainTest {
     fun doubleLeSon() {
         val r = run(2f, shortArrayOf(1000, -1000, 5000))
         println("Gain ×2 : ${r.toList()}")
-        assertEquals(2000, r[0].toInt(), 2)
-        assertEquals(-2000, r[1].toInt(), 2)
-        assertEquals(10000, r[2].toInt(), 2)
+        assertEquals(2000.0, r[0].toDouble(), 2.0)
+        assertEquals(-2000.0, r[1].toDouble(), 2.0)
+        assertEquals(10000.0, r[2].toDouble(), 2.0)
     }
 
     @Test
     fun normalSansChangement() {
         val r = run(1f, shortArrayOf(1234, -4321))
-        assertEquals(1234, r[0].toInt())
+        assertEquals(1234, r[0].toInt().toLong().toInt())
         assertEquals(-4321, r[1].toInt())
     }
 
