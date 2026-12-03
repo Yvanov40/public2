@@ -576,6 +576,7 @@ public final class HomeActivity extends Activity
                     : "Disposition verrouillée : plus rien ne bouge", Toast.LENGTH_SHORT).show();
         }});
         acts.add(new Object[]{"⏻", "Verrouiller l'écran", false, (Runnable) () -> Actions.lock(this)});
+        acts.add(new Object[]{"☾", "Veilleuse", false, (Runnable) () -> startActivity(new Intent(this, NightLight.class))});
         acts.add(new Object[]{"⚙", "Réglages", false, (Runnable) () -> startActivity(new Intent(this, SettingsActivity.class))});
         acts.add(new Object[]{"↓", "Mise à jour", false, (Runnable) () -> startActivity(
                 new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_PAGE, "Mise à jour"))});

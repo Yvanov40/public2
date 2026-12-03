@@ -103,6 +103,16 @@
             </intent-filter>
         </service>
 
+        <!-- Veilleuse pour enfants. -->
+        <activity
+            android:name=".NightLight"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait"
+            android:taskAffinity="fr.minilauncher.veilleuse"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+
         <!-- Tuile des réglages rapides « Entourer pour chercher ». -->
         <service
             android:name=".CircleTile"

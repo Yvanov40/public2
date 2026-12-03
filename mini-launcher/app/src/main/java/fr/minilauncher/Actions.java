@@ -22,7 +22,7 @@ final class Actions {
             TORCH = 5, CAMERA = 6, SEARCH = 7, SETTINGS = 8, RECENTS = 9, APP_SEARCH = 10, PREVIOUS = 11,
             PLAY_PAUSE = 12, NEXT_TRACK = 13, PREV_TRACK = 14, VOLUME = 15, RINGER = 16, DND = 17,
             ROTATION = 18, AUTO_BRIGHTNESS = 19, WIFI_PANEL = 20, NFC_PANEL = 21, BLUETOOTH = 22,
-            AIRPLANE = 23, BATTERY_SAVER = 24, CIRCLE_SEARCH = 25;
+            AIRPLANE = 23, BATTERY_SAVER = 24, CIRCLE_SEARCH = 25, NIGHT_LIGHT = 26;
 
     static final String[] NAMES = {
             "Rien", "Verrouiller l'écran", "Notifications", "Centre de contrôle", "Ouvrir une appli…",
@@ -32,7 +32,7 @@ final class Actions {
             "Volume (afficher le réglage)", "Son → vibreur → silencieux", "Ne pas déranger (activer / couper)",
             "Rotation auto (activer / couper)", "Luminosité auto (activer / couper)", "Wi-Fi / Internet (panneau)",
             "NFC (panneau)", "Bluetooth (réglages)", "Mode avion (réglages)", "Économie de batterie (réglages)",
-            "Entourer pour chercher"};
+            "Entourer pour chercher", "Veilleuse"};
 
     /** Gestes réglables : clé d'enregistrement, nom affiché, action par défaut. */
     static final String[] GESTURES = {"gDouble", "gUp", "gDownLeft", "gDownRight", "gLeft", "gRight"};
@@ -141,6 +141,9 @@ final class Actions {
                 break;
             case AIRPLANE:
                 start(a, new Intent(android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS));
+                break;
+            case NIGHT_LIGHT:
+                start(a, new Intent(a, NightLight.class));
                 break;
             case CIRCLE_SEARCH:
                 CircleTile.begin(a);

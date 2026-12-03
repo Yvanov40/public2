@@ -15,7 +15,7 @@ import android.graphics.drawable.Drawable;
  */
 final class Picto extends Drawable {
 
-    private static final String KNOWN = "＋ ▦ ▭ ◩ 🔒 🔓 ⏻ ⚙ ↓ ★ ☆ ↩ i ✕ ⇅ ◐ ⤢ ✎ ▣ ⌕ ⌂ ◫ ☝ ● A";
+    private static final String KNOWN = "☾ ＋ ▦ ▭ ◩ 🔒 🔓 ⏻ ⚙ ↓ ★ ☆ ↩ i ✕ ⇅ ◐ ⤢ ✎ ▣ ⌕ ⌂ ◫ ☝ ● A";
 
     static boolean has(String key) {
         if (key == null || key.isEmpty()) return false;
@@ -33,6 +33,7 @@ final class Picto extends Drawable {
             case "🔒": case "🔓": case "↩": case "✎": return 0xFFFFB86B;
             case "⏻": case "◐": return 0xFFC9A7FF;
             case "⚙": return 0xFFBFC4CC;
+            case "☾": return 0xFFFFB45C;
             case "↓": return 0xFF8FA6FF;
             default: return accent;
         }
@@ -76,6 +77,16 @@ final class Picto extends Drawable {
         c.translate(b.left + (b.width() - 24 * s) / 2f, b.top + (b.height() - 24 * s) / 2f);
         c.scale(s, s);
         switch (key) {
+            case "☾": { // croissant de lune et une petite étoile
+                path.reset();
+                path.addCircle(11, 12.5f, 7.5f, Path.Direction.CW);
+                Path cut = new Path();
+                cut.addCircle(15, 9.5f, 6.2f, Path.Direction.CW);
+                path.op(cut, Path.Op.DIFFERENCE);
+                c.drawPath(path, fill);
+                c.drawCircle(18.5f, 16.5f, 1.2f, fill);
+                break;
+            }
             case "＋":
                 c.drawLine(12, 5, 12, 19, line);
                 c.drawLine(5, 12, 19, 12, line);

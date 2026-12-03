@@ -460,6 +460,18 @@ public final class SettingsActivity extends Activity {
         toggle("Afficher la date", null, store.clockDate(), on -> store.setFlag(Store.CLOCK_DATE, on));
         note("Masque l'horloge pour mettre un widget horloge à la place.");
 
+        // ---------------------------------------------------------- veilleuse
+        section("Veilleuse");
+        action("Allumer la veilleuse", "Lumière douce qui garde l'écran allumé", v ->
+                startActivity(new Intent(this, NightLight.class)));
+        toggle("Épingler l'écran", "L'enfant ne peut ni sortir ni ouvrir d'appli (Android demande "
+                + "une confirmation)", store.flag("nightPin", false), on -> store.setFlag("nightPin", on));
+        note("Aussi dans le menu de l'accueil (tuile Veilleuse) et comme action de geste. Dans la "
+                + "veilleuse : glisser ↕ règle l'intensité, ↔ change la couleur, toucher montre les "
+                + "réglages (couleur, minuterie, étoiles). Maintenir le doigt 2 secondes pour quitter. "
+                + "L'épinglage se quitte en maintenant Retour et Applis récentes ; il faut d'abord "
+                + "l'autoriser : Paramètres > Sécurité > Épinglage d'application.");
+
         // ---------------------------------------------------------- grille
         section("Grille");
         slider("Colonnes", 3, 6, store.cols(), "%d", v -> store.setNum(Store.COLS, v));
