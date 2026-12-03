@@ -67,9 +67,9 @@ déclare cet accès ; couper l'analyse Play Protect le temps d'installer chaque 
 
 ## Gestes
 
-« Entourer pour chercher » : action de geste, et tuile des réglages rapides (Réglages > Gestes
-> « Ajouter la tuile ») pour le lancer depuis n'importe quelle appli. Passe par l'appel
-système de recherche contextuelle ; marche tant que Mini Launcher est le launcher par défaut.
+« Entourer pour chercher », refait par Mini Launcher : la tuile des réglages rapides (ou un
+geste) capture l'écran (accord d'Android à chaque fois), on entoure du doigt, la zone part
+dans Google Lens.
 
 Réglables dans les réglages : double tap dans le vide (par défaut : verrouiller), glisser
 vers le haut (par défaut : applis récentes), vers le bas à gauche (notifications) et à droite (centre de contrôle), vers

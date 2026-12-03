@@ -8,6 +8,8 @@
     <!-- Facultatif : « Garder le launcher actif » (service de premier plan). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- « Entourer pour chercher » : capture de l'écran (accord demandé à chaque fois). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Facultatif (accordé par l'utilisateur dans les réglages) : applis récentes complètes. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
@@ -113,11 +115,27 @@
             </intent-filter>
         </service>
         <activity
-            android:name=".CircleTile$Relay"
+            android:name=".CircleTile$Capture"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:taskAffinity="fr.minilauncher.relais"
+            android:taskAffinity="fr.minilauncher.entourer"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".CircleTile$Circle"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait"
+            android:taskAffinity="fr.minilauncher.entourer"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+        <service
+            android:name=".CircleTile$Grabber"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+        <provider
+            android:name=".CircleTile$Shots"
+            android:authorities="fr.minilauncher.shots"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <receiver
             android:name=".Updater$InstallReceiver"

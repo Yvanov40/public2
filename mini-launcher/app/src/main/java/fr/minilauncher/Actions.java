@@ -143,8 +143,7 @@ final class Actions {
                 start(a, new Intent(android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS));
                 break;
             case CIRCLE_SEARCH:
-                String refused = CircleTile.why(a);
-                if (refused != null) toast(a, "Entourer pour chercher refusé : " + refused);
+                CircleTile.begin(a);
                 break;
             case BATTERY_SAVER:
                 start(a, new Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS));
