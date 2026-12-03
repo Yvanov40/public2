@@ -107,7 +107,7 @@ public final class NightLight extends Activity {
         Glow(Context c) {
             super(c);
             dp = getResources().getDisplayMetrics().density;
-            text.setColor(0x99FFFFFF); // discret, pour ne pas éblouir la nuit
+            text.setColor(0x59FFFFFF); // très discret, pour ne pas éclairer la nuit
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
             text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -117,7 +117,6 @@ public final class NightLight extends Activity {
                 s[1] = rnd.nextFloat() * 0.85f;
                 s[2] = rnd.nextFloat() * 6.28f;
             }
-            panelUntil = SystemClock.uptimeMillis() + 4000; // les réglages se montrent au début
             brightness(level / 100f);
         }
 
@@ -181,20 +180,18 @@ public final class NightLight extends Activity {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(5 * dp);
                 paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setColor(0x55FFFFFF);
+                // Anneau très discret, de la couleur de la veilleuse.
                 r.set(downX - 44 * dp, downY - 44 * dp, downX + 44 * dp, downY + 44 * dp);
+                paint.setColor((COLORS[color] & 0x00FFFFFF) | 0x26000000);
                 c.drawArc(r, 0, 360, false, paint);
-                paint.setColor(Color.WHITE);
+                paint.setColor((COLORS[color] & 0x00FFFFFF) | 0x66000000);
                 c.drawArc(r, -90, 360 * p, false, paint);
                 paint.setStyle(Paint.Style.FILL);
                 if (p >= 1f) {
                     holding = false;
                     post(NightLight.this::quit);
                 }
-            } else if (now < hintUntil) {
-                pill(c, "Maintiens le doigt pour quitter", w / 2f, h - 70 * dp);
             }
-            if (now - colorFlash < 900) pill(c, COLOR_NAMES[color], w / 2f, h * 0.45f);
             postInvalidateOnAnimation();
         }
 
@@ -204,26 +201,22 @@ public final class NightLight extends Activity {
             // Pastilles de couleur.
             float gap = 46 * dp, x0 = w / 2f - gap * (COLORS.length - 1) / 2f;
             for (int i = 0; i < COLORS.length; i++) {
-                chip.setColor(COLORS[i]);
+                chip.setColor((COLORS[i] & 0x00FFFFFF) | 0x80000000); // pastilles atténuées
                 c.drawCircle(x0 + i * gap, y + 50 * dp, (i == color ? 15 : 11) * dp, chip);
                 if (i == color) {
                     chip.setStyle(Paint.Style.STROKE);
                     chip.setStrokeWidth(2 * dp);
-                    chip.setColor(Color.WHITE);
+                    chip.setColor(0x66FFFFFF);
                     c.drawCircle(x0 + i * gap, y + 50 * dp, 20 * dp, chip);
                     chip.setStyle(Paint.Style.FILL);
                 }
             }
             pill(c, "Minuterie   ·   Étoiles " + (stars ? "oui" : "non"), w / 2f, y + 104 * dp);
-            text.setAlpha(150);
-            c.drawText("Glisser ↕ : intensité   ·   ↔ : couleur", w / 2f, y + 150 * dp, text);
-            c.drawText("Maintenir le doigt 2 s : quitter", w / 2f, y + 172 * dp, text);
-            text.setAlpha(255);
         }
 
         private void pill(Canvas c, String s, float cx, float cy) {
             float tw = text.measureText(s);
-            chip.setColor(0x66000000);
+            chip.setColor(0x40000000);
             r.set(cx - tw / 2 - 18 * dp, cy - 22 * dp, cx + tw / 2 + 18 * dp, cy + 12 * dp);
             c.drawRoundRect(r, 17 * dp, 17 * dp, chip);
             c.drawText(s, cx, cy, text);
