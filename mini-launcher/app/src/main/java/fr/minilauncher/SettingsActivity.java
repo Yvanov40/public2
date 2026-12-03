@@ -721,6 +721,8 @@ public final class SettingsActivity extends Activity {
         slider("Arrondi des coins", 8, 36, store.panelRadius(), "%d dp", v -> store.setNum(Store.PANEL_RADIUS, v));
         choice("Recherche : position", new String[]{"En bas", "En haut", "Au milieu"}, store.searchPos(),
                 i -> store.setNum(Store.SEARCH_POS, i));
+        toggle("Contacts dans la recherche", "Sous les applis : toucher ouvre la fiche, avec Appeler et SMS",
+                store.searchContacts(), on -> store.setFlag("searchContacts", on));
         toggle("Une seule appli trouvée : l'ouvrir", "Après une courte pause dans la frappe",
                 store.searchAutoOpen(), on -> store.setFlag(Store.SEARCH_AUTO, on));
         choice("Recherche : affichage", new String[]{"Liste", "Grille d'icônes"}, store.searchGrid() ? 1 : 0,

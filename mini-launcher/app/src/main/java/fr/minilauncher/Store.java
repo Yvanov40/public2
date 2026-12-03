@@ -212,6 +212,7 @@ final class Store {
     int searchPos() { return num(SEARCH_POS, Sheet.CENTER); }  // Sheet.BOTTOM / TOP / CENTER
     static final String SEARCH_AUTO = "searchAuto";
     boolean searchAutoOpen() { return flag(SEARCH_AUTO, true); } // une seule appli trouvée : ouverte
+    boolean searchContacts() { return flag("searchContacts", true); } // contacts dans la recherche
     boolean searchGrid() { return flag(SEARCH_GRID, true); }
     static final String ALPHA_LEARN = "alphaLearn";
     static final String DRAW_ON = "drawOn", ALPHA_ON = "alphaOn";

@@ -82,7 +82,14 @@ final class AppSearch {
                 row.setOnLongClickListener(v -> place(a, s, app));
                 s.content.addView(row);
             }
-            if (!query.isEmpty() && shown.isEmpty()) {
+            // Contacts dont le nom correspond, sous les applis.
+            boolean people = false;
+            if (!query.isEmpty() && store.searchContacts()) {
+                people = contacts(a, s, q.getText().toString().trim(), query);
+                // Un contact trouvé : on n'ouvre pas tout seul l'unique appli, on laisse choisir.
+                if (people && autoOpen[0] != null) q.removeCallbacks(autoOpen[0]);
+            }
+            if (!query.isEmpty() && shown.isEmpty() && !people) {
                 String typed = q.getText().toString().trim();
                 android.widget.TextView none = s.text("Aucune appli pour « " + typed + " »", 14, Sheet.MUTED);
                 none.setGravity(android.view.Gravity.CENTER);
@@ -192,6 +199,151 @@ final class AppSearch {
         List<AppRepository.AppEntry> out = new ArrayList<>();
         for (int i = 0; i < Math.min(12, scored.size()); i++) out.add((AppRepository.AppEntry) scored.get(i)[0]);
         return out;
+    }
+
+    // ------------------------------------------------------------ contacts
+
+    private static final int REQ_CONTACTS = 77;
+
+    /**
+     * Ajoute sous les applis les contacts dont le nom correspond (3 au plus). Sans l'autorisation
+     * « Contacts », une ligne propose de la donner. Renvoie true si un contact est affiché.
+     */
+    private static boolean contacts(Activity a, Sheet s, String typed, String query) {
+        if (typed.length() < 2) return false;
+        if (a.checkSelfPermission(android.Manifest.permission.READ_CONTACTS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            android.widget.TextView ask = s.text("Chercher aussi dans les contacts  ›", 13, s.accent);
+            ask.setGravity(android.view.Gravity.CENTER);
+            ask.setPadding(s.px(16), s.px(10), s.px(16), s.px(10));
+            ask.setBackground(pill(s, 0, 0, 16));
+            ask.setOnClickListener(v -> a.requestPermissions(
+                    new String[]{android.Manifest.permission.READ_CONTACTS}, REQ_CONTACTS));
+            s.content.addView(ask);
+            return false;
+        }
+        List<String[]> found = new ArrayList<>(); // {id, clé, nom, numéro, photo}
+        android.database.Cursor c = null;
+        try {
+            android.net.Uri uri = android.net.Uri.withAppendedPath(
+                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
+                    android.net.Uri.encode(typed));
+            c = a.getContentResolver().query(uri, new String[]{
+                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                    android.provider.ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
+                    android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    android.provider.ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI},
+                    null, null, android.provider.ContactsContract.CommonDataKinds.Phone.STARRED + " DESC, "
+                            + android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            while (c != null && c.moveToNext() && found.size() < 3) {
+                String id = c.getString(0), name = c.getString(2);
+                // Le filtre du téléphone cherche aussi dans les numéros : on ne garde que les noms.
+                if (name == null || !Sheet.fold(name).contains(query) || !seen.add(id)) continue;
+                found.add(new String[]{id, c.getString(1), name, c.getString(3), c.getString(4)});
+            }
+        } catch (RuntimeException ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        if (found.isEmpty()) return false;
+        android.widget.TextView head = s.text("CONTACTS", 11, Sheet.MUTED);
+        head.setLetterSpacing(0.12f);
+        head.setPadding(s.px(24), s.px(10), s.px(24), s.px(4));
+        s.content.addView(head);
+        for (String[] p : found) s.content.addView(contactRow(a, s, p, query));
+        return true;
+    }
+
+    /** Un contact : photo ou initiale, nom, numéro ; à droite « Appeler » et « SMS ». */
+    private static View contactRow(Activity a, Sheet s, String[] p, String query) {
+        android.widget.LinearLayout r = new android.widget.LinearLayout(a);
+        r.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(s.px(54));
+        r.setPadding(s.px(14), s.px(6), s.px(8), s.px(6));
+        r.setBackground(pill(s, 0, 0, 18));
+
+        View avatar;
+        android.graphics.drawable.GradientDrawable round = new android.graphics.drawable.GradientDrawable();
+        round.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        round.setColor((s.accent & 0x00FFFFFF) | 0x33000000);
+        if (p[4] != null) {
+            android.widget.ImageView iv = new android.widget.ImageView(a);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            try {
+                iv.setImageURI(android.net.Uri.parse(p[4]));
+            } catch (RuntimeException ignored) {
+            }
+            iv.setBackground(round);
+            iv.setClipToOutline(true);
+            avatar = iv;
+        } else {
+            android.widget.TextView t = s.text(p[2].isEmpty() ? "?" : p[2].substring(0, 1).toUpperCase(), 17, s.accent);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            t.setBackground(round);
+            avatar = t;
+        }
+        android.widget.LinearLayout.LayoutParams al = new android.widget.LinearLayout.LayoutParams(s.px(38), s.px(38));
+        al.rightMargin = s.px(14);
+        r.addView(avatar, al);
+
+        android.widget.LinearLayout texts = new android.widget.LinearLayout(a);
+        texts.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.TextView name = s.text("", 16, Sheet.TEXT);
+        name.setText(mark(p[2], query, s.accent));
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(name);
+        if (p[3] != null) {
+            android.widget.TextView num = s.text(p[3], 12, Sheet.MUTED);
+            num.setSingleLine(true);
+            texts.addView(num);
+        }
+        r.addView(texts, new android.widget.LinearLayout.LayoutParams(0,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (p[3] != null) {
+            String number = android.net.Uri.encode(p[3]);
+            r.addView(contactButton(a, s, "Appeler", new Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + number))));
+            r.addView(contactButton(a, s, "SMS", new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + number))));
+        }
+        r.setOnClickListener(v -> {
+            s.dialog.dismiss();
+            try {
+                a.startActivity(new Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts
+                        .getLookupUri(Long.parseLong(p[0]), p[1])).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException ignored) {
+            }
+        });
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(s.px(10), s.px(1), s.px(10), s.px(1));
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    private static View contactButton(Activity a, Sheet s, String label, Intent intent) {
+        android.widget.TextView b = s.text(label, 12.5f, s.accent);
+        b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        b.setPadding(s.px(11), s.px(7), s.px(11), s.px(7));
+        b.setBackground(pill(s, (s.accent & 0x00FFFFFF) | 0x24000000, 0, 14));
+        b.setOnClickListener(v -> {
+            s.dialog.dismiss();
+            try {
+                a.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException ignored) {
+            }
+        });
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = s.px(6);
+        b.setLayoutParams(lp);
+        return b;
     }
 
     /** Fond arrondi avec ondulation au toucher, liseré facultatif (0 = aucun). */
