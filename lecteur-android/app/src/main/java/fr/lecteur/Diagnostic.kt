@@ -103,6 +103,7 @@ object Diagnostic {
                 }
             } else ""
             out("Titre en échec$ago : $title")
+            Playback.lastFailedReason?.let { out("  Erreur du lecteur : $it") }
             step(out, "  Infos (NewPipe)") {
                 try {
                     val info = StreamInfo.getInfo(url)

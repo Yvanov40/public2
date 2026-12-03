@@ -342,13 +342,15 @@ object Music {
 
     private suspend fun source(t: Track, viaFallback: Boolean = false): MediaSource {
         if (t.local) return direct(t, viaFallback)
+        // Deuxième essai : une autre version du morceau d'abord (les relais sont souvent en panne)
+        if (viaFallback) alternative(t)?.let { return it }
         return try {
             direct(t, viaFallback)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             // Cette vidéo est bloquée : on cherche une autre version du même morceau
-            alternative(t) ?: throw e
+            (if (viaFallback) null else alternative(t)) ?: throw e
         }
     }
 
@@ -431,6 +433,7 @@ object Music {
     }
 
     fun failingKey(): String? = tracks.getOrNull(failingIndex())?.mediaId
+    fun failingTrack(): Track? = tracks.getOrNull(failingIndex())
 
     /** Relance le titre en échec avec un lien neuf (ou via un serveur relais), au bon endroit. */
     fun recover(viaFallback: Boolean) {

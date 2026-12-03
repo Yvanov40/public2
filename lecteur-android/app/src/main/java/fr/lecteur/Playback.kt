@@ -155,6 +155,11 @@ object Playback {
                 .putLong("lastFailedAt", if (v == null) 0 else System.currentTimeMillis()).apply()
         }
 
+    /** Ce que le lecteur a répondu lors du dernier échec (montré par le Diagnostic). */
+    var lastFailedReason: String?
+        get() = app.getSharedPreferences("lecteur", Context.MODE_PRIVATE).getString("lastFailedReason", null)
+        set(v) { app.getSharedPreferences("lecteur", Context.MODE_PRIVATE).edit().putString("lastFailedReason", v).apply() }
+
     /** Quand le dernier échec a eu lieu (0 = inconnu). */
     val lastFailedAt: Long
         get() = app.getSharedPreferences("lecteur", Context.MODE_PRIVATE).getLong("lastFailedAt", 0)
@@ -171,10 +176,16 @@ object Playback {
         recovering = false
         val p = PlayerHolder.peek() ?: return
         val io = error.errorCode in 2000..2999
+        // On garde la raison exacte, pour le Diagnostic
+        val cause = generateSequence(error.cause) { it.cause }.lastOrNull()
+        val reason = listOfNotNull(error.errorCodeName, (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.let { "HTTP ${it.responseCode}" },
+            cause?.let { "${it.javaClass.simpleName} : ${it.message?.take(120)}" }).joinToString(" · ")
         if (!io) return
 
         if (Music.active) {
             val key = Music.failingKey() ?: return
+            Music.failingTrack()?.let { lastFailed = it.url to it.title }
+            lastFailedReason = reason
             val n = attempts.getOrDefault(key, 0)
             if (n >= 2 || (n >= 1 && !Settings.fallback)) {
                 // Titre vraiment illisible : on passe au suivant, comme Spotify
@@ -192,6 +203,7 @@ object Playback {
         val id = p.currentMediaItem?.mediaId ?: return
         if (!(id.contains("youtube.com/watch") || id.contains("youtu.be"))) return
         lastFailed = id to (p.mediaMetadata.title?.toString() ?: "Vidéo")
+        lastFailedReason = reason
         val n = attempts.getOrDefault(id, 0)
         if (n >= 2 || (n >= 1 && !Settings.fallback)) {
             // Abandon : on le dit, et le prochain appui sur lecture réessaiera depuis le début
