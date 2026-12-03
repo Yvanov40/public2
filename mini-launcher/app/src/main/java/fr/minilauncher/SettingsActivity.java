@@ -559,9 +559,9 @@ public final class SettingsActivity extends Activity {
                     + "« Entourer pour chercher »", Toast.LENGTH_LONG).show();
         });
         action("Essayer ici", "Lance la recherche sur cet écran", v -> {
-            if (!CircleTile.start(this)) {
-                Toast.makeText(this, "Android refuse « Entourer pour chercher »", Toast.LENGTH_LONG).show();
-            }
+            String refused = CircleTile.why(this);
+            Toast.makeText(this, refused == null ? "Appel accepté par Android"
+                    : "Refusé : " + refused, Toast.LENGTH_LONG).show();
         });
         note("La tuile se place dans le volet des réglages rapides : dans une appli, ouvre le volet et "
                 + "touche-la, le volet se referme et la recherche s'ouvre sur l'écran. L'action de geste "

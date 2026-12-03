@@ -30,6 +30,9 @@
         <intent>
             <action android:name="org.adw.launcher.THEMES" />
         </intent>
+        <!-- Bouton WhatsApp des contacts dans la recherche. -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
         <intent>
             <action android:name="com.novalauncher.THEME" />
         </intent>
@@ -113,7 +116,6 @@
             android:name=".CircleTile$Relay"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:noHistory="true"
             android:taskAffinity="fr.minilauncher.relais"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 

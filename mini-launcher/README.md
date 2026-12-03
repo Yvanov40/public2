@@ -110,7 +110,7 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   Widgets : coins arrondis, marge et fond en verre communs (Réglages > Accueil > Widgets).
   Recherche : champ arrondi avec loupe et croix, lettres trouvées en couleur d'accent,
   premier résultat encadré (« ↵ »), section « Récentes », résultats en fondu.
-  Contacts (autorisation facultative) : sous les applis, avec « Appeler » et « SMS » ;
+  Contacts (autorisation facultative) : sous les applis, avec « Appeler », « SMS » et « WhatsApp » ;
   toucher le nom ouvre la fiche.
   Réglages : tuiles colorées, lueur en haut de page, cartes à liseré, interrupteurs en
   pilule, valeurs en pastilles, transitions entre les pages.

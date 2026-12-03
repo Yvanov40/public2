@@ -301,15 +301,21 @@ final class AppSearch {
             android.widget.TextView num = s.text(p[3], 12, Sheet.MUTED);
             num.setSingleLine(true);
             texts.addView(num);
+            // Sous le nom : les façons de le joindre.
+            android.widget.LinearLayout ways = new android.widget.LinearLayout(a);
+            ways.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            ways.setPadding(0, s.px(6), 0, s.px(2));
+            String number = android.net.Uri.encode(p[3]);
+            ways.addView(contactButton(a, s, "Appeler", s.accent,
+                    new Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + number))));
+            ways.addView(contactButton(a, s, "SMS", s.accent,
+                    new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + number))));
+            Intent wa = whatsApp(a, p[0], p[3]);
+            if (wa != null) ways.addView(contactButton(a, s, "WhatsApp", 0xFF4ADE80, wa));
+            texts.addView(ways);
         }
         r.addView(texts, new android.widget.LinearLayout.LayoutParams(0,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        if (p[3] != null) {
-            String number = android.net.Uri.encode(p[3]);
-            r.addView(contactButton(a, s, "Appeler", new Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + number))));
-            r.addView(contactButton(a, s, "SMS", new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + number))));
-        }
         r.setOnClickListener(v -> {
             s.dialog.dismiss();
             try {
@@ -326,11 +332,58 @@ final class AppSearch {
         return r;
     }
 
-    private static View contactButton(Activity a, Sheet s, String label, Intent intent) {
-        android.widget.TextView b = s.text(label, 12.5f, s.accent);
+    /**
+     * Ouvre la conversation WhatsApp du contact : par sa fiche WhatsApp si le téléphone en a une,
+     * sinon par son numéro au format international. null si WhatsApp n'est pas installé.
+     */
+    private static Intent whatsApp(Activity a, String contactId, String number) {
+        String pkg = null;
+        for (String candidate : new String[]{"com.whatsapp", "com.whatsapp.w4b"}) {
+            try {
+                a.getPackageManager().getPackageInfo(candidate, 0);
+                pkg = candidate;
+                break;
+            } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+            }
+        }
+        if (pkg == null) return null;
+        String mime = "vnd.android.cursor.item/vnd.com.whatsapp.profile";
+        android.database.Cursor c = null;
+        try {
+            c = a.getContentResolver().query(android.provider.ContactsContract.Data.CONTENT_URI,
+                    new String[]{android.provider.ContactsContract.Data._ID},
+                    android.provider.ContactsContract.Data.CONTACT_ID + "=? AND "
+                            + android.provider.ContactsContract.Data.MIMETYPE + "=?",
+                    new String[]{contactId, mime}, null);
+            if (c != null && c.moveToFirst()) {
+                android.net.Uri data = android.content.ContentUris.withAppendedId(
+                        android.provider.ContactsContract.Data.CONTENT_URI, c.getLong(0));
+                return new Intent(Intent.ACTION_VIEW).setDataAndType(data, mime).setPackage(pkg);
+            }
+        } catch (RuntimeException ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        // Pas de fiche WhatsApp synchronisée : numéro international (06… devient 336…).
+        String iso = "FR";
+        try {
+            android.telephony.TelephonyManager tm = a.getSystemService(android.telephony.TelephonyManager.class);
+            String sim = tm == null ? null : tm.getSimCountryIso();
+            if (sim == null || sim.isEmpty()) sim = java.util.Locale.getDefault().getCountry();
+            if (sim != null && !sim.isEmpty()) iso = sim.toUpperCase(java.util.Locale.ROOT);
+        } catch (RuntimeException ignored) {
+        }
+        String e164 = android.telephony.PhoneNumberUtils.formatNumberToE164(number, iso);
+        String digits = (e164 != null ? e164 : number).replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return null;
+        return new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/" + digits)).setPackage(pkg);
+    }
+
+    private static View contactButton(Activity a, Sheet s, String label, int color, Intent intent) {
+        android.widget.TextView b = s.text(label, 12.5f, color);
         b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         b.setPadding(s.px(11), s.px(7), s.px(11), s.px(7));
-        b.setBackground(pill(s, (s.accent & 0x00FFFFFF) | 0x24000000, 0, 14));
+        b.setBackground(pill(s, (color & 0x00FFFFFF) | 0x24000000, 0, 14));
         b.setOnClickListener(v -> {
             s.dialog.dismiss();
             try {
@@ -341,7 +394,7 @@ final class AppSearch {
         android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.leftMargin = s.px(6);
+        lp.rightMargin = s.px(6);
         b.setLayoutParams(lp);
         return b;
     }

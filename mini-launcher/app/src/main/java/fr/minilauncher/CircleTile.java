@@ -18,13 +18,19 @@ public final class CircleTile extends TileService {
 
     /** Demande à Android d'ouvrir « Entourer pour chercher ». false s'il refuse. */
     static boolean start(Context c) {
+        return why(c) == null;
+    }
+
+    /** Comme {@link #start}, mais renvoie la raison du refus (null si l'appel est accepté). */
+    static String why(Context c) {
         try {
             Object m = c.getSystemService("contextual_search");
-            if (m == null) return false;
+            if (m == null) return "service absent";
             m.getClass().getMethod("startContextualSearch", int.class).invoke(m, 2);
-            return true;
+            return null;
         } catch (Throwable t) {
-            return false;
+            Throwable cause = t.getCause() != null ? t.getCause() : t;
+            return cause.getClass().getSimpleName() + (cause.getMessage() != null ? " : " + cause.getMessage() : "");
         }
     }
 
@@ -34,13 +40,18 @@ public final class CircleTile extends TileService {
         Intent i = new Intent(this, Relay.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             if (android.os.Build.VERSION.SDK_INT >= 34) {
+                // Android 14+ : l'appli doit autoriser elle-même ce lancement depuis le volet.
+                android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
+                o.setPendingIntentCreatorBackgroundActivityStartMode(
+                        android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
                 startActivityAndCollapse(PendingIntent.getActivity(this, 0, i,
-                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT, o.toBundle()));
             } else {
                 startActivityAndCollapse(i);
             }
         } catch (RuntimeException e) {
-            Toast.makeText(this, "Impossible de lancer la recherche", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Tuile : lancement refusé (" + e.getClass().getSimpleName() + ")",
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -50,19 +61,30 @@ public final class CircleTile extends TileService {
      */
     public static final class Relay extends Activity {
         @Override
+        protected void onStop() {
+            super.onStop();
+            if (!isFinishing()) finish(); // la recherche est passée devant : on s'efface
+        }
+
+        @Override
         protected void onCreate(Bundle state) {
             super.onCreate(state);
             overridePendingTransition(0, 0);
             Handler h = new Handler(Looper.getMainLooper());
+            // Le temps que le volet se referme, puis l'appel ; l'écran transparent reste jusqu'à ce
+            // que la recherche soit affichée (ou 2,5 s au plus).
             h.postDelayed(() -> {
-                if (!start(this)) {
-                    Toast.makeText(this, "Android refuse « Entourer pour chercher »", Toast.LENGTH_LONG).show();
+                String why = why(this);
+                if (why != null) {
+                    Toast.makeText(this, "Entourer pour chercher refusé : " + why, Toast.LENGTH_LONG).show();
                 }
                 h.postDelayed(() -> {
-                    finish();
-                    overridePendingTransition(0, 0);
-                }, 250);
-            }, 450);
+                    if (!isFinishing()) {
+                        finish();
+                        overridePendingTransition(0, 0);
+                    }
+                }, why != null ? 100 : 2500);
+            }, 600);
         }
     }
 }
