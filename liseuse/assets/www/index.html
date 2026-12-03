@@ -161,7 +161,12 @@
   <div id="cadre"><iframe id="page" title="Page du livre" sandbox="allow-same-origin"></iframe></div>
   <div id="pied" class="pied"><span id="p-gauche"></span><span id="p-droite"></span></div>
   <div id="chargement" class="chargement"><div class="rond"></div></div>
-  <button id="b-surl" class="b-surl" hidden><svg><use href="#i-crayon"/></svg>Surligner</button>
+  <div id="b-surl" class="b-surl" hidden>
+    <button class="niv niv-titre" data-v="titre">Titre</button>
+    <button class="niv niv-essentiel" data-v="essentiel">Essentiel</button>
+    <button class="niv niv-important" data-v="important">Important</button>
+    <button class="niv niv-detail" data-v="detail">Détail</button>
+  </div>
 
   <div id="menu-haut" class="menu-haut">
     <button class="ico" id="l-retour" aria-label="Bibliothèque"><svg><use href="#i-retour"/></svg></button>

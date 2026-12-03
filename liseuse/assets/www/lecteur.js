@@ -374,6 +374,10 @@ const lecteur = window.lecteur = (() => {
     if (t.sombre && R.imagesSombre === 'inverser') r.push(`img, svg image { filter: invert(.9) hue-rotate(180deg); }`);
     r.push(`::selection { background: rgba(224, 134, 106, .35); }`);
     r.push(`mark.liseuse-surl { background: ${t.sombre ? 'rgba(255, 196, 0, .30)' : 'rgba(255, 214, 0, .50)'} !important; color: inherit !important; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`);
+    // niveaux de surlignage : titre (bleu), essentiel (rouge), important (jaune), détail (vert)
+    r.push(`mark.liseuse-surl[data-v="titre"] { background: ${t.sombre ? 'rgba(90, 160, 255, .36)' : 'rgba(70, 140, 255, .32)'} !important; }`);
+    r.push(`mark.liseuse-surl[data-v="essentiel"] { background: ${t.sombre ? 'rgba(255, 90, 90, .36)' : 'rgba(255, 80, 80, .34)'} !important; }`);
+    r.push(`mark.liseuse-surl[data-v="detail"] { background: ${t.sombre ? 'rgba(80, 200, 120, .30)' : 'rgba(70, 190, 110, .30)'} !important; }`);
     r.push(`mark.liseuse-trouve { background: #ffd54f !important; color: #111 !important; border-radius: 2px; }`);
     r.push(`hr { border: 0; border-top: 1px solid rgba(128,128,128,.4); }`);
     r.push(`hr.scene { border: 0 !important; text-align: center; height: auto; } hr.scene::after { content: "* * *"; letter-spacing: .4em; color: ${t.doux}; }`);
@@ -1304,6 +1308,7 @@ const lecteur = window.lecteur = (() => {
       const m = doc.createElementNS('http://www.w3.org/1999/xhtml', 'mark');
       m.setAttribute('class', 'liseuse-surl');
       m.setAttribute('data-s', s.i);
+      m.setAttribute('data-v', s.v || 'important');
       mid.parentNode.insertBefore(m, mid);
       m.appendChild(mid);
     }
@@ -1350,7 +1355,7 @@ const lecteur = window.lecteur = (() => {
     b.hidden = !(surlignable() && selectionActive() && app.ecran === 'lecteur');
   }
 
-  function surligner() {
+  function surligner(niveau) {
     const sel = selectionActive();
     if (!sel) return;
     const r = sel.getRangeAt(0);
@@ -1381,25 +1386,46 @@ const lecteur = window.lecteur = (() => {
       i: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       h: href, c: chap, ct: titreDuChapitre(chap),
       d, n: f - d, k: tx.tout.slice(d, Math.min(f, d + 60)),
-      x: texteAffiche(d, f, tx.noeuds), t: Date.now()
+      x: texteAffiche(d, f, tx.noeuds), t: Date.now(), v: niveau || 'important'
     };
     l.push(s);
     sauverSurlignes(l);
     peindre(s, tx);
-    app.toast(l.length === 1 ? 'Surligné : retrouvez-le dans « Mes révisions »' : `Surligné · ${l.length} passages dans ce livre`);
+    app.toast(l.length === 1 ? 'Surligné : retrouvez-le dans « Mes révisions »' : `${NIVEAUX[s.v]} · ${l.length} passages dans ce livre`);
   }
+
+  const NIVEAUX = { titre: 'Titre', essentiel: 'Essentiel', important: 'Important', detail: 'Détail' };
 
   async function proposerRetrait(id) {
     const s = surlignes().find(x => x.i === id);
     if (!s) return;
     const extrait = s.x.length > 280 ? s.x.slice(0, 280) + '…' : s.x;
-    const v = await app.dialogue('Passage surligné', `<p style="white-space:pre-line;font-style:italic">${esc(extrait)}</p>`,
-      [{ texte: 'Retirer', classe: 'lien danger-texte', valeur: 'retirer' }, { texte: 'Garder', classe: 'plein', valeur: null }]);
-    if (v !== 'retirer') return;
-    sauverSurlignes(surlignes().filter(x => x.i !== id));
-    effacerPeinture(id);
-    app.toast('Surlignage retiré');
+    const actuel = s.v || 'important';
+    const v = await app.dialogue('Passage surligné', `<p style="white-space:pre-line;font-style:italic">${esc(extrait)}</p>
+      <label>Niveau</label><div class="niveaux-surl" id="niveaux-surl">${Object.keys(NIVEAUX).map(k =>
+        `<button class="niv niv-${k}${k === actuel ? ' actif' : ''}" data-niv="${k}">${NIVEAUX[k]}</button>`).join('')}</div>`,
+      [{ texte: 'Retirer', classe: 'lien danger-texte', valeur: 'retirer' },
+       { texte: 'OK', classe: 'plein', valeur: () => ($('#niveaux-surl .actif') || {}).dataset.niv }]);
+    if (!v) return;
+    if (v === 'retirer') {
+      sauverSurlignes(surlignes().filter(x => x.i !== id));
+      effacerPeinture(id);
+      app.toast('Surlignage retiré');
+      return;
+    }
+    if (v === actuel) return;
+    const l = surlignes();
+    const t = l.find(x => x.i === id);
+    t.v = v;
+    sauverSurlignes(l);
+    doc.querySelectorAll(`mark.liseuse-surl[data-s="${id}"]`).forEach(m => m.setAttribute('data-v', v));
+    app.toast('Niveau : ' + NIVEAUX[v]);
   }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#niveaux-surl [data-niv]');
+    if (!b) return;
+    $$('#niveaux-surl .niv').forEach(x => x.classList.toggle('actif', x === b));
+  });
 
   // ================================================================ thème et réglages
 
@@ -1552,7 +1578,11 @@ const lecteur = window.lecteur = (() => {
     $('#l-cherche').onclick = () => ouvrirTiroir('cherche');
     $('#l-signet').onclick = basculerSignet;
     // pointerdown : agir avant que le toucher n'efface la sélection
-    $('#b-surl').addEventListener('pointerdown', e => { e.preventDefault(); surligner(); });
+    $('#b-surl').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const b = e.target.closest('[data-v]');
+      if (b) surligner(b.dataset.v);
+    });
     $('#l-aa').onclick = () => { majPanneau(); app.ouvrirFeuille($('#panneau-aa'), { sansVoile: true }); menus(false); };
     $('#l-lum').onclick = () => { majPanneau(); app.ouvrirFeuille($('#panneau-lum'), { sansVoile: true }); menus(false); };
     $('#l-chap-prec').onclick = () => { if (chap > 0) charger(chap - 1, { fraction: 0 }); };

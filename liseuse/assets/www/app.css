@@ -416,9 +416,16 @@ body.lecture .feuille { padding-bottom: var(--sys-bas, 0px); }
 #lecteur .entete { top: var(--encoche, 0px); }
 
 /* surlignage (dossier Apprentissage) */
-.b-surl { position: absolute; left: 50%; bottom: calc(40px + var(--sys-bas, 0px)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px;
-  background: #d9a400; color: #1d1a14; border: 0; border-radius: 999px; padding: 12px 22px; font: inherit; font-weight: 700; font-size: 1rem; box-shadow: 0 6px 20px rgba(0,0,0,.28); }
+.b-surl { position: absolute; left: 50%; bottom: calc(40px + var(--sys-bas, 0px)); transform: translateX(-50%); z-index: 30; display: flex; gap: 6px;
+  background: rgba(30, 28, 25, .94); border-radius: 999px; padding: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.28); max-width: calc(100vw - 16px); }
 .b-surl[hidden] { display: none; }
-.b-surl svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+.niv { border: 0; border-radius: 999px; padding: 10px 13px; font: inherit; font-weight: 700; font-size: .9rem; color: #1d1a14; white-space: nowrap; }
+.niv-titre { background: #7fb0ff; }
+.niv-essentiel { background: #ff8a80; }
+.niv-important { background: #ffd54f; }
+.niv-detail { background: #8fd9a8; }
+.niveaux-surl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.niveaux-surl .niv { opacity: .55; outline: 2px solid transparent; }
+.niveaux-surl .niv.actif { opacity: 1; outline-color: var(--texte, #222); }
 .carte.dossier.systeme .t::after { content: " ✎"; opacity: .6; }
 .aide-appr { grid-column: 1 / -1; font-size: .88rem; line-height: 1.45; color: var(--doux); background: var(--carte, rgba(128,128,128,.08)); border-radius: 12px; padding: 10px 14px; margin-bottom: 4px; }

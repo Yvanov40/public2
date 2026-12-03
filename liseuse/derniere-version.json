@@ -1,5 +1,5 @@
 {
- "versionCode": 31,
- "versionName": "4.7",
- "notes": "Nouveau dossier « Apprentissage » : surlignez des passages pendant la lecture, ils sont réunis dans le livre « Mes révisions » avec un sommaire."
+ "versionCode": 32,
+ "versionName": "4.8",
+ "notes": "Surlignage à 4 niveaux (Titre, Essentiel, Important, Détail) : « Mes révisions » suit cette hiérarchie et commence par une fiche « L'essentiel »."
 }

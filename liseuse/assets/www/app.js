@@ -460,7 +460,7 @@ function majRevisions() {
     }
     return;
   }
-  const sig = JSON.stringify(livres.map(x => [x.l.id, x.l.titre, x.l.auteur, x.p.map(s => s.i + ':' + s.d + ':' + s.n)]));
+  const sig = JSON.stringify(livres.map(x => [x.l.id, x.l.titre, x.l.auteur, x.p.map(s => s.i + ':' + s.d + ':' + s.n + ':' + (s.v || ''))]));
   if (existe && Store.get('revisionsSig', '') === sig) return;
   Store.set('revisionsSig', sig);
   const x = s => esc(String(s || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''));
@@ -468,8 +468,31 @@ function majRevisions() {
   const chapitres = [];
   let som = `<h1 class="titre-doc" id="rev-sommaire">Mes révisions</h1>
 <p class="intro-rev">${total} passage${total > 1 ? 's' : ''} surligné${total > 1 ? 's' : ''} · ${livres.length} livre${livres.length > 1 ? 's' : ''} · mis à jour le ${x(new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}</p>
+<p class="legende-rev"><span class="pastille-rev" style="background:#3d7fd6"></span>Titre<span class="pastille-rev" style="background:#d64545"></span>Essentiel<span class="pastille-rev" style="background:#d9a400"></span>Important<span class="pastille-rev" style="background:#3a9d5d"></span>Détail</p>
 <ol class="sommaire-rev">`;
   const toc = [{ n: 1, titre: 'Sommaire', id: 'rev-sommaire' }];
+  const niv = s => s.v || 'important';
+  const bloc = s => `<blockquote class="passage ${niv(s)}">${String(s.x || '').split('\n').map(t => `<p>${x(t)}</p>`).join('')}</blockquote>\n`;
+  const titreRev = (s, id) => `<h3 class="titre-rev"${id ? ` id="${id}"` : ''}>${x(String(s.x || '').replace(/\n/g, ' '))}</h3>\n`;
+  // « L'essentiel » : la fiche courte, avec seulement les titres et les passages essentiels
+  const courts = livres.map(b => ({ b, l: b.p.slice().sort((u, v) => (u.c - v.c) || (u.d - v.d)).filter(s => niv(s) === 'titre' || niv(s) === 'essentiel') }))
+    .filter(e => e.l.some(s => niv(s) === 'essentiel'));
+  let essentiel = '';
+  if (courts.length) {
+    essentiel = `<h1 id="rev-essentiel">L'essentiel</h1><p class="intro-rev">Les titres et les passages essentiels, pour une révision rapide.</p>\n`;
+    courts.forEach(e => {
+      essentiel += `<h2>${x(e.b.l.titre)}</h2>\n`;
+      // un titre n'apparaît que s'il est suivi d'un passage essentiel
+      e.l.forEach((s, i) => {
+        if (niv(s) === 'essentiel') essentiel += bloc(s);
+        else {
+          const suite = e.l.slice(i + 1);
+          const fin = suite.findIndex(z => niv(z) === 'titre');
+          if ((fin < 0 ? suite : suite.slice(0, fin)).some(z => niv(z) === 'essentiel')) essentiel += titreRev(s);
+        }
+      });
+    });
+  }
   livres.forEach((b, k) => {
     const p = b.p.slice().sort((u, v) => (u.c - v.c) || (u.d - v.d));
     const groupes = [];
@@ -486,11 +509,27 @@ function majRevisions() {
     groupes.forEach((g, j) => {
       h += `<h2 id="rev-${k}-${j}">${x(g.t)}</h2>\n`;
       tocLivre.push({ n: 2, titre: g.t, id: `rev-${k}-${j}` });
-      for (const s of g.l) h += `<blockquote class="passage">${String(s.x || '').split('\n').map(t => `<p>${x(t)}</p>`).join('')}</blockquote>\n`;
+      // un passage « Titre » ouvre une sous-partie : les passages suivants sont rangés dessous
+      let ouvert = false;
+      g.l.forEach((s, m) => {
+        if (niv(s) === 'titre') {
+          if (ouvert) h += '</div>\n';
+          const id = `rev-${k}-${j}-${m}`;
+          h += titreRev(s, id);
+          tocLivre.push({ n: 3, titre: String(s.x || '').replace(/\n/g, ' ').slice(0, 90), id });
+          h += '<div class="sous-rev">\n';
+          ouvert = true;
+        } else h += bloc(s);
+      });
+      if (ouvert) h += '</div>\n';
     });
     chapitres.push({ titre: b.l.titre, html: h, toc: tocLivre });
   });
   som += '</ol>';
+  if (essentiel) {
+    som = som.replace('<ol class="sommaire-rev">', `<ol class="sommaire-rev"><li><a href="@@A:rev-essentiel@@"><strong>L'essentiel</strong></a><br/><small>Titres et passages essentiels de tous les livres</small></li>\n`);
+    chapitres.unshift({ titre: 'L\'essentiel', html: essentiel, toc: [{ n: 1, titre: 'L\'essentiel', id: 'rev-essentiel' }] });
+  }
   chapitres.unshift({ titre: 'Sommaire', html: som, toc });
   A.revisions(JSON.stringify({ titre: 'Mes révisions', auteur: 'Apprentissage', chapitres }));
 }
