@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icone-192.png">
 <title>Notes</title>
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--mute:#7c7b80;--line:#e5e3de;--acc:#3b5bdb;--acc-ink:#fff;--soft:#e8edff;--mark:#ffe27a;--warn:#c2410c;--r:14px}
-@media (prefers-color-scheme:dark){:root{--bg:#141518;--card:#1f2125;--ink:#ececef;--mute:#9b9ba4;--line:#2e3137;--acc:#8fa3ff;--acc-ink:#10131f;--soft:#262c47;--mark:#6d5c10;--warn:#fb923c}}
+:root{--ment:#0f7b5f;--ment-soft:#dff3ec;--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--mute:#7c7b80;--line:#e5e3de;--acc:#3b5bdb;--acc-ink:#fff;--soft:#e8edff;--mark:#ffe27a;--warn:#c2410c;--r:14px}
+@media (prefers-color-scheme:dark){:root{--ment:#5fd3ae;--ment-soft:#173a30;--bg:#141518;--card:#1f2125;--ink:#ececef;--mute:#9b9ba4;--line:#2e3137;--acc:#8fa3ff;--acc-ink:#10131f;--soft:#262c47;--mark:#6d5c10;--warn:#fb923c}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -41,6 +41,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(saf
 
 /* ---------- liste ---------- */
 main{padding:0 12px calc(var(--ch,90px) + 24px);max-width:760px;margin:0 auto}
+main .sub{font-size:13px;color:var(--acc);font-weight:650;margin:10px 4px 4px}
 h3.g{font-size:12px;color:var(--mute);font-weight:650;text-transform:uppercase;letter-spacing:.05em;margin:18px 4px 6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 13px 8px;margin-bottom:8px;cursor:pointer;transition:transform .08s}
 .card:active{transform:scale(.99)}
@@ -51,6 +52,8 @@ h3.g{font-size:12px;color:var(--mute);font-weight:650;text-transform:uppercase;l
 .prog{color:var(--mute)}
 .body{white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
 .foot{font-size:12px;color:var(--mute);margin-top:4px;text-align:right}
+.tag.ment,.chip.ment:not(.on){color:var(--ment)}
+.tag.ment{background:var(--ment-soft)}
 .tag{color:var(--acc);background:var(--soft);border-radius:6px;padding:0 4px;text-decoration:none;font-weight:550}
 mark{background:var(--mark);color:inherit;border-radius:3px}
 .cb{display:inline-block;width:19px;height:19px;border:2px solid var(--mute);border-radius:6px;vertical-align:-4px;margin:0 7px 0 0;position:relative}
@@ -148,6 +151,7 @@ textarea:focus{border-color:var(--acc)}
     </div>
     <div class="tools">
       <button class="tb" data-ins="#" aria-label="Ajouter un tag">#</button>
+      <button class="tb" data-ins="@" aria-label="Mentionner un client">@</button>
       <button class="tb" data-ins="cb" aria-label="Case à cocher">☐</button>
       <span class="tb" aria-label="Choisir une date">📅<input type="date" id="qPick" aria-label="Choisir une date"></span>
       <span class="datechip" id="qDate" hidden></span>
@@ -167,6 +171,7 @@ textarea:focus{border-color:var(--acc)}
   <textarea id="ed" aria-label="Texte de la note"></textarea>
   <div class="tools" style="margin-top:8px">
     <button class="tb" data-ins="#" aria-label="Ajouter un tag">#</button>
+      <button class="tb" data-ins="@" aria-label="Mentionner un client">@</button>
     <button class="tb" data-ins="cb" aria-label="Case à cocher">☐</button>
     <span class="tb">📅<input type="date" id="edPick" aria-label="Choisir une date"></span>
     <span class="datechip" id="edDate" hidden></span>
@@ -213,6 +218,7 @@ function reminders() {
   const now = Date.now(), out = [];
   for (const n of notes) {
     if (!n.date) continue;
+    if (I(n).total && !I(n).open) continue;   // tâche faite
     const [h, mi] = (n.time || '09:00').split(':').map(Number);
     const at = fromYmd(n.date); at.setHours(h, mi, 0, 0);
     if (at.getTime() <= now) continue;
@@ -293,21 +299,23 @@ function stamp(ts) {
 }
 
 // ---------- analyse du texte ----------
-const TAG_SRC = String.raw`(?<![^\s(\[])#[\p{L}\p{N}_\-\/]+`;
+const TAG_SRC = String.raw`(?<![^\s(\[])[#@][\p{L}\p{N}_\-\/]+`;
 const TAG_RE = new RegExp(TAG_SRC, 'gu');
 const URL_SRC = String.raw`(?:https?:\/\/|www\.)[^\s<]+[^\s<.,;:!?)\]'"]`;
 const MAIL_SRC = String.raw`[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+`;
 const PHONE_SRC = String.raw`(?<![\d\w])(?:\+\d{1,3}[\s.]?(?:\(0\))?[\s.]?[1-9]|0[1-9])(?:[\s.\-]?\d{2}){4}(?!\d)`;
 const TOK = new RegExp(`${URL_SRC}|${MAIL_SRC}|${PHONE_SRC}|${TAG_SRC}`, 'giu');
 const CB_RE = /^(\s*(?:[-*•]\s*)?)\[([ xX✓])\]\s?/;
-const tagKey = raw => norm(raw.replace(/^#/, '').replace(/[-\/_]+$/, ''));
+// clé d'un tag : « courses » pour #Courses, « @dupont » pour @DUPONT (client, personne)
+const tagKey = raw => (raw[0] === '@' ? '@' : '') + norm(raw.replace(/^[#@]/, '').replace(/[-\/_]+$/, ''));
+const tagLabel = raw => raw[0] === '@' ? raw.replace(/[-\/_]+$/, '') : raw.replace(/[-\/_]+$/, '').toLowerCase();
 
 const cache = new Map();
 function I(n) {
   let c = cache.get(n.id);
   if (c && c.text === n.text) return c;
   const tags = new Map();
-  for (const m of n.text.matchAll(TAG_RE)) { const k = tagKey(m[0]); if (k && !tags.has(k)) tags.set(k, m[0].slice(1).replace(/[-\/_]+$/, '').toLowerCase()); }
+  for (const m of n.text.matchAll(TAG_RE)) { const k = tagKey(m[0]); if (k && !tags.has(k)) tags.set(k, tagLabel(m[0])); }
   let open = 0, total = 0;
   for (const l of n.text.split('\n')) { const m = l.match(CB_RE); if (m) { total++; if (m[2] === ' ') open++; } }
   c = {
@@ -344,7 +352,7 @@ function inline(s, terms) {
   for (const m of s.matchAll(TOK)) {
     out += hl(s.slice(last, m.index), terms);
     const v = m[0], h = hl(v, terms);
-    if (v[0] === '#') out += `<a class="tag" data-tag="${esc(tagKey(v))}">${h}</a>`;
+    if (v[0] === '#' || v[0] === '@') out += `<a class="tag${v[0] === '@' ? ' ment' : ''}" data-tag="${esc(tagKey(v))}">${h}</a>`;
     else if (/^(https?:|www\.)/i.test(v)) out += `<a href="${esc(/^www\./i.test(v) ? 'https://' + v : v)}" target="_blank" rel="noopener">${h}</a>`;
     else if (v.includes('@')) out += `<a href="mailto:${esc(v)}">${h}</a>`;
     else out += `<a href="tel:${v.replace(/[^\d+]/g, '')}">${h}</a>`;
@@ -362,6 +370,8 @@ function rich(text, terms) {
 }
 
 // ---------- état de l'affichage ----------
+const PAGE = 80;
+let shown = PAGE;               // nombre de notes affichées (la suite se charge en descendant)
 let view = 'list';               // 'list' | 'cal'
 let query = '';
 const filters = new Set();       // 'pin' 'todo' 'soon' 'link' 'contact' '#tag'
@@ -380,8 +390,8 @@ const facet = k => FACETS.find(f => f.k === k);
 function parseQuery() {
   const words = query.trim().split(/\s+/).filter(Boolean);
   return {
-    tags: words.filter(w => w[0] === '#' && w.length > 1).map(w => tagKey(w)),
-    terms: words.filter(w => w[0] !== '#').map(norm),
+    tags: words.filter(w => /^[#@]./.test(w)).map(w => tagKey(w)),
+    terms: words.filter(w => !/^[#@]./.test(w)).map(norm),
   };
 }
 function passes(n, q, skip) {
@@ -419,7 +429,8 @@ function card(n, terms) {
 
 // ---------- rendu ----------
 const main = $('#main');
-function render() {
+function render(keep) {
+  if (!keep) shown = PAGE;
   $('#vCal').classList.toggle('on', view === 'cal');
   $('#sClear').hidden = !query;
   if (view === 'cal') { $('#chips').hidden = true; $('#status').textContent = ''; renderCal(); }
@@ -438,9 +449,12 @@ function renderList() {
   }
   const tagCount = new Map();
   for (const n of res) for (const [k, name] of I(n).tags) { const e = tagCount.get(k) || { name, c: 0, last: 0 }; e.c++; e.last = Math.max(e.last, n.updated); tagCount.set(k, e); }
-  for (const f of filters) if (f[0] === '#' && !tagCount.has(f.slice(1))) tagCount.set(f.slice(1), { name: f.slice(1), c: 0, last: Infinity });
-  [...tagCount.entries()].sort((a, b) => filters.has('#' + b[0]) - filters.has('#' + a[0]) || b[1].c - a[1].c || b[1].last - a[1].last)
-    .forEach(([k, e]) => chips.push(`<button class="chip${filters.has('#' + k) ? ' on' : ''}" data-f="#${esc(k)}">#${esc(e.name)}<small>${e.c}</small></button>`));
+  for (const f of filters) if (f[0] === '#' && !tagCount.has(f.slice(1))) tagCount.set(f.slice(1), { name: f[1] === '@' ? f.slice(1).toUpperCase() : f, c: 0, last: Infinity });
+  const narrowed = q.terms.length || q.tags.length || filters.size;
+  const ents = [...tagCount.entries()].sort((a, b) => filters.has('#' + b[0]) - filters.has('#' + a[0]) || b[1].c - a[1].c || b[1].last - a[1].last);
+  const people = ents.filter(([k]) => k[0] === '@').sort((a, b) => filters.has('#' + b[0]) - filters.has('#' + a[0]) || b[1].last - a[1].last).slice(0, narrowed ? 12 : 6);
+  [...people, ...ents.filter(([k]) => k[0] !== '@').slice(0, 40)]
+    .forEach(([k, e]) => chips.push(`<button class="chip${filters.has('#' + k) ? ' on' : ''}${k[0] === '@' ? ' ment' : ''}" data-f="#${esc(k)}">${esc(e.name)}<small>${e.c}</small></button>`));
   $('#chips').innerHTML = chips.join('');
 
   const searching = q.terms.length || q.tags.length || filters.size;
@@ -451,14 +465,35 @@ function renderList() {
 
   let html = '', cur = null;
   const head = g => { if (g !== cur) { html += `<h3 class="g">${esc(g)}</h3>`; cur = g; } };
+  const lim = shown;
   if (filters.has('soon')) {
     res.sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
-    for (const n of res) { head(relDay(n.date)); html += card(n, q.terms); }
+    for (const n of res.slice(0, lim)) { head(relDay(n.date)); html += card(n, q.terms); }
   } else {
-    res.sort((a, b) => (b.pinned | 0) - (a.pinned | 0) || b.updated - a.updated);
-    for (const n of res) { head(n.pinned ? 'Épinglées' : groupOf(n.updated)); html += card(n, q.terms); }
+    const person = [...filters].some(f => f[1] === '@') || q.tags.some(t => t[0] === '@');
+    const fiche = n => person && I(n).tags.has('fiche') ? 1 : 0;
+    let rest = res;
+    if (!narrowed) {   // accueil : d'abord les 7 prochains jours (rendez-vous, tâches, échéances)
+      const t0 = ymd(today()), t7 = ymd(addDays(today(), 7));
+      const soon = res.filter(n => n.date && n.date >= t0 && n.date <= t7 && !(I(n).total && !I(n).open))
+        .sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
+      const late = res.filter(n => n.date && n.date < t0 && I(n).open).sort((a, b) => b.date.localeCompare(a.date));
+      if (late.length) html += `<h3 class="g" style="color:var(--warn)">⚠️ En retard · ${late.length}</h3>` + late.map(n => card(n, q.terms)).join('');
+      if (late.length) soon.unshift(...late.splice(0));
+      if (soon.length) {
+        html += `<h3 class="g">📅 Les 7 prochains jours</h3>`;
+        let d = '';
+        for (const n of soon) { if (n.date < t0) continue; if (n.date !== d) { d = n.date; html += `<div class="sub">${esc(relDay(d))}</div>`; } html += card(n, q.terms); }
+        const ids = new Set(soon.map(n => n.id)); rest = res.filter(n => !ids.has(n.id)); cur = null;
+      }
+    }
+    rest.sort((a, b) => fiche(b) - fiche(a) || (b.pinned | 0) - (a.pinned | 0) || b.updated - a.updated);
+    for (const n of rest.slice(0, lim)) { head(fiche(n) ? 'Fiche' : n.pinned ? 'Épinglées' : groupOf(n.updated)); html += card(n, q.terms); }
   }
+  if (res.length > lim) html += `<button class="addday" id="more" data-act="more">Afficher la suite (${res.length - lim})</button>`;
   main.innerHTML = html;
+  const more = $('#more');
+  if (more && 'IntersectionObserver' in window) new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); shown += PAGE; renderList(); } }, { rootMargin: '600px' }).observe(more);
 }
 
 function emptyHTML() {
@@ -507,7 +542,7 @@ function toggleLine(n, li) {
   if (!m) return;
   lines[li] = m[1] + (m[2] === ' ' ? '[x]' : '[ ]') + lines[li].slice(m[1].length + 3);
   n.text = lines.join('\n'); n.updated = Date.now();
-  persist(); render();
+  persist(); render(true);
 }
 let lastDeleted = null;
 function removeNote(n) {
@@ -540,26 +575,28 @@ function makeField(ta, sugEl, chipEl, pickEl, autosize) {
   }
   function refreshSug() {
     const before = ta.value.slice(0, ta.selectionStart);
-    const tok = before.match(/(?<![^\s(\[])#([\p{L}\p{N}_\-\/]*)$/u);
+    const tok = before.match(/(?<![^\s(\[])([#@])([\p{L}\p{N}_\-\/]*)$/u);
     const present = new Set(I({ id: '_', text: ta.value }).tags.keys()); cache.delete('_');
     let list = [];
     const tags = allTags();
     if (tok) {
-      const p = norm(tok[1]);
-      list = tags.filter(t => t.k.startsWith(p) && t.k !== p).slice(0, 8).map(t => ({ t, replace: tok[0].length }));
+      const p = (tok[1] === '@' ? '@' : '') + norm(tok[2]);
+      list = tags.filter(t => (t.k[0] === '@') === (tok[1] === '@') && t.k.startsWith(p) && t.k !== p)
+        .sort((a, b) => tok[1] === '@' ? b.last - a.last : 0).slice(0, 8).map(t => ({ t, replace: tok[0].length }));
     } else if (ta.value.trim().length > 2) {
       const words = new Set(norm(ta.value).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2));
-      list = tags.filter(t => !present.has(t.k) && (words.has(t.k) || [...words].some(w => w.length > 3 && t.k.length > 3 && (t.k.startsWith(w) || w.startsWith(t.k))))).slice(0, 4).map(t => ({ t }));
+      const bare = k => k.replace(/^@/, '');
+      list = tags.filter(t => !present.has(t.k) && (words.has(bare(t.k)) || (t.k[0] !== '@' && [...words].some(w => w.length > 3 && t.k.length > 3 && (t.k.startsWith(w) || w.startsWith(t.k)))))).slice(0, 4).map(t => ({ t }));
     }
-    sugEl.innerHTML = list.map((x, i) => `<button type="button" data-i="${i}">#${esc(x.t.name)}</button>`).join('');
+    sugEl.innerHTML = list.map((x, i) => `<button type="button" data-i="${i}">${esc(x.t.name)}</button>`).join('');
     sugEl._list = list;
   }
   sugEl.addEventListener('pointerdown', e => e.preventDefault());
   sugEl.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const x = sugEl._list[+b.dataset.i];
-    if (x.replace) { const p = ta.selectionStart; insertAt(ta, '#' + x.t.name + ' ', p - x.replace, p); }
-    else { const v = ta.value, sep = /\s$/.test(v) || !v ? '' : ' '; ta.setSelectionRange(v.length, v.length); insertAt(ta, sep + '#' + x.t.name + ' '); }
+    if (x.replace) { const p = ta.selectionStart; insertAt(ta, x.t.name + ' ', p - x.replace, p); }
+    else { const v = ta.value, sep = /\s$/.test(v) || !v ? '' : ' '; ta.setSelectionRange(v.length, v.length); insertAt(ta, sep + x.t.name + ' '); }
     ta.focus();
   });
   chipEl.addEventListener('click', e => { if (e.target.closest('.x')) { st.mode = 'off'; st.date = st.time = null; refreshDate(); ta.focus(); } });
@@ -575,9 +612,9 @@ function makeField(ta, sugEl, chipEl, pickEl, autosize) {
   tools.querySelectorAll('[data-ins]').forEach(b => {
     b.addEventListener('pointerdown', e => e.preventDefault());
     b.addEventListener('click', () => {
-      if (b.dataset.ins === '#') {
+      if (b.dataset.ins === '#' || b.dataset.ins === '@') {
         const p = ta.selectionStart, sep = p && !/\s/.test(ta.value[p - 1]) ? ' ' : '';
-        insertAt(ta, sep + '#');
+        insertAt(ta, sep + b.dataset.ins);
       } else {
         const v = ta.value, p = ta.selectionStart, ls = v.lastIndexOf('\n', p - 1) + 1;
         const m = v.slice(ls).match(CB_RE);
@@ -659,7 +696,7 @@ function closeEditor(fromPop) {
     const before = JSON.stringify([n.text, n.date, n.time, n.dateMode]);
     n.text = text; ef.apply(n);
     if (JSON.stringify([n.text, n.date, n.time, n.dateMode]) !== before) { n.updated = Date.now(); persist(); }
-    render();
+    render(true);
   }
   if (!fromPop) history.back();
 }
@@ -694,6 +731,7 @@ main.addEventListener('click', e => {
     e.preventDefault();
     const a = act.dataset.act;
     if (a === 'reset') { filters.clear(); setQuery(''); }
+    if (a === 'more') { shown += PAGE; renderList(); return; }
     if (a === 'prev') calM = new Date(calM.getFullYear(), calM.getMonth() - 1, 1);
     if (a === 'next') calM = new Date(calM.getFullYear(), calM.getMonth() + 1, 1);
     if (a === 'today') { calM = new Date(today().getFullYear(), today().getMonth(), 1); selDay = ymd(today()); }
@@ -735,13 +773,13 @@ function openMenu() {
   $('#menuBody').innerHTML = `
     <button class="item" data-m="export">⬇️ Sauvegarder mes notes<small>Enregistre un fichier à garder (${notes.length} note${notes.length > 1 ? 's' : ''})</small></button>
     ${NATIVE ? `<button class="item" data-m="rappels">🔔 Rappels : ${remindersOn() ? 'activés' : 'désactivés'}<small>Notification à l'heure des notes datées (9 h si pas d'heure)</small></button>` : ''}
-    <button class="item" data-m="import">⬆️ Restaurer une sauvegarde<small>Ajoute les notes d'un fichier (sans doublons)</small></button>
+    <button class="item" data-m="import">⬆️ Importer un fichier<small>Une sauvegarde des notes, ou le fichier de suivi des dossiers (suivi_gp.json). Sans doublons : on peut réimporter.</small></button>
     <h3 class="g">Tags — toucher pour renommer ou fusionner</h3>
-    <div class="taglist">${tags.length ? tags.map(t => `<button class="chip" data-rt="${esc(t.k)}">#${esc(t.name)}<small>${t.c}</small></button>`).join('') : '<span class="status">Aucun tag pour l\'instant.</span>'}</div>
+    <div class="taglist">${tags.some(t => t.k[0] !== '@') ? tags.filter(t => t.k[0] !== '@').map(t => `<button class="chip" data-rt="${esc(t.k)}">${esc(t.name)}<small>${t.c}</small></button>`).join('') : '<span class="status">Aucun tag pour l\'instant.</span>'}</div>
     <h3 class="g">Comment ça marche</h3>
     <div class="help">
       <p>Écris librement dans la barre du bas. Rien d'autre à remplir.</p>
-      <p><code>#mot</code> range la note sous un tag. Pendant la frappe, l'appli propose tes tags existants.</p>
+      <p><code>#mot</code> range la note sous un tag. <code>@NOM</code> la rattache à un client : toucher <code>@NOM</code> montre sa fiche puis toutes ses notes, tâches et rendez-vous. Pendant la frappe, l'appli propose les tags et clients existants.</p>
       <p><code>demain</code>, <code>vendredi</code>, <code>12/03</code>, <code>5 janvier</code>, <code>dans 2 semaines</code>, <code>à 14h</code> placent la note dans le calendrier. Le ✕ sur la pastille 📅 l'en retire.</p>
       <p><code>[ ] pain</code> crée une case à cocher (ou le bouton ☐).</p>
       <p>Liens, numéros de téléphone et e-mails deviennent cliquables et filtrables.</p>
@@ -768,7 +806,7 @@ $('#menuBody').addEventListener('click', e => {
   if (m && m.dataset.m === 'import') $('#importFile').click();
   if (rt) {
     const k = rt.dataset.rt, cur = allTags().find(t => t.k === k);
-    const v = prompt(`Renommer #${cur.name} en… (un tag existant = fusion ; vide = retirer le tag des notes)`, cur.name);
+    const v = prompt(`Renommer ${cur.name} en… (un tag existant = fusion ; vide = retirer le tag des notes)`, cur.name.slice(1));
     if (v === null) return;
     const nv = v.trim().replace(/^#/, '').replace(/\s+/g, '-');
     let c = 0;
@@ -781,11 +819,123 @@ $('#menuBody').addEventListener('click', e => {
     toast(`${c} note${c > 1 ? 's' : ''} modifiée${c > 1 ? 's' : ''}`);
   }
 });
+
+// ---------- import du fichier de suivi des dossiers (suivi_gp.json) ----------
+// Chaque client devient une fiche (@NOM #fiche, ses dossiers dedans), chaque tâche,
+// rendez-vous, note et pacte Dutreil devient une note rattachée au client.
+// Identifiants fixes : réimporter le même fichier n'ajoute pas de doublons.
+function fromSuivi(data) {
+  const out = [];
+  const ts = v => { if (!v) return 0; const t = /^\d{4}-\d{2}-\d{2}$/.test(v) ? fromYmd(v).getTime() : Date.parse(v); return isNaN(t) ? 0 : t; };
+  const fr = v => /^\d{4}-\d{2}-\d{2}/.test(v || '') ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) : (v || '');
+  const eur = v => v == null || v === '' ? '' : (typeof v === 'number' ? v.toLocaleString('fr-FR') + ' €' : String(v));
+  const slug = v => String(v || '').split('@')[0].normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  const mention = nom => slug(nom) ? '@' + slug(nom).toUpperCase() : '';
+  const tagOf = v => slug(v) ? '#' + slug(v) : '';
+  const clients = data.clients || {};
+  const nomDe = n => { const c = clients[String(n || '').toLowerCase()]; return c ? c.nom : n; };
+  const add = (id, lines, o) => {
+    const text = lines.filter(l => l != null && l !== false).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) return;
+    const now = Date.now(), created = Math.min(o.created || o.updated || Date.parse('2021-09-01'), now);
+    out.push({ id, text, created, updated: Math.min(Math.max(created, o.updated || 0), now), pinned: false, date: o.date || null, time: o.date ? o.time || null : null, dateMode: o.date ? 'manual' : 'off' });
+  };
+  const parDossier = {};
+  for (const d of data.dossiers) (parDossier[String(d.client).toLowerCase()] ||= []).push(d);
+
+  // fiches clients
+  const cles = new Set([...Object.keys(clients), ...Object.keys(parDossier)]);
+  for (const k of cles) {
+    const c = clients[k] || { nom: (parDossier[k][0] || {}).client || k };
+    const ds = (parDossier[k] || []).slice().sort((a, b) => (a.archives - b.archives) || String(b.exercice).localeCompare(String(a.exercice)) || ts(b.debut) - ts(a.debut));
+    const enCours = ds.some(d => !d.archives);
+    const dates = [];
+    const L = [`${mention(c.nom)} — fiche client`];
+    const notaires = [...new Set([c.notaire, ...ds.map(d => d.notaire)].filter(Boolean))];
+    if (notaires.length) L.push('Notaire : ' + notaires.join(', '));
+    const parts = [...new Set([c.partenaire, ...ds.map(d => d.partenaire)].filter(Boolean))];
+    if (parts.length) L.push('Partenaire : ' + parts.join(', '));
+    const coord = [...new Set([c.coordonnees, ...ds.map(d => d.coordonnees)].filter(Boolean))];
+    if (coord.length) L.push('Coordonnées : ' + coord.join(' · '));
+    const extra = [c.a_vie && 'Assurance-vie : ' + c.a_vie, c.millionnaire && 'Millionnaire : ' + c.millionnaire, c.responsable && 'Responsable : ' + c.responsable].filter(Boolean);
+    if (extra.length) L.push(extra.join(' · '));
+    if (c.commentaire) L.push('', c.commentaire);
+    if (c.notes) L.push('', c.notes);
+    if (ds.length) {
+      L.push('', 'Dossiers :');
+      for (const d of ds) {
+        const bits = [d.exercice, d.tache && d.tache !== '-' && d.tache !== '?' ? d.tache : '', d.type, d.precision,
+          d.honos_regl != null && 'honos ' + eur(d.honos_regl), d.honos_art4 != null && 'art. 4 ' + eur(d.honos_art4), d.ca != null && 'CA ' + eur(d.ca),
+          d.heures ? 'temps ' + d.heures : '', d.debut && 'début ' + fr(d.debut), d.fin && 'fin ' + fr(d.fin), d.rdv && 'RDV ' + fr(d.rdv) + (d.rdv_heure ? ' ' + d.rdv_heure : ''),
+          d.collaborateur && 'avec ' + d.collaborateur, d.societe && 'société ' + d.societe, d.reglementaire && 'réglementaire ' + d.reglementaire,
+          d.suivi_j && 'suivi juridique ' + d.suivi_j, d.a_vie && 'AV ' + d.a_vie, d.repere && d.repere].filter(Boolean);
+        L.push((d.archives ? '✓ ' : '▶ ') + bits.join(' · '));
+        for (const t of [d.commentaire, d.notes, d.rdv_objet, d.rdv_note]) if (t) L.push('   ' + String(t).replace(/\n/g, '\n   '));
+        dates.push(ts(d.debut), ts(d.fin), ts(d.rdv), ...(d.historique || []).map(h => ts(h.le)));
+      }
+    }
+    for (const t of c.taches || []) dates.push(ts(t.cree), ts(t.fait));
+    if (c.cree) dates.push(ts(c.cree));
+    const tags = ['#fiche', enCours ? '#en-cours' : '', ...notaires.map(tagOf)].filter(Boolean);
+    L.push('', tags.join(' '));
+    const ok = dates.filter(Boolean);
+    add('gp-fiche-' + k, L, { created: ok.length ? Math.min(...ok) : 0, updated: ok.length ? Math.max(...ok) : 0 });
+  }
+
+  // tâches et rendez-vous des clients
+  const rdvVus = new Set();
+  for (const [k, c] of Object.entries(clients)) {
+    const m = mention(c.nom);
+    for (const t of c.taches || []) {
+      const rep = { semaine: 'chaque semaine', jour: 'chaque jour', mois: 'chaque mois' }[t.repete] || t.repete;
+      add('gp-tache-' + t.id, [
+        `[${t.fait ? 'x' : ' '}] ${t.texte} ${m}${t.prio ? ' #prioritaire' : ''}`,
+        t.dossier_libelle && 'Dossier : ' + t.dossier_libelle,
+        [t.duree && t.duree + ' min', rep && rep, t.fait && 'fait le ' + fr(t.fait)].filter(Boolean).join(' · '),
+        t.note && '\n' + t.note], { date: /^\d{4}-\d{2}-\d{2}$/.test(t.pour || '') ? t.pour : null, time: t.heure || null, created: ts(t.cree), updated: ts(t.fait) || ts(t.cree) });
+    }
+    for (const r of c.rdvs || []) {
+      rdvVus.add(k + '|' + r.date);
+      add('gp-rdv-' + r.id, [`RDV ${m}${r.objet ? ' — ' + r.objet : ''} #rdv`, r.dossier_libelle && 'Dossier : ' + r.dossier_libelle,
+        [r.duree && r.duree + ' min', r.qui && 'avec ' + r.qui].filter(Boolean).join(' · '), r.note && '\n' + r.note],
+        { date: r.date || null, time: r.heure || null, created: ts(r.date), updated: ts(r.date) });
+    }
+  }
+  for (const d of data.dossiers) {
+    const k = String(d.client).toLowerCase();
+    if (!d.rdv || rdvVus.has(k + '|' + d.rdv)) continue;
+    add('gp-rdvd-' + d.id, [`RDV ${mention(nomDe(d.client))}${d.rdv_objet ? ' — ' + d.rdv_objet : d.tache && d.tache !== '?' ? ' — ' + d.tache : ''} #rdv`,
+      d.rdv_duree && d.rdv_duree + ' min', d.rdv_note && '\n' + d.rdv_note], { date: d.rdv, time: d.rdv_heure || null, created: ts(d.rdv), updated: ts(d.rdv) });
+  }
+
+  // notes libres
+  for (const n of data.notes || []) {
+    add('gp-note-' + n.id, [n.texte, '', [n.client && mention(nomDe(n.client)), n.qui && '(' + n.qui + ')'].filter(Boolean).join(' ')],
+      { created: ts(n.le), updated: ts(n.le) });
+  }
+
+  // pactes Dutreil : daté sur la prochaine échéance
+  const today0 = ymd(today());
+  (data.dutreil && data.dutreil.pactes || []).forEach((p, i) => {
+    const jalons = [['fin_collectif', 'Fin engagement collectif'], ['debut_individuel', 'Début engagement individuel'], ['courrier', 'Courrier'], ['echeance', 'Échéance']]
+      .filter(([f]) => /^\d{4}-\d{2}-\d{2}$/.test(p[f] || ''));
+    const prochain = jalons.map(([f]) => p[f]).filter(v => v >= today0).sort()[0] || jalons.map(([f]) => p[f]).sort().pop() || null;
+    add('gp-dutreil-' + slug(p.societe || i), [`Pacte Dutreil — ${p.societe || '?'}${p.client_lie ? ' ' + mention(nomDe(p.client_lie)) : ''} #dutreil`,
+      p.etat && 'État : ' + p.etat,
+      (p.debut_collectif || p.fin_collectif) && `Engagement collectif : ${fr(p.debut_collectif)} → ${fr(p.fin_collectif)}`,
+      p.debut_individuel && 'Engagement individuel dès le ' + fr(p.debut_individuel),
+      p.donation && 'Donation : ' + p.donation, p.denonciation && 'Dénonciation : ' + p.denonciation,
+      p.courrier && 'Courrier : ' + fr(p.courrier), p.echeance && 'Échéance : ' + fr(p.echeance) + (p.echeance_objet ? ' — ' + p.echeance_objet : ''),
+      p.honoraires != null && 'Honoraires : ' + eur(p.honoraires), p.mail_info && 'Info : ' + p.mail_info, p.notes && '\n' + p.notes],
+      { date: prochain, created: ts(p.debut_collectif), updated: ts(p.debut_collectif) });
+  });
+  return out;
+}
 $('#importFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const data = JSON.parse(await f.text());
-    const list = Array.isArray(data) ? data : data.notes;
+    const list = data && Array.isArray(data.dossiers) && data.clients ? fromSuivi(data) : Array.isArray(data) ? data : data.notes;
     const ids = new Set(notes.map(n => n.id)); let c = 0;
     for (const n of list) if (n && typeof n.text === 'string' && !ids.has(n.id)) { notes.push({ id: n.id || uid(), text: n.text, created: n.created || Date.now(), updated: n.updated || n.created || Date.now(), pinned: !!n.pinned, date: n.date || null, time: n.time || null, dateMode: n.dateMode || 'auto' }); c++; }
     persist(); render(); history.back();
