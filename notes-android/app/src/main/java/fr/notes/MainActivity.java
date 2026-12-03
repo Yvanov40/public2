@@ -141,6 +141,11 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void versLaPage(JSONObject etat) {
+        String js = "window.onUpdate && window.onUpdate(" + etat + ")";
+        runOnUiThread(() -> { if (pageChargee) web.evaluateJavascript(js, null); });
+    }
+
     private File fichierNotes() { return new File(getFilesDir(), "notes.json"); }
 
     /** Ce que la page peut demander à l'appli. */
@@ -171,6 +176,28 @@ public class MainActivity extends Activity {
                 getPreferences(MODE_PRIVATE).edit().putBoolean("notifDemandee", true).apply();
                 runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF));
             }
+        }
+
+        @JavascriptInterface
+        public int version() { return MiseAJour.versionActuelle(MainActivity.this); }
+
+        /** Vérifie la dernière version publiée ; réponse dans window.onUpdate(…). */
+        @JavascriptInterface
+        public void checkUpdate() {
+            new Thread(() -> {
+                JSONObject r;
+                try { r = MiseAJour.verifier(MainActivity.this); }
+                catch (Exception e) {
+                    r = new JSONObject();
+                    try { r.put("state", "error").put("msg", "Impossible de vérifier (" + e.getMessage() + ")"); } catch (Exception ignored) { }
+                }
+                versLaPage(r);
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void installUpdate(String url) {
+            runOnUiThread(() -> MiseAJour.installer(MainActivity.this, url, MainActivity.this::versLaPage));
         }
 
         @JavascriptInterface

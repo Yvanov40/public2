@@ -772,6 +772,7 @@ function openMenu() {
   const tags = allTags();
   $('#menuBody').innerHTML = `
     <button class="item" data-m="export">⬇️ Sauvegarder mes notes<small>Enregistre un fichier à garder (${notes.length} note${notes.length > 1 ? 's' : ''})</small></button>
+    ${NATIVE && NATIVE.checkUpdate ? `<button class="item" data-m="maj">🔄 Mise à jour<small>Version 1.${NATIVE.version()} · toucher pour vérifier</small></button>` : ''}
     ${NATIVE ? `<button class="item" data-m="rappels">🔔 Rappels : ${remindersOn() ? 'activés' : 'désactivés'}<small>Notification à l'heure des notes datées (9 h si pas d'heure)</small></button>` : ''}
     <button class="item" data-m="import">⬆️ Importer un fichier<small>Une sauvegarde des notes, ou le fichier de suivi des dossiers (suivi_gp.json). Sans doublons : on peut réimporter.</small></button>
     <h3 class="g">Tags — toucher pour renommer ou fusionner</h3>
@@ -792,6 +793,7 @@ $('#vMenu').onclick = openMenu;
 $('#menuBack').onclick = () => history.back();
 $('#menuBody').addEventListener('click', e => {
   const m = e.target.closest('[data-m]'), rt = e.target.closest('[data-rt]');
+  if (m && m.dataset.m === 'maj') { majManuelle = true; toast('Recherche d\'une mise à jour…'); NATIVE.checkUpdate(); return; }
   if (m && m.dataset.m === 'rappels') {
     localStorage.setItem('notes.rappels', remindersOn() ? 'off' : 'on'); persist();
     m.firstChild.textContent = `🔔 Rappels : ${remindersOn() ? 'activés' : 'désactivés'}`;
@@ -946,12 +948,12 @@ $('#importFile').addEventListener('change', async e => {
 
 // ---------- petit message ----------
 let toastT;
-function toast(msg, action, fn) {
+function toast(msg, action, fn, ms) {
   const el = $('#toast');
   el.innerHTML = esc(msg) + (action ? ` <button>${esc(action)}</button>` : '');
   el.hidden = false;
   if (action) el.querySelector('button').onclick = () => { el.hidden = true; fn(); };
-  clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, action ? 5000 : 2200);
+  clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, ms || (action ? 5000 : 2200));
 }
 
 // ---------- partage depuis une autre appli (Android) ----------
@@ -963,6 +965,20 @@ function toast(msg, action, fn) {
 
 // la date « aujourd'hui » change à minuit : on rafraîchit au retour sur l'appli
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !editing) render(); });
+
+// mise à jour (appli Android) : vérifiée au démarrage au plus toutes les 6 h, ou depuis le menu
+let majManuelle = false;
+window.onUpdate = r => {
+  if (r.state === 'info') {
+    const manuel = majManuelle; majManuelle = false;
+    localStorage.setItem('notes.majVue', Date.now());
+    if (r.latest > r.current && r.url) toast(`Nouvelle version 1.${r.latest} disponible`, 'Installer', () => { toast('Téléchargement…'); NATIVE.installUpdate(r.url); }, 15000);
+    else if (manuel) toast(`Tu as la dernière version (1.${r.current})`);
+  } else if (r.state === 'dl') toast(r.pct >= 0 ? `Téléchargement ${r.pct} %` : 'Téléchargement…', null, null, 20000);
+  else if (r.state === 'install') toast(r.msg, null, null, 8000);
+  else if (r.state === 'error' || r.state === 'permission') { if (majManuelle || r.state === 'permission' || r.msg.startsWith('Échec')) toast(r.msg, null, null, 6000); majManuelle = false; }
+};
+if (NATIVE && NATIVE.checkUpdate && Date.now() - (+localStorage.getItem('notes.majVue') || 0) > 6 * 3600e3) setTimeout(() => NATIVE.checkUpdate(), 3000);
 
 // appelés par l'appli Android (partage reçu, toucher sur un rappel)
 window.receiveShare = text => { if (editing) closeEditor(); q.value = (q.value ? q.value + '\n' : '') + text; qf.refresh(); sendBtn.disabled = !q.value.trim(); composer.classList.add('active'); q.focus(); };
