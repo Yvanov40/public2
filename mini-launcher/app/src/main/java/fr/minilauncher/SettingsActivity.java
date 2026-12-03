@@ -468,7 +468,7 @@ public final class SettingsActivity extends Activity {
                 + "une confirmation)", store.flag("nightPin", false), on -> store.setFlag("nightPin", on));
         note("Aussi dans le menu de l'accueil (tuile Veilleuse) et comme action de geste. Dans la "
                 + "veilleuse : glisser ↕ règle l'intensité, ↔ change la couleur, toucher montre les "
-                + "réglages (couleur, minuterie, étoiles). Maintenir le doigt 2 secondes pour quitter. "
+                + "réglages (couleur, minuterie). Maintenir le doigt 2 secondes pour quitter. "
                 + "L'épinglage se quitte en maintenant Retour et Applis récentes ; il faut d'abord "
                 + "l'autoriser : Paramètres > Sécurité > Épinglage d'application.");
 

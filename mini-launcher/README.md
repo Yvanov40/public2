@@ -69,7 +69,7 @@ déclare cet accès ; couper l'analyse Play Protect le temps d'installer chaque 
 
 Lumière douce en plein écran pour les enfants, qui garde l'écran allumé (menu de l'accueil,
 geste, ou Réglages > Accueil). Glisser ↕ : intensité ; ↔ : couleur (ambre, bougie, rose, lune,
-lavande, menthe) ; toucher : réglages (minuterie avec extinction en fondu, étoiles).
+lavande, menthe) ; toucher : réglages (minuterie avec extinction en fondu).
 Maintenir le doigt 2 s pour quitter ; épinglage de l'écran en option.
 
 ## Gestes

@@ -97,12 +97,10 @@ public final class NightLight extends Activity {
         private int color = Math.max(0, Math.min(COLORS.length - 1, store.num("nightColor", 0)));
         private int level = Math.max(1, Math.min(100, store.num("nightLevel", 12)));   // %
         private int timer = Math.max(0, Math.min(TIMERS.length - 1, store.num("nightTimer", 2)));
-        private boolean stars = store.flag("nightStars", true);
         private final long started = SystemClock.uptimeMillis();
         private long panelUntil, hintUntil, pressAt, colorFlash;
         private float downX, downY, downLevel;
         private boolean swiping, holding;
-        private final float[][] starPos = new float[18][3];
 
         Glow(Context c) {
             super(c);
@@ -111,12 +109,6 @@ public final class NightLight extends Activity {
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
             text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            java.util.Random rnd = new java.util.Random(7);
-            for (float[] s : starPos) {
-                s[0] = rnd.nextFloat();
-                s[1] = rnd.nextFloat() * 0.85f;
-                s[2] = rnd.nextFloat() * 6.28f;
-            }
             brightness(level / 100f);
         }
 
@@ -129,7 +121,6 @@ public final class NightLight extends Activity {
             store.setNum("nightColor", color);
             store.setNum("nightLevel", level);
             store.setNum("nightTimer", timer);
-            store.setFlag("nightStars", stars);
         }
 
         /** Part restante de la lumière : 1, puis fondu les 2 dernières minutes de la minuterie. */
@@ -162,15 +153,6 @@ public final class NightLight extends Activity {
             c.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
             brightness(Math.max(0.004f, k)); // au plus bas que l'écran permet
-
-            if (stars) {
-                for (float[] s : starPos) {
-                    float tw = 0.5f + 0.5f * (float) Math.sin(now / 900.0 + s[2]);
-                    paint.setColor(Color.WHITE);
-                    paint.setAlpha((int) (70 * tw * Math.max(0.12f, Math.min(1f, k * 3))));
-                    c.drawCircle(s[0] * w, s[1] * h, (1.2f + tw) * dp, paint);
-                }
-            }
 
             boolean panel = now < panelUntil;
             if (panel) drawPanel(c, w, h);
@@ -211,7 +193,7 @@ public final class NightLight extends Activity {
                     chip.setStyle(Paint.Style.FILL);
                 }
             }
-            pill(c, "Minuterie   ·   Étoiles " + (stars ? "oui" : "non"), w / 2f, y + 104 * dp);
+            pill(c, "Minuterie : " + TIMERS[timer], w / 2f, y + 104 * dp);
         }
 
         private void pill(Canvas c, String s, float cx, float cy) {
@@ -268,7 +250,7 @@ public final class NightLight extends Activity {
             return true;
         }
 
-        /** Toucher sur les réglages affichés : couleur, minuterie, étoiles. */
+        /** Toucher sur les réglages affichés : couleur, minuterie. */
         private void tapPanel(float x, float y) {
             float h = getHeight(), w = getWidth(), base = h - 210 * dp;
             float gap = 46 * dp, x0 = w / 2f - gap * (COLORS.length - 1) / 2f;
@@ -277,8 +259,7 @@ public final class NightLight extends Activity {
                     if (Math.abs(x - (x0 + i * gap)) < gap / 2) color = i;
                 }
             } else if (Math.abs(y - (base + 98 * dp)) < 24 * dp) {
-                if (x < w / 2f) timer = (timer + 1) % TIMERS.length;
-                else stars = !stars;
+                timer = (timer + 1) % TIMERS.length;
             }
         }
     }
