@@ -197,9 +197,30 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 // ---------- stockage ----------
 const KEY = 'notes.v1';
+const NATIVE = window.Android || null;   // présent dans l'appli Android
 let notes = [];
 try { notes = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { notes = []; }
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch (e) { toast('Espace plein : exporte tes notes'); } };
+if (!notes.length && NATIVE) { try { notes = JSON.parse(NATIVE.load() || '[]') || []; } catch (e) { notes = []; } }
+const persist = () => {
+  const json = JSON.stringify(notes);
+  try { localStorage.setItem(KEY, json); } catch (e) { toast('Espace plein : exporte tes notes'); }
+  if (NATIVE) { try { NATIVE.save(json); NATIVE.schedule(JSON.stringify(reminders())); } catch (e) {} }
+};
+// rappels (appli Android) : à l'heure de la note, ou à 9 h si la note n'a qu'une date
+const remindersOn = () => localStorage.getItem('notes.rappels') !== 'off';
+function reminders() {
+  if (!remindersOn()) return [];
+  const now = Date.now(), out = [];
+  for (const n of notes) {
+    if (!n.date) continue;
+    const [h, mi] = (n.time || '09:00').split(':').map(Number);
+    const at = fromYmd(n.date); at.setHours(h, mi, 0, 0);
+    if (at.getTime() <= now) continue;
+    const first = n.text.split('\n').find(l => l.trim()) || '';
+    out.push({ id: n.id, at: at.getTime(), title: first.replace(CB_RE, '').slice(0, 120), text: [n.time ? n.time.replace(':', 'h') : '', n.text.split('\n').slice(1).join(' ').slice(0, 200)].filter(Boolean).join(' · ') });
+  }
+  return out.sort((a, b) => a.at - b.at).slice(0, 100);
+}
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 // ---------- dates ----------
@@ -712,7 +733,8 @@ $('#vCal').onclick = () => { view = view === 'cal' ? 'list' : 'cal'; render(); s
 function openMenu() {
   const tags = allTags();
   $('#menuBody').innerHTML = `
-    <button class="item" data-m="export">⬇️ Sauvegarder mes notes<small>Télécharge un fichier à garder (${notes.length} note${notes.length > 1 ? 's' : ''})</small></button>
+    <button class="item" data-m="export">⬇️ Sauvegarder mes notes<small>Enregistre un fichier à garder (${notes.length} note${notes.length > 1 ? 's' : ''})</small></button>
+    ${NATIVE ? `<button class="item" data-m="rappels">🔔 Rappels : ${remindersOn() ? 'activés' : 'désactivés'}<small>Notification à l'heure des notes datées (9 h si pas d'heure)</small></button>` : ''}
     <button class="item" data-m="import">⬆️ Restaurer une sauvegarde<small>Ajoute les notes d'un fichier (sans doublons)</small></button>
     <h3 class="g">Tags — toucher pour renommer ou fusionner</h3>
     <div class="taglist">${tags.length ? tags.map(t => `<button class="chip" data-rt="${esc(t.k)}">#${esc(t.name)}<small>${t.c}</small></button>`).join('') : '<span class="status">Aucun tag pour l\'instant.</span>'}</div>
@@ -724,7 +746,7 @@ function openMenu() {
       <p><code>[ ] pain</code> crée une case à cocher (ou le bouton ☐).</p>
       <p>Liens, numéros de téléphone et e-mails deviennent cliquables et filtrables.</p>
       <p>La recherche ignore accents et majuscules, cherche aussi les dates (<code>mardi</code>, <code>mars</code>, <code>demain</code>) et accepte <code>#tag</code>. Les pastilles sous la recherche affinent le résultat.</p>
-      <p>Les notes restent sur ce téléphone, dans ce navigateur. Fais une sauvegarde de temps en temps.</p>
+      <p>Les notes restent sur ce téléphone${NATIVE ? '' : ', dans ce navigateur'}. Fais une sauvegarde de temps en temps.</p>
     </div>`;
   $('#menuSheet').hidden = false; pushSheet();
 }
@@ -732,6 +754,12 @@ $('#vMenu').onclick = openMenu;
 $('#menuBack').onclick = () => history.back();
 $('#menuBody').addEventListener('click', e => {
   const m = e.target.closest('[data-m]'), rt = e.target.closest('[data-rt]');
+  if (m && m.dataset.m === 'rappels') {
+    localStorage.setItem('notes.rappels', remindersOn() ? 'off' : 'on'); persist();
+    m.firstChild.textContent = `🔔 Rappels : ${remindersOn() ? 'activés' : 'désactivés'}`;
+    return;
+  }
+  if (m && m.dataset.m === 'export' && NATIVE) { NATIVE.exportFile(`notes-${ymd(new Date())}.json`, JSON.stringify({ app: 'notes', version: 1, exported: new Date().toISOString(), notes }, null, 1)); return; }
   if (m && m.dataset.m === 'export') {
     const blob = new Blob([JSON.stringify({ app: 'notes', version: 1, exported: new Date().toISOString(), notes }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `notes-${ymd(new Date())}.json`; a.click();
@@ -786,7 +814,12 @@ function toast(msg, action, fn) {
 // la date « aujourd'hui » change à minuit : on rafraîchit au retour sur l'appli
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !editing) render(); });
 
+// appelés par l'appli Android (partage reçu, toucher sur un rappel)
+window.receiveShare = text => { if (editing) closeEditor(); q.value = (q.value ? q.value + '\n' : '') + text; qf.refresh(); sendBtn.disabled = !q.value.trim(); composer.classList.add('active'); q.focus(); };
+window.openNote = id => { const n = notes.find(x => x.id === id); if (n && editing !== n) { if (editing) closeEditor(); openEditor(n); } };
+
 render();
+if (NATIVE) { try { NATIVE.schedule(JSON.stringify(reminders())); } catch (e) {} }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
