@@ -541,67 +541,32 @@ public final class SettingsActivity extends Activity {
         note("S'il s'ouvre à moitié, essaie les autres méthodes et garde celle qui marche. Sur "
                 + "HyperOS, le style « ancienne version » du centre de contrôle aide aussi.");
 
-        // Essais : chaque bouton tente une porte d'entrée différente et dit ce qu'Android répond.
-        section("Entourer pour chercher (essais)");
-        action("Essai 1 : appel direct du système", "La porte qu'utilise le launcher d'origine", v -> {
-            String result;
-            try {
-                Object m = getSystemService("contextual_search");
-                if (m == null) {
-                    result = "Service absent sur ce téléphone";
-                } else {
-                    m.getClass().getMethod("startContextualSearch", int.class).invoke(m, 2);
-                    result = "Appel accepté";
-                }
-            } catch (Throwable t) {
-                Throwable c = t.getCause() != null ? t.getCause() : t;
-                result = "Refusé : " + c.getClass().getSimpleName()
-                        + (c.getMessage() != null ? " (" + c.getMessage() + ")" : "");
-            }
-            Toast.makeText(this, "Essai 1 : " + result, Toast.LENGTH_LONG).show();
-        });
-        action("Essai 2 : assistant sur l'écran affiché", "Demande à l'assistant d'analyser cet écran", v -> {
-            String result;
-            try {
-                result = showAssist(new Bundle()) ? "Demande acceptée" : "Demande refusée";
-            } catch (Throwable t) {
-                result = "Erreur : " + t.getClass().getSimpleName();
-            }
-            Toast.makeText(this, "Essai 2 : " + result, Toast.LENGTH_LONG).show();
-        });
-        action("Essai 3 : Google Lens", "Recherche par image de l'appli Google", v -> {
-            Intent[] tries = {
-                    new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("googleapp://lens")),
-                    new Intent().setClassName("com.google.android.googlequicksearchbox",
-                            "com.google.android.apps.search.lens.LensExportedActivity"),
-                    new Intent().setClassName("com.google.android.googlequicksearchbox",
-                            "com.google.android.apps.lens.MainActivity")};
-            String result = "Lens introuvable";
-            for (Intent i : tries) {
+        section("Entourer pour chercher");
+        action("Ajouter la tuile aux réglages rapides", "Pour le lancer depuis n'importe quelle appli", v -> {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                android.app.StatusBarManager sb = getSystemService(android.app.StatusBarManager.class);
                 try {
-                    startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    result = "Lens ouvert";
-                    break;
+                    sb.requestAddTileService(new android.content.ComponentName(this, CircleTile.class),
+                            "Entourer pour chercher",
+                            android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_circle_search),
+                            getMainExecutor(), r -> {
+                            });
+                    return;
                 } catch (RuntimeException ignored) {
                 }
             }
-            Toast.makeText(this, "Essai 3 : " + result, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Ouvre le volet des réglages rapides, touche le crayon et ajoute la tuile "
+                    + "« Entourer pour chercher »", Toast.LENGTH_LONG).show();
         });
-        action("Essai 4 : commande vocale de l'assistant", "Ouvre l'assistant par défaut", v -> {
-            String result = "Aucun assistant ne répond";
-            for (String act : new String[]{Intent.ACTION_VOICE_COMMAND, Intent.ACTION_ASSIST}) {
-                try {
-                    startActivity(new Intent(act).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    result = "Assistant ouvert";
-                    break;
-                } catch (RuntimeException ignored) {
-                }
+        action("Essayer ici", "Lance la recherche sur cet écran", v -> {
+            if (!CircleTile.start(this)) {
+                Toast.makeText(this, "Android refuse « Entourer pour chercher »", Toast.LENGTH_LONG).show();
             }
-            Toast.makeText(this, "Essai 4 : " + result, Toast.LENGTH_LONG).show();
         });
-        note("« Entourer pour chercher » est lancé par Android lui-même ; Xiaomi le coupe avec un autre "
-                + "launcher. Ces boutons essaient les autres portes d'entrée connues. Note ce que chaque "
-                + "essai affiche et ce qui s'ouvre : si l'un marche, il deviendra un geste.");
+        note("La tuile se place dans le volet des réglages rapides : dans une appli, ouvre le volet et "
+                + "touche-la, le volet se referme et la recherche s'ouvre sur l'écran. L'action de geste "
+                + "« Entourer pour chercher » fait la même chose depuis l'accueil. Cela marche tant que "
+                + "Mini Launcher est le launcher par défaut.");
 
         section("Verrouillage");
         danger("Retirer le droit de verrouillage", "À faire avant de désinstaller l'appli", v -> {

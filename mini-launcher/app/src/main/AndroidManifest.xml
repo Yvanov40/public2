@@ -96,6 +96,25 @@
             </intent-filter>
         </service>
 
+        <!-- Tuile des réglages rapides « Entourer pour chercher ». -->
+        <service
+            android:name=".CircleTile"
+            android:exported="true"
+            android:icon="@drawable/ic_circle_search"
+            android:label="Entourer pour chercher"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <activity
+            android:name=".CircleTile$Relay"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="fr.minilauncher.relais"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <receiver
             android:name=".Updater$InstallReceiver"
             android:exported="false" />
