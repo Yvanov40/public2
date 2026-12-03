@@ -81,10 +81,10 @@ public final class NightLight extends Activity {
     private float lastBright = -1f;
 
     void brightness(float level) {
-        if (Math.abs(level - lastBright) < 0.005f) return; // ne change que si besoin
+        if (Math.abs(level - lastBright) < 0.001f) return; // ne change que si besoin
         lastBright = level;
         WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.screenBrightness = Math.max(0.01f, Math.min(1f, level));
+        lp.screenBrightness = Math.max(0.004f, Math.min(1f, level));
         getWindow().setAttributes(lp);
     }
 
@@ -95,7 +95,7 @@ public final class NightLight extends Activity {
         private final Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
         private int color = Math.max(0, Math.min(COLORS.length - 1, store.num("nightColor", 0)));
-        private int level = Math.max(5, Math.min(100, store.num("nightLevel", 35)));   // %
+        private int level = Math.max(1, Math.min(100, store.num("nightLevel", 12)));   // %
         private int timer = Math.max(0, Math.min(TIMERS.length - 1, store.num("nightTimer", 2)));
         private boolean stars = store.flag("nightStars", true);
         private final long started = SystemClock.uptimeMillis();
@@ -107,7 +107,7 @@ public final class NightLight extends Activity {
         Glow(Context c) {
             super(c);
             dp = getResources().getDisplayMetrics().density;
-            text.setColor(0xCCFFFFFF);
+            text.setColor(0x99FFFFFF); // discret, pour ne pas éblouir la nuit
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
             text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -149,24 +149,26 @@ public final class NightLight extends Activity {
         protected void onDraw(Canvas c) {
             long now = SystemClock.uptimeMillis();
             int w = getWidth(), h = getHeight();
-            float k = level / 100f * fade(now);
+            // Courbe douce : le bas de l'échelle descend presque jusqu'au noir.
+            float lv = level / 100f;
+            float k = lv * lv * fade(now);
             // Respiration très lente : la lumière vit sans clignoter.
             float breath = 0.94f + 0.06f * (float) Math.sin(now / 2600.0);
             int base = COLORS[color];
-            int core = mix(Color.BLACK, base, Math.min(1f, (0.35f + 0.65f * k) * breath));
-            int edge = mix(Color.BLACK, base, 0.12f * k);
+            int core = mix(Color.BLACK, base, Math.min(1f, (0.05f + 0.95f * k) * breath));
+            int edge = mix(Color.BLACK, base, 0.1f * k);
             paint.setShader(new RadialGradient(w / 2f, h * 0.45f, Math.max(w, h) * 0.75f,
-                    new int[]{core, mix(Color.BLACK, base, 0.45f * k), edge},
+                    new int[]{core, mix(Color.BLACK, base, 0.02f + 0.4f * k), edge},
                     new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
-            brightness(Math.max(0.01f, k));
+            brightness(Math.max(0.004f, k)); // au plus bas que l'écran permet
 
             if (stars) {
                 for (float[] s : starPos) {
                     float tw = 0.5f + 0.5f * (float) Math.sin(now / 900.0 + s[2]);
                     paint.setColor(Color.WHITE);
-                    paint.setAlpha((int) (90 * tw * Math.max(0.3f, k)));
+                    paint.setAlpha((int) (70 * tw * Math.max(0.12f, Math.min(1f, k * 3))));
                     c.drawCircle(s[0] * w, s[1] * h, (1.2f + tw) * dp, paint);
                 }
             }
@@ -248,7 +250,7 @@ public final class NightLight extends Activity {
                     }
                     if (!swiping) return true;
                     if (Math.abs(dy) >= Math.abs(dx)) {
-                        level = (int) Math.max(5, Math.min(100, downLevel - dy / (getHeight() * 0.6f) * 100));
+                        level = (int) Math.max(1, Math.min(100, downLevel - dy / (getHeight() * 0.6f) * 100));
                         panelUntil = now + 2500;
                     }
                     return true;
