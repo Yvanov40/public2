@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141518" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Notes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg">
+<link rel="apple-touch-icon" href="icone-192.png">
+<title>Notes</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--mute:#7c7b80;--line:#e5e3de;--acc:#3b5bdb;--acc-ink:#fff;--soft:#e8edff;--mark:#ffe27a;--warn:#c2410c;--r:14px}
+@media (prefers-color-scheme:dark){:root{--bg:#141518;--card:#1f2125;--ink:#ececef;--mute:#9b9ba4;--line:#2e3137;--acc:#8fa3ff;--acc-ink:#10131f;--soft:#262c47;--mark:#6d5c10;--warn:#fb923c}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--acc)}
+[hidden]{display:none!important}
+
+/* ---------- en-tête ---------- */
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 12px 4px}
+.top{display:flex;gap:8px;align-items:center}
+.search{flex:1;display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 6px 0 12px;height:44px;min-width:0}
+.search input::-webkit-search-cancel-button{display:none}
+.search input{flex:1;border:0;background:none;font:inherit;font-size:16px;color:inherit;outline:none;min-width:0}
+.search .clear{border:0;background:none;color:var(--mute);width:32px;height:32px;border-radius:8px}
+.icon{border:1px solid var(--line);background:var(--card);border-radius:12px;width:44px;height:44px;flex:none;font-size:18px}
+.icon.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.chip small{color:var(--mute);margin-left:4px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.chip.on small{color:inherit;opacity:.7}
+.chip.reset{color:var(--warn)}
+.status{font-size:13px;color:var(--mute);padding:2px 2px 0;min-height:4px}
+
+/* ---------- liste ---------- */
+main{padding:0 12px calc(var(--ch,90px) + 24px);max-width:760px;margin:0 auto}
+h3.g{font-size:12px;color:var(--mute);font-weight:650;text-transform:uppercase;letter-spacing:.05em;margin:18px 4px 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 13px 8px;margin-bottom:8px;cursor:pointer;transition:transform .08s}
+.card:active{transform:scale(.99)}
+.card.pinned{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px;font-size:13px}
+.when{background:var(--soft);color:var(--acc);border-radius:7px;padding:1px 7px;font-weight:600}
+.when.past{background:none;color:var(--mute);padding:0;font-weight:500}
+.prog{color:var(--mute)}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
+.foot{font-size:12px;color:var(--mute);margin-top:4px;text-align:right}
+.tag{color:var(--acc);background:var(--soft);border-radius:6px;padding:0 4px;text-decoration:none;font-weight:550}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+.cb{display:inline-block;width:19px;height:19px;border:2px solid var(--mute);border-radius:6px;vertical-align:-4px;margin:0 7px 0 0;position:relative}
+.cb::after{content:"";position:absolute;inset:-10px}
+.cb.on{background:var(--acc);border-color:var(--acc)}
+.cb.on::before{content:"✓";color:var(--acc-ink);font-size:13px;font-weight:800;position:absolute;left:2px;top:-2px}
+.task.done{color:var(--mute);text-decoration:line-through}
+.empty{color:var(--mute);text-align:center;padding:36px 16px;line-height:1.7}
+.empty b{color:var(--ink)}
+.empty code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink)}
+
+/* ---------- calendrier ---------- */
+.calh{display:flex;align-items:center;gap:6px;margin:8px 0}
+.calh h2{flex:1;font-size:19px;margin:0;text-transform:capitalize}
+.calh button{border:1px solid var(--line);background:var(--card);border-radius:10px;height:36px;min-width:36px;padding:0 10px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;touch-action:pan-y}
+.wd{font-size:12px;color:var(--mute);text-align:center;padding:2px 0 4px}
+.day{border:0;background:var(--card);border-radius:10px;aspect-ratio:1/.92;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:5px 0 0;font-size:15px;position:relative}
+.day.out{background:none;color:var(--mute);opacity:.45}
+.day.we{color:var(--mute)}
+.day.today{box-shadow:inset 0 0 0 2px var(--acc);color:var(--acc);font-weight:700}
+.day.sel{background:var(--acc);color:var(--acc-ink)}
+.dots{display:flex;gap:3px;margin-top:4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.day.sel .dots i{background:var(--acc-ink)}
+.day .wr{position:absolute;bottom:4px;width:14px;height:2px;border-radius:2px;background:var(--mute);opacity:.5}
+.addday{width:100%;margin:10px 0 0;border:1px dashed var(--line);background:none;border-radius:12px;padding:10px;color:var(--acc);font-weight:600}
+details.wrote summary{list-style:none;cursor:pointer}
+details.wrote summary::-webkit-details-marker{display:none}
+
+/* ---------- saisie ---------- */
+.composer{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:6;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.composer .in{max-width:760px;margin:0 auto}
+.row{display:flex;gap:8px;align-items:flex-end}
+textarea{width:100%;resize:none;border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit;font:inherit;font-size:16px;padding:10px 14px;outline:none;display:block}
+textarea:focus{border-color:var(--acc)}
+#q{max-height:38vh;min-height:44px}
+.send{flex:none;background:var(--acc);color:var(--acc-ink);border:0;border-radius:50%;width:44px;height:44px;font-size:20px;font-weight:700}
+.send:disabled{opacity:.35}
+.tools{display:flex;gap:4px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.composer:not(.active) .tools{display:none}
+.tb{border:1px solid var(--line);background:var(--card);border-radius:10px;height:34px;min-width:38px;padding:0 9px;font-size:15px;position:relative;overflow:hidden}
+.tb input[type=date]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.datechip{display:inline-flex;align-items:center;gap:2px;background:var(--soft);color:var(--acc);border-radius:10px;height:34px;padding:0 2px 0 10px;font-size:14px;font-weight:600}
+.datechip .x{border:0;background:none;color:inherit;width:30px;height:30px;font-size:13px}
+.sug{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
+.sug:empty{display:none}
+.sug button{flex:none;border:0;background:var(--soft);color:var(--acc);border-radius:999px;padding:5px 11px;font-size:14px;font-weight:600}
+
+/* ---------- feuilles ---------- */
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 8px);height:var(--vh,100dvh)}
+.sheet .bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.sheet .bar .sp{flex:1}
+.sheet .bar button{border:1px solid var(--line);background:var(--card);border-radius:12px;height:40px;min-width:44px;padding:0 12px}
+.sheet .bar .ok{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:650}
+.sheet .bar .on{background:var(--soft);color:var(--acc);border-color:var(--acc)}
+#ed{flex:1;min-height:0;font-size:17px;line-height:1.5;border-radius:14px}
+.sheet .info{font-size:12px;color:var(--mute);margin-top:6px}
+.menu{overflow:auto}
+.menu h2{margin:4px 0 12px;font-size:20px}
+.menu .item{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:13px 14px;margin-bottom:8px}
+.menu .item small{display:block;color:var(--mute);font-size:13px}
+.menu .help{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px;line-height:1.6;font-size:15px}
+.menu .help code{background:var(--soft);color:var(--acc);border-radius:5px;padding:0 5px}
+.taglist{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--kb,0px) + var(--ch,90px) + 12px);z-index:30;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 8px 10px 14px;display:flex;gap:10px;align-items:center;font-size:15px;max-width:92vw;box-shadow:0 6px 24px #0003}
+.toast button{border:0;background:none;color:var(--bg);font-weight:700;text-decoration:underline;padding:4px 8px}
+@media (pointer:fine){.card:hover{border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <label class="search">
+      <span aria-hidden="true">🔎</span>
+      <input id="s" type="search" placeholder="Chercher…" autocomplete="off" enterkeyhint="search" aria-label="Chercher">
+      <button class="clear" id="sClear" hidden aria-label="Effacer la recherche">✕</button>
+    </label>
+    <button class="icon" id="vCal" aria-label="Calendrier" title="Calendrier">📅</button>
+    <button class="icon" id="vMenu" aria-label="Menu" title="Menu">⋯</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="status" id="status"></div>
+</header>
+
+<main id="main"></main>
+
+<div class="composer" id="composer">
+  <div class="in">
+    <div class="sug" id="qSug"></div>
+    <div class="row">
+      <textarea id="q" rows="1" placeholder="Noter quelque chose…" enterkeyhint="enter" aria-label="Nouvelle note"></textarea>
+      <button class="send" id="qSend" aria-label="Enregistrer" disabled>↑</button>
+    </div>
+    <div class="tools">
+      <button class="tb" data-ins="#" aria-label="Ajouter un tag">#</button>
+      <button class="tb" data-ins="cb" aria-label="Case à cocher">☐</button>
+      <span class="tb" aria-label="Choisir une date">📅<input type="date" id="qPick" aria-label="Choisir une date"></span>
+      <span class="datechip" id="qDate" hidden></span>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="edSheet" hidden>
+  <div class="bar">
+    <button id="edBack" aria-label="Fermer">←</button>
+    <span class="sp"></span>
+    <button id="edPin" aria-label="Épingler">📌</button>
+    <button id="edDel" aria-label="Supprimer">🗑</button>
+    <button id="edOk" class="ok">OK</button>
+  </div>
+  <div class="sug" id="edSug"></div>
+  <textarea id="ed" aria-label="Texte de la note"></textarea>
+  <div class="tools" style="margin-top:8px">
+    <button class="tb" data-ins="#" aria-label="Ajouter un tag">#</button>
+    <button class="tb" data-ins="cb" aria-label="Case à cocher">☐</button>
+    <span class="tb">📅<input type="date" id="edPick" aria-label="Choisir une date"></span>
+    <span class="datechip" id="edDate" hidden></span>
+  </div>
+  <div class="info" id="edInfo"></div>
+</div>
+
+<div class="sheet menu" id="menuSheet" hidden>
+  <div class="bar"><button id="menuBack" aria-label="Fermer">←</button><span class="sp"></span></div>
+  <h2>Notes</h2>
+  <div id="menuBody"></div>
+</div>
+
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+// ============================================================================
+//  Notes — tout est écrit librement ; l'appli devine le reste.
+//  #mot → tag · « demain 14h », « lundi », « 12/03 » → calendrier · [ ] → case
+//  Les données restent dans le navigateur (localStorage). Export/Import JSON.
+// ============================================================================
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").toLowerCase();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// ---------- stockage ----------
+const KEY = 'notes.v1';
+let notes = [];
+try { notes = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { notes = []; }
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch (e) { toast('Espace plein : exporte tes notes'); } };
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+// ---------- dates ----------
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const fromYmd = s => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c); };
+const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MOIS_N = MOIS.map(norm);
+const MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const JOURS_C = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Devine une date (et une heure) dans un texte libre en français. */
+function detectDate(text) {
+  const t = norm(text), b = today();
+  let d = null, m;
+  const valid = (y, mo, da) => { const x = new Date(y, mo, da); return x.getMonth() === mo && x.getDate() === da ? x : null; };
+  const roll = (mo, da, y) => {
+    if (y != null) return valid(y, mo, da);
+    let x = valid(b.getFullYear(), mo, da);
+    if (x && x < addDays(b, -183)) x = valid(b.getFullYear() + 1, mo, da); // « 05/01 » noté en décembre = janvier prochain
+    return x;
+  };
+  if ((m = t.match(/(?<![\d.,\/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d\/])/)) || (m = t.match(/(?<![\d.,])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?![\d.])/))) {
+    let y = m[3] ? +m[3] : null; if (y != null && y < 100) y += 2000;
+    if (y != null || m[1].length + m[2].length >= 3) d = roll(+m[2] - 1, +m[1], y); // « 1/2 » = une fraction, pas une date
+  }
+  if (!d && (m = t.match(/\b(1er|\d{1,2}) (janv(?:ier)?|fevr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|aout|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)\b\.?(?: (\d{4}))?/))) {
+    d = roll(MOIS_N.findIndex(x => x.startsWith(m[2])), m[1] === '1er' ? 1 : +m[1], m[3] ? +m[3] : null);
+  }
+  if (!d && (m = t.match(/\bdans (\d+|un|une|deux|trois|quinze) (jours?|semaines?|mois)\b/))) {
+    const n = { un: 1, une: 1, deux: 2, trois: 3, quinze: 15 }[m[1]] ?? +m[1];
+    if (m[2][0] === 'j') d = addDays(b, n); else if (m[2][0] === 's') d = addDays(b, 7 * n); else { d = new Date(b); d.setMonth(d.getMonth() + n); }
+  }
+  if (!d && /\bapres[- ]demain\b/.test(t)) d = addDays(b, 2);
+  if (!d && /\bdemain\b/.test(t)) d = addDays(b, 1);
+  if (!d && /(\baujourd'?hui\b|\bce soir\b|\bce matin\b|\bcet apres[- ]?midi\b|\bcet aprem\b|\bce midi\b)/.test(t)) d = b;
+  if (!d && /\bsemaine prochaine\b/.test(t)) d = addDays(b, ((8 - b.getDay()) % 7) || 7);
+  if (!d && (m = t.match(/\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/))) {
+    let diff = (JOURS.indexOf(m[1]) - b.getDay() + 7) % 7; if (diff === 0) diff = 7;
+    d = addDays(b, diff);
+  }
+  // heure
+  let time = null;
+  if ((m = t.match(/(?<![\d:\/])([01]?\d|2[0-3]) ?(?:h|heures?) ?([0-5]\d)?(?!\w)/)) || (m = t.match(/(?<![\d:\/])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/))) time = pad(+m[1]) + ':' + (m[2] || '00');
+  else if (/\bmidi\b/.test(t) && !/apres[- ]?midi/.test(t)) time = '12:00';
+  // une heure seule (« à 17h ») = aujourd'hui
+  if (!d && time && /\b(a|vers|des|avant|rdv|rendez-vous) ([01]?\d|2[0-3]) ?(h|:)/.test(t)) d = b;
+  return d ? { date: ymd(d), time: d ? time : null } : null;
+}
+
+function relDay(s) {
+  const d = fromYmd(s), diff = Math.round((d - today()) / 864e5);
+  if (diff === 0) return "Aujourd'hui";
+  if (diff === 1) return 'Demain';
+  if (diff === 2) return 'Après-demain';
+  if (diff === -1) return 'Hier';
+  const base = JOURS_C[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_C[d.getMonth()];
+  return cap(d.getFullYear() !== today().getFullYear() ? base + ' ' + d.getFullYear() : base);
+}
+const fmtWhen = o => relDay(o.date) + (o.time ? ' · ' + o.time.replace(':', 'h') : '');
+function stamp(ts) {
+  const d = new Date(ts), k = ymd(d), hm = pad(d.getHours()) + 'h' + pad(d.getMinutes());
+  if (k === ymd(today())) return hm;
+  if (k === ymd(addDays(today(), -1))) return 'hier ' + hm;
+  return d.getDate() + ' ' + MOIS_C[d.getMonth()] + (d.getFullYear() !== today().getFullYear() ? ' ' + d.getFullYear() : '');
+}
+
+// ---------- analyse du texte ----------
+const TAG_SRC = String.raw`(?<![^\s(\[])#[\p{L}\p{N}_\-\/]+`;
+const TAG_RE = new RegExp(TAG_SRC, 'gu');
+const URL_SRC = String.raw`(?:https?:\/\/|www\.)[^\s<]+[^\s<.,;:!?)\]'"]`;
+const MAIL_SRC = String.raw`[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+`;
+const PHONE_SRC = String.raw`(?<![\d\w])(?:\+\d{1,3}[\s.]?(?:\(0\))?[\s.]?[1-9]|0[1-9])(?:[\s.\-]?\d{2}){4}(?!\d)`;
+const TOK = new RegExp(`${URL_SRC}|${MAIL_SRC}|${PHONE_SRC}|${TAG_SRC}`, 'giu');
+const CB_RE = /^(\s*(?:[-*•]\s*)?)\[([ xX✓])\]\s?/;
+const tagKey = raw => norm(raw.replace(/^#/, '').replace(/[-\/_]+$/, ''));
+
+const cache = new Map();
+function I(n) {
+  let c = cache.get(n.id);
+  if (c && c.text === n.text) return c;
+  const tags = new Map();
+  for (const m of n.text.matchAll(TAG_RE)) { const k = tagKey(m[0]); if (k && !tags.has(k)) tags.set(k, m[0].slice(1).replace(/[-\/_]+$/, '').toLowerCase()); }
+  let open = 0, total = 0;
+  for (const l of n.text.split('\n')) { const m = l.match(CB_RE); if (m) { total++; if (m[2] === ' ') open++; } }
+  c = {
+    text: n.text, norm: norm(n.text), tags, open, total,
+    link: new RegExp(URL_SRC, 'i').test(n.text),
+    contact: new RegExp(PHONE_SRC, 'u').test(n.text) || new RegExp(MAIL_SRC).test(n.text),
+  };
+  cache.set(n.id, c);
+  return c;
+}
+function dateWords(n) {
+  if (!n.date) return '';
+  const d = fromYmd(n.date);
+  return norm(relDay(n.date) + ' ' + JOURS[d.getDay()] + ' ' + MOIS[d.getMonth()] + ' ' + d.getFullYear());
+}
+
+// ---------- rendu du texte riche ----------
+function hl(s, terms) {
+  if (!terms.length || !s) return esc(s);
+  let n = '', map = [];
+  for (let i = 0; i < s.length; i++) for (const ch of norm(s[i])) { n += ch; map.push(i); }
+  const on = new Array(s.length).fill(false);
+  for (const t of terms) { let i = n.indexOf(t); while (i >= 0 && t) { for (let j = map[i]; j <= map[i + t.length - 1]; j++) on[j] = true; i = n.indexOf(t, i + t.length); } }
+  let out = '', open = false;
+  for (let i = 0; i < s.length; i++) {
+    if (on[i] && !open) { out += '<mark>'; open = true; }
+    if (!on[i] && open) { out += '</mark>'; open = false; }
+    out += esc(s[i]);
+  }
+  return out + (open ? '</mark>' : '');
+}
+function inline(s, terms) {
+  let out = '', last = 0;
+  for (const m of s.matchAll(TOK)) {
+    out += hl(s.slice(last, m.index), terms);
+    const v = m[0], h = hl(v, terms);
+    if (v[0] === '#') out += `<a class="tag" data-tag="${esc(tagKey(v))}">${h}</a>`;
+    else if (/^(https?:|www\.)/i.test(v)) out += `<a href="${esc(/^www\./i.test(v) ? 'https://' + v : v)}" target="_blank" rel="noopener">${h}</a>`;
+    else if (v.includes('@')) out += `<a href="mailto:${esc(v)}">${h}</a>`;
+    else out += `<a href="tel:${v.replace(/[^\d+]/g, '')}">${h}</a>`;
+    last = m.index + v.length;
+  }
+  return out + hl(s.slice(last), terms);
+}
+function rich(text, terms) {
+  return text.split('\n').map((line, li) => {
+    const m = line.match(CB_RE);
+    if (!m) return inline(line, terms);
+    const on = m[2] !== ' ';
+    return `<span class="task${on ? ' done' : ''}"><span class="cb${on ? ' on' : ''}" data-line="${li}" role="checkbox" aria-checked="${on}"></span>${inline(line.slice(m[0].length), terms)}</span>`;
+  }).join('\n');
+}
+
+// ---------- état de l'affichage ----------
+let view = 'list';               // 'list' | 'cal'
+let query = '';
+const filters = new Set();       // 'pin' 'todo' 'soon' 'link' 'contact' '#tag'
+let calM = new Date(today().getFullYear(), today().getMonth(), 1);
+let selDay = ymd(today());
+
+const FACETS = [
+  { k: 'pin', label: '📌 Épinglées', test: n => n.pinned },
+  { k: 'todo', label: '☐ À faire', test: n => I(n).open > 0 },
+  { k: 'soon', label: '📅 À venir', test: n => n.date && n.date >= ymd(today()) },
+  { k: 'link', label: '🔗 Liens', test: n => I(n).link },
+  { k: 'contact', label: '📞 Contacts', test: n => I(n).contact },
+];
+const facet = k => FACETS.find(f => f.k === k);
+
+function parseQuery() {
+  const words = query.trim().split(/\s+/).filter(Boolean);
+  return {
+    tags: words.filter(w => w[0] === '#' && w.length > 1).map(w => tagKey(w)),
+    terms: words.filter(w => w[0] !== '#').map(norm),
+  };
+}
+function passes(n, q, skip) {
+  const i = I(n);
+  for (const f of filters) {
+    if (f === skip) continue;
+    if (f[0] === '#') { if (!i.tags.has(f.slice(1))) return false; }
+    else if (!facet(f).test(n)) return false;
+  }
+  for (const t of q.tags) if (![...i.tags.keys()].some(k => k.startsWith(t))) return false;
+  if (q.terms.length) {
+    const hay = i.norm + ' ' + dateWords(n);
+    for (const t of q.terms) if (!hay.includes(t)) return false;
+  }
+  return true;
+}
+
+function groupOf(ts) {
+  const d = new Date(ts), t = today();
+  const diff = Math.round((t - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (diff <= 0) return "Aujourd'hui";
+  if (diff === 1) return 'Hier';
+  if (diff < 7) return 'Cette semaine';
+  if (d.getMonth() === t.getMonth() && d.getFullYear() === t.getFullYear()) return 'Plus tôt ce mois-ci';
+  return cap(MOIS[d.getMonth()]) + (d.getFullYear() !== t.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+
+function card(n, terms) {
+  const i = I(n), meta = [];
+  if (n.pinned) meta.push('<span>📌</span>');
+  if (n.date) meta.push(`<span class="when${n.date < ymd(today()) ? ' past' : ''}">📅 ${esc(fmtWhen(n))}</span>`);
+  if (i.total) meta.push(`<span class="prog">☑ ${i.total - i.open}/${i.total}</span>`);
+  return `<article class="card${n.pinned ? ' pinned' : ''}" data-id="${n.id}">${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}<div class="body">${rich(n.text, terms)}</div><div class="foot">${stamp(n.created)}</div></article>`;
+}
+
+// ---------- rendu ----------
+const main = $('#main');
+function render() {
+  $('#vCal').classList.toggle('on', view === 'cal');
+  $('#sClear').hidden = !query;
+  if (view === 'cal') { $('#chips').hidden = true; $('#status').textContent = ''; renderCal(); }
+  else { $('#chips').hidden = false; renderList(); }
+}
+
+function renderList() {
+  const q = parseQuery();
+  const res = notes.filter(n => passes(n, q));
+  // pastilles : filtres actifs + ce qui permet d'affiner les résultats actuels
+  const chips = [];
+  if (filters.size) chips.push(`<button class="chip reset" data-f="*">✕ Tout</button>`);
+  for (const f of FACETS) {
+    const c = notes.filter(n => f.test(n) && passes(n, q, f.k)).length;
+    if (c || filters.has(f.k)) chips.push(`<button class="chip${filters.has(f.k) ? ' on' : ''}" data-f="${f.k}">${f.label}<small>${c}</small></button>`);
+  }
+  const tagCount = new Map();
+  for (const n of res) for (const [k, name] of I(n).tags) { const e = tagCount.get(k) || { name, c: 0, last: 0 }; e.c++; e.last = Math.max(e.last, n.updated); tagCount.set(k, e); }
+  for (const f of filters) if (f[0] === '#' && !tagCount.has(f.slice(1))) tagCount.set(f.slice(1), { name: f.slice(1), c: 0, last: Infinity });
+  [...tagCount.entries()].sort((a, b) => filters.has('#' + b[0]) - filters.has('#' + a[0]) || b[1].c - a[1].c || b[1].last - a[1].last)
+    .forEach(([k, e]) => chips.push(`<button class="chip${filters.has('#' + k) ? ' on' : ''}" data-f="#${esc(k)}">#${esc(e.name)}<small>${e.c}</small></button>`));
+  $('#chips').innerHTML = chips.join('');
+
+  const searching = q.terms.length || q.tags.length || filters.size;
+  $('#status').textContent = searching ? (res.length ? `${res.length} note${res.length > 1 ? 's' : ''}` : '') : '';
+
+  if (!notes.length) { main.innerHTML = emptyHTML(); return; }
+  if (!res.length) { main.innerHTML = `<div class="empty">Rien trouvé.<br>Essaie un autre mot, ou <a href="#" data-act="reset">retire les filtres</a>.</div>`; return; }
+
+  let html = '', cur = null;
+  const head = g => { if (g !== cur) { html += `<h3 class="g">${esc(g)}</h3>`; cur = g; } };
+  if (filters.has('soon')) {
+    res.sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
+    for (const n of res) { head(relDay(n.date)); html += card(n, q.terms); }
+  } else {
+    res.sort((a, b) => (b.pinned | 0) - (a.pinned | 0) || b.updated - a.updated);
+    for (const n of res) { head(n.pinned ? 'Épinglées' : groupOf(n.updated)); html += card(n, q.terms); }
+  }
+  main.innerHTML = html;
+}
+
+function emptyHTML() {
+  return `<div class="empty"><b>Écris, c'est tout.</b><br>L'appli range toute seule :<br>
+  <code>#courses</code> devient un tag filtrable<br>
+  <code>dentiste mardi 14h</code> va dans le calendrier<br>
+  <code>[ ] pain</code> devient une case à cocher<br>
+  liens, numéros et e-mails deviennent cliquables<br><br>
+  Ensuite, cherche n'importe quel mot en haut.</div>`;
+}
+
+function renderCal() {
+  const byDay = new Map(), wrote = new Set();
+  for (const n of notes) {
+    if (n.date) { if (!byDay.has(n.date)) byDay.set(n.date, []); byDay.get(n.date).push(n); }
+    wrote.add(ymd(new Date(n.created)));
+  }
+  const y = calM.getFullYear(), mo = calM.getMonth();
+  const start = addDays(calM, -((calM.getDay() + 6) % 7));
+  const tk = ymd(today());
+  let g = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<div class="wd">${x}</div>`).join('');
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(start, i), k = ymd(d);
+    if (i === 35 && d.getMonth() !== mo) break;
+    const c = (byDay.get(k) || []).length;
+    const cls = ['day', d.getMonth() !== mo && 'out', (d.getDay() % 6 === 0) && 'we', k === tk && 'today', k === selDay && 'sel'].filter(Boolean).join(' ');
+    g += `<button class="${cls}" data-day="${k}"><span>${d.getDate()}</span><span class="dots">${'<i></i>'.repeat(Math.min(c, 3))}</span>${wrote.has(k) && !c ? '<span class="wr"></span>' : ''}</button>`;
+  }
+  const planned = (byDay.get(selDay) || []).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const shown = new Set(planned.map(n => n.id));
+  let list = `<button class="addday" data-act="addday">＋ Noter pour ${esc(relDay(selDay).toLowerCase().startsWith('aujourd') ? "aujourd'hui" : relDay(selDay))}</button>`;
+  list += `<h3 class="g">${esc(relDay(selDay))}${planned.length ? '' : ' — rien de prévu'}</h3>` + planned.map(n => card(n, [])).join('');
+  if (selDay === tk) {
+    const soon = notes.filter(n => n.date && n.date > tk && n.date <= ymd(addDays(today(), 30))).sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
+    if (soon.length) { let cur = ''; list += soon.slice(0, 20).map(n => { shown.add(n.id); const h = relDay(n.date); const s = h !== cur ? `<h3 class="g">${esc(h)}</h3>` : ''; cur = h; return s + card(n, []); }).join(''); }
+  }
+  const written = notes.filter(n => ymd(new Date(n.created)) === selDay && !shown.has(n.id)).sort((a, b) => b.created - a.created);
+  if (written.length) list += `<details class="wrote"${shown.size ? '' : ' open'}><summary><h3 class="g">✎ Écrit ce jour-là · ${written.length}</h3></summary>${written.map(n => card(n, [])).join('')}</details>`;
+
+  main.innerHTML = `<div class="calh"><button data-act="prev" aria-label="Mois précédent">‹</button><h2>${MOIS[mo]} ${y}</h2><button data-act="today">Auj.</button><button data-act="next" aria-label="Mois suivant">›</button></div><div class="grid" id="grid">${g}</div>${list}`;
+}
+
+// ---------- actions sur les notes ----------
+function toggleLine(n, li) {
+  const lines = n.text.split('\n'), m = lines[li].match(CB_RE);
+  if (!m) return;
+  lines[li] = m[1] + (m[2] === ' ' ? '[x]' : '[ ]') + lines[li].slice(m[1].length + 3);
+  n.text = lines.join('\n'); n.updated = Date.now();
+  persist(); render();
+}
+let lastDeleted = null;
+function removeNote(n) {
+  const idx = notes.indexOf(n); if (idx < 0) return;
+  notes.splice(idx, 1); persist(); render();
+  lastDeleted = { n, idx };
+  toast('Note supprimée', 'Annuler', () => { notes.splice(Math.min(lastDeleted.idx, notes.length), 0, lastDeleted.n); persist(); render(); });
+}
+
+// ---------- champ de saisie (réutilisé par la barre du bas et l'éditeur) ----------
+function allTags() {
+  const m = new Map();
+  for (const n of notes) for (const [k, name] of I(n).tags) { const e = m.get(k) || { k, name, c: 0, last: 0 }; e.c++; e.last = Math.max(e.last, n.updated); m.set(k, e); }
+  return [...m.values()].sort((a, b) => b.c - a.c || b.last - a.last);
+}
+function insertAt(ta, str, s = ta.selectionStart, e = ta.selectionEnd) {
+  ta.setRangeText(str, s, e, 'end'); ta.dispatchEvent(new Event('input'));
+}
+function makeField(ta, sugEl, chipEl, pickEl, autosize) {
+  const st = { mode: 'auto', date: null, time: null, orig: null };
+  const size = () => { if (!autosize) return; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * 0.38) + 'px'; };
+  function refreshDate() {
+    if (st.mode === 'auto') {
+      const r = detectDate(ta.value);
+      if (st.orig && JSON.stringify(detectDate(st.orig.text)) === JSON.stringify(r)) { st.date = st.orig.date; st.time = st.orig.time; }
+      else { st.date = r ? r.date : null; st.time = r ? r.time : null; }
+    }
+    chipEl.hidden = !st.date;
+    chipEl.innerHTML = st.date ? `<span>📅 ${esc(fmtWhen(st))}</span><button class="x" type="button" aria-label="Retirer la date">✕</button>` : '';
+  }
+  function refreshSug() {
+    const before = ta.value.slice(0, ta.selectionStart);
+    const tok = before.match(/(?<![^\s(\[])#([\p{L}\p{N}_\-\/]*)$/u);
+    const present = new Set(I({ id: '_', text: ta.value }).tags.keys()); cache.delete('_');
+    let list = [];
+    const tags = allTags();
+    if (tok) {
+      const p = norm(tok[1]);
+      list = tags.filter(t => t.k.startsWith(p) && t.k !== p).slice(0, 8).map(t => ({ t, replace: tok[0].length }));
+    } else if (ta.value.trim().length > 2) {
+      const words = new Set(norm(ta.value).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2));
+      list = tags.filter(t => !present.has(t.k) && (words.has(t.k) || [...words].some(w => w.length > 3 && t.k.length > 3 && (t.k.startsWith(w) || w.startsWith(t.k))))).slice(0, 4).map(t => ({ t }));
+    }
+    sugEl.innerHTML = list.map((x, i) => `<button type="button" data-i="${i}">#${esc(x.t.name)}</button>`).join('');
+    sugEl._list = list;
+  }
+  sugEl.addEventListener('pointerdown', e => e.preventDefault());
+  sugEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const x = sugEl._list[+b.dataset.i];
+    if (x.replace) { const p = ta.selectionStart; insertAt(ta, '#' + x.t.name + ' ', p - x.replace, p); }
+    else { const v = ta.value, sep = /\s$/.test(v) || !v ? '' : ' '; ta.setSelectionRange(v.length, v.length); insertAt(ta, sep + '#' + x.t.name + ' '); }
+    ta.focus();
+  });
+  chipEl.addEventListener('click', e => { if (e.target.closest('.x')) { st.mode = 'off'; st.date = st.time = null; refreshDate(); ta.focus(); } });
+  pickEl.addEventListener('change', () => {
+    if (!pickEl.value) return;
+    const r = detectDate(ta.value);
+    st.mode = 'manual'; st.date = pickEl.value; st.time = r ? r.time : st.time;
+    refreshDate();
+  });
+  ta.addEventListener('input', () => { size(); refreshDate(); refreshSug(); });
+  ta.addEventListener('click', refreshSug);
+  const tools = ta.closest('.sheet, .composer');
+  tools.querySelectorAll('[data-ins]').forEach(b => {
+    b.addEventListener('pointerdown', e => e.preventDefault());
+    b.addEventListener('click', () => {
+      if (b.dataset.ins === '#') {
+        const p = ta.selectionStart, sep = p && !/\s/.test(ta.value[p - 1]) ? ' ' : '';
+        insertAt(ta, sep + '#');
+      } else {
+        const v = ta.value, p = ta.selectionStart, ls = v.lastIndexOf('\n', p - 1) + 1;
+        const m = v.slice(ls).match(CB_RE);
+        if (m) insertAt(ta, '', ls, ls + m[0].length);
+        else if (v.slice(ls, p).trim()) { const le = v.indexOf('\n', p); const end = le < 0 ? v.length : le; ta.setSelectionRange(end, end); insertAt(ta, '\n[ ] '); }
+        else insertAt(ta, '[ ] ', ls, ls);
+      }
+      ta.focus();
+    });
+  });
+  return {
+    st, size,
+    refresh() { size(); refreshDate(); refreshSug(); },
+    load(text, n) {
+      ta.value = text;
+      st.mode = n ? (n.dateMode || 'auto') : 'auto';
+      st.orig = n ? { text: n.text, date: n.date, time: n.time } : null;
+      st.date = n ? n.date : null; st.time = n ? n.time : null;
+      if (st.mode === 'auto' && n && !n.date && detectDate(n.text)) st.mode = 'off'; // l'utilisateur l'avait retirée
+      pickEl.value = '';
+      this.refresh();
+    },
+    apply(n) { n.date = st.date || null; n.time = st.date ? st.time || null : null; n.dateMode = st.mode; },
+  };
+}
+
+// ---------- barre de saisie rapide ----------
+const q = $('#q'), composer = $('#composer'), sendBtn = $('#qSend');
+const qf = makeField(q, $('#qSug'), $('#qDate'), $('#qPick'), true);
+q.addEventListener('focus', () => composer.classList.add('active'));
+q.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== q && !q.value.trim() && !qf.st.date) composer.classList.remove('active'); }, 150));
+q.addEventListener('input', () => { sendBtn.disabled = !q.value.trim(); });
+q.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || (!e.shiftKey && matchMedia('(pointer:fine)').matches))) { e.preventDefault(); addNote(); }
+});
+sendBtn.addEventListener('pointerdown', e => e.preventDefault());
+sendBtn.addEventListener('click', addNote);
+function addNote() {
+  const text = q.value.trim(); if (!text) return;
+  const now = Date.now(), n = { id: uid(), text, created: now, updated: now, pinned: false };
+  qf.apply(n);
+  notes.unshift(n); persist();
+  qf.load(''); sendBtn.disabled = true;
+  if (view === 'list' && !passes(n, parseQuery())) toast('Notée (cachée par les filtres)', 'Voir', () => { filters.clear(); setQuery(''); });
+  else if (view === 'cal' && n.date) { selDay = n.date; const d = fromYmd(n.date); calM = new Date(d.getFullYear(), d.getMonth(), 1); }
+  render();
+  if (!matchMedia('(pointer:fine)').matches) q.blur();
+}
+
+// hauteur de la barre (pour ne rien cacher derrière) + clavier iOS
+new ResizeObserver(() => document.documentElement.style.setProperty('--ch', composer.offsetHeight + 'px')).observe(composer);
+if (window.visualViewport) {
+  const vv = visualViewport;
+  const onVV = () => {
+    document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
+    document.documentElement.style.setProperty('--vh', vv.height + 'px');
+  };
+  vv.addEventListener('resize', onVV); vv.addEventListener('scroll', onVV); onVV();
+}
+
+// ---------- éditeur ----------
+const sheet = $('#edSheet'), ed = $('#ed');
+const ef = makeField(ed, $('#edSug'), $('#edDate'), $('#edPick'), false);
+let editing = null;
+function openEditor(n) {
+  editing = n;
+  ef.load(n.text, n);
+  $('#edPin').classList.toggle('on', !!n.pinned);
+  $('#edInfo').textContent = 'Créée ' + stamp(n.created) + (n.updated - n.created > 60000 ? ' · modifiée ' + stamp(n.updated) : '');
+  sheet.hidden = false; pushSheet();
+  setTimeout(() => { if (matchMedia('(pointer:fine)').matches) ed.focus(); }, 30);
+}
+function closeEditor(fromPop) {
+  if (!editing) return;
+  const n = editing, text = ed.value.trim(); editing = null;
+  sheet.hidden = true; ed.blur();
+  if (!text) { removeNote(n); }
+  else {
+    const before = JSON.stringify([n.text, n.date, n.time, n.dateMode]);
+    n.text = text; ef.apply(n);
+    if (JSON.stringify([n.text, n.date, n.time, n.dateMode]) !== before) { n.updated = Date.now(); persist(); }
+    render();
+  }
+  if (!fromPop) history.back();
+}
+$('#edOk').onclick = () => closeEditor();
+$('#edBack').onclick = () => closeEditor();
+$('#edPin').onclick = () => { editing.pinned = !editing.pinned; $('#edPin').classList.toggle('on', editing.pinned); persist(); };
+$('#edDel').onclick = () => { const n = editing; editing = null; sheet.hidden = true; history.back(); removeNote(n); };
+
+// bouton « retour » d'Android : ferme la feuille ouverte
+let sheetOpen = 0;
+function pushSheet() { sheetOpen++; history.pushState({ sheet: 1 }, ''); }
+addEventListener('popstate', () => {
+  if (!sheetOpen) return; sheetOpen--;
+  if (editing) closeEditor(true);
+  else if (!$('#menuSheet').hidden) $('#menuSheet').hidden = true;
+});
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (editing) closeEditor(); else if (!$('#menuSheet').hidden) history.back(); }
+  if (e.key === '/' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('#s').focus(); }
+});
+
+// ---------- clics dans la liste / le calendrier ----------
+main.addEventListener('click', e => {
+  const t = e.target;
+  const cb = t.closest('.cb');
+  if (cb) { e.stopPropagation(); toggleLine(notes.find(n => n.id === cb.closest('.card').dataset.id), +cb.dataset.line); return; }
+  const tag = t.closest('a.tag');
+  if (tag) { e.preventDefault(); const k = '#' + tag.dataset.tag; filters.has(k) ? filters.delete(k) : filters.add(k); view = 'list'; render(); scrollTo(0, 0); return; }
+  if (t.closest('a[href]')) return;
+  const act = t.closest('[data-act]');
+  if (act) {
+    e.preventDefault();
+    const a = act.dataset.act;
+    if (a === 'reset') { filters.clear(); setQuery(''); }
+    if (a === 'prev') calM = new Date(calM.getFullYear(), calM.getMonth() - 1, 1);
+    if (a === 'next') calM = new Date(calM.getFullYear(), calM.getMonth() + 1, 1);
+    if (a === 'today') { calM = new Date(today().getFullYear(), today().getMonth(), 1); selDay = ymd(today()); }
+    if (a === 'addday') { qf.st.mode = 'manual'; qf.st.date = selDay; qf.st.time = null; qf.refresh(); composer.classList.add('active'); q.focus(); return; }
+    render(); return;
+  }
+  const day = t.closest('[data-day]');
+  if (day) { selDay = day.dataset.day; const d = fromYmd(selDay); if (d.getMonth() !== calM.getMonth()) calM = new Date(d.getFullYear(), d.getMonth(), 1); render(); return; }
+  const c = t.closest('.card');
+  if (c) openEditor(notes.find(n => n.id === c.dataset.id));
+});
+// balayer le calendrier pour changer de mois
+let sx = null;
+main.addEventListener('touchstart', e => { sx = e.target.closest('#grid') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+main.addEventListener('touchend', e => {
+  if (!sx) return;
+  const dx = e.changedTouches[0].clientX - sx[0], dy = e.changedTouches[0].clientY - sx[1];
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { calM = new Date(calM.getFullYear(), calM.getMonth() + (dx < 0 ? 1 : -1), 1); render(); }
+  sx = null;
+});
+
+// ---------- recherche et filtres ----------
+const s = $('#s');
+function setQuery(v) { query = v; s.value = v; render(); }
+s.addEventListener('input', () => { query = s.value; if (view !== 'list') view = 'list'; render(); });
+s.addEventListener('keydown', e => { if (e.key === 'Enter') s.blur(); });
+$('#sClear').onclick = () => { setQuery(''); };
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  const f = b.dataset.f;
+  if (f === '*') filters.clear(); else filters.has(f) ? filters.delete(f) : filters.add(f);
+  render(); scrollTo(0, 0);
+});
+$('#vCal').onclick = () => { view = view === 'cal' ? 'list' : 'cal'; render(); scrollTo(0, 0); };
+
+// ---------- menu : aide, tags, sauvegarde ----------
+function openMenu() {
+  const tags = allTags();
+  $('#menuBody').innerHTML = `
+    <button class="item" data-m="export">⬇️ Sauvegarder mes notes<small>Télécharge un fichier à garder (${notes.length} note${notes.length > 1 ? 's' : ''})</small></button>
+    <button class="item" data-m="import">⬆️ Restaurer une sauvegarde<small>Ajoute les notes d'un fichier (sans doublons)</small></button>
+    <h3 class="g">Tags — toucher pour renommer ou fusionner</h3>
+    <div class="taglist">${tags.length ? tags.map(t => `<button class="chip" data-rt="${esc(t.k)}">#${esc(t.name)}<small>${t.c}</small></button>`).join('') : '<span class="status">Aucun tag pour l\'instant.</span>'}</div>
+    <h3 class="g">Comment ça marche</h3>
+    <div class="help">
+      <p>Écris librement dans la barre du bas. Rien d'autre à remplir.</p>
+      <p><code>#mot</code> range la note sous un tag. Pendant la frappe, l'appli propose tes tags existants.</p>
+      <p><code>demain</code>, <code>vendredi</code>, <code>12/03</code>, <code>5 janvier</code>, <code>dans 2 semaines</code>, <code>à 14h</code> placent la note dans le calendrier. Le ✕ sur la pastille 📅 l'en retire.</p>
+      <p><code>[ ] pain</code> crée une case à cocher (ou le bouton ☐).</p>
+      <p>Liens, numéros de téléphone et e-mails deviennent cliquables et filtrables.</p>
+      <p>La recherche ignore accents et majuscules, cherche aussi les dates (<code>mardi</code>, <code>mars</code>, <code>demain</code>) et accepte <code>#tag</code>. Les pastilles sous la recherche affinent le résultat.</p>
+      <p>Les notes restent sur ce téléphone, dans ce navigateur. Fais une sauvegarde de temps en temps.</p>
+    </div>`;
+  $('#menuSheet').hidden = false; pushSheet();
+}
+$('#vMenu').onclick = openMenu;
+$('#menuBack').onclick = () => history.back();
+$('#menuBody').addEventListener('click', e => {
+  const m = e.target.closest('[data-m]'), rt = e.target.closest('[data-rt]');
+  if (m && m.dataset.m === 'export') {
+    const blob = new Blob([JSON.stringify({ app: 'notes', version: 1, exported: new Date().toISOString(), notes }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `notes-${ymd(new Date())}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  if (m && m.dataset.m === 'import') $('#importFile').click();
+  if (rt) {
+    const k = rt.dataset.rt, cur = allTags().find(t => t.k === k);
+    const v = prompt(`Renommer #${cur.name} en… (un tag existant = fusion ; vide = retirer le tag des notes)`, cur.name);
+    if (v === null) return;
+    const nv = v.trim().replace(/^#/, '').replace(/\s+/g, '-');
+    let c = 0;
+    for (const n of notes) {
+      const t2 = n.text.replace(TAG_RE, tg => tagKey(tg) === k ? (nv ? '#' + nv : tg.slice(1)) : tg);
+      if (t2 !== n.text) { n.text = t2; c++; }
+    }
+    if (filters.has('#' + k)) { filters.delete('#' + k); if (nv) filters.add('#' + tagKey(nv)); }
+    persist(); history.back(); render();
+    toast(`${c} note${c > 1 ? 's' : ''} modifiée${c > 1 ? 's' : ''}`);
+  }
+});
+$('#importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const list = Array.isArray(data) ? data : data.notes;
+    const ids = new Set(notes.map(n => n.id)); let c = 0;
+    for (const n of list) if (n && typeof n.text === 'string' && !ids.has(n.id)) { notes.push({ id: n.id || uid(), text: n.text, created: n.created || Date.now(), updated: n.updated || n.created || Date.now(), pinned: !!n.pinned, date: n.date || null, time: n.time || null, dateMode: n.dateMode || 'auto' }); c++; }
+    persist(); render(); history.back();
+    toast(`${c} note${c > 1 ? 's' : ''} importée${c > 1 ? 's' : ''}`);
+  } catch (err) { toast('Fichier illisible'); }
+  e.target.value = '';
+});
+
+// ---------- petit message ----------
+let toastT;
+function toast(msg, action, fn) {
+  const el = $('#toast');
+  el.innerHTML = esc(msg) + (action ? ` <button>${esc(action)}</button>` : '');
+  el.hidden = false;
+  if (action) el.querySelector('button').onclick = () => { el.hidden = true; fn(); };
+  clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, action ? 5000 : 2200);
+}
+
+// ---------- partage depuis une autre appli (Android) ----------
+(() => {
+  const p = new URLSearchParams(location.search);
+  const parts = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean);
+  if (parts.length) { q.value = [...new Set(parts)].join('\n'); qf.refresh(); sendBtn.disabled = false; composer.classList.add('active'); history.replaceState(null, '', location.pathname); }
+})();
+
+// la date « aujourd'hui » change à minuit : on rafraîchit au retour sur l'appli
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !editing) render(); });
+
+render();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

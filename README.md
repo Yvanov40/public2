@@ -12,3 +12,10 @@ Appli web pour la classe : cahier journal, emploi du temps, programmation annuel
 - `sw.js`, `manifest.webmanifest`, `icone*.png` : installation et mode hors connexion
 
 Les données de la classe restent dans le navigateur de l'appareil. Rien n'est envoyé dans ce dépôt.
+
+## Notes (`notes/`)
+
+Une appli de prise de notes à part, dans le dossier `notes/` : on écrit librement, l'appli range toute seule.
+`#mot` devient un tag filtrable ; « demain 14h », « vendredi », « 12/03 » placent la note dans le calendrier ;
+`[ ] pain` devient une case à cocher ; liens, numéros et e-mails deviennent cliquables. Recherche sans accents ni majuscules.
+Les notes restent dans le navigateur du téléphone (sauvegarde/restauration dans le menu ⋯).
