@@ -171,7 +171,7 @@ object PlayerHolder {
 
     /** Volume au-delà de 100 % (jusqu'à 200 %), appliqué par Wire lui-même. */
     fun applyBoost() {
-        Gain.factor = Settings.boost.coerceIn(100, 200) / 100f
+        Gain.factor = Settings.boost.coerceIn(VolumeBoost.MIN, VolumeBoost.MAX) / 100f
         Eq.set(Settings.eqBass, Settings.eqVoice, Settings.eqTreble)
     }
 

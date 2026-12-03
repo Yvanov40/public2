@@ -8,6 +8,9 @@ import com.google.android.material.slider.Slider
 
 /** Fenêtre « Volume de Wire » : 100 à 200 % (amplification au-delà de 100 %). */
 object VolumeBoost {
+    const val MIN = 0
+    const val MAX = 300
+
     fun label() = "Son · ${Settings.boost} %" + if (eqOn()) " · EQ" else ""
 
     private fun eqOn() = Settings.eqBass != 0 || Settings.eqVoice != 0 || Settings.eqTreble != 0
@@ -107,14 +110,14 @@ object VolumeBoost {
         val hint = TextView(a).apply {
             textSize = 13f
             alpha = 0.7f
-            text = "100 % = volume normal. Au-delà, Wire amplifie le son (pratique pour une vidéo ou un podcast trop faible). " +
-                "S'il sature, redescends un peu."
+            text = "100 % = volume normal. En dessous, Wire baisse le son (utile quand le téléphone est déjà au plus bas). " +
+                "Au-delà, jusqu'à 300 %, il l'amplifie (vidéo ou podcast trop faible). S'il sature, redescends un peu."
         }
         val slider = Slider(a).apply {
-            valueFrom = 100f
-            valueTo = 200f
-            stepSize = 10f
-            value = Settings.boost.toFloat().coerceIn(100f, 200f)
+            valueFrom = MIN.toFloat()
+            valueTo = MAX.toFloat()
+            stepSize = 5f
+            value = (Settings.boost.coerceIn(MIN, MAX) / 5 * 5).toFloat()
             setLabelFormatter { "${it.toInt()} %" }
             addOnChangeListener { _, v, _ ->
                 Settings.boost = v.toInt()
@@ -123,7 +126,26 @@ object VolumeBoost {
                 onChange()
             }
         }
-        box.addView(shown)
+        // − et + : réglage fin, de 5 % en 5 %
+        fun nudge(delta: Int) {
+            slider.value = (slider.value + delta).coerceIn(MIN.toFloat(), MAX.toFloat())
+        }
+        fun btn(label: String, delta: Int) = com.google.android.material.button.MaterialButton(
+            a, null, com.google.android.material.R.attr.materialIconButtonFilledTonalStyle
+        ).apply {
+            text = label
+            textSize = 20f
+            setOnClickListener { nudge(delta) }
+        }
+        val line = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(shown, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(btn("−", -5))
+            addView(android.view.View(a), LinearLayout.LayoutParams((8 * d).toInt(), 1))
+            addView(btn("+", 5))
+        }
+        box.addView(line)
         box.addView(slider)
         box.addView(hint)
         addEq(a, box, onChange)

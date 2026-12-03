@@ -3927,9 +3927,9 @@ class MainActivity : AppCompatActivity() {
         ) { on -> Settings.castHd = on }
 
         rows += Row.Slider(
-            "Volume de Wire (jusqu'à 200 %)", "Au-delà de 100 %, Wire amplifie le son (utile pour les vidéos ou podcasts trop faibles). " +
-                "Si ça sature ou grésille, redescends.",
-            Settings.boost.toFloat(), 100f, 200f, 10f, { "${it.toInt()} %" }
+            "Volume de Wire (0 à 300 %)", "100 % = normal. En dessous, Wire baisse le son ; au-delà, il l'amplifie " +
+                "(utile pour les vidéos ou podcasts trop faibles). Si ça sature ou grésille, redescends.",
+            (Settings.boost.coerceIn(VolumeBoost.MIN, VolumeBoost.MAX) / 5 * 5).toFloat(), VolumeBoost.MIN.toFloat(), VolumeBoost.MAX.toFloat(), 5f, { "${it.toInt()} %" }
         ) { v -> Settings.boost = v.toInt(); PlayerHolder.applyBoost() }
         rows += Row.Toggle(
             "Sauter les silences", "Raccourcit les blancs, surtout utile pour les podcasts", Settings.skipSilence
