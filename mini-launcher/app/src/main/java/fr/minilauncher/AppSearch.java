@@ -333,8 +333,8 @@ final class AppSearch {
     }
 
     /**
-     * Ouvre la conversation WhatsApp du contact : par sa fiche WhatsApp si le téléphone en a une,
-     * sinon par son numéro au format international. null si WhatsApp n'est pas installé.
+     * Ouvre la conversation WhatsApp du contact, par son numéro au format international.
+     * null si WhatsApp n'est pas installé.
      */
     private static Intent whatsApp(Activity a, String contactId, String number) {
         String pkg = null;
@@ -347,24 +347,7 @@ final class AppSearch {
             }
         }
         if (pkg == null) return null;
-        String mime = "vnd.android.cursor.item/vnd.com.whatsapp.profile";
-        android.database.Cursor c = null;
-        try {
-            c = a.getContentResolver().query(android.provider.ContactsContract.Data.CONTENT_URI,
-                    new String[]{android.provider.ContactsContract.Data._ID},
-                    android.provider.ContactsContract.Data.CONTACT_ID + "=? AND "
-                            + android.provider.ContactsContract.Data.MIMETYPE + "=?",
-                    new String[]{contactId, mime}, null);
-            if (c != null && c.moveToFirst()) {
-                android.net.Uri data = android.content.ContentUris.withAppendedId(
-                        android.provider.ContactsContract.Data.CONTENT_URI, c.getLong(0));
-                return new Intent(Intent.ACTION_VIEW).setDataAndType(data, mime).setPackage(pkg);
-            }
-        } catch (RuntimeException ignored) {
-        } finally {
-            if (c != null) c.close();
-        }
-        // Pas de fiche WhatsApp synchronisée : numéro international (06… devient 336…).
+        // Lien officiel « discuter avec ce numéro », au format international (06… devient 336…).
         String iso = "FR";
         try {
             android.telephony.TelephonyManager tm = a.getSystemService(android.telephony.TelephonyManager.class);
@@ -376,7 +359,8 @@ final class AppSearch {
         String e164 = android.telephony.PhoneNumberUtils.formatNumberToE164(number, iso);
         String digits = (e164 != null ? e164 : number).replaceAll("[^0-9]", "");
         if (digits.isEmpty()) return null;
-        return new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/" + digits)).setPackage(pkg);
+        return new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://api.whatsapp.com/send?phone=" + digits))
+                .setPackage(pkg);
     }
 
     private static View contactButton(Activity a, Sheet s, String label, int color, Intent intent) {

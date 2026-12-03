@@ -558,15 +558,16 @@ public final class SettingsActivity extends Activity {
             Toast.makeText(this, "Ouvre le volet des réglages rapides, touche le crayon et ajoute la tuile "
                     + "« Entourer pour chercher »", Toast.LENGTH_LONG).show();
         });
-        action("Essayer ici", "Lance la recherche sur cet écran", v -> {
+        choice("Méthode", CircleTile.METHODS, store.num("circleMethod", 0), i -> store.setNum("circleMethod", i));
+        action("Essayer ici", "Lance la méthode choisie sur cet écran", v -> {
             String refused = CircleTile.why(this);
             Toast.makeText(this, refused == null ? "Appel accepté par Android"
                     : "Refusé : " + refused, Toast.LENGTH_LONG).show();
         });
-        note("La tuile se place dans le volet des réglages rapides : dans une appli, ouvre le volet et "
-                + "touche-la, le volet se referme et la recherche s'ouvre sur l'écran. L'action de geste "
-                + "« Entourer pour chercher » fait la même chose depuis l'accueil. Cela marche tant que "
-                + "Mini Launcher est le launcher par défaut.");
+        note("Selon le téléphone, une seule de ces méthodes ouvre vraiment « Entourer pour chercher » "
+                + "(les autres ouvrent l'assistant, ou rien). Choisis une méthode, touche « Essayer ici », "
+                + "et garde celle qui marche : la tuile des réglages rapides l'utilisera dans n'importe "
+                + "quelle appli (ouvre le volet, touche la tuile).");
 
         section("Verrouillage");
         danger("Retirer le droit de verrouillage", "À faire avant de désinstaller l'appli", v -> {

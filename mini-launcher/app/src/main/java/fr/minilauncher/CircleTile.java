@@ -16,17 +16,31 @@ import android.widget.Toast;
  */
 public final class CircleTile extends TileService {
 
-    /** Demande à Android d'ouvrir « Entourer pour chercher ». false s'il refuse. */
-    static boolean start(Context c) {
-        return why(c) == null;
-    }
+    /** Portes d'entrée possibles ; laquelle marche dépend du téléphone (Réglages > Gestes). */
+    static final String[] METHODS = {
+            "Assistant, comme l'appui long sur Home",
+            "Assistant, comme la barre de navigation",
+            "Assistant, comme un geste",
+            "Assistant simple",
+            "Recherche du système (appui long Home)",
+            "Recherche du système (barre de navigation)",
+            "Recherche du système (action système)"};
 
-    /** Comme {@link #start}, mais renvoie la raison du refus (null si l'appel est accepté). */
-    static String why(Context c) {
+    /** Lance la méthode choisie. Renvoie la raison du refus, ou null si Android accepte. */
+    static String why(Activity a) {
+        int method = Store.get(a).num("circleMethod", 0);
         try {
-            Object m = c.getSystemService("contextual_search");
+            if (method <= 3) {
+                // L'assistant analyse l'écran affiché ; le « type d'appel » lui dit quoi ouvrir.
+                Bundle args = new Bundle();
+                int[] types = {5, 7, 1};
+                if (method < 3) args.putInt("invocation_type", types[method]);
+                return a.showAssist(args) ? null : "l'assistant ne répond pas";
+            }
+            Object m = a.getSystemService("contextual_search");
             if (m == null) return "service absent";
-            m.getClass().getMethod("startContextualSearch", int.class).invoke(m, 2);
+            int[] entry = {2, 1, 9};
+            m.getClass().getMethod("startContextualSearch", int.class).invoke(m, entry[method - 4]);
             return null;
         } catch (Throwable t) {
             Throwable cause = t.getCause() != null ? t.getCause() : t;
@@ -60,10 +74,34 @@ public final class CircleTile extends TileService {
      * qui est affiché dessous, puis disparaît.
      */
     public static final class Relay extends Activity {
+        private boolean called, covered;
+
+        private void leave() {
+            if (isFinishing()) return;
+            finish();
+            overridePendingTransition(0, 0);
+        }
+
         @Override
         protected void onStop() {
             super.onStop();
-            if (!isFinishing()) finish(); // la recherche est passée devant : on s'efface
+            leave(); // la recherche est passée devant en plein écran : on s'efface
+        }
+
+        /** L'assistant passe devant (on perd la main), puis se referme (on la retrouve) : fini. */
+        @Override
+        public void onWindowFocusChanged(boolean hasFocus) {
+            super.onWindowFocusChanged(hasFocus);
+            if (!called) return;
+            if (!hasFocus) covered = true;
+            else if (covered) leave();
+        }
+
+        /** Rien ne s'est ouvert : un toucher referme l'écran transparent. */
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (called) leave();
+            return true;
         }
 
         @Override
@@ -71,19 +109,20 @@ public final class CircleTile extends TileService {
             super.onCreate(state);
             overridePendingTransition(0, 0);
             Handler h = new Handler(Looper.getMainLooper());
-            // Le temps que le volet se referme, puis l'appel ; l'écran transparent reste jusqu'à ce
-            // que la recherche soit affichée (ou 2,5 s au plus).
+            // Le temps que le volet se referme, puis l'appel. L'écran transparent reste tant que
+            // l'assistant est affiché : le fermer trop tôt le refermerait aussi.
             h.postDelayed(() -> {
                 String why = why(this);
+                called = true;
                 if (why != null) {
                     Toast.makeText(this, "Entourer pour chercher refusé : " + why, Toast.LENGTH_LONG).show();
+                    leave();
+                    return;
                 }
+                // Si rien n'est passé devant au bout de 3 s, on ne reste pas en travers.
                 h.postDelayed(() -> {
-                    if (!isFinishing()) {
-                        finish();
-                        overridePendingTransition(0, 0);
-                    }
-                }, why != null ? 100 : 2500);
+                    if (!covered) leave();
+                }, 3000);
             }, 600);
         }
     }
