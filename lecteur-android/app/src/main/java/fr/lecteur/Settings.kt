@@ -161,6 +161,9 @@ object Settings {
         get() = p.getString("style", "modern") ?: "modern"
         set(v) = p.edit().putString("style", v).apply()
 
+    var autoUpdate: Boolean
+        get() = bool("autoUpdate", true)
+        set(v) = setBool("autoUpdate", v)
     var lastUpdateCheck: Long
         get() = p.getLong("lastUpdateCheck", 0)
         set(v) = p.edit().putLong("lastUpdateCheck", v).apply()

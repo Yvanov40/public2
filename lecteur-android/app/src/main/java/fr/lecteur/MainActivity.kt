@@ -551,6 +551,8 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Updates.resumePending(this)
+        // Confirmation d'installation demandée par Android pendant que Wire était en arrière-plan
+        SelfUpdate.confirm?.let { i -> SelfUpdate.confirm = null; try { startActivity(i) } catch (_: Exception) {} }
         // Retour au premier plan : la vidéo revient si on était en mode vidéo
         PlayerHolder.setVideoEnabled(player, PlayerHolder.videoMode)
         refreshUi()
@@ -3814,7 +3816,40 @@ class MainActivity : AppCompatActivity() {
 
     // ——— Mises à jour ———
 
+    private var autoUpdating = false
+
+    /**
+     * Au démarrage : s'il y a une nouvelle version, elle se télécharge en silence,
+     * puis s'installe dès que rien ne joue (Wire se ferme quelques secondes et prévient quand c'est fait).
+     */
+    private fun silentUpdate(): Boolean {
+        if (!Settings.autoUpdate || autoUpdating) return false
+        autoUpdating = true
+        lifecycleScope.launch {
+            try {
+                val u = Updates.check(applicationContext)
+                Settings.lastUpdateCheck = System.currentTimeMillis()
+                showUpdateDot(u != null)
+                if (u == null) return@launch
+                val apk = SelfUpdate.download(applicationContext, u)
+                // On n'interrompt pas une écoute : on attend que rien ne joue
+                while (player.isPlaying || Caster.isCasting) kotlinx.coroutines.delay(20_000)
+                snack("Mise à jour vers la v${u.version}…")
+                kotlinx.coroutines.delay(1_500)
+                withContext(Dispatchers.IO) { SelfUpdate.install(applicationContext, apk) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Échec discret : la pastille et le bouton de mise à jour restent là
+            } finally {
+                autoUpdating = false
+            }
+        }
+        return true
+    }
+
     private fun autoUpdateCheck() {
+        if (silentUpdate()) return
         if (System.currentTimeMillis() - Settings.lastUpdateCheck < 12 * 3600_000L) {
             // Vérification discrète : seulement la pastille sur l'icône, sans fenêtre
             lifecycleScope.launch {
@@ -4021,9 +4056,15 @@ class MainActivity : AppCompatActivity() {
             onClick = { runDiagnostic() }
         )
         rows += Row.Entry(
-            "Rechercher une mise à jour", "Vérifie aussi automatiquement deux fois par jour", null, R.drawable.ic_update,
+            "Rechercher une mise à jour", "Vérifie aussi automatiquement à chaque ouverture", null, R.drawable.ic_update,
             onClick = { checkUpdate(manual = true) }
         )
+        rows += Row.Toggle(
+            "Mettre à jour automatiquement",
+            "Au démarrage, la nouvelle version se télécharge puis s'installe quand rien ne joue. " +
+                "La première fois, Android demande une confirmation ; ensuite c'est tout seul.",
+            Settings.autoUpdate
+        ) { on -> Settings.autoUpdate = on }
         rows += Row.Note("Wire · version $version")
     }
 
