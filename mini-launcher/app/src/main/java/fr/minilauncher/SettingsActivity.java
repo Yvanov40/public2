@@ -467,8 +467,9 @@ public final class SettingsActivity extends Activity {
         toggle("Épingler l'écran", "L'enfant ne peut ni sortir ni ouvrir d'appli (Android demande "
                 + "une confirmation)", store.flag("nightPin", false), on -> store.setFlag("nightPin", on));
         note("Aussi dans le menu de l'accueil (tuile Veilleuse) et comme action de geste. Dans la "
-                + "veilleuse : glisser ↕ règle l'intensité, ↔ change la couleur, toucher montre les "
-                + "réglages (couleur, minuterie). Maintenir le doigt 2 secondes pour quitter. "
+                + "veilleuse, rien ne s'affiche : glisser ↕ règle l'intensité, ↔ change la couleur, pincer "
+                + "ou écarter deux doigts règle la minuterie (vibrations : 1 = 15 min, 2 = 30 min, 3 = 1 h, "
+                + "4 = 2 h ; une longue = sans fin). Maintenir le doigt 2 s pour quitter. "
                 + "L'épinglage se quitte en maintenant Retour et Applis récentes ; il faut d'abord "
                 + "l'autoriser : Paramètres > Sécurité > Épinglage d'application.");
 

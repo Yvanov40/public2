@@ -67,10 +67,10 @@ déclare cet accès ; couper l'analyse Play Protect le temps d'installer chaque 
 
 ## Veilleuse
 
-Lumière douce en plein écran pour les enfants, qui garde l'écran allumé (menu de l'accueil,
-geste, ou Réglages > Accueil). Glisser ↕ : intensité ; ↔ : couleur (ambre, bougie, rose, lune,
-lavande, menthe) ; toucher : réglages (minuterie avec extinction en fondu).
-Maintenir le doigt 2 s pour quitter ; épinglage de l'écran en option.
+Lumière douce pour les enfants : un halo au centre qui se fond dans le noir vers les bords,
+écran toujours allumé (menu de l'accueil, geste, ou Réglages > Accueil). Rien ne s'affiche :
+glisser ↕ intensité, ↔ couleur, pincer/écarter minuterie (confirmée par vibrations, extinction
+en fondu). Maintenir le doigt 2 s pour quitter ; épinglage de l'écran en option.
 
 ## Gestes
 

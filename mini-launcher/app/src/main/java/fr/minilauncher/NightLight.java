@@ -6,7 +6,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
-import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -16,9 +15,8 @@ import android.view.WindowManager;
 
 /**
  * Veilleuse pour enfants : une lumière douce en plein écran, qui garde l'écran allumé.
- * Glisser vers le haut ou le bas : plus ou moins forte ; vers la gauche ou la droite : autre
- * couleur ; toucher : les réglages. Pour quitter, il faut maintenir le doigt 2 secondes (un
- * enfant qui tapote ne la ferme pas). Minuterie : la lumière s'éteint en fondu.
+ * Rien ne s'affiche : tout se règle par gestes (voir Glow). Pour quitter, il faut maintenir le
+ * doigt 2 secondes (un enfant qui tapote ne la ferme pas). Minuterie : extinction en fondu.
  */
 public final class NightLight extends Activity {
 
@@ -88,33 +86,58 @@ public final class NightLight extends Activity {
         getWindow().setAttributes(lp);
     }
 
+    /** Petites vibrations : seul retour des réglages, rien ne s'affiche. */
+    @SuppressWarnings("deprecation")
+    void buzz(int count) {
+        android.os.Vibrator v = getSystemService(android.os.Vibrator.class);
+        if (v == null || !v.hasVibrator()) return;
+        if (count <= 0) { // une longue vibration : sans fin
+            try {
+                v.vibrate(android.os.VibrationEffect.createOneShot(320, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+            } catch (RuntimeException ignored) {
+            }
+            return;
+        }
+        long[] pattern = new long[count * 2];
+        for (int k = 0; k < count; k++) {
+            pattern[2 * k] = k == 0 ? 0 : 140;
+            pattern[2 * k + 1] = count == 1 ? 60 : 35;
+        }
+        try {
+            v.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1));
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /**
+     * La lumière : un halo au centre, qui se fond dans le noir vers les bords. Aucun texte.
+     * Glisser ↕ : intensité ; ↔ : couleur ; pincer / écarter : minuterie (vibrations : une longue
+     * = sans fin, 1 courte = 15 min, 2 = 30 min, 3 = 1 h, 4 = 2 h) ; maintenir 2 s : quitter.
+     */
     private final class Glow extends View {
         private final float dp;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint chip = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
         private int color = Math.max(0, Math.min(COLORS.length - 1, store.num("nightColor", 0)));
+        private int prevColor = color;
+        private long colorAt;
         private int level = Math.max(1, Math.min(100, store.num("nightLevel", 12)));   // %
-        private int timer = Math.max(0, Math.min(TIMERS.length - 1, store.num("nightTimer", 2)));
-        private final long started = SystemClock.uptimeMillis();
-        private long panelUntil, hintUntil, pressAt, colorFlash;
-        private float downX, downY, downLevel;
-        private boolean swiping, holding;
+        private int timer = Math.max(0, Math.min(TIMERS.length - 1, store.num("nightTimer", 0)));
+        private long started = SystemClock.uptimeMillis();
+        private float downX, downY, downLevel, pinchStart;
+        private boolean swiping, pinching, holdArmed;
+        private final Runnable hold = () -> {
+            buzz(2);
+            quit();
+        };
 
         Glow(Context c) {
             super(c);
             dp = getResources().getDisplayMetrics().density;
-            text.setColor(0x59FFFFFF); // très discret, pour ne pas éclairer la nuit
-            text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
-            text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
             brightness(level / 100f);
         }
 
         void showHint() {
-            hintUntil = SystemClock.uptimeMillis() + 2500;
-            invalidate();
+            // Rien à l'écran : Retour est simplement ignoré.
         }
 
         private void save() {
@@ -139,128 +162,95 @@ public final class NightLight extends Activity {
         protected void onDraw(Canvas c) {
             long now = SystemClock.uptimeMillis();
             int w = getWidth(), h = getHeight();
+            c.drawColor(Color.BLACK);
             // Courbe douce : le bas de l'échelle descend presque jusqu'au noir.
             float lv = level / 100f;
             float k = lv * lv * fade(now);
-            // Respiration très lente : la lumière vit sans clignoter.
-            float breath = 0.94f + 0.06f * (float) Math.sin(now / 2600.0);
-            int base = COLORS[color];
+            float breath = 0.95f + 0.05f * (float) Math.sin(now / 2600.0);
+            // Changement de couleur en fondu.
+            float ct = Math.min(1f, (now - colorAt) / 600f);
+            int base = mix(COLORS[prevColor], COLORS[color], ct);
+            // Halo au milieu ; il occupe le centre de l'écran et laisse les bords dans le noir.
+            float radius = Math.min(w, h) * 0.62f;
             int core = mix(Color.BLACK, base, Math.min(1f, (0.05f + 0.95f * k) * breath));
-            int edge = mix(Color.BLACK, base, 0.1f * k);
-            paint.setShader(new RadialGradient(w / 2f, h * 0.45f, Math.max(w, h) * 0.75f,
-                    new int[]{core, mix(Color.BLACK, base, 0.02f + 0.4f * k), edge},
-                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            paint.setShader(new RadialGradient(w / 2f, h / 2f, radius,
+                    new int[]{core, mix(Color.BLACK, base, (0.05f + 0.95f * k) * 0.55f),
+                            mix(Color.BLACK, base, (0.05f + 0.95f * k) * 0.18f), Color.BLACK},
+                    new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
             brightness(Math.max(0.004f, k)); // au plus bas que l'écran permet
-
-            boolean panel = now < panelUntil;
-            if (panel) drawPanel(c, w, h);
-            if (holding) {
-                // Anneau qui se remplit : maintenir 2 s pour quitter.
-                float p = Math.min(1f, (now - pressAt) / 2000f);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(5 * dp);
-                paint.setStrokeCap(Paint.Cap.ROUND);
-                // Anneau très discret, de la couleur de la veilleuse.
-                r.set(downX - 44 * dp, downY - 44 * dp, downX + 44 * dp, downY + 44 * dp);
-                paint.setColor((COLORS[color] & 0x00FFFFFF) | 0x26000000);
-                c.drawArc(r, 0, 360, false, paint);
-                paint.setColor((COLORS[color] & 0x00FFFFFF) | 0x66000000);
-                c.drawArc(r, -90, 360 * p, false, paint);
-                paint.setStyle(Paint.Style.FILL);
-                if (p >= 1f) {
-                    holding = false;
-                    post(NightLight.this::quit);
-                }
-            }
             postInvalidateOnAnimation();
-        }
-
-        private void drawPanel(Canvas c, int w, int h) {
-            float y = h - 210 * dp;
-            pill(c, "Lumière " + level + " %   ·   " + TIMERS[timer], w / 2f, y);
-            // Pastilles de couleur.
-            float gap = 46 * dp, x0 = w / 2f - gap * (COLORS.length - 1) / 2f;
-            for (int i = 0; i < COLORS.length; i++) {
-                chip.setColor((COLORS[i] & 0x00FFFFFF) | 0x80000000); // pastilles atténuées
-                c.drawCircle(x0 + i * gap, y + 50 * dp, (i == color ? 15 : 11) * dp, chip);
-                if (i == color) {
-                    chip.setStyle(Paint.Style.STROKE);
-                    chip.setStrokeWidth(2 * dp);
-                    chip.setColor(0x66FFFFFF);
-                    c.drawCircle(x0 + i * gap, y + 50 * dp, 20 * dp, chip);
-                    chip.setStyle(Paint.Style.FILL);
-                }
-            }
-            pill(c, "Minuterie : " + TIMERS[timer], w / 2f, y + 104 * dp);
-        }
-
-        private void pill(Canvas c, String s, float cx, float cy) {
-            float tw = text.measureText(s);
-            chip.setColor(0x40000000);
-            r.set(cx - tw / 2 - 18 * dp, cy - 22 * dp, cx + tw / 2 + 18 * dp, cy + 12 * dp);
-            c.drawRoundRect(r, 17 * dp, 17 * dp, chip);
-            c.drawText(s, cx, cy, text);
         }
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             float x = e.getX(), y = e.getY();
-            long now = SystemClock.uptimeMillis();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     downX = x;
                     downY = y;
                     downLevel = level;
                     swiping = false;
-                    holding = true;
-                    pressAt = now;
+                    pinching = false;
+                    holdArmed = true;
+                    postDelayed(hold, 2000);
+                    return true;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    if (e.getPointerCount() == 2) {
+                        removeCallbacks(hold);
+                        pinching = true;
+                        swiping = false;
+                        pinchStart = spread(e);
+                    }
                     return true;
                 case MotionEvent.ACTION_MOVE: {
+                    if (pinching) {
+                        if (e.getPointerCount() < 2 || pinchStart <= 0) return true;
+                        float ratio = spread(e) / pinchStart;
+                        int step = ratio > 1.35f ? 1 : ratio < 0.74f ? -1 : 0;
+                        if (step != 0) {
+                            int t = Math.max(0, Math.min(TIMERS.length - 1, timer + step));
+                            if (t != timer) {
+                                timer = t;
+                                started = SystemClock.uptimeMillis(); // la durée repart de maintenant
+                                buzz(timer);
+                            }
+                            pinchStart = spread(e);
+                        }
+                        return true;
+                    }
                     float dx = x - downX, dy = y - downY;
                     if (!swiping && Math.hypot(dx, dy) > 18 * dp) {
                         swiping = true;
-                        holding = false;
+                        removeCallbacks(hold);
                     }
-                    if (!swiping) return true;
-                    if (Math.abs(dy) >= Math.abs(dx)) {
+                    if (swiping && Math.abs(dy) >= Math.abs(dx)) {
                         level = (int) Math.max(1, Math.min(100, downLevel - dy / (getHeight() * 0.6f) * 100));
-                        panelUntil = now + 2500;
                     }
                     return true;
                 }
                 case MotionEvent.ACTION_UP: {
-                    holding = false;
+                    removeCallbacks(hold);
                     float dx = x - downX, dy = y - downY;
-                    if (swiping && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 60 * dp) {
+                    if (!pinching && swiping && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 60 * dp) {
+                        prevColor = color;
                         color = (color + (dx < 0 ? 1 : COLORS.length - 1)) % COLORS.length;
-                        colorFlash = now;
-                    } else if (!swiping) {
-                        if (now < panelUntil) tapPanel(x, y);
-                        panelUntil = now + 4000;
+                        colorAt = SystemClock.uptimeMillis();
                     }
                     save();
                     return true;
                 }
                 case MotionEvent.ACTION_CANCEL:
-                    holding = false;
+                    removeCallbacks(hold);
                     return true;
             }
             return true;
         }
 
-        /** Toucher sur les réglages affichés : couleur, minuterie. */
-        private void tapPanel(float x, float y) {
-            float h = getHeight(), w = getWidth(), base = h - 210 * dp;
-            float gap = 46 * dp, x0 = w / 2f - gap * (COLORS.length - 1) / 2f;
-            if (Math.abs(y - (base + 50 * dp)) < 24 * dp) {
-                for (int i = 0; i < COLORS.length; i++) {
-                    if (Math.abs(x - (x0 + i * gap)) < gap / 2) color = i;
-                }
-            } else if (Math.abs(y - (base + 98 * dp)) < 24 * dp) {
-                timer = (timer + 1) % TIMERS.length;
-            }
+        private float spread(MotionEvent e) {
+            if (e.getPointerCount() < 2) return 0f;
+            return (float) Math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1));
         }
     }
 
