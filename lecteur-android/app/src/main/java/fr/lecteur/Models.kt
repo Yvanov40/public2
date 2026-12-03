@@ -9,7 +9,8 @@ data class Vid(
     val thumb: String?,
     val duration: Long,
     val meta: String? = null,
-    val date: Long = 0
+    val date: Long = 0,
+    val views: Long = -1
 )
 
 /** Une chaîne YouTube. */

@@ -73,9 +73,22 @@ object Yt {
         return Vid(
             it.url, it.name, it.uploaderName, it.uploaderUrl,
             Sources.bestThumb(it.thumbnails, 300), it.duration, meta,
-            when_?.toInstant()?.toEpochMilli() ?: 0
+            when_?.toInstant()?.toEpochMilli() ?: 0, it.viewCount
         )
     }
+
+    /** « il y a 3 j » à partir d'une date en millisecondes (null si inconnue). */
+    fun agoMs(ms: Long): String? = if (ms <= 0) null
+        else ago(java.time.Instant.ofEpochMilli(ms).atOffset(java.time.ZoneOffset.UTC))
+
+    /** « Chaîne · 12 k vues · il y a 3 j » */
+    fun meta(uploader: String?, views: Long, dateMs: Long): String =
+        listOfNotNull(uploader?.ifEmpty { null }, views(views), agoMs(dateMs)).joinToString(" · ")
+
+    /** « 3 décembre 2026 » */
+    fun fullDate(ms: Long): String =
+        java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRANCE)
+            .format(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()))
 
     fun looksLikeUrl(s: String) = s.startsWith("http://") || s.startsWith("https://") ||
         s.contains("youtu.be/") || s.contains("youtube.com/")

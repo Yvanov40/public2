@@ -267,7 +267,8 @@ object Fallback {
                 val url = yt(j.optString("url")) ?: return@mapNotNull null
                 Vid(url, j.optString("title"), j.optString("uploaderName").ifEmpty { null }, yt(j.optString("uploaderUrl")),
                     j.optString("thumbnail").ifEmpty { null }, j.optLong("duration"),
-                    listOfNotNull(j.optString("uploaderName").ifEmpty { null }, Yt.views(j.optLong("views", -1))).joinToString(" · "))
+                    Yt.meta(j.optString("uploaderName").ifEmpty { null }, j.optLong("views", -1), j.optLong("uploaded").coerceAtLeast(0)),
+                    j.optLong("uploaded").coerceAtLeast(0), j.optLong("views", -1))
             }
         }.orEmpty()
         return Streams(
@@ -314,7 +315,9 @@ object Fallback {
                 val id = j.optString("videoId").ifEmpty { null } ?: return@mapNotNull null
                 Vid("https://www.youtube.com/watch?v=$id", j.optString("title"), j.optString("author").ifEmpty { null },
                     yt(j.optString("authorUrl")), invThumb(base, j.optJSONArray("videoThumbnails")), j.optLong("lengthSeconds"),
-                    listOfNotNull(j.optString("author").ifEmpty { null }, Yt.views(j.optLong("viewCount", -1))).joinToString(" · "))
+                    listOfNotNull(j.optString("author").ifEmpty { null }, Yt.views(j.optLong("viewCount", -1)),
+                        j.optString("publishedText").ifEmpty { null }).joinToString(" · "),
+                    j.optLong("published") * 1000, j.optLong("viewCount", -1))
             }
         }.orEmpty()
         return Streams(

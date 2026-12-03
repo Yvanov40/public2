@@ -1705,7 +1705,7 @@ class MainActivity : AppCompatActivity() {
         val ids = (started + watched.map { it.url }).distinct().take(14)
         if (ids.size < 2) return
         val cards = ids.mapNotNull { id ->
-            vidById[id]?.let { v -> v.copy(meta = listOfNotNull(v.uploader, resumeText(v.url)).joinToString(" · ")) }
+            vidById[id]?.let { v -> v.copy(meta = listOfNotNull(v.uploader, Yt.agoMs(v.date), resumeText(v.url)).joinToString(" · ")) }
                 ?: epById[id]?.let { e ->
                     Vid(id, e.title, e.podcastTitle, null, e.image ?: e.podcastArt, e.duration,
                         meta = listOfNotNull("🎧 " + e.podcastTitle, resumeText(id)).joinToString(" · "))
@@ -3732,6 +3732,15 @@ class MainActivity : AppCompatActivity() {
             setPadding((24 * d).toInt(), (top * d).toInt(), (24 * d).toInt(), (4 * d).toInt())
         }
         box.addView(text(player.mediaMetadata.title ?: "", com.google.android.material.R.attr.textAppearanceTitleMedium))
+        // Chaîne, date de publication et nombre de vues
+        Playback.currentVid()?.takeIf { it.url == player.currentMediaItem?.mediaId }?.let { v ->
+            val line = listOfNotNull(
+                v.uploader,
+                v.date.takeIf { it > 0 }?.let { "Publiée le " + Yt.fullDate(it) },
+                Yt.views(v.views)
+            ).joinToString(" · ")
+            if (line.isNotEmpty()) box.addView(text(line, com.google.android.material.R.attr.textAppearanceBodyMedium, 0).apply { alpha = 0.75f })
+        }
         if (info.chapters.isNotEmpty()) {
             box.addView(text("Chapitres", com.google.android.material.R.attr.textAppearanceLabelLarge, 16))
             info.chapters.forEach { (ms, title) ->

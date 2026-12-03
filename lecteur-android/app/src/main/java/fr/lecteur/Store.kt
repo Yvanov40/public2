@@ -55,7 +55,9 @@ object Store {
     @Synchronized fun watched(): List<Vid> = objects("watched").map {
         Vid(
             it.optString("url"), it.optString("title"), it.str("uploader"), it.str("uploaderUrl"),
-            it.str("thumb"), it.optLong("duration")
+            it.str("thumb"), it.optLong("duration"),
+            Yt.meta(it.str("uploader"), it.optLong("views", -1), it.optLong("date")).ifEmpty { null },
+            it.optLong("date"), it.optLong("views", -1)
         )
     }
 
@@ -65,6 +67,7 @@ object Store {
         put("watched", JSONArray(list.map {
             JSONObject().put("url", it.url).put("title", it.title).put("uploader", it.uploader)
                 .put("uploaderUrl", it.uploaderUrl).put("thumb", it.thumb).put("duration", it.duration)
+                .put("date", it.date).put("views", it.views)
         }))
         touch()
     }

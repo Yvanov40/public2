@@ -36,6 +36,9 @@ object Playback {
     // ——— Infos de l'élément en cours (par mediaId) ———
     class Info(val description: String?, val html: Boolean, val chapters: List<Pair<Long, String>>)
 
+    /** Date de publication et vues de la vidéo en cours (pour la fiche d'infos). */
+    fun currentVid(): Vid? = PlayerHolder.current
+
     private val infos = HashMap<String, Info>()
     private var related: List<Vid> = emptyList()
 
@@ -89,9 +92,11 @@ object Playback {
         resolvedAt = System.currentTimeMillis()
         p.prepare()
         p.play()
+        val date = runCatching { info.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() }.getOrNull() ?: 0L
         val v = Vid(
             info.url, info.name, info.uploaderName, info.uploaderUrl,
-            Sources.bestThumb(info.thumbnails, 300), info.duration
+            Sources.bestThumb(info.thumbnails, 300), info.duration,
+            Yt.meta(info.uploaderName, info.viewCount, date), date, info.viewCount
         )
         PlayerHolder.current = v
         Store.addWatched(v)
