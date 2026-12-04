@@ -4397,10 +4397,7 @@ class MainActivity : AppCompatActivity() {
         }
         val remain = if (item.durMs > 0 && item.pos > 0) ((item.durMs - item.pos) / 60_000).coerceAtLeast(1) else 0
         val sub = TextView(this).apply {
-            text = listOfNotNull(
-                if (remain > 0 && item.kind != "music") "reste $remain min" else item.sub,
-                Pod.ago(item.at).takeIf { item.at > 0 }?.replace("il y a ", "")
-            ).joinToString(" · ")
+            text = (if (remain > 0 && item.kind != "music") "reste $remain min" else item.sub).orEmpty()
             textSize = 11f
             setShadowLayer(6f, 0f, 1f, 0x99000000.toInt())
             maxLines = 1
