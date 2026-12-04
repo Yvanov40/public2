@@ -4282,44 +4282,43 @@ class MainActivity : AppCompatActivity() {
     private fun hiddenResume(): Set<String> = Settings.resumeHidden.split("\n").filter { it.isNotEmpty() }.toSet()
 
     /**
-     * Une tuile par type : la dernière vidéo, le dernier épisode et la dernière musique.
-     * D'abord ce qui a été commencé (avec sa position), sinon simplement le dernier de l'historique.
+     * Les 10 dernières écoutes, tous types mélangés (vidéos, épisodes, musique), de la plus récente à la plus ancienne.
+     * La musique en cours de liste reprend à l'endroit exact ; les autres titres relancent les titres récents.
      */
     private fun resumeCandidates(): List<ResumeItem> {
         val list = mutableListOf<ResumeItem>()
-        val started = Store.lastPlayed("video")
-        val video = started?.optString("url")?.let { u -> Store.watched().firstOrNull { it.url == u } } ?: Store.watched().firstOrNull()
-        video?.let { v ->
-            val pos = Store.position(v.url).coerceAtLeast(0)
-            val at = Store.positionAt(v.url).takeIf { it > 0 } ?: started?.optLong("updatedAt") ?: 0L
-            list += ResumeItem(v.url, "video", v.title, v.uploader, v.thumb, pos, v.duration * 1000, at) { play(v.url) }
+        Store.watched().take(10).forEach { v ->
+            list += ResumeItem(v.url, "video", v.title, v.uploader, v.thumb, Store.position(v.url).coerceAtLeast(0),
+                v.duration * 1000, Store.positionAt(v.url)) { play(v.url) }
         }
-        val startedEp = Store.lastPlayed("episode")?.optJSONObject("episode")?.let { Store.episodeOf(it) }
-        (startedEp ?: Store.recentEpisodes().firstOrNull())?.let { e ->
+        Store.recentEpisodes().take(10).forEach { e ->
             val id = Pod.mediaId(e)
             list += ResumeItem(id, "episode", e.title, e.podcastTitle, e.image ?: e.podcastArt,
                 Store.position(id).coerceAtLeast(0), e.duration * 1000, Store.positionAt(id)) { playEpisodes(listOf(e), 0) }
         }
         val m = Store.musicSession()
-        if (m != null) {
-            val t = m.tracks[m.index]
-            list += ResumeItem("music:" + t.url, "music", t.title, t.artist, t.thumb, m.pos, t.duration * 1000, m.at) {
-                Music.play(m.tracks, m.index, startAt = m.pos)
-            }
-        } else Store.recentTracks().firstOrNull()?.let { t ->
-            val recent = Store.recentTracks()
-            list += ResumeItem("music:" + t.url, "music", t.title, t.artist, t.thumb, 0, t.duration * 1000, 0) {
-                Music.play(recent, 0)
+        val session = m?.tracks?.getOrNull(m.index)
+        if (m != null && session != null) {
+            list += ResumeItem("music:" + session.url, "music", session.title, session.artist, session.thumb, m.pos,
+                session.duration * 1000, m.at) { Music.play(m.tracks, m.index, startAt = m.pos) }
+        }
+        val recent = Store.recentTracks()
+        recent.take(10).forEachIndexed { i, t ->
+            if (t.url == session?.url) return@forEachIndexed
+            list += ResumeItem("music:" + t.url, "music", t.title, t.artist, t.thumb, 0, t.duration * 1000, Store.trackAt(t.url)) {
+                Music.play(recent, i)
             }
         }
         val hidden = hiddenResume()
         val old = System.currentTimeMillis() - 30L * 86_400_000
         // Date inconnue : gardé, mais rangé après les autres
-        return list.filter { it.hideKey !in hidden && (it.at == 0L || it.at > old) }.sortedByDescending { it.at }
+        return list.filter { it.hideKey !in hidden && (it.at == 0L || it.at > old) }
+            .distinctBy { it.key }.sortedByDescending { it.at }.take(10)
     }
 
     private fun updateResumeBar(allowed: Boolean) {
-        val bar = findViewById<LinearLayout>(R.id.resumeBar)
+        val bar = findViewById<View>(R.id.resumeBar)
+        val row = findViewById<LinearLayout>(R.id.resumeRow)
         val items = if (allowed) resumeCandidates() else emptyList()
         if (items.isEmpty()) {
             bar.isVisible = false
@@ -4329,8 +4328,11 @@ class MainActivity : AppCompatActivity() {
         val key = items.joinToString { it.hideKey } + Settings.style
         if (key == resumeKey && bar.isVisible) return
         resumeKey = key
-        bar.removeAllViews()
-        items.forEach { bar.addView(resumeTile(it)) }
+        row.removeAllViews()
+        // Largeur : 2,6 tuiles visibles, la suivante dépasse pour inviter à faire défiler
+        val w = ((resources.displayMetrics.widthPixels - 12 * resources.displayMetrics.density) / (if (items.size <= 3) items.size.coerceAtLeast(1).toFloat() else 2.6f)).toInt()
+        items.forEach { row.addView(resumeTile(it, w)) }
+        (bar as? android.widget.HorizontalScrollView)?.scrollTo(0, 0)
         if (!bar.isVisible) {
             bar.isVisible = true
             bar.alpha = 0f
@@ -4340,12 +4342,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Une tuile : la pochette en fond, voile sombre aux couleurs de l'image, type, titre et avancement. */
-    private fun resumeTile(item: ResumeItem): View {
+    private fun resumeTile(item: ResumeItem, width: Int): View {
         val d = resources.displayMetrics.density
         fun dp(x: Float) = (x * d).toInt()
         val net = Settings.style == "sharp"
         val card = com.google.android.material.card.MaterialCardView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(3f); marginEnd = dp(3f) }
+            layoutParams = LinearLayout.LayoutParams(width - dp(6f), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = dp(3f); marginEnd = dp(3f) }
             radius = when (Settings.style) { "sharp", "magazine" -> 0f; "soft" -> 22 * d; else -> 16 * d }
             cardElevation = 0f
             strokeWidth = if (net) maxOf(1, d.toInt()) else 0
@@ -4360,7 +4362,7 @@ class MainActivity : AppCompatActivity() {
             val deep = Ui.blend(c, android.graphics.Color.BLACK, 0.55f)
             veil.background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf((deep and 0x00FFFFFF) or (0x55 shl 24), (deep and 0x00FFFFFF) or (0xB8 shl 24), (deep and 0x00FFFFFF) or (0xF2 shl 24))
+                intArrayOf((deep and 0x00FFFFFF) or (0x30 shl 24), (deep and 0x00FFFFFF) or (0x99 shl 24), (deep and 0x00FFFFFF) or (0xF5 shl 24), (deep and 0x00FFFFFF) or (0xFF shl 24))
             )
         }
         tint(if (net) android.graphics.Color.BLACK else MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary))
@@ -4373,18 +4375,20 @@ class MainActivity : AppCompatActivity() {
             text = when (item.kind) { "video" -> "▶ VIDÉO"; "episode" -> "◉ PODCAST"; else -> "♪ MUSIQUE" }
             textSize = 9.5f
             letterSpacing = 0.12f
+            setShadowLayer(4f, 0f, 1f, 0x66000000)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(android.graphics.Color.WHITE)
             setPadding(dp(6f), dp(1.5f), dp(6f), dp(1.5f))
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = if (net) 0f else 20 * d
-                setColor(0x40000000)
+                setColor(0x66000000)
             }
         }
         val space = View(this)
         val title = TextView(this).apply {
             text = item.title
-            textSize = 12.5f
+            textSize = 13.5f
+            setShadowLayer(8f, 0f, 1f, 0xAA000000.toInt())
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setLineSpacing(0f, 1.05f)
@@ -4393,8 +4397,12 @@ class MainActivity : AppCompatActivity() {
         }
         val remain = if (item.durMs > 0 && item.pos > 0) ((item.durMs - item.pos) / 60_000).coerceAtLeast(1) else 0
         val sub = TextView(this).apply {
-            text = if (remain > 0 && item.kind != "music") "reste $remain min" else item.sub ?: ""
-            textSize = 10.5f
+            text = listOfNotNull(
+                if (remain > 0 && item.kind != "music") "reste $remain min" else item.sub,
+                Pod.ago(item.at).takeIf { item.at > 0 }?.replace("il y a ", "")
+            ).joinToString(" · ")
+            textSize = 11f
+            setShadowLayer(6f, 0f, 1f, 0x99000000.toInt())
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(0xCCFFFFFF.toInt())

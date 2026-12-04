@@ -271,7 +271,19 @@ object Store {
         return MusicSession(list, i, prefs.getLong("musicPos", 0), prefs.getLong("musicAt", 0))
     }
 
+    /** Heure d'écoute de chaque titre récent (pour les ranger avec les vidéos et épisodes). */
+    @Synchronized fun trackAt(url: String): Long = try {
+        JSONObject(prefs.getString("trackAt", "{}") ?: "{}").optLong(url)
+    } catch (_: Exception) { 0L }
+
     @Synchronized fun addRecentTrack(t: Track) {
+        val at = try { JSONObject(prefs.getString("trackAt", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        at.put(t.url, System.currentTimeMillis())
+        if (at.length() > 80) {
+            val keep = (listOf(t) + recentTracks()).take(60).map { it.url }.toSet()
+            at.keys().asSequence().toList().filter { it !in keep }.forEach { at.remove(it) }
+        }
+        prefs.edit().putString("trackAt", at.toString()).apply()
         saveTracks("recentTracks", (listOf(t) + recentTracks().filterNot { it.url == t.url }).take(60))
         touch()
     }

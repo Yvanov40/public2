@@ -610,15 +610,24 @@
     </com.google.android.material.card.MaterialCardView>
 
     <!-- Bandeau « Reprendre » : quand rien ne joue, la dernière musique, vidéo et épisode (tuiles construites en code) -->
-    <LinearLayout
+    <HorizontalScrollView
         android:id="@+id/resumeBar"
         android:layout_width="match_parent"
-        android:layout_height="96dp"
-        android:layout_marginHorizontal="6dp"
+        android:layout_height="104dp"
         android:layout_marginTop="6dp"
         android:layout_marginBottom="8dp"
-        android:orientation="horizontal"
-        android:visibility="gone" />
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingHorizontal="6dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/resumeRow"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
 
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
