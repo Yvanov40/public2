@@ -2218,7 +2218,9 @@ class MainActivity : AppCompatActivity() {
         rows += Row.Avatars(
             pods.map { Chan(it.feedUrl, it.title, it.artwork) },
             onClick = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { openPodcast(it) } },
-            onLong = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { confirmUnsubscribePodcast(it) } }
+            onLong = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { confirmUnsubscribePodcast(it) } },
+            // Podcasts seulement : 2 ou 3 rangées pour en voir beaucoup d'un coup
+            lines = when { pods.size <= 4 -> 1; pods.size <= 10 -> 2; else -> 3 }
         )
         suggestPodcasts(rows)
         rows += Row.Header("Nouveaux épisodes")

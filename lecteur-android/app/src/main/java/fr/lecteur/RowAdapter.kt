@@ -25,7 +25,7 @@ sealed class Row {
     ) : Row()
     class Video(val v: Vid, val onClick: () -> Unit, val onLong: () -> Unit) : Row()
     class Carousel(val items: List<Vid>, val onClick: (Vid) -> Unit, val onLong: (Vid) -> Unit) : Row()
-    class Avatars(val items: List<Chan>, val onClick: (Chan) -> Unit, val onLong: (Chan) -> Unit) : Row()
+    class Avatars(val items: List<Chan>, val onClick: (Chan) -> Unit, val onLong: (Chan) -> Unit, val lines: Int = 1) : Row()
     class Channel(
         val c: Chan, val subs: String?, val subscribed: Boolean,
         val onClick: () -> Unit, val onToggle: () -> Unit, val kind: String = "Chaîne"
@@ -412,14 +412,22 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 val box = (holder as StripHolder).box
                 box.removeAllViews()
                 val inf = LayoutInflater.from(box.context)
-                row.items.forEach { c ->
-                    val a = inf.inflate(R.layout.item_avatar, box, false)
-                    a.findViewById<TextView>(R.id.name).text = c.name
-                    Thumbs.load(a.findViewById(R.id.avatar), c.avatar, R.drawable.ic_person)
-                    a.setOnClickListener { row.onClick(c) }
-                    a.setOnLongClickListener { row.onLong(c); true }
-                    Ui.applyFont(a)
-                    box.addView(a)
+                val lines = row.lines.coerceAtLeast(1)
+                // Plusieurs rangées : colonnes de « lines » ronds, qui défilent ensemble de côté
+                row.items.chunked(lines).forEach { col ->
+                    val parent = if (lines == 1) box else LinearLayout(box.context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        box.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                    }
+                    col.forEach { c ->
+                        val a = inf.inflate(R.layout.item_avatar, parent, false)
+                        a.findViewById<TextView>(R.id.name).text = c.name
+                        Thumbs.load(a.findViewById(R.id.avatar), c.avatar, R.drawable.ic_person)
+                        a.setOnClickListener { row.onClick(c) }
+                        a.setOnLongClickListener { row.onLong(c); true }
+                        Ui.applyFont(a)
+                        parent.addView(a)
+                    }
                 }
             }
             is Row.Video -> {
