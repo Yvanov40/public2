@@ -2213,15 +2213,22 @@ class MainActivity : AppCompatActivity() {
         }
         quickPodcasts()?.let { rows += it }
         deviceRows(rows, "podcast")
-        radioRows(rows)
+        // Pastille : un épisode sorti depuis la dernière ouverture du podcast (14 jours max), pas encore écouté
+        val since = System.currentTimeMillis() - 14L * 86_400_000
+        val heard = Store.recentEpisodes().map { it.audioUrl }.toSet()
+        val fresh = podFeed.orEmpty().filter { e ->
+            e.date > maxOf(since, Store.podOpened(e.feedUrl)) && e.audioUrl !in heard && Store.position(Pod.mediaId(e)) == 0L
+        }.map { it.feedUrl }.toSet()
         rows += Row.Header("Mes podcasts")
         rows += Row.Avatars(
             pods.map { Chan(it.feedUrl, it.title, it.artwork) },
             onClick = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { openPodcast(it) } },
             onLong = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { confirmUnsubscribePodcast(it) } },
             // Podcasts seulement : 2 ou 3 rangées pour en voir beaucoup d'un coup
-            lines = when { pods.size <= 4 -> 1; pods.size <= 10 -> 2; else -> 3 }
+            lines = when { pods.size <= 4 -> 1; pods.size <= 10 -> 2; else -> 3 },
+            badges = fresh
         )
+        radioRows(rows)
         suggestPodcasts(rows)
         rows += Row.Header("Nouveaux épisodes")
         val f = podFeed
@@ -2263,6 +2270,7 @@ class MainActivity : AppCompatActivity() {
     private fun openPodcast(p: Podcast) {
         val page = pager.currentItem
         if (channelPage?.page == page) channelPage = null
+        Store.setPodOpened(p.feedUrl)
         val pp = PodPage(page, p)
         podPage = pp
         renderPhys(page)

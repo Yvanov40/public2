@@ -9,14 +9,30 @@
     android:paddingVertical="4dp"
     android:stateListAnimator="@animator/press_scale">
 
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/avatar"
+    <FrameLayout
         android:layout_width="68dp"
-        android:layout_height="68dp"
-        android:background="?attr/colorSurfaceContainerHighest"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop"
-        app:shapeAppearanceOverlay="@style/ShapeCircle" />
+        android:layout_height="68dp">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/avatar"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:background="?attr/colorSurfaceContainerHighest"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/ShapeCircle" />
+
+        <!-- Pastille : nouvel épisode -->
+        <View
+            android:id="@+id/badge"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="1dp"
+            android:layout_marginEnd="1dp"
+            android:background="@drawable/badge_dot"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/name"

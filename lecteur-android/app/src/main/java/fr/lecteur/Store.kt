@@ -203,6 +203,10 @@ object Store {
 
     @Synchronized fun setLastSeen(key: String, ms: Long) = prefs.edit().putLong("seen_$key", ms).apply()
 
+    /** Dernière ouverture d'un podcast dans l'appli (pastille « nouvel épisode »). */
+    @Synchronized fun podOpened(feed: String): Long = prefs.getLong("podOpened_$feed", 0)
+    @Synchronized fun setPodOpened(feed: String) = prefs.edit().putLong("podOpened_$feed", System.currentTimeMillis()).apply()
+
     // ——— Musique : likes, playlists, écoutés récemment ———
     private fun trackJson(t: Track) = JSONObject().put("url", t.url).put("title", t.title).put("artist", t.artist)
         .put("artistUrl", t.artistUrl).put("thumb", t.thumb).put("duration", t.duration).put("album", t.album)
