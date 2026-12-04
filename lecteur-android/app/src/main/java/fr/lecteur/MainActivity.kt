@@ -4277,80 +4277,50 @@ class MainActivity : AppCompatActivity() {
         val pos: Long, val durMs: Long, val at: Long, val go: () -> Unit
     ) { val hideKey get() = "$key|$at" }
 
-    private var resumeShown: ResumeItem? = null
-    private var resumeArtFor: String? = null
+    private var resumeKey = ""
 
-    /** La dernière chose commencée : vidéo, épisode ou musique (la plus récente des trois). */
-    private fun resumeCandidate(): ResumeItem? {
+    private fun hiddenResume(): Set<String> = Settings.resumeHidden.split("\n").filter { it.isNotEmpty() }.toSet()
+
+    /** Les dernières choses commencées : une musique, une vidéo, un épisode (les plus récentes d'abord). */
+    private fun resumeCandidates(): List<ResumeItem> {
         val list = mutableListOf<ResumeItem>()
-        Store.lastPlayed()?.let { o ->
-            val pos = o.optLong("position")
-            val at = o.optLong("updatedAt")
-            when (o.optString("kind")) {
-                "video" -> {
-                    val url = o.optString("url")
-                    val v = Store.watched().firstOrNull { it.url == url }
-                    list += ResumeItem(url, "video", o.optString("title"), o.optString("sub").ifEmpty { null },
-                        o.optString("thumb").ifEmpty { null }, pos, (v?.duration ?: 0) * 1000, at) { play(url) }
-                }
-                "episode" -> o.optJSONObject("episode")?.let { j ->
-                    val e = Store.episodeOf(j)
-                    list += ResumeItem("pod:" + e.audioUrl, "episode", e.title, e.podcastTitle, e.image ?: e.podcastArt,
-                        pos, e.duration * 1000, at) { playEpisodes(listOf(e), 0) }
-                }
+        Store.lastPlayed("video")?.let { o ->
+            val url = o.optString("url")
+            val v = Store.watched().firstOrNull { it.url == url }
+            list += ResumeItem(url, "video", o.optString("title"), o.optString("sub").ifEmpty { null },
+                o.optString("thumb").ifEmpty { null }, o.optLong("position"), (v?.duration ?: 0) * 1000, o.optLong("updatedAt")) { play(url) }
+        }
+        Store.lastPlayed("episode")?.let { o ->
+            o.optJSONObject("episode")?.let { j ->
+                val e = Store.episodeOf(j)
+                list += ResumeItem("pod:" + e.audioUrl, "episode", e.title, e.podcastTitle, e.image ?: e.podcastArt,
+                    o.optLong("position"), e.duration * 1000, o.optLong("updatedAt")) { playEpisodes(listOf(e), 0) }
             }
         }
         Store.musicSession()?.let { m ->
             val t = m.tracks[m.index]
-            val left = m.tracks.size - m.index - 1
-            list += ResumeItem(
-                "music:" + t.url, "music", t.title,
-                listOfNotNull(t.artist, if (left > 0) "puis $left titre" + (if (left > 1) "s" else "") else null).joinToString(" · ").ifEmpty { null },
-                t.thumb, m.pos, t.duration * 1000, m.at
-            ) { Music.play(m.tracks, m.index, startAt = m.pos) }
+            list += ResumeItem("music:" + t.url, "music", t.title, t.artist, t.thumb, m.pos, t.duration * 1000, m.at) {
+                Music.play(m.tracks, m.index, startAt = m.pos)
+            }
         }
-        val hidden = Settings.resumeHidden
-        // Rien de plus vieux que 30 jours
+        val hidden = hiddenResume()
         val recent = System.currentTimeMillis() - 30L * 86_400_000
-        return list.filter { it.hideKey != hidden && it.at > recent }.maxByOrNull { it.at }
+        return list.filter { it.hideKey !in hidden && it.at > recent }.sortedByDescending { it.at }
     }
 
     private fun updateResumeBar(allowed: Boolean) {
-        val bar = findViewById<com.google.android.material.card.MaterialCardView>(R.id.resumeBar)
-        val item = if (allowed) resumeCandidate() else null
-        if (item == null) {
+        val bar = findViewById<LinearLayout>(R.id.resumeBar)
+        val items = if (allowed) resumeCandidates() else emptyList()
+        if (items.isEmpty()) {
             bar.isVisible = false
-            resumeShown = null
+            resumeKey = ""
             return
         }
-        val same = resumeShown?.hideKey == item.hideKey && bar.isVisible
-        resumeShown = item
-        if (same) return
-        val label = findViewById<TextView>(R.id.resumeLabel)
-        val title = findViewById<TextView>(R.id.resumeTitle)
-        val sub = findViewById<TextView>(R.id.resumeSub)
-        val progress = findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.resumeProgress)
-        label.text = "REPRENDRE · " + when (item.kind) { "video" -> "VIDÉO"; "episode" -> "PODCAST"; else -> "MUSIQUE" }
-        title.text = item.title
-        Ui.title(title, 700)
-        val remain = if (item.durMs > 0 && item.pos > 0) ((item.durMs - item.pos) / 60_000).coerceAtLeast(1) else 0
-        sub.text = listOfNotNull(item.sub, if (remain > 0 && item.kind != "music") "reste $remain min" else null).joinToString(" · ")
-        progress.isVisible = item.durMs > 0 && item.pos > 0
-        progress.progress = if (item.durMs > 0) (item.pos * 1000 / item.durMs).toInt().coerceIn(0, 1000) else 0
-        Thumbs.load(findViewById(R.id.resumeArt), item.thumb, R.drawable.ic_music)
-        tintResume(MaterialColors.getColor(bar, com.google.android.material.R.attr.colorPrimary))
-        if (item.thumb != resumeArtFor) {
-            resumeArtFor = item.thumb
-            Thumbs.get(this, item.thumb) { bmp -> if (bmp != null && resumeShown === item) tintResume(Ui.ambientOf(bmp)) }
-        }
-        bar.setOnClickListener { resumeShown?.go?.invoke() }
-        findViewById<View>(R.id.resumePlay).setOnClickListener { resumeShown?.go?.invoke() }
-        findViewById<View>(R.id.resumeClose).setOnClickListener {
-            Settings.resumeHidden = item.hideKey
-            bar.animate().alpha(0f).translationY(bar.height / 2f).setDuration(180).withEndAction {
-                bar.isVisible = false; bar.alpha = 1f; bar.translationY = 0f
-            }.start()
-        }
+        val key = items.joinToString { it.hideKey } + Settings.style
+        if (key == resumeKey && bar.isVisible) return
+        resumeKey = key
+        bar.removeAllViews()
+        items.forEach { bar.addView(resumeTile(it)) }
         if (!bar.isVisible) {
             bar.isVisible = true
             bar.alpha = 0f
@@ -4359,34 +4329,104 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Fond en dégradé aux couleurs de la pochette, texte clair, bouton lecture blanc. */
-    private fun tintResume(c: Int) {
-        val bar = findViewById<com.google.android.material.card.MaterialCardView>(R.id.resumeBar)
+    /** Une tuile : la pochette en fond, voile sombre aux couleurs de l'image, type, titre et avancement. */
+    private fun resumeTile(item: ResumeItem): View {
+        val d = resources.displayMetrics.density
+        fun dp(x: Float) = (x * d).toInt()
         val net = Settings.style == "sharp"
-        val surface = MaterialColors.getColor(bar, com.google.android.material.R.attr.colorSurfaceContainerHigh)
-        val onSurface = MaterialColors.getColor(bar, com.google.android.material.R.attr.colorOnSurface)
-        val dark = Ui.blend(c, android.graphics.Color.BLACK, 0.55f)
-        val bg = if (net) android.graphics.drawable.ColorDrawable(surface) else android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Ui.blend(c, android.graphics.Color.BLACK, 0.25f), dark)
-        )
-        bar.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
-        bar.clipToOutline = true
-        findViewById<View>(R.id.resumeInner).background = bg
-        val fg = if (net) onSurface else android.graphics.Color.WHITE
-        findViewById<TextView>(R.id.resumeTitle).setTextColor(fg)
-        findViewById<TextView>(R.id.resumeSub).setTextColor((fg and 0x00FFFFFF) or (0xC0 shl 24))
-        findViewById<TextView>(R.id.resumeLabel).setTextColor(if (net) onSurface else Ui.blend(c, android.graphics.Color.WHITE, 0.7f))
-        findViewById<ImageButton>(R.id.resumeClose).imageTintList = android.content.res.ColorStateList.valueOf((fg and 0x00FFFFFF) or (0xB0 shl 24))
-        findViewById<com.google.android.material.card.MaterialCardView>(R.id.resumePlay).setCardBackgroundColor(fg)
-        findViewById<ImageView>(R.id.resumePlayIcon).imageTintList =
-            android.content.res.ColorStateList.valueOf(if (net) MaterialColors.getColor(bar, com.google.android.material.R.attr.colorSurface) else dark)
-        findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.resumeProgress).apply {
-            setIndicatorColor(fg)
-            trackColor = (fg and 0x00FFFFFF) or (0x33 shl 24)
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(3f); marginEnd = dp(3f) }
+            radius = when (Settings.style) { "sharp", "magazine" -> 0f; "soft" -> 22 * d; else -> 16 * d }
+            cardElevation = 0f
+            strokeWidth = if (net) maxOf(1, d.toInt()) else 0
+            strokeColor = 0x55FFFFFF
+            setCardBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainerHigh))
         }
-        bar.strokeWidth = if (net) resources.displayMetrics.density.toInt().coerceAtLeast(1) else 0
-        bar.strokeColor = (onSurface and 0x00FFFFFF) or (0x55 shl 24)
+        val frame = android.widget.FrameLayout(this)
+        val img = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        Thumbs.load(img, item.thumb, 0)
+        val veil = View(this)
+        fun tint(c: Int) {
+            val deep = Ui.blend(c, android.graphics.Color.BLACK, 0.55f)
+            veil.background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf((deep and 0x00FFFFFF) or (0x55 shl 24), (deep and 0x00FFFFFF) or (0xB8 shl 24), (deep and 0x00FFFFFF) or (0xF2 shl 24))
+            )
+        }
+        tint(if (net) android.graphics.Color.BLACK else MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary))
+        if (!net) Thumbs.get(this, item.thumb) { bmp -> if (bmp != null) tint(Ui.ambientOf(bmp)) }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(9f), dp(7f), dp(9f), dp(8f))
+        }
+        val label = TextView(this).apply {
+            text = when (item.kind) { "video" -> "▶ VIDÉO"; "episode" -> "◉ PODCAST"; else -> "♪ MUSIQUE" }
+            textSize = 9.5f
+            letterSpacing = 0.12f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(dp(6f), dp(1.5f), dp(6f), dp(1.5f))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = if (net) 0f else 20 * d
+                setColor(0x40000000)
+            }
+        }
+        val space = View(this)
+        val title = TextView(this).apply {
+            text = item.title
+            textSize = 12.5f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setLineSpacing(0f, 1.05f)
+            setTextColor(android.graphics.Color.WHITE)
+            Ui.title(this, 700)
+        }
+        val remain = if (item.durMs > 0 && item.pos > 0) ((item.durMs - item.pos) / 60_000).coerceAtLeast(1) else 0
+        val sub = TextView(this).apply {
+            text = if (remain > 0 && item.kind != "music") "reste $remain min" else item.sub ?: ""
+            textSize = 10.5f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(0xCCFFFFFF.toInt())
+        }
+        box.addView(label, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        box.addView(space, LinearLayout.LayoutParams(1, 0, 1f))
+        box.addView(title)
+        box.addView(sub)
+        val bar = View(this).apply {
+            setBackgroundColor(android.graphics.Color.WHITE)
+            pivotX = 0f
+            scaleX = if (item.durMs > 0) (item.pos.toFloat() / item.durMs).coerceIn(0f, 1f) else 0f
+        }
+        val track = View(this).apply { setBackgroundColor(0x33FFFFFF) }
+        val playIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_play)
+            imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+            setPadding(dp(5f), dp(5f), dp(5f), dp(5f))
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0x40FFFFFF) }
+        }
+        val mp = android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+        frame.addView(img, android.widget.FrameLayout.LayoutParams(mp, mp))
+        frame.addView(veil, android.widget.FrameLayout.LayoutParams(mp, mp))
+        frame.addView(box, android.widget.FrameLayout.LayoutParams(mp, mp))
+        frame.addView(playIcon, android.widget.FrameLayout.LayoutParams(dp(26f), dp(26f), android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6f); marginEnd = dp(6f) })
+        if (item.pos > 0 && item.durMs > 0) {
+            frame.addView(track, android.widget.FrameLayout.LayoutParams(mp, dp(2.5f), android.view.Gravity.BOTTOM))
+            frame.addView(bar, android.widget.FrameLayout.LayoutParams(mp, dp(2.5f), android.view.Gravity.BOTTOM))
+        }
+        card.addView(frame)
+        card.setOnClickListener { item.go() }
+        // Appui long : masquer cette tuile (elle revient à la prochaine écoute)
+        card.setOnLongClickListener {
+            Settings.resumeHidden = (hiddenResume().toList().takeLast(19) + item.hideKey).joinToString("\n")
+            card.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(160).withEndAction {
+                resumeKey = ""
+                updateResumeBar(true)
+            }.start()
+            snack("« ${item.title} » masqué")
+            true
+        }
+        return card
     }
 
     private fun openFromMini() {

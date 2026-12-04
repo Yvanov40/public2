@@ -417,7 +417,7 @@ object Store {
     )
 
     /** Dernière vidéo ou dernier épisode commencé, pour « Reprendre » sur l'autre appareil. */
-    @Synchronized fun lastPlayed(): JSONObject? {
+    @Synchronized fun lastPlayed(kind: String? = null): JSONObject? {
         playedSet()
         val m = positionsMap()
         val tm = timesMap()
@@ -429,11 +429,11 @@ object Store {
             val pos = m[id] ?: continue
             val base = JSONObject().put("id", id).put("position", pos).put("updatedAt", tm[id] ?: 0L)
             val v = vids[id]
-            if (v != null) {
+            if (v != null && (kind == null || kind == "video")) {
                 return base.put("kind", "video").put("url", v.url).put("title", v.title).put("sub", v.uploader).put("thumb", v.thumb)
             }
             val e = eps[id]
-            if (e != null) {
+            if (e != null && (kind == null || kind == "episode")) {
                 return base.put("kind", "episode").put("url", e.audioUrl).put("title", e.title).put("sub", e.podcastTitle)
                     .put("thumb", e.image ?: e.podcastArt).put("episode", epJson(e))
             }

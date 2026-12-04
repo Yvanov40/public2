@@ -185,6 +185,11 @@ class Apercu {
         Store.saveMusicSession(tracks.map { it.copy(artist = "DOPE LEMON") }, 1)
         Store.setMusicPos(95_000)
         Settings.resumeHidden = ""
+        Store.addWatched(vids[0].copy(duration = 1800))
+        Store.setPosition(vids[0].url, 600_000)
+        val ep = episodes()[1]
+        Store.addRecentEpisode(ep)
+        Store.setPosition(Pod.mediaId(ep), 900_000)
         a.apercu("home"); settle(25); shot(a, "$prefix-10-reprendre")
         val all = mutableListOf<String>()
         texts(a.window.decorView, all)
