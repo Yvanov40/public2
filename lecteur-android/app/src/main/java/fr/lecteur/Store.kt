@@ -249,6 +249,28 @@ object Store {
     }
 
     @Synchronized fun recentTracks(): List<Track> = tracks("recentTracks")
+    // ——— Dernière écoute de musique (liste, titre, position), pour le bandeau « Reprendre » ———
+    class MusicSession(val tracks: List<Track>, val index: Int, val pos: Long, val at: Long)
+
+    @Synchronized fun saveMusicSession(list: List<Track>, index: Int) {
+        // On garde une fenêtre autour du titre en cours (les listes peuvent être très longues)
+        val from = (index - 20).coerceAtLeast(0)
+        val part = list.subList(from, minOf(list.size, index + 100)).filterNot { it.local }
+        val i = part.indexOf(list.getOrNull(index)).takeIf { it >= 0 } ?: return
+        prefs.edit().putString("musicSession", JSONArray(part.map(::trackJson)).toString())
+            .putInt("musicIndex", i).putLong("musicPos", 0).putLong("musicAt", System.currentTimeMillis()).apply()
+    }
+
+    @Synchronized fun setMusicPos(ms: Long) {
+        prefs.edit().putLong("musicPos", ms).putLong("musicAt", System.currentTimeMillis()).apply()
+    }
+
+    @Synchronized fun musicSession(): MusicSession? {
+        val list = tracks("musicSession").ifEmpty { return null }
+        val i = prefs.getInt("musicIndex", 0).coerceIn(0, list.size - 1)
+        return MusicSession(list, i, prefs.getLong("musicPos", 0), prefs.getLong("musicAt", 0))
+    }
+
     @Synchronized fun addRecentTrack(t: Track) {
         saveTracks("recentTracks", (listOf(t) + recentTracks().filterNot { it.url == t.url }).take(60))
         touch()

@@ -208,7 +208,9 @@ object PlayerHolder {
     /** Mémorise où on en est (vidéo, épisode, fichier) pour reprendre plus tard. */
     private fun savePosition(p: Player) {
         val id = p.currentMediaItem?.mediaId?.ifEmpty { null } ?: return
-        if (id.startsWith("music:") || p.isCurrentMediaItemLive) return
+        // Musique : on retient la position dans la liste en cours (pour « Reprendre »)
+        if (id.startsWith("music:")) { if (Music.active) Store.setMusicPos(p.currentPosition); return }
+        if (p.isCurrentMediaItemLive) return
         val dur = p.duration
         if (dur == C.TIME_UNSET || dur <= 0) return
         val pos = p.currentPosition

@@ -4271,6 +4271,124 @@ class MainActivity : AppCompatActivity() {
         tv.animate().alpha(0f).setStartDelay(500).setDuration(300).start()
     }
 
+    // ——— Bandeau « Reprendre » (quand rien ne joue) ———
+    private class ResumeItem(
+        val key: String, val kind: String, val title: String, val sub: String?, val thumb: String?,
+        val pos: Long, val durMs: Long, val at: Long, val go: () -> Unit
+    ) { val hideKey get() = "$key|$at" }
+
+    private var resumeShown: ResumeItem? = null
+    private var resumeArtFor: String? = null
+
+    /** La dernière chose commencée : vidéo, épisode ou musique (la plus récente des trois). */
+    private fun resumeCandidate(): ResumeItem? {
+        val list = mutableListOf<ResumeItem>()
+        Store.lastPlayed()?.let { o ->
+            val pos = o.optLong("position")
+            val at = o.optLong("updatedAt")
+            when (o.optString("kind")) {
+                "video" -> {
+                    val url = o.optString("url")
+                    val v = Store.watched().firstOrNull { it.url == url }
+                    list += ResumeItem(url, "video", o.optString("title"), o.optString("sub").ifEmpty { null },
+                        o.optString("thumb").ifEmpty { null }, pos, (v?.duration ?: 0) * 1000, at) { play(url) }
+                }
+                "episode" -> o.optJSONObject("episode")?.let { j ->
+                    val e = Store.episodeOf(j)
+                    list += ResumeItem("pod:" + e.audioUrl, "episode", e.title, e.podcastTitle, e.image ?: e.podcastArt,
+                        pos, e.duration * 1000, at) { playEpisodes(listOf(e), 0) }
+                }
+            }
+        }
+        Store.musicSession()?.let { m ->
+            val t = m.tracks[m.index]
+            val left = m.tracks.size - m.index - 1
+            list += ResumeItem(
+                "music:" + t.url, "music", t.title,
+                listOfNotNull(t.artist, if (left > 0) "puis $left titre" + (if (left > 1) "s" else "") else null).joinToString(" · ").ifEmpty { null },
+                t.thumb, m.pos, t.duration * 1000, m.at
+            ) { Music.play(m.tracks, m.index, startAt = m.pos) }
+        }
+        val hidden = Settings.resumeHidden
+        // Rien de plus vieux que 30 jours
+        val recent = System.currentTimeMillis() - 30L * 86_400_000
+        return list.filter { it.hideKey != hidden && it.at > recent }.maxByOrNull { it.at }
+    }
+
+    private fun updateResumeBar(allowed: Boolean) {
+        val bar = findViewById<com.google.android.material.card.MaterialCardView>(R.id.resumeBar)
+        val item = if (allowed) resumeCandidate() else null
+        if (item == null) {
+            bar.isVisible = false
+            resumeShown = null
+            return
+        }
+        val same = resumeShown?.hideKey == item.hideKey && bar.isVisible
+        resumeShown = item
+        if (same) return
+        val label = findViewById<TextView>(R.id.resumeLabel)
+        val title = findViewById<TextView>(R.id.resumeTitle)
+        val sub = findViewById<TextView>(R.id.resumeSub)
+        val progress = findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.resumeProgress)
+        label.text = "REPRENDRE · " + when (item.kind) { "video" -> "VIDÉO"; "episode" -> "PODCAST"; else -> "MUSIQUE" }
+        title.text = item.title
+        Ui.title(title, 700)
+        val remain = if (item.durMs > 0 && item.pos > 0) ((item.durMs - item.pos) / 60_000).coerceAtLeast(1) else 0
+        sub.text = listOfNotNull(item.sub, if (remain > 0 && item.kind != "music") "reste $remain min" else null).joinToString(" · ")
+        progress.isVisible = item.durMs > 0 && item.pos > 0
+        progress.progress = if (item.durMs > 0) (item.pos * 1000 / item.durMs).toInt().coerceIn(0, 1000) else 0
+        Thumbs.load(findViewById(R.id.resumeArt), item.thumb, R.drawable.ic_music)
+        tintResume(MaterialColors.getColor(bar, com.google.android.material.R.attr.colorPrimary))
+        if (item.thumb != resumeArtFor) {
+            resumeArtFor = item.thumb
+            Thumbs.get(this, item.thumb) { bmp -> if (bmp != null && resumeShown === item) tintResume(Ui.ambientOf(bmp)) }
+        }
+        bar.setOnClickListener { resumeShown?.go?.invoke() }
+        findViewById<View>(R.id.resumePlay).setOnClickListener { resumeShown?.go?.invoke() }
+        findViewById<View>(R.id.resumeClose).setOnClickListener {
+            Settings.resumeHidden = item.hideKey
+            bar.animate().alpha(0f).translationY(bar.height / 2f).setDuration(180).withEndAction {
+                bar.isVisible = false; bar.alpha = 1f; bar.translationY = 0f
+            }.start()
+        }
+        if (!bar.isVisible) {
+            bar.isVisible = true
+            bar.alpha = 0f
+            bar.translationY = 24 * resources.displayMetrics.density
+            bar.animate().alpha(1f).translationY(0f).setDuration(260).start()
+        }
+    }
+
+    /** Fond en dégradé aux couleurs de la pochette, texte clair, bouton lecture blanc. */
+    private fun tintResume(c: Int) {
+        val bar = findViewById<com.google.android.material.card.MaterialCardView>(R.id.resumeBar)
+        val net = Settings.style == "sharp"
+        val surface = MaterialColors.getColor(bar, com.google.android.material.R.attr.colorSurfaceContainerHigh)
+        val onSurface = MaterialColors.getColor(bar, com.google.android.material.R.attr.colorOnSurface)
+        val dark = Ui.blend(c, android.graphics.Color.BLACK, 0.55f)
+        val bg = if (net) android.graphics.drawable.ColorDrawable(surface) else android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Ui.blend(c, android.graphics.Color.BLACK, 0.25f), dark)
+        )
+        bar.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+        bar.clipToOutline = true
+        findViewById<View>(R.id.resumeInner).background = bg
+        val fg = if (net) onSurface else android.graphics.Color.WHITE
+        findViewById<TextView>(R.id.resumeTitle).setTextColor(fg)
+        findViewById<TextView>(R.id.resumeSub).setTextColor((fg and 0x00FFFFFF) or (0xC0 shl 24))
+        findViewById<TextView>(R.id.resumeLabel).setTextColor(if (net) onSurface else Ui.blend(c, android.graphics.Color.WHITE, 0.7f))
+        findViewById<ImageButton>(R.id.resumeClose).imageTintList = android.content.res.ColorStateList.valueOf((fg and 0x00FFFFFF) or (0xB0 shl 24))
+        findViewById<com.google.android.material.card.MaterialCardView>(R.id.resumePlay).setCardBackgroundColor(fg)
+        findViewById<ImageView>(R.id.resumePlayIcon).imageTintList =
+            android.content.res.ColorStateList.valueOf(if (net) MaterialColors.getColor(bar, com.google.android.material.R.attr.colorSurface) else dark)
+        findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.resumeProgress).apply {
+            setIndicatorColor(fg)
+            trackColor = (fg and 0x00FFFFFF) or (0x33 shl 24)
+        }
+        bar.strokeWidth = if (net) resources.displayMetrics.density.toInt().coerceAtLeast(1) else 0
+        bar.strokeColor = (onSurface and 0x00FFFFFF) or (0x55 shl 24)
+    }
+
     private fun openFromMini() {
         val hasVideo = player.currentTracks.containsType(androidx.media3.common.C.TRACK_TYPE_VIDEO) ||
             PlayerHolder.current != null
@@ -4292,6 +4410,7 @@ class MainActivity : AppCompatActivity() {
         nowPanel.isVisible = has && video && !fullscreen
         updateChips()
         miniPlayer.isVisible = has && !video && !fullscreen
+        updateResumeBar(!has && !fullscreen && !Caster.isCasting)
         chipDownload.isVisible = yt
         chipChannel.isVisible = yt && PlayerHolder.current?.uploaderUrl != null
         updateSearchBar()
@@ -4464,6 +4583,7 @@ class MainActivity : AppCompatActivity() {
             .setAnchorView(
                 when {
                     miniPlayer.isVisible -> miniPlayer
+                    findViewById<View>(R.id.resumeBar).isVisible -> findViewById<View>(R.id.resumeBar)
                     bottomNav.isVisible -> bottomNav
                     else -> null
                 }

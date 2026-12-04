@@ -164,6 +164,10 @@ object Settings {
     var autoUpdate: Boolean
         get() = bool("autoUpdate", true)
         set(v) = setBool("autoUpdate", v)
+    /** Bandeau « Reprendre » fermé pour cet élément (clé|date) : il revient si on réécoute autre chose. */
+    var resumeHidden: String
+        get() = p.getString("resumeHidden", "") ?: ""
+        set(v) = p.edit().putString("resumeHidden", v).apply()
     var lastUpdateCheck: Long
         get() = p.getLong("lastUpdateCheck", 0)
         set(v) = p.edit().putLong("lastUpdateCheck", v).apply()

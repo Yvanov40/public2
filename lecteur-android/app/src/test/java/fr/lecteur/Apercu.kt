@@ -180,6 +180,12 @@ class Apercu {
         a.apercu("home"); settle(20); shot(a, "$prefix-08-bandeau")
         val n = Robolectric.buildActivity(NowPlayingActivity::class.java).setup().get()
         settle(20); shot(n, "$prefix-09-lecture")
+        // Rien ne joue : bandeau « Reprendre » (dernière musique écoutée)
+        p.clearMediaItems()
+        Store.saveMusicSession(tracks.map { it.copy(artist = "DOPE LEMON") }, 1)
+        Store.setMusicPos(95_000)
+        Settings.resumeHidden = ""
+        a.apercu("home"); settle(25); shot(a, "$prefix-10-reprendre")
         val all = mutableListOf<String>()
         texts(a.window.decorView, all)
         println("Textes visibles (accueil) : " + all.take(40).joinToString(" | "))

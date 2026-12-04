@@ -320,7 +320,7 @@ object Music {
     }
 
     /** Lance une liste de titres à partir de [start] (éventuellement en aléatoire). */
-    fun play(list: List<Track>, start: Int, shuffled: Boolean = false) {
+    fun play(list: List<Track>, start: Int, shuffled: Boolean = false, startAt: Long = 0) {
         if (list.isEmpty()) return
         val first = list.getOrElse(start) { list[0] }
         Playback.startedLocal()
@@ -336,7 +336,7 @@ object Music {
         PlayerHolder.videoMode = false
         PlayerHolder.setVideoEnabled(player, false)
         player.repeatMode = if (repeat == Repeat.ONE) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-        load(index, now = true)
+        load(index, now = true, startAt = startAt)
         Playback.notifyChanged()
     }
 
@@ -524,6 +524,7 @@ object Music {
         index = ti
         val t = tracks.getOrNull(ti) ?: return
         Store.addRecentTrack(t)
+        Store.saveMusicSession(tracks, index)
         Stats.played(t)
         extendRadio()
         PlayerHolder.current = if (t.local) null else Vid(t.url, t.title, t.artist, t.artistUrl, t.thumb, t.duration)
