@@ -398,6 +398,9 @@ object Store {
     private fun touch() = prefs.edit().putLong("recentAt", System.currentTimeMillis()).apply()
 
     /** Seuls les liens YouTube et les épisodes se partagent (pas les fichiers du téléphone). */
+    /** Quand la position de [id] a été enregistrée (0 = inconnu). */
+    @Synchronized fun positionAt(id: String): Long = timesMap()[id] ?: 0L
+
     private fun syncable(id: String) = id.startsWith("http") || id.startsWith("pod:")
 
     private fun vidJson(v: Vid) = JSONObject().put("url", v.url).put("title", v.title).put("uploader", v.uploader)

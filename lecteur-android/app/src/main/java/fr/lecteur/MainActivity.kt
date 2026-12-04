@@ -4281,31 +4281,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun hiddenResume(): Set<String> = Settings.resumeHidden.split("\n").filter { it.isNotEmpty() }.toSet()
 
-    /** Les dernières choses commencées : une musique, une vidéo, un épisode (les plus récentes d'abord). */
+    /**
+     * Une tuile par type : la dernière vidéo, le dernier épisode et la dernière musique.
+     * D'abord ce qui a été commencé (avec sa position), sinon simplement le dernier de l'historique.
+     */
     private fun resumeCandidates(): List<ResumeItem> {
         val list = mutableListOf<ResumeItem>()
-        Store.lastPlayed("video")?.let { o ->
-            val url = o.optString("url")
-            val v = Store.watched().firstOrNull { it.url == url }
-            list += ResumeItem(url, "video", o.optString("title"), o.optString("sub").ifEmpty { null },
-                o.optString("thumb").ifEmpty { null }, o.optLong("position"), (v?.duration ?: 0) * 1000, o.optLong("updatedAt")) { play(url) }
+        val started = Store.lastPlayed("video")
+        val video = started?.optString("url")?.let { u -> Store.watched().firstOrNull { it.url == u } } ?: Store.watched().firstOrNull()
+        video?.let { v ->
+            val pos = Store.position(v.url).coerceAtLeast(0)
+            val at = Store.positionAt(v.url).takeIf { it > 0 } ?: started?.optLong("updatedAt") ?: 0L
+            list += ResumeItem(v.url, "video", v.title, v.uploader, v.thumb, pos, v.duration * 1000, at) { play(v.url) }
         }
-        Store.lastPlayed("episode")?.let { o ->
-            o.optJSONObject("episode")?.let { j ->
-                val e = Store.episodeOf(j)
-                list += ResumeItem("pod:" + e.audioUrl, "episode", e.title, e.podcastTitle, e.image ?: e.podcastArt,
-                    o.optLong("position"), e.duration * 1000, o.optLong("updatedAt")) { playEpisodes(listOf(e), 0) }
-            }
+        val startedEp = Store.lastPlayed("episode")?.optJSONObject("episode")?.let { Store.episodeOf(it) }
+        (startedEp ?: Store.recentEpisodes().firstOrNull())?.let { e ->
+            val id = Pod.mediaId(e)
+            list += ResumeItem(id, "episode", e.title, e.podcastTitle, e.image ?: e.podcastArt,
+                Store.position(id).coerceAtLeast(0), e.duration * 1000, Store.positionAt(id)) { playEpisodes(listOf(e), 0) }
         }
-        Store.musicSession()?.let { m ->
+        val m = Store.musicSession()
+        if (m != null) {
             val t = m.tracks[m.index]
             list += ResumeItem("music:" + t.url, "music", t.title, t.artist, t.thumb, m.pos, t.duration * 1000, m.at) {
                 Music.play(m.tracks, m.index, startAt = m.pos)
             }
+        } else Store.recentTracks().firstOrNull()?.let { t ->
+            val recent = Store.recentTracks()
+            list += ResumeItem("music:" + t.url, "music", t.title, t.artist, t.thumb, 0, t.duration * 1000, 0) {
+                Music.play(recent, 0)
+            }
         }
         val hidden = hiddenResume()
-        val recent = System.currentTimeMillis() - 30L * 86_400_000
-        return list.filter { it.hideKey !in hidden && it.at > recent }.sortedByDescending { it.at }
+        val old = System.currentTimeMillis() - 30L * 86_400_000
+        // Date inconnue : gardé, mais rangé après les autres
+        return list.filter { it.hideKey !in hidden && (it.at == 0L || it.at > old) }.sortedByDescending { it.at }
     }
 
     private fun updateResumeBar(allowed: Boolean) {
