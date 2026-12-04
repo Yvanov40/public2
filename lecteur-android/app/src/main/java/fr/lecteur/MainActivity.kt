@@ -488,11 +488,9 @@ class MainActivity : AppCompatActivity() {
                     settingsOpen -> { settingsOpen = false; renderAll() }
                     podPage?.page == phys -> closePodcast()
                     channelPage?.page == phys -> closeChannel()
-                    v == SUBS && podQuery != null -> clearPodSearch()
                     v == MUSIC && musicStack.isNotEmpty() -> popMusic()
-                    v == MUSIC && musicQuery != null -> clearSearch()
                     v == OFFLINE && folderStack.isNotEmpty() -> leaveFolder()
-                    v == HOME && searchQuery != null -> clearSearch()
+                    phys == 0 && (searchQuery != null || musicQuery != null || podQuery != null) -> clearSearch()
                     phys == 0 && homeFilter != "all" -> show(ALL)
                     phys != 0 -> pager.setCurrentItem(0, true)
                     else -> moveTaskToBack(true) // l'audio continue
@@ -1280,8 +1278,7 @@ class MainActivity : AppCompatActivity() {
         if (searchOpen) { searchOpen = false; updateSearchBar(); bubbleKey = ""; updateBubbles() }
         when {
             Yt.looksLikeUrl(text) -> openLink(text)
-            currentVirtual() == MUSIC -> musicSearch(text)
-            currentVirtual() == SUBS -> runPodSearch(text)
+            // Recherche d'office partout : musique, vidéos et podcasts, résultats réunis sur « Tout »
             else -> search(text)
         }
     }
@@ -1299,58 +1296,94 @@ class MainActivity : AppCompatActivity() {
         else discoverAndOpen(url)
     }
 
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    /** Recherche partout à la fois : vidéos et chaînes YouTube, musique, podcasts. */
     private fun search(q: String) {
         hideKeyboard()
         Store.addSearch(q)
         feed = null
         if (channelPage?.page == 0) channelPage = null
         if (podPage?.page == 0) podPage = null
-        show(HOME)
-        lifecycleScope.launch {
+        musicStack.clear()
+        searchQuery = q; searchResults = emptyList(); podResults = emptyList(); searchPending = true
+        musicQuery = q; musicResult = null
+        podQuery = q; podResults2 = null
+        show(ALL)
+        renderAll()
+        lists[0]?.scrollToPosition(0)
+        searchJob?.cancel(); musicJob?.cancel(); podSearchJob?.cancel()
+        searchJob = lifecycleScope.launch {
             busy(true)
             try {
                 val pods = async { runCatching { Pod.search(q) }.getOrDefault(emptyList()) }
-                val items = Yt.search(q, "all")
-                    .filter { it is StreamInfoItem || it is ChannelInfoItem }
+                val music = async { runCatching { Music.search(q) }.getOrElse { Music.SearchResult(emptyList(), emptyList(), emptyList(), emptyList()) } }
+                val items = async {
+                    runCatching { Yt.search(q, "all").filter { it is StreamInfoItem || it is ChannelInfoItem } }
+                        .onFailure { if (it is CancellationException) throw it; Log.e("Lecteur", "Recherche", it) }
+                        .getOrDefault(emptyList())
+                }
+                searchResults = items.await()
+                musicResult = music.await()
                 podResults = pods.await()
-                searchQuery = q
-                searchResults = items
-                render(HOME)
-                listFor(HOME)?.scrollToPosition(0)
-                if (items.isEmpty()) snack("Aucun résultat")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("Lecteur", "Recherche", e)
-                snack("Erreur de recherche : ${e.message}")
+                podResults2 = podResults
+                searchPending = false
+                renderAll()
+                lists[0]?.scrollToPosition(0)
+                val r = musicResult
+                if (searchResults.isEmpty() && podResults.isEmpty() && (r == null || r.songs.isEmpty() && r.artists.isEmpty() && r.albums.isEmpty()))
+                    snack("Aucun résultat")
             } finally {
+                searchPending = false
                 busy(false)
                 refresherFor(HOME)?.isRefreshing = false
             }
         }
     }
 
+    private var searchPending = false
+
+    /** « Tout » pendant une recherche : le meilleur de chaque type, avec un lien vers l'onglet complet. */
+    private fun searchAllRows(rows: MutableList<Row>, q: String) {
+        rows += Row.Header("Résultats pour « $q »", "Fermer") { clearSearch() }
+        if (searchPending) { rows += Row.Note("Recherche dans la musique, les vidéos et les podcasts…", R.drawable.ic_search); return }
+        val r = musicResult
+        val yt = searchResults.mapNotNull { searchRow(it) }
+        if (r != null && r.songs.isNotEmpty()) {
+            rows += Row.Header("Musique", "Tout voir") { selectFilter("music", 1) }
+            r.songs.indices.take(4).forEach { rows += trackRow(r.songs, it) }
+        }
+        if (r != null && r.artists.isNotEmpty()) r.artists.take(1).forEach { rows += artistRow(it) }
+        if (yt.isNotEmpty()) {
+            rows += Row.Header("Vidéos", "Tout voir") { selectFilter("videos", 1) }
+            yt.take(6).forEach { rows += it }
+        }
+        if (podResults.isNotEmpty()) {
+            rows += Row.Header("Podcasts", "Tout voir") { selectFilter("podcasts", 1) }
+            podResults.take(3).forEach { rows += podRow(it) }
+        }
+        if (r != null && r.albums.isNotEmpty()) {
+            rows += Row.Header("Albums")
+            r.albums.take(4).forEach { rows += albumRow(it, "Album") }
+        }
+        if (yt.size > 6) {
+            rows += Row.Header("Autres vidéos")
+            yt.drop(6).forEach { rows += it }
+        }
+        if (yt.isEmpty() && podResults.isEmpty() && (r == null || r.songs.isEmpty() && r.albums.isEmpty() && r.artists.isEmpty()))
+            rows += Row.Note("Aucun résultat pour « $q ».", R.drawable.ic_search)
+    }
+
     private fun clearSearch() {
         searchOpen = false
-        if (currentVirtual() == SUBS && podQuery != null) {
-            query.setText("")
-            clearPodSearch()
-            return
-        }
-        if (currentVirtual() == MUSIC) {
-            musicQuery = null
-            musicResult = null
-            query.setText("")
-            hideKeyboard()
-            render(MUSIC)
-            return
-        }
-        searchQuery = null
-        searchResults = emptyList()
-        podResults = emptyList()
+        searchJob?.cancel(); musicJob?.cancel(); podSearchJob?.cancel()
+        searchPending = false
+        searchQuery = null; searchResults = emptyList(); podResults = emptyList()
+        musicQuery = null; musicResult = null
+        podQuery = null; podResults2 = null
         query.setText("")
         hideKeyboard()
-        render(HOME)
+        renderAll()
     }
 
     private fun play(url: String, audioOnly: Boolean = false) {
@@ -1757,6 +1790,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun allRows(rows: MutableList<Row>) {
+        searchQuery?.let { searchAllRows(rows, it); return }
         // Deux colonnes : à gauche albums, podcasts, chaînes ; à droite titres, épisodes, vidéos
         val qPods = Store.podcasts()
         if (podFeed == null && qPods.isNotEmpty()) loadPodFeed()
@@ -1910,7 +1944,8 @@ class MainActivity : AppCompatActivity() {
     private fun homeRows(rows: MutableList<Row>, showResume: Boolean = true) {
         val q = searchQuery
         if (q != null) {
-            rows += Row.Header("Résultats pour « $q »")
+            rows += Row.Header("Résultats pour « $q »", "Fermer") { clearSearch() }
+            if (searchPending) { rows += Row.Note("Recherche…", R.drawable.ic_search); return }
             val pods = podResults
             val ytRows = searchResults.mapNotNull { searchRow(it) }
             // Chaînes et premières vidéos, puis les podcasts, puis le reste
@@ -2154,7 +2189,7 @@ class MainActivity : AppCompatActivity() {
         )
         val q = podQuery
         if (q != null) {
-            rows += Row.Header("Résultats pour « $q »", "Fermer") { clearPodSearch() }
+            rows += Row.Header("Résultats pour « $q »", "Fermer") { clearSearch() }
             val res = podResults2
             when {
                 res == null -> rows += Row.Note("Recherche…")
