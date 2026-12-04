@@ -224,6 +224,9 @@ class Apercu {
         c.recreate()
         settle(30); shot(c.get(), "recree-1-reglages")
         c.get().apercu("home"); settle(30); shot(c.get(), "recree-2-accueil")
+        val box = c.get().findViewById<android.widget.LinearLayout>(R.id.bubbles)
+        println("BULLES: n=${box.childCount} w=${box.width} h=${box.height} vis=${box.visibility} shown=${box.isShown} parentW=${(box.parent as android.view.View).width}")
+        for (i in 0 until box.childCount) box.getChildAt(i).let { v -> println("BULLE $i: ${v.javaClass.simpleName} w=${v.width} h=${v.height} vis=${v.visibility} alpha=${v.alpha} x=${v.x}") }
     }
 
     /** Les autres styles (Réglages → Style). */
