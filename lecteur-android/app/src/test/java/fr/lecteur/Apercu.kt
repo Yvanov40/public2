@@ -209,6 +209,23 @@ class Apercu {
     @Config(qualifiers = "w392dp-h2600dp-night-xhdpi")
     fun pageEntiere() = run("page")
 
+    /** Changer de style depuis les réglages recrée l'écran : les logos doivent revenir. */
+    @Test
+    @Config(qualifiers = "w392dp-h850dp-night-xhdpi")
+    fun changementDeStyle() {
+        seed()
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).declareComponentUnbindable(android.content.ComponentName(app, PlaybackService::class.java))
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
+        settle(20)
+        c.get().apercu("data", eps = episodes(), vids = vids)
+        c.get().apercu("home"); c.get().apercu("settings"); settle(10)
+        Settings.style = "sharp"
+        c.recreate()
+        settle(30); shot(c.get(), "recree-1-reglages")
+        c.get().apercu("home"); settle(30); shot(c.get(), "recree-2-accueil")
+    }
+
     /** Les autres styles (Réglages → Style). */
     @Test
     @Config(qualifiers = "w392dp-h850dp-night-xhdpi")
