@@ -210,7 +210,8 @@ object Playback {
         lastFailed = id to (p.mediaMetadata.title?.toString() ?: "Vidéo")
         lastFailedReason = reason
         val n = attempts.getOrDefault(id, 0)
-        if (n >= 2 || (n >= 1 && !Settings.fallback)) {
+        // Deux essais directs (nouveau lien YouTube à chaque fois), puis un relais, puis abandon
+        if (n >= 3 || (n >= 2 && !Settings.fallback)) {
             // Abandon : on le dit, et le prochain appui sur lecture réessaiera depuis le début
             attempts.remove(id)
             Toast.makeText(app, "Lecture interrompue par YouTube. Appuie sur lecture pour réessayer.", Toast.LENGTH_LONG).show()
@@ -223,7 +224,10 @@ object Playback {
         Toast.makeText(app, "YouTube a refusé la vidéo, nouvel essai…", Toast.LENGTH_SHORT).show()
         scope.launch {
             try {
-                if (n == 0) playYoutube(id, audioOnly) else playViaFallback(id, audioOnly, null)
+                if (n < 2) {
+                    if (n == 1) kotlinx.coroutines.delay(1_500)
+                    playYoutube(id, audioOnly)
+                } else playViaFallback(id, audioOnly, null)
                 if (pos > 0) PlayerHolder.peek()?.seekTo(pos)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

@@ -119,14 +119,21 @@ object Diagnostic {
                 val info = StreamInfo.getInfo(url)
                 val a = Sources.pickAudio(info.audioStreams)?.content ?: throw IOException("aucun flux audio")
                 val uri = Uri.parse(a)
-                val ranged = uri.buildUpon().appendQueryParameter("range", "0-65535").appendQueryParameter("rn", "1").build().toString()
-                val b = okhttp3.Request.Builder().url(ranged)
-                YtDataSource.headersFor(uri).forEach { (k, v) -> b.header(k, v) }
-                if (YtDataSource.isWebClient(uri)) b.post(byteArrayOf(0x78, 0).toRequestBody(null))
-                DownloaderImpl.instance.client.newCall(b.build()).execute().use { r ->
-                    if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                    "OK"
+                // YouTube peut accepter le début du fichier puis refuser la suite : on teste début, milieu et fin
+                val len = uri.getQueryParameter("clen")?.toLongOrNull() ?: 0L
+                val spots = listOf("début" to 0L) + if (len > 400_000) listOf("milieu" to len / 2, "fin" to len - 70_000) else emptyList()
+                val res = spots.mapIndexed { k, (label, from) ->
+                    val ranged = uri.buildUpon().appendQueryParameter("range", "$from-${from + 65535}")
+                        .appendQueryParameter("rn", "${k + 1}").build().toString()
+                    val b = okhttp3.Request.Builder().url(ranged)
+                    YtDataSource.headersFor(uri).forEach { (h, v) -> b.header(h, v) }
+                    if (YtDataSource.isWebClient(uri)) b.post(byteArrayOf(0x78, 0).toRequestBody(null))
+                    val code = DownloaderImpl.instance.client.newCall(b.build()).execute().use { r -> r.code }
+                    label to code
                 }
+                val bad = res.filter { it.second !in 200..299 }
+                if (bad.isNotEmpty()) throw IOException(res.joinToString(" · ") { (l, c) -> if (c in 200..299) "$l OK" else "$l HTTP $c" })
+                res.joinToString(" · ") { "${it.first} OK" }
             }
             if (id != null) {
                 val rel = relayList(6)
