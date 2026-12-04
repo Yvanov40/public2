@@ -769,6 +769,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         ensureLoads()
+        if (::playerView.isInitialized) updateResumeBar(player.mediaItemCount == 0 && !fullscreen && !Caster.isCasting)
         renderAll()
     }
 
@@ -961,11 +962,59 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val filters = listOf("all", "music", "videos", "podcasts")
+    private val filterIcons = listOf(
+        Triple("all", "Tout", R.drawable.ic_all),
+        Triple("music", "Musique", R.drawable.ic_music),
+        Triple("videos", "Vidéos", R.drawable.ic_video),
+        Triple("podcasts", "Podcasts", R.drawable.ic_podcast)
+    )
+
+    /**
+     * Bulle en logo (Tout, Musique, Vidéos, Podcasts) : rond comme la recherche,
+     * un peu plus large et en couleur quand elle est choisie. Appui long : son nom.
+     */
+    private fun iconBubble(label: String, icon: Int, checked: Boolean, onClick: () -> Unit): View {
+        val d = resources.displayMetrics.density
+        val square = Settings.style == "sharp" || Settings.style == "magazine"
+        return com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialIconButtonFilledTonalStyle
+        ).apply {
+            setIconResource(icon)
+            iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+            iconPadding = 0
+            iconSize = (22 * d).toInt()
+            insetTop = 0; insetBottom = 0
+            minWidth = 0; minHeight = 0
+            setPadding(0, 0, 0, 0)
+            cornerRadius = if (square) 0 else (22 * d).toInt()
+            contentDescription = label
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(this, label)
+            fun c(attr: Int) = MaterialColors.getColor(this, attr)
+            val net = Settings.style == "sharp"
+            val (bg, fg) = when {
+                checked && (net || Settings.style == "magazine") -> c(com.google.android.material.R.attr.colorOnSurface) to c(com.google.android.material.R.attr.colorSurface)
+                checked && Settings.style == "soft" -> c(com.google.android.material.R.attr.colorPrimaryContainer) to c(com.google.android.material.R.attr.colorOnPrimaryContainer)
+                checked -> c(com.google.android.material.R.attr.colorPrimary) to c(com.google.android.material.R.attr.colorOnPrimary)
+                net -> android.graphics.Color.TRANSPARENT to c(com.google.android.material.R.attr.colorOnSurface)
+                else -> c(com.google.android.material.R.attr.colorSurfaceContainerHigh) to c(com.google.android.material.R.attr.colorOnSurface)
+            }
+            backgroundTintList = android.content.res.ColorStateList.valueOf(bg)
+            iconTint = android.content.res.ColorStateList.valueOf(fg)
+            if (net && !checked) {
+                strokeWidth = d.toInt().coerceAtLeast(1)
+                strokeColor = android.content.res.ColorStateList.valueOf((c(com.google.android.material.R.attr.colorOnSurface) and 0x00FFFFFF) or (0x55 shl 24))
+            }
+            layoutParams = LinearLayout.LayoutParams(((if (checked) 60 else 44) * d).toInt(), (44 * d).toInt())
+                .apply { marginEnd = (8 * d).toInt() }
+            setOnClickListener { onClick() }
+        }
+    }
 
     /** Change de bulle sur l'Accueil. dir : 1 = vient de la droite (glissé vers la gauche), -1 = de la gauche, 0 = fondu. */
     private fun selectFilter(k: String, dir: Int) {
         settingsOpen = false
         homeFilter = k
+        updateResumeBar(player.mediaItemCount == 0 && !fullscreen && !Caster.isCasting)
         if (k == "videos") subsMode = "yt"
         if (k == "podcasts") subsMode = "pod"
         ensureLoads()
@@ -1062,13 +1111,13 @@ class MainActivity : AppCompatActivity() {
             )
         }
         if (phys == 0) {
-            listOf("all" to "Tout", "music" to "Musique", "videos" to "Vidéos", "podcasts" to "Podcasts").forEach { (k, label) ->
-                box.addView(bubble(label, homeFilter == k && !settingsOpen) { selectFilter(k, 0) })
+            filterIcons.forEach { (k, label, icon) ->
+                box.addView(iconBubble(label, icon, homeFilter == k && !settingsOpen) { selectFilter(k, 0) })
             }
         } else {
             // Liste des fichiers : les bulles ramènent à l'accueil sur le bon type
-            listOf("all" to "Tout", "music" to "Musique", "videos" to "Vidéos", "podcasts" to "Podcasts").forEach { (k, label) ->
-                box.addView(bubble(label, false) {
+            filterIcons.forEach { (k, label, icon) ->
+                box.addView(iconBubble(label, icon, false) {
                     settingsOpen = false
                     homeFilter = k
                     if (k == "videos") subsMode = "yt"
@@ -4311,8 +4360,10 @@ class MainActivity : AppCompatActivity() {
         }
         val hidden = hiddenResume()
         val old = System.currentTimeMillis() - 30L * 86_400_000
+        // Sur Musique, Vidéos ou Podcasts : seulement ce type
+        val kind = when (homeFilter) { "music" -> "music"; "videos" -> "video"; "podcasts" -> "episode"; else -> null }
         // Date inconnue : gardé, mais rangé après les autres
-        return list.filter { it.hideKey !in hidden && (it.at == 0L || it.at > old) }
+        return list.filter { it.hideKey !in hidden && (it.at == 0L || it.at > old) && (kind == null || it.kind == kind) }
             .distinctBy { it.key }.sortedByDescending { it.at }.take(10)
     }
 
@@ -4325,7 +4376,7 @@ class MainActivity : AppCompatActivity() {
             resumeKey = ""
             return
         }
-        val key = items.joinToString { it.hideKey } + Settings.style
+        val key = items.joinToString { it.hideKey } + Settings.style + homeFilter
         if (key == resumeKey && bar.isVisible) return
         resumeKey = key
         row.removeAllViews()
