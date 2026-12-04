@@ -1082,6 +1082,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (dragTouch(ev)) return true
         filterSwipe.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
     }
@@ -2085,14 +2086,14 @@ class MainActivity : AppCompatActivity() {
         ).joinToString(" · ")
         val key = Pod.mediaId(e)
         val sl = sel?.takeIf { it.episodes }
-        return Row.Entry(
+        return selRow(list, i, Row.Entry(
             (if (pos == 0L) "● " else "") + e.title, sub, e.image ?: e.podcastArt, R.drawable.ic_audio,
             onClick = { if (sl != null) selToggle(key, e, list, i) else playEpisodes(list, i) },
             onLong = { if (sl != null) selRange(list, i) else selStart(true, list, i) },
             dim = pos < 0, tile = true, selected = sl?.keys?.contains(key) == true,
             progress = if (pos > 0 && e.duration > 0) pos / (e.duration * 1000f) else 0f,
             playing = player.currentMediaItem?.mediaId == key
-        )
+        ))
     }
 
     // ——— Tri et filtre des épisodes ———
@@ -2550,6 +2551,7 @@ class MainActivity : AppCompatActivity() {
         s0.items[keyOf(o)] = o
         s0.last = i
         vibrate()
+        armDrag(list, i)
         updateSelBar()
         renderAll()
     }
@@ -2575,8 +2577,99 @@ class MainActivity : AppCompatActivity() {
         }
         s0.last = i
         vibrate()
+        armDrag(list, i)
         updateSelBar()
         renderAll()
+    }
+
+    // ——— Glisser pour sélectionner : appui long, puis on fait glisser le doigt sans le lever ———
+
+    private class DragSel(val list: List<Any>, val anchor: Int, val base: Set<String>, val baseItems: Map<String, Any>) {
+        var engaged = false
+        var cur = -1
+        var x = 0f; var y = 0f
+        var downX = Float.NaN; var downY = Float.NaN
+    }
+    private var dragSel: DragSel? = null
+    private val selRows = java.util.WeakHashMap<Row, Pair<List<Any>, Int>>()
+
+    private fun <T : Row> selRow(list: List<Any>, i: Int, r: T): T { selRows[r] = list to i; return r }
+
+    private fun armDrag(list: List<Any>, i: Int) {
+        val s0 = sel ?: return
+        dragSel = DragSel(list, i, s0.keys.toSet(), LinkedHashMap(s0.items))
+    }
+
+    private val dragScroll = object : Runnable {
+        override fun run() {
+            val g = dragSel ?: return
+            if (!g.engaged) return
+            val rv = lists[pager.currentItem] ?: return
+            val r = android.graphics.Rect()
+            rv.getGlobalVisibleRect(r)
+            val edge = 72 * resources.displayMetrics.density
+            val dy = when {
+                g.y < r.top + edge -> -((r.top + edge - g.y) / edge * 28).toInt().coerceAtLeast(6)
+                g.y > r.bottom - edge -> ((g.y - (r.bottom - edge)) / edge * 28).toInt().coerceAtLeast(6)
+                else -> 0
+            }
+            if (dy != 0) { rv.scrollBy(0, dy); dragUpdate() }
+            rv.postOnAnimation(this)
+        }
+    }
+
+    /** Coche tout entre l'élément de départ et celui sous le doigt (en plus de ce qui était déjà coché). */
+    private fun dragUpdate() {
+        val g = dragSel ?: return
+        val s0 = sel ?: return
+        val rv = lists[pager.currentItem] ?: return
+        val loc = IntArray(2); rv.getLocationOnScreen(loc)
+        val child = rv.findChildViewUnder(g.x - loc[0], g.y - loc[1]) ?: return
+        val pos = rv.getChildAdapterPosition(child).takeIf { it >= 0 } ?: return
+        val row = adapters[pager.currentItem].rowAt(pos) ?: return
+        val (l, i) = selRows[row] ?: return
+        if (l !== g.list || i == g.cur) return
+        g.cur = i
+        s0.keys.clear(); s0.items.clear()
+        s0.keys += g.base
+        s0.items.putAll(g.baseItems)
+        for (j in minOf(g.anchor, i)..maxOf(g.anchor, i)) {
+            val o = g.list[j]
+            s0.keys += keyOf(o); s0.items[keyOf(o)] = o
+        }
+        s0.last = i
+        try { root.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) } catch (_: Exception) {}
+        updateSelBar()
+        renderPhys(pager.currentItem)
+    }
+
+    /** Rend true si le geste est pris par la sélection au glisser. */
+    private fun dragTouch(ev: MotionEvent): Boolean {
+        val g = dragSel ?: return false
+        if (sel == null) { dragSel = null; return false }
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                if (g.downX.isNaN()) { g.downX = ev.rawX; g.downY = ev.rawY }
+                g.x = ev.rawX; g.y = ev.rawY
+                if (!g.engaged) {
+                    val slop = 12 * resources.displayMetrics.density
+                    if (abs(ev.rawX - g.downX) < slop && abs(ev.rawY - g.downY) < slop) return false
+                    g.engaged = true
+                    // La liste et les pages ne doivent plus bouger : on leur annule le geste
+                    val c = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(c); c.recycle()
+                    lists[pager.currentItem]?.postOnAnimation(dragScroll)
+                }
+                dragUpdate()
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                dragSel = null
+                return g.engaged
+            }
+            MotionEvent.ACTION_DOWN -> { dragSel = null; return false }
+        }
+        return g.engaged
     }
 
     private fun selEnd() {
@@ -2680,6 +2773,17 @@ class MainActivity : AppCompatActivity() {
             updateSelBar(); renderAll()
         }
         if (s0.episodes) {
+            // Gagner du temps : tout ce qui est sorti avant (et la sélection) passe en écouté
+            val chosen = selEpisodes()
+            if (chosen.isNotEmpty()) {
+                val pool = (podPage?.episodes.orEmpty() + s0.universe.filterIsInstance<Episode>() + podFeed.orEmpty()).distinctBy { it.audioUrl }
+                val older = chosen.groupBy { it.feedUrl }.flatMap { (feed, es) ->
+                    val newest = es.maxOf { it.date }
+                    pool.filter { it.feedUrl == feed && it.date <= newest }
+                }.distinctBy { it.audioUrl }
+                val label = if (chosen.size == 1) "Marquer comme écoutés celui-ci et tous ceux d'avant" else "Marquer comme écoutés la sélection et tous ceux d'avant"
+                opts += Opt(R.drawable.ic_check, "$label (${older.size})") { sel = null; updateSelBar(); markAll(older, true) }
+            }
             opts += Opt(R.drawable.ic_check, "Marquer comme écouté") { selMark(true) }
             opts += Opt(R.drawable.ic_retry, "Marquer comme non écouté") { selMark(false) }
             opts += Opt(R.drawable.ic_download, "Télécharger") { selDownload() }
@@ -2701,7 +2805,7 @@ class MainActivity : AppCompatActivity() {
                 if (idx >= 0) opts += Opt(R.drawable.ic_more_vert, "Autres options du fichier…") { selEnd(); downloadMenu(list, idx) }
             }
         }
-        sheet("${s0.keys.size} sélectionné(s)", "Astuce : appui long sur un autre élément pour cocher tout ce qu'il y a entre les deux", opts)
+        sheet("${s0.keys.size} sélectionné(s)", "Astuce : appui long puis glisser le doigt pour cocher plusieurs éléments d'un coup", opts)
     }
 
     private fun episodeMenu(list: List<Episode>, i: Int) {
@@ -3170,7 +3274,7 @@ class MainActivity : AppCompatActivity() {
         fun entries(list: List<OffItem>, max: Int = Int.MAX_VALUE, showKind: Boolean = false) {
             list.take(max).forEachIndexed { i, d ->
                 val kind = when { d.video -> "Vidéo"; d.podcast -> "Podcast"; else -> "Audio" }
-                rows += Row.Entry(
+                rows += selRow(list, i, Row.Entry(
                     d.title,
                     listOfNotNull(if (showKind) kind else null, d.uploader, resumeText(d.uri.toString()))
                         .joinToString(" · ").ifEmpty { d.path },
@@ -3180,7 +3284,7 @@ class MainActivity : AppCompatActivity() {
                     onLong = { if (sel?.episodes == false) selRange(list, i) else selStart(false, list, i) },
                     tile = true,
                     selected = sel?.takeIf { !it.episodes }?.keys?.contains(d.uri.toString()) == true
-                )
+                ))
             }
         }
 

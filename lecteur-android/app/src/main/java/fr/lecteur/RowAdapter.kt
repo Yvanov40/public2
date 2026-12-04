@@ -95,6 +95,8 @@ sealed class Row {
 class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private var rows: List<Row> = emptyList()
 
+    fun rowAt(p: Int): Row? = rows.getOrNull(p)
+
     fun submit(list: List<Row>) {
         rows = if (Settings.cards) list else list.flatMap { r ->
             // Disposition « Liste » : les rangées d'albums / playlists deviennent des lignes
