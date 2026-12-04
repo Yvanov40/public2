@@ -1747,6 +1747,9 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    /** Rangées de ronds (podcasts, artistes, chaînes) : 1, 2 ou 3 lignes selon le nombre. */
+    private fun stripLines(n: Int) = when { n <= 4 -> 1; n <= 10 -> 2; else -> 3 }
+
     private fun stripArtists(rows: MutableList<Row>) {
         val artists = (Store.savedArtists() + Store.recentArtists()).distinctBy { it.url }
         if (artists.isEmpty()) return
@@ -1754,7 +1757,8 @@ class MainActivity : AppCompatActivity() {
         rows += Row.Avatars(
             artists.map { Chan(it.url, it.name, it.thumb) },
             onClick = { c -> artists.firstOrNull { it.url == c.url }?.let { pushMusic(MPage.ArtistP(it)) } },
-            onLong = { c -> artists.firstOrNull { it.url == c.url }?.let { artistMenu(it, recent = !Store.isArtistSaved(it.url)) } }
+            onLong = { c -> artists.firstOrNull { it.url == c.url }?.let { artistMenu(it, recent = !Store.isArtistSaved(it.url)) } },
+            lines = stripLines(artists.size)
         )
     }
 
@@ -1762,7 +1766,7 @@ class MainActivity : AppCompatActivity() {
         val subs = Store.subs()
         if (subs.isEmpty()) return
         rows += Row.Header("Mes chaînes")
-        rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) })
+        rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) }, lines = stripLines(subs.size))
     }
 
     /** Tout : artistes suivis, podcasts et chaînes réunis. */
@@ -2046,7 +2050,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (strip) {
             rows += Row.Header("Mes chaînes")
-            rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) })
+            rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) }, lines = stripLines(subs.size))
         }
         rows += Row.Header("Nouveautés")
         val f = subsFeed
@@ -2243,7 +2247,7 @@ class MainActivity : AppCompatActivity() {
             onClick = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { openPodcast(it) } },
             onLong = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { confirmUnsubscribePodcast(it) } },
             // Podcasts seulement : 2 ou 3 rangées pour en voir beaucoup d'un coup
-            lines = when { pods.size <= 4 -> 1; pods.size <= 10 -> 2; else -> 3 },
+            lines = stripLines(pods.size),
             badges = fresh
         )
         radioRows(rows)
