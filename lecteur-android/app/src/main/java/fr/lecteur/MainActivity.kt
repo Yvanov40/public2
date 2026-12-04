@@ -375,7 +375,7 @@ class MainActivity : AppCompatActivity() {
             if (id == EditorInfo.IME_ACTION_SEARCH) { submit(); true } else false
         }
         query.doAfterTextChanged { clearBtn.isVisible = !it.isNullOrEmpty() }
-        clearBtn.setOnClickListener { clearSearch() }
+        clearBtn.setOnClickListener { if (searchOpen) query.setText("") else clearSearch() }
 
         // Écrans : glisser à gauche / à droite, ou barre du bas
         pager.adapter = PagesAdapter()
@@ -438,9 +438,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Bulles fixes : retour et recherche
-        findViewById<View>(R.id.backBubble).setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        // Bulle loupe : ouvre la recherche flottante ; toucher en dehors la referme
         findViewById<View>(R.id.searchBubble).setOnClickListener { toggleSearch() }
+        findViewById<View>(R.id.searchOverlay).setOnClickListener { if (searchOpen) toggleSearch() }
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.searchOverlay)) { v, ins ->
+            val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = ins.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            ins
+        }
 
         // Mise à jour (icône en haut)
         findViewById<View>(R.id.updateBtn).setOnClickListener { checkUpdate(manual = true) }
@@ -474,6 +480,7 @@ class MainActivity : AppCompatActivity() {
                 when {
                     fullscreen -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     sel != null -> selEnd()
+                    searchOpen -> toggleSearch()
                     settingsOpen -> { settingsOpen = false; renderAll() }
                     podPage?.page == phys -> closePodcast()
                     channelPage?.page == phys -> closeChannel()
@@ -482,7 +489,6 @@ class MainActivity : AppCompatActivity() {
                     v == MUSIC && musicQuery != null -> clearSearch()
                     v == OFFLINE && folderStack.isNotEmpty() -> leaveFolder()
                     v == HOME && searchQuery != null -> clearSearch()
-                    searchOpen -> toggleSearch()
                     phys == 0 && homeFilter != "all" -> show(ALL)
                     phys != 0 -> pager.setCurrentItem(0, true)
                     else -> moveTaskToBack(true) // l'audio continue
@@ -1004,8 +1010,10 @@ class MainActivity : AppCompatActivity() {
                 strokeWidth = d.toInt().coerceAtLeast(1)
                 strokeColor = android.content.res.ColorStateList.valueOf((c(com.google.android.material.R.attr.colorOnSurface) and 0x00FFFFFF) or (0x55 shl 24))
             }
-            layoutParams = LinearLayout.LayoutParams(((if (checked) 60 else 44) * d).toInt(), (44 * d).toInt())
-                .apply { marginEnd = (8 * d).toInt() }
+            iconSize = (24 * d).toInt()
+            cornerRadius = if (square) 0 else (24 * d).toInt()
+            layoutParams = LinearLayout.LayoutParams(((if (checked) 80 else 58) * d).toInt(), (48 * d).toInt())
+                .apply { marginStart = (4 * d).toInt(); marginEnd = (4 * d).toInt() }
             setOnClickListener { onClick() }
         }
     }
@@ -1025,11 +1033,6 @@ class MainActivity : AppCompatActivity() {
             l.alpha = 0f
             l.translationX = dir * 48 * resources.displayMetrics.density
             l.animate().alpha(1f).translationX(0f).setDuration(200).start()
-        }
-        // La bulle choisie reste visible dans la rangée
-        findViewById<LinearLayout>(R.id.bubbles)?.let { box ->
-            val i = filters.indexOf(k)
-            box.post { (box.parent as? android.widget.HorizontalScrollView)?.smoothScrollTo(((box.getChildAt(i)?.left ?: 0) - (24 * resources.displayMetrics.density).toInt()).coerceAtLeast(0), 0) }
         }
     }
 
@@ -1094,10 +1097,9 @@ class MainActivity : AppCompatActivity() {
         bubbleKey = key
         val box = findViewById<LinearLayout>(R.id.bubbles)
         box.removeAllViews()
-        // Retour et recherche : boutons ronds fixes, à gauche des bulles (ne défilent pas)
-        findViewById<View>(R.id.backBubble).isVisible = back
-        val btnCorner = (if (Settings.style == "sharp" || Settings.style == "magazine") 0f else 22f) * resources.displayMetrics.density
-        findViewById<com.google.android.material.button.MaterialButton>(R.id.backBubble).cornerRadius = btnCorner.toInt()
+        // Loupe : bouton rond plus gros, à part à droite (le retour passe par le geste du système)
+        val btnCorner = (if (Settings.style == "sharp" || Settings.style == "magazine") 0f else 28f) * resources.displayMetrics.density
+        findViewById<View>(R.id.searchSep).isVisible = phys == 0
         findViewById<com.google.android.material.button.MaterialButton>(R.id.searchBubble).apply {
             cornerRadius = btnCorner.toInt()
             isVisible = phys == 0
@@ -1144,9 +1146,99 @@ class MainActivity : AppCompatActivity() {
         } else hideKeyboard()
     }
 
+    private var searchHome: Pair<android.view.ViewGroup, Int>? = null
+    private var blurAnim: android.animation.ValueAnimator? = null
+
+    /**
+     * Recherche flottante : la barre quitte sa place et vient en bulle au-dessus du contenu,
+     * qui se floute derrière (voile sombre en plus). Elle reprend sa place une fois fermée.
+     */
+    private fun showSearchOverlay(open: Boolean) {
+        val overlay = findViewById<android.widget.FrameLayout>(R.id.searchOverlay) ?: return
+        val slot = findViewById<LinearLayout>(R.id.searchSlot)
+        val d = resources.displayMetrics.density
+        if (open == (searchBar.parent === slot)) return
+        if (open) {
+            val parent = searchBar.parent as android.view.ViewGroup
+            searchHome = parent to parent.indexOfChild(searchBar)
+            parent.removeView(searchBar)
+            slot.removeAllViews()
+            // Recherches récentes en pastilles, juste au-dessus
+            val recent = Store.searches().take(5)
+            if (recent.isNotEmpty() && homeFilter != "music" && homeFilter != "podcasts") {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding((12 * d).toInt(), 0, (12 * d).toInt(), (8 * d).toInt()) }
+                recent.forEach { q ->
+                    val chip = com.google.android.material.chip.Chip(this).apply {
+                        text = q
+                        setOnClickListener { query.setText(q); query.setSelection(q.length); submit() }
+                    }
+                    Ui.styleChip(chip, false)
+                    row.addView(chip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() })
+                }
+                slot.addView(android.widget.HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(row)
+                })
+            }
+            slot.addView(searchBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (56 * d).toInt()).apply {
+                marginStart = (14 * d).toInt(); marginEnd = (14 * d).toInt()
+            })
+            (searchBar as? com.google.android.material.card.MaterialCardView)?.apply {
+                cardElevation = 10 * d
+                radius = if (Settings.style == "sharp" || Settings.style == "magazine") 0f else 28 * d
+            }
+            overlay.setBackgroundColor(0)
+            overlay.isVisible = true
+            slot.alpha = 0f
+            slot.translationY = 24 * d
+            slot.animate().alpha(1f).translationY(0f).setDuration(220)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            animateBlur(true)
+        } else {
+            slot.removeAllViews()
+            (searchBar as? com.google.android.material.card.MaterialCardView)?.cardElevation = 0f
+            searchHome?.let { (parent, i) ->
+                parent.addView(searchBar, i.coerceAtMost(parent.childCount), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (52 * d).toInt()).apply {
+                    marginStart = (12 * d).toInt(); marginEnd = (12 * d).toInt()
+                    topMargin = (8 * d).toInt(); bottomMargin = (4 * d).toInt()
+                })
+            }
+            (searchBar as? com.google.android.material.card.MaterialCardView)?.radius = 26 * d
+            animateBlur(false) { overlay.isVisible = false }
+        }
+    }
+
+    private fun animateBlur(on: Boolean, end: () -> Unit = {}) {
+        val overlay = findViewById<View>(R.id.searchOverlay)
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val veil = if (dark) 0x99000000.toInt() else 0x66FFFFFF
+        blurAnim?.cancel()
+        blurAnim = android.animation.ValueAnimator.ofFloat(if (on) 0f else 1f, if (on) 1f else 0f).apply {
+            duration = 220
+            addUpdateListener { a ->
+                val f = a.animatedValue as Float
+                val alpha = ((veil ushr 24) * f).toInt()
+                overlay.setBackgroundColor((alpha shl 24) or (veil and 0xFFFFFF))
+                if (Build.VERSION.SDK_INT >= 31) {
+                    val r = 22f * resources.displayMetrics.density * f
+                    root.setRenderEffect(if (r < 0.5f) null else android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP))
+                }
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!on && Build.VERSION.SDK_INT >= 31) root.setRenderEffect(null)
+                    end()
+                }
+            })
+            start()
+        }
+    }
+
     private fun updateSearchBar() {
         val active = searchQuery != null || musicQuery != null || podQuery != null
-        searchBar.isVisible = (searchOpen || active) && !fullscreen && pager.currentItem == 0 && !settingsOpen
+        val allowed = !fullscreen && pager.currentItem == 0 && !settingsOpen
+        searchBar.isVisible = (searchOpen || active) && allowed
+        showSearchOverlay(searchOpen && allowed)
         query.hint = getString(
             when (homeFilter) {
                 "music" -> R.string.hint_music
@@ -1177,6 +1269,8 @@ class MainActivity : AppCompatActivity() {
         val text = query.text.toString().trim()
         if (text.isEmpty()) return
         hideKeyboard()
+        // La bulle flottante se referme : les résultats s'affichent dessous, net
+        if (searchOpen) { searchOpen = false; updateSearchBar(); bubbleKey = ""; updateBubbles() }
         when {
             Yt.looksLikeUrl(text) -> openLink(text)
             currentVirtual() == MUSIC -> musicSearch(text)
@@ -2378,6 +2472,8 @@ class MainActivity : AppCompatActivity() {
                 musicStack += MPage.AlbumP(Store.savedAlbums().first()).also { it.tracks = tracks }
             }
             "settings" -> settingsOpen = true
+            "search" -> if (!searchOpen) toggleSearch()
+            "nosearch" -> if (searchOpen) toggleSearch()
         }
         renderAll()
         refreshUi()
