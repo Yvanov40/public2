@@ -1138,6 +1138,20 @@ class MainActivity : AppCompatActivity() {
                 })
             }
         }
+        // Après une recréation (changement de style), la rangée pouvait rester avec des logos
+        // jamais mesurés (largeur 0) : on force mesure et placement une fois l'écran posé.
+        box.post {
+            var v: View? = box
+            while (v != null) { v.requestLayout(); v = v.parent as? View }
+            if (box.width > 0 && box.childCount > 0 && box.getChildAt(0).width == 0) {
+                box.measure(
+                    View.MeasureSpec.makeMeasureSpec(box.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(box.height, View.MeasureSpec.EXACTLY)
+                )
+                box.layout(box.left, box.top, box.right, box.bottom)
+                box.invalidate()
+            }
+        }
     }
 
     // ——— Recherche (bulle loupe) ———
