@@ -1096,7 +1096,8 @@ class MainActivity : AppCompatActivity() {
     private fun updateBubbles() {
         val phys = pager.currentItem
         val back = canGoBack()
-        val key = "$phys|$homeFilter|$libFilter|$searchOpen|$settingsOpen|$back"
+        val searching = searchOpen || searchQuery != null || musicQuery != null || podQuery != null
+        val key = "$phys|$homeFilter|$libFilter|$searching|$settingsOpen|$back"
         if (key == bubbleKey) return
         bubbleKey = key
         val box = findViewById<LinearLayout>(R.id.bubbles)
@@ -1108,11 +1109,11 @@ class MainActivity : AppCompatActivity() {
             cornerRadius = btnCorner.toInt()
             isVisible = phys == 0
             backgroundTintList = android.content.res.ColorStateList.valueOf(
-                MaterialColors.getColor(this, if (searchOpen) com.google.android.material.R.attr.colorPrimary
+                MaterialColors.getColor(this, if (searching) com.google.android.material.R.attr.colorPrimary
                     else com.google.android.material.R.attr.colorSurfaceContainerHigh)
             )
             iconTint = android.content.res.ColorStateList.valueOf(
-                MaterialColors.getColor(this, if (searchOpen) com.google.android.material.R.attr.colorOnPrimary
+                MaterialColors.getColor(this, if (searching) com.google.android.material.R.attr.colorOnPrimary
                     else com.google.android.material.R.attr.colorOnSurface)
             )
         }
@@ -1240,9 +1241,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSearchBar() {
-        val active = searchQuery != null || musicQuery != null || podQuery != null
         val allowed = !fullscreen && pager.currentItem == 0 && !settingsOpen
-        searchBar.isVisible = (searchOpen || active) && allowed
+        // Plus de bandeau en haut : la barre n'existe que dans la bulle flottante.
+        // Une recherche en cours se voit à la loupe colorée ; retour l'efface.
+        searchBar.isVisible = searchOpen && allowed
         showSearchOverlay(searchOpen && allowed)
         query.hint = getString(
             when (homeFilter) {
