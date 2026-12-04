@@ -467,8 +467,7 @@ public final class SettingsActivity extends Activity {
         toggle("Épingler l'écran", "L'enfant ne peut ni sortir ni ouvrir d'appli (Android demande "
                 + "une confirmation)", store.flag("nightPin", false), on -> store.setFlag("nightPin", on));
         note("Aussi dans le menu de l'accueil (tuile Veilleuse) et comme action de geste. Dans la "
-                + "veilleuse, rien ne s'affiche : deux doigts vers le haut ou le bas règlent l'intensité, un "
-                + "doigt ↔ change la couleur, pincer "
+                + "veilleuse, rien ne s'affiche : glisser ↕ règle l'intensité, ↔ change la couleur, pincer "
                 + "ou écarter deux doigts règle la minuterie (vibrations : 1 = 15 min, 2 = 30 min, 3 = 1 h, "
                 + "4 = 2 h ; une longue = sans fin). Maintenir le doigt 2 s pour quitter. "
                 + "L'épinglage se quitte en maintenant Retour et Applis récentes ; il faut d'abord "
@@ -541,6 +540,13 @@ public final class SettingsActivity extends Activity {
         note("Dessiner une lettre (ou n'importe quel tracé) dans le vide de l'accueil ouvre l'appli "
                 + "associée. Un tracé inconnu demande à quelle appli l'associer ; le refaire 2 ou 3 "
                 + "fois améliore la reconnaissance. Les lignes droites restent des gestes.");
+
+        section("Luminosité");
+        toggle("Deux doigts : luminosité", "Sur l'accueil, glisser deux doigts vers le haut ou le bas règle "
+                + "la luminosité du téléphone", store.flag("twoFingerBright", true),
+                on -> store.setFlag("twoFingerBright", on));
+        note("Il faut le droit « Modifier les paramètres système » (demandé au premier essai). Régler "
+                + "ainsi coupe la luminosité automatique.");
 
         section("Centre de contrôle");
         choice("Méthode d'ouverture", Shade.METHODS, store.ccMethod(), i -> store.setNum(Store.CC_METHOD, i));

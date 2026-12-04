@@ -73,6 +73,10 @@ final class HomeView extends FrameLayout {
     private Store.HomeItem touchedItem;
     private float downX, downY;
     private long downTime;
+    private boolean brightOn, brightActive;          // geste à deux doigts : luminosité
+    private float brightMid, brightStart, brightPos;
+    private int brightMax;
+    private long brightShownAt;
     private boolean pendingSwipe;                  // geste en cours, interprété au lever du doigt
     private final List<float[]> trail = new ArrayList<>();
     private final android.graphics.Paint ink = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -308,6 +312,7 @@ final class HomeView extends FrameLayout {
     @Override
     protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
+        drawBrightness(canvas);
         if (ghostApp != null && ghostMoved && ghostApp.icon != null && !Store.get(getContext()).homeLocked()) {
             // L'appli soulevée, un peu au-dessus du doigt pour rester visible.
             float half = 30 * dp, gx = ghostX, gy = ghostY - 46 * dp;
@@ -404,6 +409,12 @@ final class HomeView extends FrameLayout {
         if (ghostApp != null) return ghostTouch(e);
         if (grid.isResizing() || resizeConsume) return resizeTouch(e);
         if (pendingItemDrag) return pendingTouch(e);
+        // Deux doigts qui glissent ensemble vers le haut ou le bas : luminosité du téléphone.
+        if (brightOn || (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2
+                && !folderWheel.isOpen() && !draggingItem && !stripForwarding && !toChildren
+                && !strip.isActive() && Store.get(getContext()).flag("twoFingerBright", true))) {
+            return brightTouch(e);
+        }
 
         // Un dossier ouvert ou l'alphabet affiché garde la main sur les gestes suivants.
         if (folderForwarding || (folderWheel.isOpen() && action == MotionEvent.ACTION_DOWN)) {
@@ -615,6 +626,105 @@ final class HomeView extends FrameLayout {
         } else if (Math.abs(dx) > 1.3f * Math.abs(dy)) {
             host.onGesture(dx < 0 ? "gLeft" : "gRight");
         }
+    }
+
+    // ------------------------------------------------------------ luminosité à deux doigts
+
+    private boolean brightTouch(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_POINTER_DOWN && !brightOn) {
+            // Le geste à un doigt en cours est abandonné.
+            brightOn = true;
+            brightActive = false;
+            removeCallbacks(longPress);
+            removeCallbacks(homeMenu);
+            grid.release();
+            pendingSwipe = false;
+            trail.clear();
+            decided = true;
+            brightMid = (e.getY(0) + e.getY(1)) / 2f;
+            return true;
+        }
+        if (action == MotionEvent.ACTION_MOVE && e.getPointerCount() >= 2) {
+            float mid = (e.getY(0) + e.getY(1)) / 2f;
+            if (!brightActive) {
+                if (Math.abs(mid - brightMid) < 22 * dp) return true;
+                if (!Brightness.allowed(getContext())) {
+                    brightOn = false;
+                    android.widget.Toast.makeText(getContext(), "Autorise « Modifier les paramètres système » "
+                            + "pour régler la luminosité à deux doigts", android.widget.Toast.LENGTH_LONG).show();
+                    try {
+                        getContext().startActivity(new android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                android.net.Uri.parse("package:" + getContext().getPackageName()))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (RuntimeException ignored) {
+                    }
+                    return true;
+                }
+                brightActive = true;
+                brightMid = mid;
+                brightMax = Brightness.max(getContext());
+                brightStart = Brightness.get(getContext());
+                brightPos = brightStart;
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            }
+            // Vers le haut : plus clair ; vers le bas : plus sombre.
+            float p = Math.max(0f, Math.min(1f, brightStart - (mid - brightMid) / (getHeight() * 0.55f)));
+            if (Math.abs(p - brightPos) > 0.004f) {
+                if ((p == 0f || p == 1f) && p != brightPos) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                brightPos = p;
+                Brightness.set(getContext(), p, brightMax);
+            }
+            brightShownAt = android.os.SystemClock.uptimeMillis();
+            invalidate();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            brightOn = false;
+            brightShownAt = android.os.SystemClock.uptimeMillis();
+            invalidate();
+        }
+        return true;
+    }
+
+    /** Jauge discrète à droite, le temps du réglage (puis elle s'efface). */
+    private void drawBrightness(android.graphics.Canvas c) {
+        long since = android.os.SystemClock.uptimeMillis() - brightShownAt;
+        if (!brightActive) return;
+        if (!brightOn && since > 700) {
+            brightActive = false;
+            return;
+        }
+        float a = brightOn ? 1f : 1f - since / 700f;
+        float w = 44 * dp, h = Math.min(getHeight() * 0.42f, 300 * dp);
+        float x = getWidth() - w - 22 * dp, y = (getHeight() - h) / 2f;
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xCC15171C);
+        p.setAlpha((int) (0xCC * a));
+        c.drawRoundRect(x, y, x + w, y + h, w / 2, w / 2, p);
+        c.save();
+        android.graphics.Path clip = new android.graphics.Path();
+        clip.addRoundRect(new android.graphics.RectF(x, y, x + w, y + h), w / 2, w / 2,
+                android.graphics.Path.Direction.CW);
+        c.clipPath(clip);
+        p.setColor(0xFFF2F3F7);
+        p.setAlpha((int) (235 * a));
+        c.drawRect(x, y + h * (1f - brightPos), x + w, y + h, p);
+        c.restore();
+        // Petit soleil en bas de la jauge.
+        float sx = x + w / 2, sy = y + h - w / 2;
+        p.setColor(brightPos > 0.12f ? 0xFF15171C : 0xFFF2F3F7);
+        p.setAlpha((int) (255 * a));
+        c.drawCircle(sx, sy, 4.5f * dp, p);
+        p.setStrokeWidth(1.8f * dp);
+        p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        for (int i = 0; i < 8; i++) {
+            double ang = Math.PI / 4 * i;
+            c.drawLine(sx + 7 * dp * (float) Math.cos(ang), sy + 7 * dp * (float) Math.sin(ang),
+                    sx + 10 * dp * (float) Math.cos(ang), sy + 10 * dp * (float) Math.sin(ang), p);
+        }
+        if (!brightOn) postInvalidateOnAnimation();
     }
 
     /** Ouvre un dossier (ou sous-dossier) avec ses réglages, centré en (x, y). */

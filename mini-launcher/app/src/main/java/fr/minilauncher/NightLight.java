@@ -111,7 +111,7 @@ public final class NightLight extends Activity {
 
     /**
      * La lumière : un halo au centre, qui se fond dans le noir vers les bords. Aucun texte.
-     * Deux doigts ↕ : intensité ; un doigt ↔ : couleur ; pincer / écarter : minuterie (vibrations : une longue
+     * Glisser ↕ : intensité ; ↔ : couleur ; pincer / écarter : minuterie (vibrations : une longue
      * = sans fin, 1 courte = 15 min, 2 = 30 min, 3 = 1 h, 4 = 2 h) ; maintenir 2 s : quitter.
      */
     private final class Glow extends View {
@@ -123,9 +123,7 @@ public final class NightLight extends Activity {
         private int level = Math.max(1, Math.min(100, store.num("nightLevel", 12)));   // %
         private int timer = Math.max(0, Math.min(TIMERS.length - 1, store.num("nightTimer", 0)));
         private long started = SystemClock.uptimeMillis();
-        private float downX, downY, downLevel, pinchStart, midStart, spreadStart;
-        /** Geste à deux doigts : 0 pas encore décidé, 1 glisser (luminosité), 2 pincer (minuterie). */
-        private int twoMode;
+        private float downX, downY, downLevel, pinchStart;
         private boolean swiping, pinching, holdArmed;
         private final Runnable hold = () -> {
             buzz(2);
@@ -203,30 +201,12 @@ public final class NightLight extends Activity {
                         removeCallbacks(hold);
                         pinching = true;
                         swiping = false;
-                        twoMode = 0;
                         pinchStart = spread(e);
-                        spreadStart = pinchStart;
-                        midStart = (e.getY(0) + e.getY(1)) / 2f;
-                        downLevel = level;
                     }
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     if (pinching) {
                         if (e.getPointerCount() < 2 || pinchStart <= 0) return true;
-                        float mid = (e.getY(0) + e.getY(1)) / 2f;
-                        if (twoMode == 0) {
-                            // Les deux doigts bougent ensemble : luminosité ; ils s'écartent : minuterie.
-                            float dMid = Math.abs(mid - midStart), dSpread = Math.abs(spread(e) - spreadStart);
-                            if (dSpread > 36 * dp && dSpread > dMid) twoMode = 2;
-                            else if (dMid > 22 * dp) twoMode = 1;
-                            else return true;
-                        }
-                        if (twoMode == 1) {
-                            // Deux doigts vers le haut : plus de lumière ; vers le bas : moins.
-                            level = (int) Math.max(1, Math.min(100,
-                                    downLevel - (mid - midStart) / (getHeight() * 0.5f) * 100));
-                            return true;
-                        }
                         float ratio = spread(e) / pinchStart;
                         int step = ratio > 1.35f ? 1 : ratio < 0.74f ? -1 : 0;
                         if (step != 0) {
@@ -245,7 +225,9 @@ public final class NightLight extends Activity {
                         swiping = true;
                         removeCallbacks(hold);
                     }
-                    // Un seul doigt ne change pas la lumière (un enfant qui glisse ne la règle pas).
+                    if (swiping && Math.abs(dy) >= Math.abs(dx)) {
+                        level = (int) Math.max(1, Math.min(100, downLevel - dy / (getHeight() * 0.6f) * 100));
+                    }
                     return true;
                 }
                 case MotionEvent.ACTION_UP: {

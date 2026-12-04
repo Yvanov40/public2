@@ -69,10 +69,13 @@ déclare cet accès ; couper l'analyse Play Protect le temps d'installer chaque 
 
 Lumière douce pour les enfants : un halo au centre qui se fond dans le noir vers les bords,
 écran toujours allumé (menu de l'accueil, geste, ou Réglages > Accueil). Rien ne s'affiche :
-deux doigts ↕ intensité, un doigt ↔ couleur, pincer/écarter minuterie (confirmée par vibrations, extinction
+glisser ↕ intensité, ↔ couleur, pincer/écarter minuterie (confirmée par vibrations, extinction
 en fondu). Maintenir le doigt 2 s pour quitter ; épinglage de l'écran en option.
 
 ## Gestes
+
+Deux doigts glissés ensemble vers le haut ou le bas sur l'accueil : luminosité du téléphone
+(jauge discrète à droite ; droit « Modifier les paramètres système »).
 
 « Entourer pour chercher », refait par Mini Launcher : la tuile des réglages rapides (ou un
 geste) capture l'écran (accord d'Android à chaque fois), on entoure du doigt, la zone part
