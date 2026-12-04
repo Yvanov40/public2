@@ -364,26 +364,18 @@
         android:id="@+id/bubbleBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:animateLayoutChanges="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingVertical="2dp">
 
-        <fr.lecteur.NestedHScroll
+        <LinearLayout
+            android:id="@+id/bubbles"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="52dp"
             android:layout_weight="1"
-            android:fillViewport="true"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:id="@+id/bubbles"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:orientation="horizontal"
-                android:paddingHorizontal="8dp" />
-        </fr.lecteur.NestedHScroll>
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp" />
 
         <!-- Séparateur discret : la loupe est à part -->
         <View

@@ -1014,7 +1014,10 @@ class MainActivity : AppCompatActivity() {
             }
             iconSize = (24 * d).toInt()
             cornerRadius = if (square) 0 else (24 * d).toInt()
-            layoutParams = LinearLayout.LayoutParams(((if (checked) 80 else 58) * d).toInt(), (48 * d).toInt())
+            // Largeur adaptée à l'écran : les 4 logos tiennent toujours, sans défilement
+            val avail = resources.configuration.screenWidthDp - 56 - 24 - 1 - 16 - 4 * 8
+            val unit = minOf(58f, avail / 4.4f).coerceAtLeast(40f)
+            layoutParams = LinearLayout.LayoutParams(((if (checked) unit * 1.38f else unit) * d).toInt(), (48 * d).toInt())
                 .apply { marginStart = (4 * d).toInt(); marginEnd = (4 * d).toInt() }
             setOnClickListener { onClick() }
         }
@@ -1096,9 +1099,9 @@ class MainActivity : AppCompatActivity() {
         val back = canGoBack()
         val searching = searchOpen || searchQuery != null || musicQuery != null || podQuery != null
         val key = "$phys|$homeFilter|$libFilter|$searching|$settingsOpen|$back"
-        if (key == bubbleKey) return
-        bubbleKey = key
         val box = findViewById<LinearLayout>(R.id.bubbles)
+        if (key == bubbleKey && box.childCount > 0) return
+        bubbleKey = key
         box.removeAllViews()
         // Loupe : bouton rond plus gros, à part à droite (le retour passe par le geste du système)
         val btnCorner = (if (Settings.style == "sharp" || Settings.style == "magazine") 0f else 28f) * resources.displayMetrics.density
