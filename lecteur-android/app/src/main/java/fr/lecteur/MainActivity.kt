@@ -445,6 +445,10 @@ class MainActivity : AppCompatActivity() {
             val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = ins.getInsets(WindowInsetsCompat.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            // Clavier rangé pendant la recherche flottante → la bulle se ferme aussi
+            val imeOn = ins.isVisible(WindowInsetsCompat.Type.ime())
+            if (imeShown && !imeOn && searchOpen) v.post { if (searchOpen) toggleSearch() }
+            imeShown = imeOn
             ins
         }
 
@@ -1147,6 +1151,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var searchHome: Pair<android.view.ViewGroup, Int>? = null
+    private var imeShown = false
     private var blurAnim: android.animation.ValueAnimator? = null
 
     /**
