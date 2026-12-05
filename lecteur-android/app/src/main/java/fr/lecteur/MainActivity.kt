@@ -1797,7 +1797,8 @@ class MainActivity : AppCompatActivity() {
                     p != null -> confirmUnsubscribePodcast(p)
                     else -> confirmUnsubscribe(c)
                 }
-            }
+            },
+            lines = stripLines(items.distinctBy { it.url }.size)
         )
     }
 
