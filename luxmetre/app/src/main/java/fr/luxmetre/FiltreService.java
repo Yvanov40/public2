@@ -25,6 +25,7 @@ public class FiltreService extends Service {
 
     static final String ACTION_REGLER = "fr.luxmetre.REGLER";
     static final String ACTION_ARRETER = "fr.luxmetre.ARRETER";
+    static final String ACTION_PANNEAU = "fr.luxmetre.PANNEAU";
     static final String EXTRA_NIVEAU = "niveau";
 
     /** Android 12+ bloque les touchers sous une fenêtre plus opaque que 80 %. */
@@ -58,10 +59,18 @@ public class FiltreService extends Service {
         majTuile(ctx);
     }
 
+    /** Change seulement l'opacité du voile, pendant qu'on fait glisser un curseur. */
+    static void ajuster(Context ctx, int niveau) {
+        ctx = ctx.getApplicationContext();
+        Reglages.setNiveau(ctx, niveau);
+        if (actif && voile != null) afficher(ctx, niveau);
+    }
+
     static void arreter(Context ctx) {
         ctx = ctx.getApplicationContext();
         actif = false;
         Reglages.setActif(ctx, false);
+        Panneau.fermer();
         cacher();
         ctx.stopService(new Intent(ctx, FiltreService.class));
         majTuile(ctx);
@@ -77,6 +86,10 @@ public class FiltreService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
+        if (ACTION_PANNEAU.equals(action) && actif && Settings.canDrawOverlays(this)) {
+            Panneau.ouvrir(this);
+            return START_STICKY;
+        }
         int niveau = intent == null
                 ? Reglages.niveau(this)
                 : intent.getIntExtra(EXTRA_NIVEAU, Reglages.niveau(this));
@@ -111,6 +124,8 @@ public class FiltreService extends Service {
             params.y = 0;
             params.alpha = alpha;
             windowManager.addView(voile, params);
+            // Le panneau doit rester au-dessus du voile.
+            if (Panneau.ouvert()) Panneau.ouvrir(ctx);
         } else {
             params.alpha = alpha;
             windowManager.updateViewLayout(voile, params);
@@ -127,14 +142,16 @@ public class FiltreService extends Service {
         } else {
             b = new Notification.Builder(this);
         }
-        PendingIntent ouvrir = PendingIntent.getActivity(this, 0,
-                new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        // Toucher la notification ouvre le panneau flottant de réglage.
+        PendingIntent ouvrir = PendingIntent.getService(this, 0,
+                new Intent(this, FiltreService.class).setAction(ACTION_PANNEAU),
+                PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1,
                 new Intent(this, FiltreService.class).setAction(ACTION_ARRETER),
                 PendingIntent.FLAG_IMMUTABLE);
         Notification n = b.setSmallIcon(R.drawable.icone)
                 .setContentTitle("Filtre d'écran actif : " + niveau + " %")
-                .setContentText("Touchez « Désactiver » pour retrouver l'écran normal")
+                .setContentText("Touchez ici pour régler l'assombrissement")
                 .setContentIntent(ouvrir)
                 .addAction(new Notification.Action.Builder(null, "Désactiver", stop).build())
                 .setOngoing(true)
