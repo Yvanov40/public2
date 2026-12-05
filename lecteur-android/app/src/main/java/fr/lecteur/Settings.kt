@@ -194,6 +194,7 @@ object Settings {
         "favs" to "Mes favoris",
         "device" to "Sur le téléphone",
         "resume" to "Reprendre",
+        "later" to "À écouter",
         "recap" to "Récap du mois",
         "suggest" to "Suggestions",
         "albums" to "Ta musique",
@@ -221,6 +222,21 @@ object Settings {
     var npBlur: Boolean
         get() = bool("npBlur", true)
         set(v) = setBool("npBlur", v)
+
+    /** Volume régulier d'un titre à l'autre (traitement fait par Wire). */
+    var level: Boolean
+        get() = bool("levelVolume", false)
+        set(v) = setBool("levelVolume", v)
+
+    /** Fondu en fin et en début de titre (musique), en secondes ; 0 = aucun. */
+    var fadeSec: Int
+        get() = p.getInt("fadeSec", 0)
+        set(v) = p.edit().putInt("fadeSec", v).apply()
+
+    /** Efface du téléphone les épisodes téléchargés une fois écoutés. */
+    var autoClean: Boolean
+        get() = bool("autoClean", false)
+        set(v) = setBool("autoClean", v)
 
     var haptics: Boolean
         get() = bool("haptics", true)

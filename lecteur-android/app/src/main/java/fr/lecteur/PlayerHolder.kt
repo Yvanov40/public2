@@ -72,7 +72,10 @@ object PlayerHolder {
             }
 
             override fun onPlaybackParametersChanged(pp: PlaybackParameters) {
-                prefs.edit().putFloat("speed", pp.speed).apply()
+                // Vitesse retenue pour ce podcast / cette chaîne ; sinon, vitesse par défaut
+                val key = sourceKey(p)
+                if (key != null) Store.setSpeedFor(key, pp.speed)
+                else prefs.edit().putFloat("speed", pp.speed).apply()
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -93,6 +96,7 @@ object PlayerHolder {
                     try { (dynamics as? android.media.audiofx.DynamicsProcessing)?.enabled = isPlaying && Settings.normalize } catch (_: Exception) {}
                 }
                 if (isPlaying) {
+                    handler.removeCallbacks(fader); handler.post(fader)
                     Playback.onPlaying()
                     handler.postDelayed(saver, 15_000)
                     handler.removeCallbacks(sponsorCheck)
@@ -115,6 +119,13 @@ object PlayerHolder {
                     Playback.onItemFinishedInList()
                 }
                 lastId = mediaItem?.mediaId?.ifEmpty { null }
+                // Chaque podcast / chaîne reprend sa vitesse (après que l'appli a noté ce qui joue)
+                handler.removeCallbacks(speedApply)
+                speedApply = Runnable {
+                    val want = sourceKey(p)?.let { Store.speedFor(it) } ?: prefs.getFloat("speed", 1f)
+                    if (p.playbackParameters.speed != want) p.playbackParameters = PlaybackParameters(want)
+                }
+                handler.postDelayed(speedApply, 500)
                 Music.onTransition()
                 if (lastId?.startsWith("music:") == true) return
                 // Élément suivant d'une liste : reprise là où on s'était arrêté
@@ -142,6 +153,20 @@ object PlayerHolder {
                 }
             }
         }
+        // Fondu : le son baisse doucement avant la fin d'un titre et remonte au début du suivant
+        fader = object : Runnable {
+            override fun run() {
+                val f = Settings.fadeSec * 1000L
+                val vol = if (f <= 0 || !Music.active || Caster.isCasting) 1f else {
+                    val d = p.duration; val pos = p.currentPosition
+                    val endIn = if (d > 0) d - pos else Long.MAX_VALUE
+                    minOf(if (endIn < f) endIn.toFloat() / f else 1f, if (pos < f) pos.toFloat() / f else 1f).coerceIn(0.05f, 1f)
+                }
+                if (kotlin.math.abs(p.volume - vol) > 0.01f) p.volume = vol
+                if (p.isPlaying) handler.postDelayed(this, 100)
+                else if (p.volume < 1f && !Music.active) p.volume = 1f
+            }
+        }
         sponsorCheck = object : Runnable {
             override fun run() {
                 SponsorBlock.check(p)?.let { label ->
@@ -158,6 +183,16 @@ object PlayerHolder {
     fun peek(): ExoPlayer? = player
 
     private var sponsorCheck: Runnable = Runnable { }
+    private var fader: Runnable = Runnable { }
+    private var speedApply: Runnable = Runnable { }
+
+    /** « pod|flux » pour un épisode, « yt|chaîne » pour une vidéo ; rien pour la musique. */
+    fun sourceKey(p: Player): String? {
+        val id = p.currentMediaItem?.mediaId ?: return null
+        if (id.startsWith("music:")) return null
+        if (id.startsWith("pod:")) return Store.recentEpisodes().firstOrNull { Pod.mediaId(it) == id }?.feedUrl?.let { "pod|$it" }
+        return current?.takeIf { it.url == id }?.uploaderUrl?.let { "yt|$it" }
+    }
     private var sessionId = 0
     private var dynamics: Any? = null
 
@@ -172,6 +207,7 @@ object PlayerHolder {
     /** Volume au-delà de 100 % (jusqu'à 200 %), appliqué par Wire lui-même. */
     fun applyBoost() {
         Gain.factor = Settings.boost.coerceIn(VolumeBoost.MIN, VolumeBoost.MAX) / 100f
+        Gain.level = Settings.level
         Eq.set(Settings.eqBass, Settings.eqVoice, Settings.eqTreble)
     }
 

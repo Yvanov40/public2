@@ -203,6 +203,25 @@ class NowPlayingActivity : AppCompatActivity() {
         } else if (a.isRunning) a.pause()
     }
 
+    private fun currentChapter(chapters: List<Pair<Long, String>>): Pair<Long, String>? {
+        if (chapters.isEmpty()) return null
+        val pos = player.currentPosition
+        return chapters.lastOrNull { it.first <= pos }
+    }
+
+    private fun chaptersDialog() {
+        val chapters = Playback.currentInfo()?.chapters.orEmpty()
+        if (chapters.isEmpty()) return
+        val cur = currentChapter(chapters)
+        val labels = chapters.map { (ms, t) -> (if (cur?.first == ms) "▶ " else "") + fmt(ms) + "  ·  " + t }.toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Chapitres")
+            .setItems(labels) { _, i -> player.seekTo(chapters[i].first); refresh() }
+            .setNegativeButton("Fermer", null)
+            .show()
+    }
+
+
     /** Petite glissade de la pochette dans le sens du geste, puis titre suivant / précédent. */
     private fun swipeSkip(dir: Int) {
         val art = findViewById<View>(R.id.coverCard)
@@ -315,6 +334,7 @@ class NowPlayingActivity : AppCompatActivity() {
             showLyrics = !showLyrics
             refresh()
         }
+        findViewById<View>(R.id.chaptersBtn).setOnClickListener { chaptersDialog() }
         seek.max = 1000
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
@@ -491,6 +511,11 @@ class NowPlayingActivity : AppCompatActivity() {
         coverCard.isVisible = !showLyrics
         lyricsScroll.isVisible = showLyrics
         lyricsBtn.alpha = if (showLyrics) 1f else 0.7f
+        // Chapitres (podcasts, vidéos) : bouton dédié, et le chapitre en cours en haut de l'écran
+        val chapters = Playback.currentInfo()?.chapters.orEmpty()
+        findViewById<View>(R.id.chaptersBtn).isVisible = chapters.isNotEmpty() && !Music.active
+        lyricsBtn.isVisible = Music.active || chapters.isEmpty()
+        currentChapter(chapters)?.let { findViewById<TextView>(R.id.context).text = it.second }
         updateProgress()
     }
 

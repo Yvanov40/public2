@@ -19,6 +19,11 @@ object Gain : BaseAudioProcessor() {
     /** 1 = volume normal, 2 = deux fois plus fort (200 %). */
     @Volatile var factor = 1f
 
+    /** Volume régulier : rapproche doucement le niveau de chaque titre d'une même cible. */
+    @Volatile var level = false
+    private var env = 0.12f
+    private var agc = 1f
+
     override fun onConfigure(f: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (f.encoding != C.ENCODING_PCM_16BIT && f.encoding != C.ENCODING_PCM_FLOAT) {
             throw AudioProcessor.UnhandledAudioFormatException(f)
@@ -38,10 +43,26 @@ object Gain : BaseAudioProcessor() {
         val n = input.remaining()
         if (n == 0) return
         val out = replaceOutputBuffer(n)
-        val g = factor
+        val float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        if (level) {
+            // Niveau moyen (RMS) de ce morceau de son, puis correction lente vers la cible (~ -18 dBFS)
+            val peek = input.duplicate()
+            var sum = 0.0; var cnt = 0
+            if (float) while (peek.remaining() >= 4) { val v = peek.float; sum += v * v; cnt++ }
+            else while (peek.remaining() >= 2) { val v = peek.short / 32768f; sum += v * v; cnt++ }
+            if (cnt > 0) {
+                val rms = kotlin.math.sqrt(sum / cnt).toFloat()
+                if (rms > 0.004f) { // pas dans les silences
+                    env += (rms - env) * 0.04f
+                    val want = (0.12f / env.coerceAtLeast(0.01f)).coerceIn(0.5f, 3.2f)
+                    agc += (want - agc) * (if (want < agc) 0.15f else 0.015f)
+                }
+            }
+        } else agc = 1f
+        val g = factor * agc
         // Avec l'égaliseur, on garde l'adoucissement des crêtes même à 100 %
         val raw = g == 1f && Eq.flat
-        if (inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) {
+        if (float) {
             while (input.remaining() >= 4) out.putFloat(if (raw) input.float else soft(input.float * g))
         } else {
             while (input.remaining() >= 2) {

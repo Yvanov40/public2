@@ -337,6 +337,17 @@
         android:orientation="horizontal">
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/chaptersBtn"
+            style="@style/Widget.Material3.Button.TextButton.Icon"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Chapitres"
+            android:textColor="#FFFFFF"
+            android:visibility="gone"
+            app:icon="@drawable/ic_queue"
+            app:iconTint="#FFFFFF" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/lyricsBtn"
             style="@style/Widget.Material3.Button.TextButton.Icon"
             android:layout_width="wrap_content"

@@ -417,6 +417,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Chip>(R.id.chipClose).setOnClickListener { stopPlayback() }
         findViewById<Chip>(R.id.chipSleep).setOnClickListener { sleepMenu() }
         findViewById<Chip>(R.id.chipInfo).setOnClickListener { infoSheet() }
+        findViewById<Chip>(R.id.chipChapters).setOnClickListener { chaptersSheet() }
         findViewById<Chip>(R.id.chipQueue).setOnClickListener { queueSheet() }
         findViewById<Chip>(R.id.chipQuality).setOnClickListener { qualityMenu() }
         findViewById<Chip>(R.id.chipVolume).setOnClickListener { VolumeBoost.show(this) { updateChips() } }
@@ -1825,6 +1826,23 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    /** « À écouter » : épisodes mis de côté (les écoutés s'en vont tout seuls). */
+    private fun laterRows(rows: MutableList<Row>) {
+        val all = Store.later()
+        all.filter { Store.position(Pod.mediaId(it)) < 0 }.forEach { Store.removeLater(it.audioUrl) }
+        val list = all.filter { Store.position(Pod.mediaId(it)) >= 0 }
+        if (list.isEmpty()) return
+        rows += Row.Header("À écouter · ${list.size}", "Tout lire") { playEpisodes(list, 0) }
+        list.indices.take(4).forEach { rows += episodeRow(list, it, true) }
+        if (list.size > 4) rows += Row.Entry("Voir les ${list.size} épisodes", null, null, R.drawable.ic_queue, onClick = { laterSheet(list) })
+    }
+
+    private fun laterSheet(list: List<Episode>) {
+        sheet("À écouter", "${list.size} épisodes", list.mapIndexed { i, e ->
+            Opt(R.drawable.ic_headphones, e.title + " · " + e.podcastTitle) { playEpisodes(list, i) }
+        } + Opt(R.drawable.ic_delete, "Vider la liste") { list.forEach { Store.removeLater(it.audioUrl) }; renderAll() })
+    }
+
     /** Rangées de ronds (podcasts, artistes, chaînes) : 1, 2 ou 3 lignes selon le nombre. */
     private fun stripLines(n: Int) = when { n <= 4 -> 1; n <= 10 -> 2; else -> 3 }
 
@@ -1947,6 +1965,7 @@ class MainActivity : AppCompatActivity() {
                 "favs" -> stripFavorites(rows)
                 "device" -> deviceRows(rows, "all")
                 "resume" -> resumeRows(rows, qWatched)
+                "later" -> laterRows(rows)
                 "recap" -> recapEntry(rows)
                 "suggest" -> suggestMixed(rows)
                 "albums" -> {
@@ -2333,6 +2352,7 @@ class MainActivity : AppCompatActivity() {
         val fresh = podFeed.orEmpty().filter { e ->
             e.date > maxOf(since, Store.podOpened(e.feedUrl)) && e.audioUrl !in heard && Store.position(Pod.mediaId(e)) == 0L
         }.map { it.feedUrl }.toSet()
+        laterRows(rows)
         rows += Row.Header("Mes podcasts")
         rows += Row.Avatars(
             pods.map { Chan(it.feedUrl, it.title, it.artwork) },
@@ -2899,6 +2919,10 @@ class MainActivity : AppCompatActivity() {
             opts += Opt(R.drawable.ic_retry, "Marquer comme non écouté") { selMark(false) }
             opts += Opt(R.drawable.ic_download, "Télécharger") { selDownload() }
             opts += Opt(R.drawable.ic_queue, "Ajouter à la file d'attente") { selQueue() }
+            opts += Opt(R.drawable.ic_playlist_add, "Écouter plus tard") {
+                val eps = selEpisodes(); Store.addLater(eps)
+                snack("${eps.size} ajouté" + (if (eps.size > 1) "s" else "") + " à « À écouter »"); selEnd()
+            }
             val eps = selEpisodes()
             if (eps.size == 1) {
                 val list = s0.universe.filterIsInstance<Episode>()
@@ -2935,6 +2959,8 @@ class MainActivity : AppCompatActivity() {
                     snack("Ajouté à la file (${Playback.queue.size})")
                 },
                 Opt(R.drawable.ic_download, "Télécharger l'épisode") { downloadEpisode(e) },
+                if (Store.isLater(e.audioUrl)) Opt(R.drawable.ic_close, "Retirer de « À écouter »") { Store.removeLater(e.audioUrl); renderAll() }
+                else Opt(R.drawable.ic_playlist_add, "Écouter plus tard") { Store.addLater(listOf(e)); snack("Ajouté à « À écouter »"); renderAll() },
                 Opt(R.drawable.ic_play, if (done) "Marquer comme non écouté" else "Marquer comme écouté") {
                     Store.setPosition(id, if (done) 0 else -1)
                     renderAll()
@@ -3296,6 +3322,30 @@ class MainActivity : AppCompatActivity() {
         scanJob = lifecycleScope.launch {
             localFiles = withContext(Dispatchers.IO) { LocalMedia.scan(applicationContext) }
             renderAll()
+            cleanListened()
+        }
+    }
+
+    /** Réglage « Supprimer les épisodes écoutés » : efface les téléchargements de podcast finis. */
+    private fun cleanListened() {
+        if (!Settings.autoClean || localFiles == null) return
+        val store = Store.downloads()
+        var n = 0
+        offlineItems().filter { it.podcast && it.storeUri != null }.forEach { d ->
+            val src = store.firstOrNull { it.uri == d.storeUri }?.source ?: return@forEach
+            if (Store.position("pod:$src") >= 0) return@forEach
+            if (player.currentMediaItem?.mediaId == "pod:$src") return@forEach
+            try {
+                if (d.uri.scheme == "file") d.uri.path?.let { java.io.File(it).delete() }
+                else contentResolver.delete(d.uri, null, null)
+                d.storeUri?.let { Store.removeDownload(it) }
+                n++
+            } catch (_: Exception) {
+            }
+        }
+        if (n > 0) {
+            snack("$n épisode" + (if (n > 1) "s écoutés supprimés" else " écouté supprimé") + " du téléphone")
+            rescanLocal()
         }
     }
 
@@ -4057,12 +4107,30 @@ class MainActivity : AppCompatActivity() {
 
     // ——— Minuteur, infos, file d'attente ———
 
+    /** Liste des chapitres de la vidéo ou de l'épisode : toucher pour y aller. */
+    private fun chaptersSheet() {
+        val chs = Playback.currentInfo()?.chapters.orEmpty()
+        if (chs.isEmpty()) return
+        val cur = chs.lastOrNull { it.first <= player.currentPosition }
+        sheet("Chapitres", "${chs.size} chapitres", chs.map { (ms, t) ->
+            Opt(if (cur?.first == ms) R.drawable.ic_play else R.drawable.ic_queue, Yt.formatDuration(ms / 1000).ifEmpty { "0:00" } + "  ·  " + t) {
+                player.seekTo(ms); updateChips()
+            }
+        })
+    }
+
     private fun updateChips() {
         findViewById<Chip>(R.id.chipSleep).text = Playback.sleepLabel()?.let { "Minuteur · $it" } ?: getString(R.string.sleep)
         val n = Playback.queue.size
         findViewById<Chip>(R.id.chipQueue).text = if (n > 0) "File · $n" else getString(R.string.queue)
         val info = Playback.currentInfo()
         findViewById<Chip>(R.id.chipInfo).isVisible = info != null
+        val chs = info?.chapters.orEmpty()
+        findViewById<Chip>(R.id.chipChapters).apply {
+            isVisible = chs.isNotEmpty()
+            val cur = chs.lastOrNull { it.first <= player.currentPosition }
+            text = if (cur != null) "Chapitre · ${cur.second}".take(40) else "Chapitres · ${chs.size}"
+        }
         findViewById<Chip>(R.id.chipVolume).text = VolumeBoost.label()
         // Qualité : celle en cours de lecture (vidéos YouTube)
         val qChip = findViewById<Chip>(R.id.chipQuality)
@@ -4422,6 +4490,14 @@ class MainActivity : AppCompatActivity() {
             (Settings.boost.coerceIn(VolumeBoost.MIN, VolumeBoost.MAX) / 5 * 5).toFloat(), VolumeBoost.MIN.toFloat(), VolumeBoost.MAX.toFloat(), 5f, { "${it.toInt()} %" }
         ) { v -> Settings.boost = v.toInt(); PlayerHolder.applyBoost() }
         rows += Row.Toggle(
+            "Volume régulier", "Rapproche le niveau des titres et des vidéos : plus besoin de toucher au volume d'un morceau à l'autre",
+            Settings.level
+        ) { on -> Settings.level = on; PlayerHolder.applyBoost() }
+        rows += Row.Slider(
+            "Fondu entre les titres", "Musique : le son baisse doucement en fin de titre et remonte au début du suivant",
+            Settings.fadeSec.toFloat(), 0f, 8f, 1f, { if (it == 0f) "Aucun" else "${it.toInt()} s" }
+        ) { v -> Settings.fadeSec = v.toInt() }
+        rows += Row.Toggle(
             "Sauter les silences", "Raccourcit les blancs, surtout utile pour les podcasts", Settings.skipSilence
         ) { on -> Settings.skipSilence = on; PlayerHolder.applySkipSilence() }
         rows += Row.Toggle(
@@ -4453,6 +4529,10 @@ class MainActivity : AppCompatActivity() {
         rows += Row.Toggle(
             "Vérifier les nouveautés", "Toutes les 6 h : notification des nouveaux épisodes et vidéos", Settings.checkNew
         ) { on -> Settings.checkNew = on }
+        rows += Row.Toggle(
+            "Supprimer les épisodes écoutés", "Efface du téléphone les épisodes téléchargés une fois finis (libère de la place)",
+            Settings.autoClean
+        ) { on -> Settings.autoClean = on; if (on) cleanListened() }
         rows += Row.Toggle(
             "Télécharger les nouveaux épisodes", "Automatiquement, en Wi-Fi seulement (5 au plus à chaque fois)",
             Settings.autoDownload

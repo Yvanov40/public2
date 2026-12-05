@@ -238,6 +238,23 @@ object Store {
         touch()
     }
 
+    // ——— « À écouter » : épisodes mis de côté ———
+    @Synchronized fun later(): List<Episode> = objects("laterEps").map(::episodeOf)
+    @Synchronized fun isLater(audioUrl: String) = later().any { it.audioUrl == audioUrl }
+    @Synchronized fun addLater(es: List<Episode>) {
+        val list = later().filterNot { o -> es.any { it.audioUrl == o.audioUrl } } + es
+        put("laterEps", JSONArray(list.distinctBy { it.audioUrl }.take(200).map(::epJson)))
+        touch()
+    }
+    @Synchronized fun removeLater(audioUrl: String) {
+        put("laterEps", JSONArray(later().filterNot { it.audioUrl == audioUrl }.map(::epJson)))
+        touch()
+    }
+
+    // ——— Vitesse retenue par podcast ou par chaîne ———
+    @Synchronized fun speedFor(key: String): Float? = prefs.getFloat("speed_$key", 0f).takeIf { it > 0f }
+    @Synchronized fun setSpeedFor(key: String, v: Float) = prefs.edit().putFloat("speed_$key", v).apply()
+
     /** Identifiants des lectures commencées, la plus récente d'abord. */
     @Synchronized fun startedIds(): List<String> = positionsMap().filterValues { it > 0 }.keys.reversed()
 

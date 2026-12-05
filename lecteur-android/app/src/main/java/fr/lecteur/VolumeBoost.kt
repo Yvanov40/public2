@@ -22,7 +22,15 @@ object VolumeBoost {
         "Voix" to Triple(-3, 5, 2),
         "Clair" to Triple(0, 2, 5),
         "Doux" to Triple(2, -2, -5),
-        "Fête" to Triple(7, -1, 4)
+        "Fête" to Triple(7, -1, 4),
+        "Rock" to Triple(5, -1, 4),
+        "Pop" to Triple(2, 2, 3),
+        "Jazz" to Triple(3, 1, 2),
+        "Classique" to Triple(3, -1, 3),
+        "Électro" to Triple(6, -2, 5),
+        "Hip-hop" to Triple(7, 1, 1),
+        "Acoustique" to Triple(1, 2, 3),
+        "Nuit" to Triple(-2, 2, -3)
     )
 
     private fun addEq(a: Activity, box: LinearLayout, onChange: () -> Unit) {
@@ -149,6 +157,12 @@ object VolumeBoost {
         box.addView(slider)
         box.addView(hint)
         addEq(a, box, onChange)
+        box.addView(com.google.android.material.materialswitch.MaterialSwitch(a).apply {
+            text = "Volume régulier d'un titre à l'autre"
+            isChecked = Settings.level
+            setOnCheckedChangeListener { _, on -> Settings.level = on; PlayerHolder.applyBoost(); onChange() }
+            setPadding(0, 0, 0, (12 * d).toInt())
+        })
         MaterialAlertDialogBuilder(a)
             .setTitle("Son de Wire")
             .setView(android.widget.ScrollView(a).apply { addView(box) })
