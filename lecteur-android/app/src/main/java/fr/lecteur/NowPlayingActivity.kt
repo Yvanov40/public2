@@ -76,6 +76,7 @@ class NowPlayingActivity : AppCompatActivity() {
     private var looping = false
     private var resumed = false
     private var energy = 0f
+    private var frameN = 0
     private val frame = object : android.view.Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!looping) return
@@ -83,7 +84,8 @@ class NowPlayingActivity : AppCompatActivity() {
             val norm = ((raw - 0.02f) / 0.22f).coerceIn(0f, 1f)
             energy += (norm - energy) * (if (norm > energy) 0.20f else 0.06f)
             ambient.energy = energy
-            ambient.step()
+            // Le fond bouge lentement : une image sur deux suffit (économie de batterie)
+            if (++frameN % 2 == 0) ambient.step()
             if (!showLyrics) {
                 val sc = 1f + 0.03f * energy
                 coverCard.scaleX = sc; coverCard.scaleY = sc
