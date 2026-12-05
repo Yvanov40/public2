@@ -17,6 +17,11 @@ object Yt {
     class ChannelData(val chan: Chan, val subs: String?, val videos: List<Vid>)
 
     /** filter : "all" (vidéos + chaînes) ou "videos". */
+    /** Suggestions de recherche (comme sous la barre de YouTube), pendant la frappe. */
+    suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        try { ServiceList.YouTube.suggestionExtractor.suggestionList(query).orEmpty() } catch (_: Exception) { emptyList() }
+    }
+
     suspend fun search(query: String, filter: String = "all"): List<InfoItem> = withContext(Dispatchers.IO) {
         try {
             val ex = ServiceList.YouTube.getSearchExtractor(query, listOf(filter), "")

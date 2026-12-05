@@ -195,6 +195,7 @@ class Apercu {
         a.apercu("home"); settle(25); shot(a, "$prefix-10-reprendre")
         Store.addSearch("Jancovici"); Store.addSearch("Orelsan")
         a.apercu("search"); settle(25); shot(a, "$prefix-11-recherche")
+        a.apercu("livesearch", tracks = tracks.map { it.copy(artist = "Orelsan") }); settle(15); shot(a, "$prefix-12-bulle")
         a.apercu("nosearch"); settle(10)
         val all = mutableListOf<String>()
         texts(a.window.decorView, all)

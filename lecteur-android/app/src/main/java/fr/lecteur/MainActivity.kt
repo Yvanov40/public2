@@ -374,7 +374,10 @@ class MainActivity : AppCompatActivity() {
         query.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEARCH) { submit(); true } else false
         }
-        query.doAfterTextChanged { clearBtn.isVisible = !it.isNullOrEmpty() }
+        query.doAfterTextChanged {
+            clearBtn.isVisible = !it.isNullOrEmpty()
+            if (searchOpen) scheduleLive(it?.toString().orEmpty())
+        }
         clearBtn.setOnClickListener { if (searchOpen) query.setText("") else clearSearch() }
 
         // Écrans : glisser à gauche / à droite, ou barre du bas
@@ -448,7 +451,7 @@ class MainActivity : AppCompatActivity() {
             v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             // Clavier rangé pendant la recherche flottante → la bulle se ferme aussi
             val imeOn = ins.isVisible(WindowInsetsCompat.Type.ime())
-            if (imeShown && !imeOn && searchOpen) v.post { if (searchOpen) toggleSearch() }
+            if (imeShown && !imeOn && searchOpen && query.text.isNullOrBlank()) v.post { if (searchOpen && query.text.isNullOrBlank()) toggleSearch() }
             imeShown = imeOn
             ins
         }
@@ -1274,6 +1277,7 @@ class MainActivity : AppCompatActivity() {
         bubbleKey = ""
         updateBubbles()
         if (searchOpen) {
+            scheduleLive(query.text.toString())
             query.requestFocus()
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(query, InputMethodManager.SHOW_IMPLICIT)
         } else hideKeyboard()
@@ -1297,26 +1301,39 @@ class MainActivity : AppCompatActivity() {
             searchHome = parent to parent.indexOfChild(searchBar)
             parent.removeView(searchBar)
             slot.removeAllViews()
+            // Résultats en direct, dans une grande bulle au-dessus de la barre
+            val panel = searchPanel()
+            (panel.parent as? android.view.ViewGroup)?.removeView(panel)
+            panel.isVisible = false
+            slot.addView(panel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                marginStart = (14 * d).toInt(); marginEnd = (14 * d).toInt(); bottomMargin = (10 * d).toInt()
+            })
             // Recherches récentes en pastilles, juste au-dessus
+            searchChips = null
             val recent = Store.searches().take(5)
             if (recent.isNotEmpty() && homeFilter != "music" && homeFilter != "podcasts") {
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding((12 * d).toInt(), 0, (12 * d).toInt(), (8 * d).toInt()) }
                 recent.forEach { q ->
                     val chip = com.google.android.material.chip.Chip(this).apply {
                         text = q
-                        setOnClickListener { query.setText(q); query.setSelection(q.length); submit() }
+                        setOnClickListener { query.setText(q); query.setSelection(q.length) }
                     }
                     Ui.styleChip(chip, false)
                     row.addView(chip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() })
                 }
-                slot.addView(android.widget.HorizontalScrollView(this).apply {
+                val chips = android.widget.HorizontalScrollView(this).apply {
                     isHorizontalScrollBarEnabled = false
+                    isClickable = true // toucher entre deux pastilles ne referme pas
                     addView(row)
-                })
+                }
+                searchChips = chips
+                slot.addView(chips)
             }
             slot.addView(searchBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (56 * d).toInt()).apply {
                 marginStart = (14 * d).toInt(); marginEnd = (14 * d).toInt()
             })
+            searchBar.isClickable = true
+            updatePanel()
             (searchBar as? com.google.android.material.card.MaterialCardView)?.apply {
                 cardElevation = 10 * d
                 radius = if (Settings.style == "sharp" || Settings.style == "magazine") 0f else 28 * d
@@ -1471,7 +1488,7 @@ class MainActivity : AppCompatActivity() {
         when {
             Yt.looksLikeUrl(text) -> openLink(text)
             // Recherche d'office partout : musique, vidéos et podcasts, résultats réunis sur « Tout »
-            else -> search(text)
+            else -> commitSearch(text)
         }
     }
 
@@ -1486,6 +1503,207 @@ class MainActivity : AppCompatActivity() {
         val host = Uri.parse(url).host.orEmpty()
         if (host.contains("youtu") || !url.startsWith("http")) play(url)
         else discoverAndOpen(url)
+    }
+
+    // ——— Recherche en direct, dans la bulle ———
+
+    private var searchPanelView: com.google.android.material.card.MaterialCardView? = null
+    private var searchChips: View? = null
+    private var liveProgress: View? = null
+    private val liveAdapter = RowAdapter(compact = true)
+    private var liveJob: kotlinx.coroutines.Job? = null
+    private var liveQ: String? = null
+    private var liveSugg: Pair<String, List<String>>? = null
+    private var liveMusic: Pair<String, Music.SearchResult>? = null
+    private var liveYt: Pair<String, List<InfoItem>>? = null
+    private var livePods: Pair<String, List<Podcast>>? = null
+    private val liveRunnable = Runnable { startLive(query.text.toString().trim()) }
+
+    /** Un résultat touché dans la bulle : on la referme (après l'action du résultat). */
+    private val pickDetector by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapUp(e: MotionEvent) = true
+        })
+    }
+    private val pickCloser = object : RecyclerView.SimpleOnItemTouchListener() {
+        override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+            if (pickDetector.onTouchEvent(e) && e.actionMasked == MotionEvent.ACTION_UP) {
+                val child = rv.findChildViewUnder(e.x, e.y)
+                val r = child?.let { liveAdapter.rowAt(rv.getChildAdapterPosition(it)) }
+                if (r != null && r !is Row.Note && r !is Row.Chips && !(r is Row.Header && r.action == null)) {
+                    val q = liveQ
+                    rv.post { rv.post {
+                        q?.let { Store.addSearch(it) }
+                        if (searchOpen) toggleSearch()
+                    } }
+                }
+            }
+            return false
+        }
+    }
+
+    private fun searchPanel(): com.google.android.material.card.MaterialCardView {
+        searchPanelView?.let { return it }
+        val d = resources.displayMetrics.density
+        val list = RecyclerView(this).apply {
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@MainActivity)
+            adapter = liveAdapter
+            clipToPadding = false
+            setPadding(0, (6 * d).toInt(), 0, (10 * d).toInt())
+            addOnItemTouchListener(pickCloser)
+            // Faire défiler les résultats range le clavier (la bulle reste ouverte)
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(rv: RecyclerView, state: Int) {
+                    if (state == RecyclerView.SCROLL_STATE_DRAGGING && query.hasFocus()) hideKeyboard()
+                }
+            })
+        }
+        val bar = com.google.android.material.progressindicator.LinearProgressIndicator(this).apply {
+            isIndeterminate = true
+            trackThickness = (3 * d).toInt()
+            visibility = View.GONE
+        }
+        liveProgress = bar
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        val sharp = Settings.style == "sharp" || Settings.style == "magazine"
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = if (sharp) 0f else 28 * d
+            cardElevation = 10 * d
+            setCardBackgroundColor(MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurfaceContainerLow))
+            strokeWidth = if (Settings.style == "sharp") d.toInt().coerceAtLeast(1) else 0
+            strokeColor = (MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSurface) and 0x00FFFFFF) or (0x55 shl 24)
+            isClickable = true // un toucher dans la bulle ne la referme pas
+            addView(box, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        Ui.applyFont(card)
+        searchPanelView = card
+        return card
+    }
+
+    /** À chaque lettre : on attend une courte pause dans la frappe, puis on cherche partout. */
+    private fun scheduleLive(text: String) {
+        ui.removeCallbacks(liveRunnable)
+        val t = text.trim()
+        if (t.length < 2 || Yt.looksLikeUrl(t)) {
+            liveJob?.cancel()
+            liveQ = null
+            updatePanel()
+            return
+        }
+        updatePanel()
+        ui.postDelayed(liveRunnable, 350)
+    }
+
+    private fun startLive(q: String) {
+        if (q.length < 2 || q == liveQ) return
+        liveJob?.cancel()
+        liveQ = q
+        updatePanel()
+        liveJob = lifecycleScope.launch {
+            launch {
+                val s = Yt.suggestions(q)
+                if (liveQ == q) { liveSugg = q to s; updatePanel() }
+            }
+            launch {
+                val m = runCatching { Music.search(q) }.getOrNull()
+                if (liveQ == q) { liveMusic = q to (m ?: Music.SearchResult(emptyList(), emptyList(), emptyList(), emptyList())); updatePanel() }
+            }
+            launch {
+                val y = runCatching { Yt.search(q, "all").filter { it is StreamInfoItem || it is ChannelInfoItem } }.getOrNull()
+                if (liveQ == q) { liveYt = q to y.orEmpty(); updatePanel() }
+            }
+            launch {
+                val p = runCatching { Pod.search(q) }.getOrNull()
+                if (liveQ == q) { livePods = q to p.orEmpty(); updatePanel() }
+            }
+        }
+        liveJob?.invokeOnCompletion { ui.post { updatePanel() } }
+    }
+
+    private fun liveDone(q: String) = liveMusic?.first == q && liveYt?.first == q && livePods?.first == q
+
+    private fun updatePanel() {
+        val panel = searchPanelView ?: return
+        val text = query.text.toString().trim()
+        val show = searchOpen && text.length >= 2 && !Yt.looksLikeUrl(text)
+        searchChips?.isVisible = text.isEmpty()
+        if (show != panel.isVisible) {
+            panel.isVisible = show
+            if (show && Settings.moving) {
+                panel.alpha = 0f; panel.translationY = 30 * resources.displayMetrics.density
+                panel.animate().alpha(1f).translationY(0f).setDuration(240)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            }
+        }
+        if (!show) return
+        val q = liveQ ?: text
+        liveProgress?.isVisible = !liveDone(q)
+        liveAdapter.submit(liveRows(q))
+    }
+
+    /** Contenu de la bulle : suggestions, puis le meilleur de la musique, des vidéos et des podcasts. */
+    private fun liveRows(q: String): List<Row> {
+        val rows = mutableListOf<Row>()
+        // Résultats de cette recherche s'il y en a déjà ; sinon on garde ceux de la précédente le temps qu'ils arrivent
+        val fresh = liveMusic?.first == q || liveYt?.first == q || livePods?.first == q
+        fun <T> pick(p: Pair<String, T>?): T? = if (p == null) null else if (fresh) p.second.takeIf { p.first == q } else p.second
+        val sugg = liveSugg?.second.orEmpty().filter { !it.equals(q, true) }.take(6)
+        if (sugg.isNotEmpty()) rows += Row.Chips(sugg, { s -> query.setText(s); query.setSelection(s.length) }, { })
+        val r = pick(liveMusic)
+        val yt = pick(liveYt)?.mapNotNull { searchRow(it) }
+        val pods = pick(livePods)
+        if (r == null && yt == null && pods == null) { rows += Row.Note("Recherche…"); return rows }
+        fun all(tab: String): () -> Unit = { commitSearch(q); if (tab != "all") selectFilter(tab, 1) }
+        if (r != null && r.artists.isNotEmpty()) rows += artistRow(r.artists.first())
+        if (r != null && r.songs.isNotEmpty()) {
+            rows += Row.Header("Musique", "Tout voir", all("music"))
+            r.songs.indices.take(4).forEach { rows += trackRow(r.songs, it) }
+        }
+        if (!yt.isNullOrEmpty()) {
+            rows += Row.Header("Vidéos", "Tout voir", all("videos"))
+            yt.take(5).forEach { rows += it }
+        }
+        if (!pods.isNullOrEmpty()) {
+            rows += Row.Header("Podcasts", "Tout voir", all("podcasts"))
+            pods.take(3).forEach { rows += podRow(it) }
+        }
+        if (r != null && r.albums.isNotEmpty()) {
+            rows += Row.Header("Albums")
+            r.albums.take(3).forEach { rows += albumRow(it, "Album") }
+        }
+        val empty = yt.isNullOrEmpty() && pods.isNullOrEmpty() && (r == null || r.songs.isEmpty() && r.albums.isEmpty() && r.artists.isEmpty())
+        when {
+            !liveDone(q) && empty -> rows += Row.Note("Recherche…")
+            empty -> rows += Row.Note("Aucun résultat pour « $q ».", R.drawable.ic_search)
+            liveDone(q) -> rows += Row.Entry("Tous les résultats pour « $q »", "Musique, vidéos et podcasts en grand", null, R.drawable.ic_search, onClick = all("all"))
+        }
+        return rows
+    }
+
+    /** Valider : les résultats déjà trouvés dans la bulle passent en grand sur « Tout », sans tout rechercher à nouveau. */
+    private fun commitSearch(q: String) {
+        if (searchOpen) toggleSearch()
+        val r = liveMusic?.takeIf { it.first == q }?.second
+        val yt = liveYt?.takeIf { it.first == q }?.second
+        val pods = livePods?.takeIf { it.first == q }?.second
+        if (r == null || yt == null || pods == null) { search(q); return }
+        hideKeyboard()
+        Store.addSearch(q)
+        feed = null
+        if (channelPage?.page == 0) channelPage = null
+        if (podPage?.page == 0) podPage = null
+        musicStack.clear()
+        searchJob?.cancel(); musicJob?.cancel(); podSearchJob?.cancel()
+        searchQuery = q; searchResults = yt; podResults = pods; searchPending = false
+        musicQuery = q; musicResult = r
+        podQuery = q; podResults2 = pods
+        show(ALL)
+        renderAll()
+        lists[0]?.scrollToPosition(0)
     }
 
     private var searchJob: kotlinx.coroutines.Job? = null
@@ -2781,6 +2999,20 @@ class MainActivity : AppCompatActivity() {
             "settings" -> settingsOpen = true
             "search" -> if (!searchOpen) toggleSearch()
             "nosearch" -> if (searchOpen) toggleSearch()
+            // Bulle de recherche avec des résultats d'exemple (sans réseau)
+            "livesearch" -> {
+                if (!searchOpen) toggleSearch()
+                val q = "orelsan"
+                query.setText(q)
+                ui.removeCallbacks(liveRunnable)
+                liveJob?.cancel()
+                liveQ = q
+                liveSugg = q to listOf("orelsan la fête est finie", "orelsan san", "orelsan concert", "orelsan civilisation")
+                liveMusic = q to Music.SearchResult(tracks, Store.savedAlbums().take(2), emptyList(), emptyList())
+                liveYt = q to emptyList()
+                livePods = q to Store.podcasts().take(2)
+                updatePanel()
+            }
         }
         renderAll()
         refreshUi()

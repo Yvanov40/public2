@@ -92,13 +92,17 @@ sealed class Row {
 }
 
 /** Une liste pour tout : titres, recherches, cartes vidéo, chaînes, fichiers, téléchargements. */
-class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+class RowAdapter(
+    /** Toujours en lignes (bulle de recherche), quelle que soit la disposition choisie. */
+    private val compact: Boolean = false
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private var rows: List<Row> = emptyList()
+    private val cards get() = Settings.cards && !compact
 
     fun rowAt(p: Int): Row? = rows.getOrNull(p)
 
     fun submit(list: List<Row>) {
-        rows = if (Settings.cards) list else list.flatMap { r ->
+        rows = if (cards) list else list.flatMap { r ->
             // Disposition « Liste » : les rangées d'albums / playlists deviennent des lignes
             if (r is Row.Cards) r.items.map { c ->
                 Row.Track(c.title, c.sub, c.thumb, round = c.round, onClick = c.onClick, onLong = c.onLong)
@@ -108,7 +112,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     }
 
     /** En disposition « Cartes », épisodes, fichiers et morceaux deviennent des tuiles carrées. */
-    private fun isTile(r: Row) = Settings.cards &&
+    private fun isTile(r: Row) = cards &&
         ((r is Row.Entry && r.tile) || (r is Row.Track && r.number == null && r.thumb != null))
 
     override fun getItemCount() = rows.size
@@ -117,7 +121,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         is Row.Header -> 0
         is Row.Note -> 1
         is Row.Chips -> 2
-        is Row.Video -> if (Settings.cards) 3 else 10
+        is Row.Video -> if (cards) 3 else 10
         is Row.Carousel -> 4
         is Row.Avatars -> 5
         is Row.Channel -> 6
@@ -137,7 +141,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     /** Nombre de colonnes occupées. En « Cartes » à 1 colonne, la grille en a 2 :
      *  la vidéo prend toute la largeur, les tuiles carrées vont par deux. */
     fun spanSize(position: Int, spanCount: Int): Int {
-        if (position !in rows.indices || !Settings.cards) return spanCount
+        if (position !in rows.indices || !cards) return spanCount
         val r = rows[position]
         return when {
             isTile(r) -> 1
@@ -444,7 +448,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 val d = v.resources.displayMetrics.density
                 val title = v.findViewById<TextView>(R.id.title)
                 val sub = v.findViewById<TextView>(R.id.sub)
-                if (Settings.cards) {
+                if (cards) {
                     val cols = Settings.columns
                     val f = scale * when (cols) { 1 -> 1f; 2 -> 0.9f; else -> 0.8f }
                     title.textSize = 15f * f
