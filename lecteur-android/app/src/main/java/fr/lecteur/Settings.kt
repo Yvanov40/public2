@@ -218,6 +218,20 @@ object Settings {
         get() = str("npStyle", "cover")
         set(v) = put("npStyle", v)
 
+    /** Animations et effets : fond vivant, pochette qui respire, entrées en cascade… */
+    var motion: Boolean
+        get() = bool("motion", true)
+        set(v) = setBool("motion", v)
+
+    /** Les animations sont voulues ici et pas coupées dans les réglages du téléphone. */
+    val moving: Boolean
+        get() = motion && android.animation.ValueAnimator.areAnimatorsEnabled()
+
+    /** Couleurs de la pochette en cours sur l'accueil (halo en haut de l'écran). */
+    var artTint: Boolean
+        get() = bool("artTint", true)
+        set(v) = setBool("artTint", v)
+
     /** Fond de « Lecture en cours » : pochette floutée ou couleur unie de la pochette. */
     var npBlur: Boolean
         get() = bool("npBlur", true)

@@ -50,7 +50,7 @@ class NowPlayingActivity : AppCompatActivity() {
     private lateinit var title: TextView
     private lateinit var artist: TextView
     private lateinit var like: ImageButton
-    private lateinit var seek: SeekBar
+    private lateinit var seek: WavySeekBar
     private lateinit var pos: TextView
     private lateinit var dur: TextView
     private lateinit var play: ImageView
@@ -70,6 +70,42 @@ class NowPlayingActivity : AppCompatActivity() {
     private var lyricsJob: Job? = null
     private var lyricLine = -1
     private var artFor: String? = null
+    private val ambient = Ambient()
+
+    // ——— Fond vivant et pochette qui respire avec la musique ———
+    private var looping = false
+    private var resumed = false
+    private var energy = 0f
+    private val frame = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!looping) return
+            val raw = Gain.heard()
+            val norm = ((raw - 0.02f) / 0.22f).coerceIn(0f, 1f)
+            energy += (norm - energy) * (if (norm > energy) 0.20f else 0.06f)
+            ambient.energy = energy
+            ambient.step()
+            if (!showLyrics) {
+                val sc = 1f + 0.03f * energy
+                coverCard.scaleX = sc; coverCard.scaleY = sc
+                if (android.os.Build.VERSION.SDK_INT >= 28) coverCard.translationZ = 14f * resources.displayMetrics.density * energy
+            }
+            android.view.Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun updateLoop(playing: Boolean) {
+        val want = resumed && playing && Settings.moving && !Caster.isCasting
+        if (want == looping) return
+        looping = want
+        Gain.meter = want
+        if (want) android.view.Choreographer.getInstance().postFrameCallback(frame)
+        else {
+            android.view.Choreographer.getInstance().removeFrameCallback(frame)
+            ambient.pauseClock()
+            energy = 0f
+            coverCard.animate().scaleX(1f).scaleY(1f).translationZ(0f).setDuration(300).start()
+        }
+    }
 
     private val listener = object : Player.Listener {
         override fun onMediaMetadataChanged(m: MediaMetadata) = refresh()
@@ -356,17 +392,23 @@ class NowPlayingActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         ui.post(tick)
         refresh()
     }
 
     override fun onPause() {
         super.onPause()
+        resumed = false
         ui.removeCallbacks(tick)
+        updateLoop(false)
     }
 
     override fun onDestroy() {
         spin?.cancel()
+        looping = false
+        Gain.meter = false
+        android.view.Choreographer.getInstance().removeFrameCallback(frame)
         Caster.listener = prevCast
         player.removeListener(listener)
         super.onDestroy()
@@ -468,6 +510,10 @@ class NowPlayingActivity : AppCompatActivity() {
         else player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
         play.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         updateSpin(playing)
+        seek.playing = playing
+        seek.wavy = Settings.moving
+        ambient.still = !Settings.moving
+        updateLoop(playing)
         val t = currentTrack()
         like.setImageResource(if (t != null && Store.isLiked(t.url)) R.drawable.ic_heart else R.drawable.ic_heart_outline)
         shuffle.isVisible = Music.active
@@ -483,30 +529,37 @@ class NowPlayingActivity : AppCompatActivity() {
         // Pochette et couleurs
         val art = m.artworkUri?.toString()
         if (art != artFor) {
+            val first = artFor == null
             artFor = art
-            Thumbs.loadHi(cover, art, R.drawable.ic_music)
+            if (first || !Settings.moving) Thumbs.loadHi(cover, art, R.drawable.ic_music)
+            else {
+                // Changement de titre : la pochette s'efface puis revient en douceur
+                cover.animate().alpha(0f).setDuration(140).withEndAction {
+                    Thumbs.loadHi(cover, art, R.drawable.ic_music)
+                    cover.scaleX = 0.94f; cover.scaleY = 0.94f
+                    cover.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                }.start()
+                title.alpha = 0f; title.animate().alpha(1f).setDuration(360).start()
+                artist.alpha = 0f; artist.animate().alpha(1f).setDuration(360).setStartDelay(60).start()
+            }
             Thumbs.get(this, art) { bmp ->
                 if (art != artFor) return@get
-                val base = if (bmp == null) 0xFF303030.toInt() else Palette.from(bmp).generate().let { p ->
-                    p.getDarkVibrantColor(p.getDarkMutedColor(p.getMutedColor(0xFF303030.toInt())))
-                }
+                val pal = bmp?.let { runCatching { Palette.from(it).generate() }.getOrNull() }
+                val base = pal?.let { p -> p.getDarkVibrantColor(p.getDarkMutedColor(p.getMutedColor(0xFF303030.toInt()))) } ?: 0xFF303030.toInt()
                 val bottom = blend(base, Color.BLACK, 0.75f)
-                val shade = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(
-                        (blend(base, Color.BLACK, 0.25f) and 0x00FFFFFF) or (0x99 shl 24),
-                        (blend(base, Color.BLACK, 0.55f) and 0x00FFFFFF) or (0xCC shl 24),
-                        (bottom and 0x00FFFFFF) or (0xF2 shl 24)
-                    )
+                val blobs = if (pal == null) intArrayOf(0xFF3A3A5A.toInt(), 0xFF5A3A4A.toInt(), 0xFF2A4A4A.toInt())
+                else intArrayOf(
+                    pal.getVibrantColor(pal.getLightVibrantColor(base)),
+                    pal.getMutedColor(pal.getLightMutedColor(base)),
+                    pal.getDominantColor(base)
                 )
-                root.background = if (bmp == null || !Settings.npBlur) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(base, bottom))
-                else {
-                    // Pochette très floutée en fond (réduite à quelques pixels puis agrandie en douceur), assombrie
-                    val tiny = android.graphics.Bitmap.createScaledBitmap(
-                        android.graphics.Bitmap.createScaledBitmap(bmp, 64, 64, true), 12, 12, true
-                    )
-                    val blur = android.graphics.drawable.BitmapDrawable(resources, tiny).apply { isFilterBitmap = true }
-                    android.graphics.drawable.LayerDrawable(arrayOf(blur, shade))
+                ambient.set(if (Settings.npBlur) bmp else null, base, bottom, blobs)
+                if (root.background !== ambient) root.background = ambient
+                // Halo coloré sous la pochette (Android 9 et plus)
+                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    coverCard.outlineSpotShadowColor = blobs[0]
+                    coverCard.outlineAmbientShadowColor = blobs[0]
                 }
                 // Barres du téléphone assorties au dégradé
                 @Suppress("DEPRECATION")
@@ -558,6 +611,12 @@ class NowPlayingActivity : AppCompatActivity() {
                 for (i in 0 until lyricsBox.childCount) {
                     val tv = lyricsBox.getChildAt(i) as TextView
                     val on = i == line
+                    // Lignes éloignées légèrement floues, la ligne chantée bien nette
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        val dist = kotlin.math.abs(i - line).coerceAtMost(4)
+                        val r = if (!Settings.moving || on || line < 0) 0f else (0.7f + dist * 0.9f) * resources.displayMetrics.density
+                        tv.setRenderEffect(if (r <= 0f) null else android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.DECAL))
+                    }
                     // Ligne chantée : nette et un peu plus grande ; les déjà chantées s'estompent davantage
                     tv.pivotX = 0f
                     tv.animate().alpha(if (on) 1f else if (i < line) 0.3f else 0.5f)

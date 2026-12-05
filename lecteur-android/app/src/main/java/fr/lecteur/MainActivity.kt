@@ -616,6 +616,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 h.list.layoutManager = glm
                 attachPinch(h.list)
+                h.list.addOnScrollListener(headerScroll)
             }
             h.list.adapter = adapters[position]
             applyGrid(h.list)
@@ -840,12 +841,84 @@ class MainActivity : AppCompatActivity() {
             v == OFFLINE -> offlineRows(rows)
         }
         adapters[phys].submit(rows)
+        val sig = pageSignature(phys)
+        if (pageSig[phys] != sig) {
+            pageSig[phys] = sig
+            if (phys == pager.currentItem) lists[phys]?.let { cascade(it) }
+        }
         if (phys == pager.currentItem) {
             updateBubbles()
             updateSearchBar()
             updateTopTitle()
             updateAmbient()
         }
+    }
+
+    // ——— Animations : entrée des pages, en-têtes qui défilent ———
+
+    private val pageSig = HashMap<Int, String>()
+
+    /** Ce qui définit « une autre page » (et pas un simple rafraîchissement). */
+    private fun pageSignature(phys: Int): String = listOf(
+        virtualFor(phys), settingsOpen, homeFilter, libFilter,
+        podPage?.takeIf { it.page == phys }?.podcast?.feedUrl,
+        channelPage?.takeIf { it.page == phys }?.chan?.url,
+        if (phys == 0) musicStack.size.toString() + ":" + (musicStack.lastOrNull()?.let { it::class.java.simpleName }) else ""
+    ).joinToString("|")
+
+    /** Les lignes arrivent en cascade : fondu et petite montée, l'une après l'autre. */
+    private fun cascade(rv: RecyclerView) {
+        if (!Settings.moving) return
+        val d = resources.displayMetrics.density
+        val anim = android.view.animation.AnimationSet(true).apply {
+            addAnimation(android.view.animation.AlphaAnimation(0f, 1f))
+            addAnimation(android.view.animation.TranslateAnimation(0f, 0f, 22 * d, 0f))
+            duration = 340
+            interpolator = android.view.animation.DecelerateInterpolator(1.8f)
+        }
+        rv.layoutAnimation = android.view.animation.LayoutAnimationController(anim, 0.09f)
+        rv.layoutAnimationListener = object : android.view.animation.Animation.AnimationListener {
+            override fun onAnimationStart(a: android.view.animation.Animation?) {}
+            override fun onAnimationRepeat(a: android.view.animation.Animation?) {}
+            override fun onAnimationEnd(a: android.view.animation.Animation?) { rv.layoutAnimation = null }
+        }
+        rv.scheduleLayoutAnimation()
+    }
+
+    private val headerScroll = object : RecyclerView.OnScrollListener() {
+        override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = parallax(rv)
+    }
+
+    /**
+     * Pages d'album, d'artiste, de podcast ou de chaîne : la grande image glisse plus lentement que la liste
+     * et s'estompe, puis le nom de la page apparaît en haut une fois l'en-tête passé.
+     */
+    private fun parallax(rv: RecyclerView) {
+        if (rv !== lists[pager.currentItem]) return
+        val top = findViewById<TextView>(R.id.topTitle)
+        val head = (rv.adapter as? RowAdapter)?.rowAt(0)
+        val name = when (head) {
+            is Row.MusicHeader -> head.title
+            is Row.ChannelHeader -> head.c.name
+            else -> null
+        }
+        if (name == null) { top.alpha = 1f; return }
+        val v = rv.layoutManager?.findViewByPosition(0)
+        val h = v?.height ?: 0
+        val progress = if (v == null || h == 0) 1f else (-v.top / (h * 0.75f)).coerceIn(0f, 1f)
+        if (v != null) {
+            val img = v.findViewById<View>(R.id.thumb) ?: v.findViewById(R.id.avatar)
+            if (img != null) {
+                if (Settings.moving) {
+                    img.translationY = -v.top * 0.42f
+                    img.alpha = 1f - progress * 0.85f
+                    val sc = 1f - 0.14f * progress
+                    img.scaleX = sc; img.scaleY = sc
+                } else { img.translationY = 0f; img.alpha = 1f; img.scaleX = 1f; img.scaleY = 1f }
+            }
+        }
+        if (top.text.toString() != name) top.text = name
+        top.alpha = ((progress - 0.55f) / 0.45f).coerceIn(0f, 1f)
     }
 
     // ——— Titre d'en-tête et fond d'ambiance ———
@@ -875,6 +948,8 @@ class MainActivity : AppCompatActivity() {
             homeFilter == "podcasts" -> "Podcasts"
             else -> greeting()
         }
+        t.alpha = 1f
+        lists[phys]?.let { l -> l.post { parallax(l) } }
     }
 
     private var ambientColor = 0
@@ -915,6 +990,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Pochette en cours (accueil aux couleurs de la musique), si le réglage est actif. */
+    private fun nowArt(): String? =
+        if (!Settings.artTint || settingsOpen || player.mediaItemCount == 0) null
+        else player.mediaMetadata.artworkUri?.toString()
+
     private fun updateAmbient() {
         val phys = pager.currentItem
         val art: String? = when {
@@ -924,9 +1004,9 @@ class MainActivity : AppCompatActivity() {
             phys == 0 && homeFilter == "music" -> when (val m = musicStack.lastOrNull()) {
                 is MPage.AlbumP -> m.album.thumb
                 is MPage.ArtistP -> m.artist.thumb
-                else -> null
+                else -> nowArt()
             }
-            else -> null
+            else -> nowArt()
         }
         val key = art ?: if (settingsOpen) "settings" else "accent"
         if (key == ambientKey) return
@@ -1114,6 +1194,8 @@ class MainActivity : AppCompatActivity() {
             (v == MUSIC && musicStack.isNotEmpty()) || (v == OFFLINE && folderStack.isNotEmpty())
     }
 
+    private var lastBubble: String? = null
+
     private fun updateBubbles() {
         val phys = pager.currentItem
         val back = canGoBack()
@@ -1142,6 +1224,17 @@ class MainActivity : AppCompatActivity() {
             filterIcons.forEach { (k, label, icon) ->
                 box.addView(iconBubble(label, icon, homeFilter == k && !settingsOpen) { selectFilter(k, 0) })
             }
+            // La bulle choisie s'élargit avec un petit rebond
+            val sel = if (settingsOpen) -1 else filterIcons.indexOfFirst { it.first == homeFilter }
+            if (sel >= 0 && lastBubble != null && lastBubble != homeFilter && Settings.moving) {
+                box.getChildAt(sel)?.let { b ->
+                    b.scaleX = 0.82f; b.scaleY = 0.82f
+                    b.animate().scaleX(1f).scaleY(1f).setDuration(360)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+                }
+                if (Settings.haptics) box.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            }
+            lastBubble = homeFilter
         } else {
             // Liste des fichiers : les bulles ramènent à l'accueil sur le bon type
             filterIcons.forEach { (k, label, icon) ->
@@ -4570,6 +4663,14 @@ class MainActivity : AppCompatActivity() {
             "Fond flouté", "Écran de lecture : la pochette floutée en fond (sinon, un dégradé de sa couleur)", Settings.npBlur
         ) { on -> Settings.npBlur = on }
         rows += Row.Toggle(
+            "Animations et effets",
+            "Fond vivant et pochette qui respire pendant la lecture, barre ondulée, listes en cascade, paroles en relief",
+            Settings.motion
+        ) { on -> Settings.motion = on }
+        rows += Row.Toggle(
+            "Accueil aux couleurs de la musique", "Le halo en haut de l'écran prend la couleur de la pochette en cours", Settings.artTint
+        ) { on -> Settings.artTint = on; ambientKey = "?"; updateAmbient() }
+        rows += Row.Toggle(
             "Vibrations", "Petit retour au toucher : sélection, glisser, rangement", Settings.haptics
         ) { on -> Settings.haptics = on }
 
@@ -5301,9 +5402,21 @@ class MainActivity : AppCompatActivity() {
         miniSub.text = m.artist
         miniSub.isVisible = !m.artist.isNullOrEmpty()
         val art = m.artworkUri?.toString()
-        if (miniThumb.tag != art || art == null) Thumbs.load(miniThumb, art, R.drawable.ic_audio)
+        if (miniThumb.tag != art || art == null) {
+            val changed = miniThumb.tag != null && miniThumb.tag != art
+            Thumbs.load(miniThumb, art, R.drawable.ic_audio)
+            if (changed && Settings.moving && miniPlayer.isShown) {
+                // Nouveau titre : la vignette et le texte arrivent en douceur
+                miniThumb.alpha = 0f; miniThumb.scaleX = 0.7f; miniThumb.scaleY = 0.7f
+                miniThumb.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
+                miniTitle.translationX = 24 * resources.displayMetrics.density; miniTitle.alpha = 0f
+                miniTitle.animate().translationX(0f).alpha(1f).setDuration(300).start()
+            }
+        }
         tintMini(art)
         updateMiniProgress()
+        if (Settings.artTint) updateAmbient()
     }
 
     private var miniFg = 0

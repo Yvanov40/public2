@@ -287,6 +287,12 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         val v = holder.itemView
         val row0 = rows[position]
+        if (row0 is Row.MusicHeader || row0 is Row.ChannelHeader) {
+            // L'image d'en-tête a pu être décalée par le défilement d'une autre page
+            (v.findViewById<View>(R.id.thumb) ?: v.findViewById(R.id.avatar))?.apply {
+                translationY = 0f; alpha = 1f; scaleX = 1f; scaleY = 1f
+            }
+        }
         if (isTile(row0)) {
             bindTile(v, row0)
             return
@@ -623,6 +629,7 @@ class RowAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 num.text = row.number
                 num.visibility = if (row.number == null) View.GONE else View.VISIBLE
                 v.findViewById<View>(R.id.liked).visibility = if (row.liked) View.VISIBLE else View.GONE
+                v.findViewById<View>(R.id.eqBars)?.let { eq -> eq.visibility = if (row.playing) View.VISIBLE else View.GONE; eq.invalidate() }
                 title.textSize = 16f * Settings.tileScale
                 sub.textSize = 12f * Settings.tileScale
                 v.alpha = 1f

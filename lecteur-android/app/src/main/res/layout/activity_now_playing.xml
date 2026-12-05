@@ -173,15 +173,14 @@
             app:tint="#FFFFFF" />
     </LinearLayout>
 
-    <SeekBar
+    <fr.lecteur.WavySeekBar
         android:id="@+id/seek"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_height="36dp"
+        android:layout_marginTop="6dp"
+        android:background="@null"
         android:paddingHorizontal="0dp"
-        android:progressBackgroundTint="#55FFFFFF"
-        android:progressTint="#FFFFFF"
-        android:thumbTint="#FFFFFF" />
+        android:splitTrack="false" />
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -52,6 +52,13 @@
             android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 
+    <fr.lecteur.EqBars
+        android:id="@+id/eqBars"
+        android:layout_width="16dp"
+        android:layout_height="14dp"
+        android:layout_marginEnd="10dp"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@+id/liked"
         android:layout_width="18dp"
