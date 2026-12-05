@@ -162,9 +162,15 @@ object PlayerHolder {
                     val endIn = if (d > 0) d - pos else Long.MAX_VALUE
                     minOf(if (endIn < f) endIn.toFloat() / f else 1f, if (pos < f) pos.toFloat() / f else 1f).coerceIn(0.05f, 1f)
                 }
-                if (kotlin.math.abs(p.volume - vol) > 0.01f) p.volume = vol
+                // Réveil : le son monte doucement depuis presque rien
+                val ramp = if (rampStart <= 0L) 1f else {
+                    val t = (android.os.SystemClock.elapsedRealtime() - rampStart).toFloat() / rampMs
+                    if (t >= 1f) { rampStart = 0L; 1f } else (0.03f + 0.97f * t * t).coerceIn(0.03f, 1f)
+                }
+                val target = (vol * ramp).coerceIn(0.02f, 1f)
+                if (kotlin.math.abs(p.volume - target) > 0.01f) p.volume = target
                 if (p.isPlaying) handler.postDelayed(this, 100)
-                else if (p.volume < 1f && !Music.active) p.volume = 1f
+                else if (p.volume < 1f && !Music.active && rampStart <= 0L) p.volume = 1f
             }
         }
         sponsorCheck = object : Runnable {
@@ -184,6 +190,19 @@ object PlayerHolder {
 
     private var sponsorCheck: Runnable = Runnable { }
     private var fader: Runnable = Runnable { }
+    private var rampStart = 0L
+    private var rampMs = 1L
+
+    /** Réveil en musique : le volume part de presque rien et monte en [ms] millisecondes. */
+    fun startRamp(ms: Long) {
+        rampMs = ms.coerceAtLeast(1L)
+        rampStart = android.os.SystemClock.elapsedRealtime()
+        player?.volume = 0.03f
+    }
+
+    fun stopRamp() {
+        rampStart = 0L
+    }
     private var speedApply: Runnable = Runnable { }
 
     /** « pod|flux » pour un épisode, « yt|chaîne » pour une vidéo ; rien pour la musique. */

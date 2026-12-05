@@ -64,7 +64,40 @@ object Stats {
     /** Temps d'écoute réellement passé, par type (music, video, audio). */
     fun listened(kind: String, ms: Long) = edit { o ->
         o.put("ms_$kind", o.optLong("ms_$kind") + ms)
+        // Quand : par heure, par jour de la semaine, et les jours où on a écouté
+        val c = Calendar.getInstance()
+        val h = "h_" + c.get(Calendar.HOUR_OF_DAY)
+        val w = "w_" + c.get(Calendar.DAY_OF_WEEK)
+        o.put(h, o.optLong(h) + ms)
+        o.put(w, o.optLong(w) + ms)
+        o.put("dd_" + c.get(Calendar.DAY_OF_MONTH), 1)
     }
+
+    /** Part d'écoute par moment de la journée, pour un mois : (libellé, pourcentage). */
+    fun moments(month: JSONObject): List<Pair<String, Int>> {
+        fun sum(r: IntRange) = r.sumOf { month.optLong("h_$it") }
+        val parts = listOf(
+            "Le matin (6 h – 12 h)" to sum(6..11),
+            "L'après-midi (12 h – 18 h)" to sum(12..17),
+            "Le soir (18 h – minuit)" to sum(18..23),
+            "La nuit (minuit – 6 h)" to sum(0..5)
+        )
+        val total = parts.sumOf { it.second }
+        if (total <= 0) return emptyList()
+        return parts.map { it.first to ((it.second * 100 + total / 2) / total).toInt() }
+    }
+
+    private val dayNames = mapOf(Calendar.MONDAY to "lundi", Calendar.TUESDAY to "mardi", Calendar.WEDNESDAY to "mercredi",
+        Calendar.THURSDAY to "jeudi", Calendar.FRIDAY to "vendredi", Calendar.SATURDAY to "samedi", Calendar.SUNDAY to "dimanche")
+
+    /** Jour de la semaine où l'on écoute le plus. */
+    fun busiestDay(month: JSONObject): String? =
+        dayNames.keys.maxByOrNull { month.optLong("w_$it") }?.takeIf { month.optLong("w_$it") > 0 }?.let { dayNames[it] }
+
+    /** Heure la plus écoutée (0–23). */
+    fun busiestHour(month: JSONObject): Int? = (0..23).maxByOrNull { month.optLong("h_$it") }?.takeIf { month.optLong("h_$it") > 0 }
+
+    fun daysListened(month: JSONObject): Int = (1..31).count { month.has("dd_$it") }
 
     class Item(val id: String, val n: Int, val data: JSONObject)
 

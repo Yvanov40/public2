@@ -57,15 +57,26 @@ class WireWidget : AppWidgetProvider() {
             return out
         }
 
+        /** Ce qui vient après : titre suivant de la liste de musique, ou premier de la file d'attente. */
+        private fun nextTitle(): String? =
+            if (Music.active) Music.tracks.getOrNull(Music.index + 1)?.let { t -> t.title + (t.artist?.let { " · $it" } ?: "") }
+            else Playback.queue.firstOrNull()?.title
+
         fun update(ctx: Context) {
             val app = ctx.applicationContext
             val mgr = AppWidgetManager.getInstance(app) ?: return
-            val ids = try { mgr.getAppWidgetIds(ComponentName(app, WireWidget::class.java)) } catch (_: Exception) { return }
-            if (ids.isEmpty()) return
+            listOf(WireWidget::class.java to R.layout.widget_player, WireWidgetBig::class.java to R.layout.widget_big).forEach { (cls, layout) ->
+                val ids = try { mgr.getAppWidgetIds(ComponentName(app, cls)) } catch (_: Exception) { return@forEach }
+                if (ids.isNotEmpty()) updateOne(app, mgr, ids, layout)
+            }
+        }
+
+        private fun updateOne(app: Context, mgr: AppWidgetManager, ids: IntArray, layout: Int) {
             val p = PlayerHolder.peek()
             val m = p?.mediaMetadata
             val has = p != null && p.mediaItemCount > 0
-            val v = RemoteViews(app.packageName, R.layout.widget_player)
+            val v = RemoteViews(app.packageName, layout)
+            if (layout == R.layout.widget_big) v.setTextViewText(R.id.wNextTitle, nextTitle()?.let { "À suivre · $it" } ?: "")
             v.setTextViewText(R.id.wTitle, if (has) m?.title ?: "Wire" else "Wire")
             v.setTextViewText(R.id.wSub, if (has) (m?.artist ?: m?.albumTitle ?: "") else "Touchez pour ouvrir")
             v.setImageViewResource(R.id.wPlay, if (p?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play)
@@ -89,10 +100,15 @@ class WireWidget : AppWidgetProvider() {
                 artBmp = null
                 Thumbs.get(app, art) { b ->
                     if (b == null || artFor != art) return@get
-                    artBmp = try { rounded(b, 160) } catch (_: Exception) { null }
+                    artBmp = try { rounded(b, 240) } catch (_: Exception) { null }
                     update(app)
                 }
             }
         }
     }
+}
+
+/** Grand widget (4 × 2) : même fonctionnement, plus de place. */
+class WireWidgetBig : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = WireWidget.update(ctx)
 }

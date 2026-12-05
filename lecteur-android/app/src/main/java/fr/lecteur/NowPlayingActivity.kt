@@ -326,6 +326,7 @@ class NowPlayingActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.addBtn).setOnClickListener { currentTrack()?.let { addToPlaylist(this, it) } }
         findViewById<View>(R.id.queue).setOnClickListener { showQueue() }
+        findViewById<View>(R.id.shareBtn).setOnClickListener { shareCard() }
         timerBtn.setOnClickListener { sleepDialog() }
         findViewById<View>(R.id.volumeBtn).setOnClickListener { VolumeBoost.show(this) }
         findViewById<View>(R.id.speedBtn).setOnClickListener { v -> SpeedUi.menu(v, player) { updateSpeed() } }
@@ -421,6 +422,16 @@ class NowPlayingActivity : AppCompatActivity() {
                 .putExtra("openKind", kind).putExtra("openUrl", url).putExtra("openName", name).putExtra("openExtra", extra)
         )
         finish()
+    }
+
+    /** Carte image du titre en cours, à envoyer (pochette, titre, artiste, lien). */
+    private fun shareCard() {
+        val t = currentTrack() ?: return
+        val m = player.mediaMetadata
+        val sub = listOfNotNull(t.artist ?: m.artist?.toString(), (t.album ?: Music.albumOf[t.url])?.takeIf { Music.current != null })
+            .joinToString(" · ").ifEmpty { null }
+        val link = t.url.takeIf { it.startsWith("http") }
+        ShareCard.share(this, t.title, sub, t.thumb ?: m.artworkUri?.toString(), link)
     }
 
     private fun currentTrack(): Track? {

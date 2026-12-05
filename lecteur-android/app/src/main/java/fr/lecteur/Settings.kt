@@ -238,6 +238,35 @@ object Settings {
         get() = bool("autoClean", false)
         set(v) = setBool("autoClean", v)
 
+    /** Double appui sur la vidéo : nombre de secondes sautées. */
+    var seekStep: Int
+        get() = p.getInt("seekStep", 10)
+        set(v) = p.edit().putInt("seekStep", v).apply()
+
+    /** Réveil en musique. */
+    var alarmOn: Boolean
+        get() = bool("alarmOn", false)
+        set(v) = setBool("alarmOn", v)
+    var alarmHour: Int
+        get() = p.getInt("alarmHour", 7)
+        set(v) = p.edit().putInt("alarmHour", v).apply()
+    var alarmMinute: Int
+        get() = p.getInt("alarmMinute", 0)
+        set(v) = p.edit().putInt("alarmMinute", v).apply()
+    /** true = du lundi au vendredi seulement. */
+    var alarmWeekdays: Boolean
+        get() = bool("alarmWeekdays", true)
+        set(v) = setBool("alarmWeekdays", v)
+    /** liked, mix ou resume. */
+    var alarmSource: String
+        get() = p.getString("alarmSource", "liked") ?: "liked"
+        set(v) = p.edit().putString("alarmSource", v).apply()
+
+    /** Luminosité / volume en glissant, aussi hors plein écran. */
+    var gesturesAlways: Boolean
+        get() = bool("gesturesAlways", false)
+        set(v) = setBool("gesturesAlways", v)
+
     var haptics: Boolean
         get() = bool("haptics", true)
         set(v) = setBool("haptics", v)

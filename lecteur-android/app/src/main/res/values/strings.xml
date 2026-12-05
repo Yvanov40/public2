@@ -22,4 +22,5 @@
     <string name="hint_music">Titres, albums, artistes…</string>
     <string name="hint_podcasts">Podcasts ou adresse de flux RSS…</string>
     <string name="widget_desc">Ce qui joue dans Wire, avec lecture et titre suivant</string>
+    <string name="widget_big_desc">Grande pochette, titre en cours et ce qui suit</string>
 </resources>

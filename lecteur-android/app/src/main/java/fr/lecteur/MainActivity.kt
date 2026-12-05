@@ -520,6 +520,7 @@ class MainActivity : AppCompatActivity() {
             // Onglet choisi au démarrage
             Settings.startTab.takeIf { it != "all" && it in filters }?.let { selectFilter(it, 0) }
             Shortcuts.publish(this)
+            Alarm.schedule(this)
             handleIntent(intent)
             autoUpdateCheck()
         }
@@ -1337,6 +1338,7 @@ class MainActivity : AppCompatActivity() {
                     "search" -> { show(ALL); if (!searchOpen) toggleSearch() }
                     "resume" -> resumeCandidates().firstOrNull()?.go?.invoke() ?: snack("Rien à reprendre pour l'instant")
                     "mix" -> playMix()
+                    "alarm" -> wakeUp()
                     "liked" -> {
                         val likes = Store.likes()
                         show(MUSIC); musicStack.clear(); pushMusic(MPage.Liked)
@@ -1599,6 +1601,9 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    /** Petite jauge en texte pour la colonne de gauche des moments de la journée. */
+    private fun momentBar(pct: Int): String { val n = ((pct + 5) / 10).coerceIn(0, 10); return "▰".repeat(n) + "▱".repeat(10 - n) }
+
     private fun recapRows(key: String, rows: MutableList<Row>) {
         val m = Stats.month(key)
         val tracks = Stats.top(m, "tracks", 10).map { it to Track(
@@ -1621,6 +1626,29 @@ class MainActivity : AppCompatActivity() {
             m.optInt("episodes").takeIf { it > 0 }?.let { "$it épisodes" }
         )
         if (counts.isNotEmpty()) rows += Row.Note(counts.joinToString(" · "))
+
+        val moments = Stats.moments(m)
+        if (moments.isNotEmpty()) {
+            rows += Row.Header("Quand tu écoutes")
+            moments.forEach { (label, pct) ->
+                rows += Row.Track(label, momentBar(pct) + "  $pct %", null, onClick = {})
+            }
+            val facts = listOfNotNull(
+                Stats.busiestDay(m)?.let { "Ton jour : le $it" },
+                Stats.busiestHour(m)?.let { "Ton heure : ${it} h" },
+                Stats.daysListened(m).takeIf { it > 0 }?.let { "$it jour" + (if (it > 1) "s" else "") + " d'écoute" }
+            )
+            if (facts.isNotEmpty()) rows += Row.Note(facts.joinToString(" · "))
+        }
+        val artistsTop = Stats.top(m, "artists", 3)
+        if (artistsTop.isNotEmpty() || tracks.isNotEmpty())
+            rows += Row.Entry("Partager mon récap", "Une image à envoyer à tes amis", null, R.drawable.ic_share, onClick = {
+                val lines = mutableListOf<String>()
+                lines += fmtMinutes(Stats.minutes(m)) + " d'écoute"
+                artistsTop.forEachIndexed { i, a -> lines += "${i + 1}. ${a.id}" }
+                tracks.firstOrNull()?.second?.let { t -> lines += "Titre du mois : ${t.title}" }
+                ShareCard.share(this, "Mon mois de ${Stats.monthName(key)}", "Mon récap Wire", list.firstOrNull()?.thumb, null, lines)
+            })
 
         val artists = Stats.top(m, "artists", 5)
         if (artists.isNotEmpty()) {
@@ -3593,6 +3621,7 @@ class MainActivity : AppCompatActivity() {
     private fun pushMusic(p: MPage) {
         musicStack += p
         render(MUSIC)
+        slidePage(1)
         listFor(MUSIC)?.scrollToPosition(0)
         when (p) {
             is MPage.AlbumP -> lifecycleScope.launch {
@@ -3644,6 +3673,18 @@ class MainActivity : AppCompatActivity() {
     private fun popMusic() {
         if (musicStack.isNotEmpty()) musicStack.removeAt(musicStack.size - 1)
         render(MUSIC)
+        slidePage(-1)
+    }
+
+    /** Petite glissade de la page (ouverture d'un album, d'un artiste… et retour). */
+    private fun slidePage(dir: Int) {
+        val l = lists[pager.currentItem] ?: return
+        val d = resources.displayMetrics.density
+        l.animate().cancel()
+        l.alpha = 0.2f
+        l.translationX = dir * 36 * d
+        l.animate().alpha(1f).translationX(0f).setDuration(220)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     private fun loadLocalMusic() {
@@ -3813,6 +3854,66 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         )
+    }
+
+    // ——— Réveil en musique ———
+    private fun wakeUp() {
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Alarm.schedule(this) // le prochain
+        PlayerHolder.startRamp(45_000)
+        val likes = Store.likes()
+        val resume = resumeCandidates().firstOrNull()?.go
+        when {
+            Settings.alarmSource == "mix" -> playMix()
+            Settings.alarmSource == "resume" && resume != null -> resume()
+            likes.isNotEmpty() -> { show(MUSIC); Music.play(likes.shuffled(), 0) }
+            resume != null -> resume()
+            else -> playMix()
+        }
+        val c = java.util.Calendar.getInstance()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Bonjour ☀")
+            .setMessage("Il est %d h %02d. Le son monte doucement.".format(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE)))
+            .setPositiveButton("Arrêter") { _, _ -> PlayerHolder.stopRamp(); PlayerHolder.peek()?.pause() }
+            .setNegativeButton("Continuer") { _, _ -> }
+            .setOnDismissListener {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false) }
+            }
+            .show()
+    }
+
+    private fun alarmChanged() {
+        if (!Alarm.schedule(this) && Build.VERSION.SDK_INT >= 31) {
+            snack("Autorise les alarmes pour Wire, puis réactive le réveil")
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
+        } else if (Settings.alarmOn) {
+            val min = ((Alarm.next() - System.currentTimeMillis()) / 60_000).coerceAtLeast(1)
+            snack("Réveil dans " + fmtMinutes(min))
+        }
+        render(SETTINGS)
+    }
+
+    private fun alarmRows(rows: MutableList<Row>) {
+        rows += Row.Header("Réveil en musique")
+        rows += Row.Toggle(
+            "Me réveiller avec Wire", if (Settings.alarmOn) Alarm.label() else "Wire s'ouvre à l'heure choisie et lance ta musique, le son monte doucement",
+            Settings.alarmOn
+        ) { on -> Settings.alarmOn = on; alarmChanged() }
+        if (!Settings.alarmOn) return
+        rows += Row.Entry("Heure", "%d h %02d".format(Settings.alarmHour, Settings.alarmMinute), null, R.drawable.ic_timer, onClick = {
+            android.app.TimePickerDialog(this, { _, h, m ->
+                Settings.alarmHour = h; Settings.alarmMinute = m; alarmChanged()
+            }, Settings.alarmHour, Settings.alarmMinute, true).show()
+        })
+        rows += Row.Choice("Jours", null, listOf("En semaine", "Tous les jours"), if (Settings.alarmWeekdays) 0 else 1) { i ->
+            Settings.alarmWeekdays = i == 0; alarmChanged()
+        }
+        val srcIdx = Alarm.sources.indexOfFirst { it.first == Settings.alarmSource }.coerceAtLeast(0)
+        rows += Row.Choice("Musique", null, listOf("Likés", "Mon mix", "Reprendre"), srcIdx) { i ->
+            Settings.alarmSource = Alarm.sources[i].first; alarmChanged()
+        }
     }
 
     /** Mix : titres des artistes que tu aimes, mélangés. */
@@ -4508,6 +4609,16 @@ class MainActivity : AppCompatActivity() {
             "Vidéo suivante automatique",
             "À la fin d'une vidéo, enchaîne sur une suggestion si la file d'attente est vide", Settings.autoplay
         ) { on -> Settings.autoplay = on }
+        val steps = listOf(5, 10, 15, 30)
+        rows += Row.Choice(
+            "Double appui sur la vidéo", "Saut en arrière (à gauche) ou en avant (à droite). Plusieurs appuis s'additionnent.",
+            steps.map { "$it s" }, steps.indexOf(Settings.seekStep).coerceAtLeast(1)
+        ) { i -> Settings.seekStep = steps[i] }
+        rows += Row.Toggle(
+            "Luminosité et volume en glissant",
+            "Glisser verticalement à gauche (luminosité) ou à droite (volume), même hors plein écran. En plein écran : toujours actif, et pincer pour remplir l'écran.",
+            Settings.gesturesAlways
+        ) { on -> Settings.gesturesAlways = on }
         rows += Row.Toggle(
             "Image dans l'image",
             "En quittant l'appli pendant une vidéo, elle continue dans une petite fenêtre (sinon : audio seul)",
@@ -4524,6 +4635,8 @@ class MainActivity : AppCompatActivity() {
                 rows += Row.Toggle(label, null, Settings.sbEnabled(key)) { on -> Settings.setSb(key, on) }
             }
         }
+
+        alarmRows(rows)
 
         rows += Row.Header("Nouveautés")
         rows += Row.Toggle(
@@ -4758,17 +4871,22 @@ class MainActivity : AppCompatActivity() {
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 val left = e.x < playerView.width / 2f
-                val delta = if (left) -10_000L else 10_000L
+                val step = Settings.seekStep
+                // Appuis rapprochés du même côté : les sauts s'additionnent (« 30 s »)
+                val now = System.currentTimeMillis()
+                seekCombo = if (now - seekComboAt < 1200 && seekComboDir == (if (left) -1 else 1)) seekCombo + step else step
+                seekComboAt = now; seekComboDir = if (left) -1 else 1
+                val delta = (if (left) -step else step) * 1000L
                 val d = player.duration
                 var to = (player.currentPosition + delta).coerceAtLeast(0)
                 if (d > 0) to = to.coerceAtMost(d - 500)
                 player.seekTo(to)
-                flash(if (left) "« 10 s" else "10 s »", if (left) -1 else 1)
+                flash(if (left) "« $seekCombo s" else "$seekCombo s »", if (left) -1 else 1)
                 return true
             }
 
             override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
-                if (!fullscreen || e1 == null) return false
+                if (!(fullscreen || Settings.gesturesAlways) || e1 == null) return false
                 if (zone == 0) {
                     val dy = abs(e2.y - e1.y)
                     if (dy < 20 * density || dy < abs(e2.x - e1.x)) return false
@@ -4832,8 +4950,25 @@ class MainActivity : AppCompatActivity() {
                 return false
             }
         })
+        // Pincer en plein écran : l'image remplit l'écran (rogne les bords) ou revient entière
+        val pinch = android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            var total = 1f
+            override fun onScaleBegin(d: android.view.ScaleGestureDetector): Boolean { total = 1f; return fullscreen }
+            override fun onScale(d: android.view.ScaleGestureDetector): Boolean { total *= d.scaleFactor; return true }
+            override fun onScaleEnd(d: android.view.ScaleGestureDetector) {
+                val zoom = total > 1.08f
+                if (total in 0.93f..1.08f) return
+                playerView.resizeMode = if (zoom) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                flash(if (zoom) "Plein écran rogné" else "Image entière", 0)
+            }
+        })
         // On garde tous les touchers : c'est nous qui affichons / masquons les commandes
-        playerView.setOnTouchListener { _, e -> detector.onTouchEvent(e); true }
+        playerView.setOnTouchListener { _, e ->
+            pinch.onTouchEvent(e)
+            if (!pinch.isInProgress && e.pointerCount == 1) detector.onTouchEvent(e)
+            true
+        }
 
         // Mini-lecteur : vers le haut → vidéo (ou écran « en cours » pour l'audio)
         val miniDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -4868,6 +5003,10 @@ class MainActivity : AppCompatActivity() {
     private var seekLabel: TextView? = null
 
     /** Petite étiquette (−10 s, luminosité, volume) du côté touché, qui s'efface. side : -1 gauche, 1 droite. */
+    private var seekCombo = 0
+    private var seekComboAt = 0L
+    private var seekComboDir = 0
+
     private fun flash(text: String, side: Int) {
         val left = side < 0
         val frame = playerView.overlayFrameLayout ?: return
@@ -5087,6 +5226,8 @@ class MainActivity : AppCompatActivity() {
         val video = PlayerHolder.videoMode
         val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         fullscreen = has && video && (land || inPip)
+        if (!fullscreen && playerView.resizeMode != androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT)
+            playerView.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
         val yt = PlayerHolder.current != null
 
         playerView.isVisible = has && video
