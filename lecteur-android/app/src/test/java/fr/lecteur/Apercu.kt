@@ -232,11 +232,11 @@ class Apercu {
     /** Les autres styles (Réglages → Style). */
     @Test
     @Config(qualifiers = "w392dp-h850dp-night-xhdpi")
-    fun styleDoux() { Settings.style = "soft"; run("doux") }
+    fun styleDoux() { Settings.style = "soft"; Settings.npStyle = "vinyl"; run("doux") }
 
     @Test
     @Config(qualifiers = "w392dp-h850dp-night-xhdpi")
-    fun styleNet() { Settings.style = "sharp"; run("net") }
+    fun styleNet() { Settings.style = "sharp"; Settings.npStyle = "minimal"; Settings.bubbleLabels = true; run("net") }
 
     @Test
     @Config(qualifiers = "w392dp-h850dp-night-xhdpi")
