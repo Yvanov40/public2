@@ -29,6 +29,8 @@ class TestApp : Application() {
         super.onCreate()
         Store.init(this)
         Settings.init(this)
+        // Captures fixes : sans les entrées en cascade (elles démarrent au premier affichage)
+        Settings.motion = false
         Playback.init(this)
         Music.init(this)
         LocalStream.init(this)
