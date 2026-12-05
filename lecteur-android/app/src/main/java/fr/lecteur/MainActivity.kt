@@ -1273,7 +1273,51 @@ class MainActivity : AppCompatActivity() {
 
     // ——— Entrées : partage, lien, recherche ———
 
+    private fun openFromPlayer(kind: String, url: String?, name: String, extra: String?) {
+        settingsOpen = false
+        podPage = null; channelPage = null
+        when (kind) {
+            "artist" -> {
+                show(MUSIC)
+                if (url != null) { musicStack.clear(); pushMusic(MPage.ArtistP(Music.Artist(url, name, null))); return }
+                lifecycleScope.launch {
+                    val a = runCatching { Music.search(name).artists }.getOrDefault(emptyList())
+                        .let { l -> l.firstOrNull { it.name.equals(name, true) } ?: l.firstOrNull() }
+                    if (a != null) { musicStack.clear(); pushMusic(MPage.ArtistP(a)) } else snack("Artiste introuvable")
+                }
+            }
+            "album" -> {
+                show(MUSIC)
+                val known = (Store.savedAlbums() + Store.recentAlbums()).firstOrNull { it.title.equals(name, true) }
+                if (known != null) { musicStack.clear(); pushMusic(MPage.AlbumP(known)); return }
+                snack("Recherche de l'album…")
+                lifecycleScope.launch {
+                    val l = runCatching { Music.search(listOfNotNull(name, extra).joinToString(" ")).albums }.getOrDefault(emptyList())
+                    val a = l.firstOrNull { it.title.equals(name, true) && (extra == null || it.artist?.contains(extra, true) != false) }
+                        ?: l.firstOrNull { it.title.equals(name, true) } ?: l.firstOrNull()
+                    if (a != null) { musicStack.clear(); pushMusic(MPage.AlbumP(a)) } else snack("Album introuvable")
+                }
+            }
+            "channel" -> if (url != null) {
+                show(HOME)
+                openChannel(Chan(url, name, Store.subs().firstOrNull { it.url == url }?.avatar))
+            }
+            "podcast" -> if (url != null) {
+                subsMode = "pod"
+                show(SUBS)
+                openPodcast(Store.podcasts().firstOrNull { it.feedUrl == url } ?: Podcast(url, name, null, extra))
+            }
+        }
+    }
+
     private fun handleIntent(intent: Intent?) {
+        // Depuis « Lecture en cours » : ouvrir l'artiste, l'album, la chaîne ou le podcast
+        intent?.getStringExtra("openKind")?.let { kind ->
+            val name = intent.getStringExtra("openName").orEmpty()
+            openFromPlayer(kind, intent.getStringExtra("openUrl"), name, intent.getStringExtra("openExtra"))
+            intent.removeExtra("openKind")
+            return
+        }
         // Notification « Nouveautés » : accueil, bulle « Tout »
         if ((intent?.getIntExtra("page", -1) ?: -1) >= 0) {
             show(ALL)

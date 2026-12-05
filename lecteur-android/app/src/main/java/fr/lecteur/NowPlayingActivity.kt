@@ -1,6 +1,7 @@
 package fr.lecteur
 
 import android.app.Activity
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -273,6 +274,55 @@ class NowPlayingActivity : AppCompatActivity() {
     private fun fmt(ms: Long) = Yt.formatDuration(ms / 1000).ifEmpty { "0:00" }
 
     /** Le titre en cours, quelle que soit son origine (musique, vidéo, fichier). */
+    /**
+     * Sous le titre : l'artiste (ou la chaîne, ou le podcast) et l'album, à toucher pour les ouvrir
+     * dans l'appli.
+     */
+    private fun bindSource(m: androidx.media3.common.MediaMetadata) {
+        val albumView = findViewById<TextView>(R.id.album)
+        val t = Music.current
+        val vid = PlayerHolder.current
+        val mediaId = player.currentMediaItem?.mediaId.orEmpty()
+        val ep = if (t == null && vid == null) Store.recentEpisodes().firstOrNull { Pod.mediaId(it) == mediaId } else null
+        when {
+            t != null && !t.local -> {
+                val name = t.artist ?: m.artist?.toString()
+                val url = t.artistUrl ?: Music.artistUrlOf[t.url]
+                artist.text = name.orEmpty()
+                artist.setOnClickListener { if (name != null) openInApp("artist", url, name, null) }
+                val alb = t.album ?: Music.albumOf[t.url]
+                albumView.isVisible = alb != null
+                albumView.text = alb?.let { "Album · $it" }
+                albumView.setOnClickListener { if (alb != null) openInApp("album", null, alb, name) }
+            }
+            vid != null -> {
+                artist.text = vid.uploader ?: m.artist?.toString().orEmpty()
+                artist.setOnClickListener { vid.uploaderUrl?.let { openInApp("channel", it, vid.uploader ?: "Chaîne", null) } }
+                albumView.isVisible = false
+            }
+            ep != null -> {
+                artist.text = ep.podcastTitle
+                artist.setOnClickListener { openInApp("podcast", ep.feedUrl, ep.podcastTitle, ep.podcastArt) }
+                albumView.isVisible = false
+            }
+            else -> {
+                artist.text = listOfNotNull(m.artist?.toString(), m.albumTitle?.toString()).joinToString(" · ")
+                artist.setOnClickListener(null)
+                artist.isClickable = false
+                albumView.isVisible = false
+            }
+        }
+    }
+
+    private fun openInApp(kind: String, url: String?, name: String, extra: String?) {
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("openKind", kind).putExtra("openUrl", url).putExtra("openName", name).putExtra("openExtra", extra)
+        )
+        finish()
+    }
+
     private fun currentTrack(): Track? {
         Music.current?.let { return it }
         PlayerHolder.current?.let { return Track(it.url, it.title, it.uploader, it.uploaderUrl, it.thumb, it.duration) }
@@ -302,7 +352,7 @@ class NowPlayingActivity : AppCompatActivity() {
         }
         val m = player.mediaMetadata
         title.text = m.title
-        artist.text = listOfNotNull(m.artist?.toString(), m.albumTitle?.toString()).joinToString(" · ")
+        bindSource(m)
         val playing = if (Caster.isCasting) Caster.isPlaying
         else player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
         play.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)

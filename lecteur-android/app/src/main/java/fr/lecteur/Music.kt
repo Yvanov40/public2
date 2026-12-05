@@ -307,6 +307,23 @@ object Music {
 
     val current: Track? get() = if (active) tracks.getOrNull(index) else null
 
+    /** Album et lien d'artiste trouvés en lisant le titre (description « Provided to YouTube by… »). */
+    val albumOf = java.util.concurrent.ConcurrentHashMap<String, String>()
+    val artistUrlOf = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun learn(t: Track, info: StreamInfo) {
+        runCatching {
+            info.uploaderUrl?.takeIf { it.isNotBlank() }?.let { artistUrlOf[t.url] = fix(it) }
+            val d = info.description?.content.orEmpty().replace("\r", "").replace(Regex("<br\\s*/?>"), "\n").replace(Regex("<[^>]+>"), "")
+            if (t.album == null && d.contains("Provided to YouTube by")) {
+                val parts = d.split(Regex("\n\\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }
+                // 0 : Provided to YouTube by… ; 1 : Titre · Artiste ; 2 : Album
+                parts.getOrNull(2)?.takeIf { !it.startsWith("℗") && !it.startsWith("Released on") && it.length < 120 && !it.contains('\n') }
+                    ?.let { albumOf[t.url] = it }
+            }
+        }
+    }
+
     private val player get() = PlayerHolder.get(app)
 
     fun stop() {
@@ -401,6 +418,7 @@ object Music {
         if (!viaFallback) {
             try {
                 val info = withContext(Dispatchers.IO) { StreamInfo.getInfo(t.url) }
+                learn(t, info)
                 return withContext(Dispatchers.IO) {
                     Sources.build(info, t.mediaId, audioOnly = true, title = t.title, artist = t.artist, artwork = Thumbs.hiRes(t.thumb))
                 }
