@@ -5234,14 +5234,17 @@ class MainActivity : AppCompatActivity() {
                 when (zone) {
                     1 -> {
                         val lp = window.attributes
-                        var cur = lp.screenBrightness
-                        if (cur < 0) cur = try {
+                        var cur = if (dimLevel > 0f) MIN_BRIGHT - dimLevel else lp.screenBrightness
+                        if (cur < 0 && dimLevel == 0f) cur = try {
                             android.provider.Settings.System.getInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f
                         } catch (_: Exception) { 0.5f }
-                        val b = (cur + distanceY / h * 1.2f).coerceIn(0.01f, 1f)
-                        lp.screenBrightness = b
+                        // Sous le minimum du téléphone, on continue « en négatif » : un voile noir assombrit encore la vidéo
+                        val b = (cur + distanceY / h * 1.2f).coerceIn(MIN_BRIGHT - MAX_DIM, 1f)
+                        lp.screenBrightness = b.coerceAtLeast(MIN_BRIGHT)
                         window.attributes = lp
-                        flash("☀ ${Math.round(b * 100)} %", -1)
+                        setDim(if (b < MIN_BRIGHT) MIN_BRIGHT - b else 0f)
+                        val pct = Math.round(b * 100)
+                        flash(if (pct < 0) "🌙 $pct %" else "☀ $pct %", -1)
                     }
                     2 -> {
                         val max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
@@ -5579,8 +5582,9 @@ class MainActivity : AppCompatActivity() {
         bottomNav.isVisible = false
         if (fullscreen) loading.visibility = View.INVISIBLE
         else if (window.attributes.screenBrightness >= 0) {
-            // Hors plein écran : luminosité normale du téléphone
+            // Hors plein écran : luminosité normale du téléphone, sans voile
             window.attributes = window.attributes.also { it.screenBrightness = -1f }
+            setDim(0f)
         }
 
         val lp = playerView.layoutParams as LinearLayout.LayoutParams
@@ -5614,6 +5618,25 @@ class MainActivity : AppCompatActivity() {
      * Écran allumé tant que la vidéo est affichée (en haut ou en plein écran) et qu'elle joue ;
      * en pause, il reste allumé encore 10 minutes.
      */
+    // ——— Luminosité « négative » : voile noir sur la vidéo, sous le minimum du téléphone ———
+
+    private var dimLevel = 0f
+    private var dimView: View? = null
+
+    private fun setDim(level: Float) {
+        dimLevel = level.coerceIn(0f, MAX_DIM)
+        if (dimLevel == 0f && dimView == null) return
+        val v = dimView ?: View(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }.also { v ->
+            dimView = v
+            // Au-dessus de l'image, sous les commandes (elles restent lisibles)
+            (playerView.overlayFrameLayout ?: playerView).addView(
+                v, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
+            )
+        }
+        v.alpha = dimLevel
+        v.isVisible = dimLevel > 0f
+    }
+
     private fun updateKeepScreenOn() {
         val shown = player.mediaItemCount > 0 && PlayerHolder.videoMode && playerView.isVisible
         ui.removeCallbacks(screenOffLater)
@@ -5764,6 +5787,9 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /** Écrans réels (onglets) : Accueil et Bibliothèque. */
         private const val PAGES = 2
+        /** Luminosité la plus basse demandée au téléphone, puis voile noir jusqu'à -80 %. */
+        private const val MIN_BRIGHT = 0.01f
+        private const val MAX_DIM = 0.81f
         /** Vues : vidéos, musique, abonnements/podcasts, bibliothèque, réglages, « tout ». */
         private const val HOME = 0
         private const val MUSIC = 1
