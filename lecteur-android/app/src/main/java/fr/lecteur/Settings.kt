@@ -22,7 +22,11 @@ object Settings {
         ColorOpt("purple", "Violet", 0xFF6750A4.toInt(), R.style.ThemeOverlay_Lecteur_Purple),
         ColorOpt("blue", "Bleu", 0xFF0B57D0.toInt(), R.style.ThemeOverlay_Lecteur_Blue),
         ColorOpt("teal", "Turquoise", 0xFF008A8A.toInt(), R.style.ThemeOverlay_Lecteur_Teal),
-        ColorOpt("green", "Vert", 0xFF1E8E3E.toInt(), R.style.ThemeOverlay_Lecteur_Green)
+        ColorOpt("green", "Vert", 0xFF1E8E3E.toInt(), R.style.ThemeOverlay_Lecteur_Green),
+        ColorOpt("yellow", "Or", 0xFF8B6A00.toInt(), R.style.ThemeOverlay_Lecteur_Yellow),
+        ColorOpt("indigo", "Indigo", 0xFF3F51B5.toInt(), R.style.ThemeOverlay_Lecteur_Indigo),
+        ColorOpt("brown", "Terre", 0xFF8B5A2B.toInt(), R.style.ThemeOverlay_Lecteur_Brown),
+        ColorOpt("grey", "Graphite", 0xFF4A5568.toInt(), R.style.ThemeOverlay_Lecteur_Grey)
     )
 
     /** clé → (libellé, famille de police Android, null = police du système) */
@@ -171,6 +175,61 @@ object Settings {
     var lastUpdateCheck: Long
         get() = p.getLong("lastUpdateCheck", 0)
         set(v) = p.edit().putLong("lastUpdateCheck", v).apply()
+
+    // ——— Personnalisation ———
+
+    /** Onglets affichés en plus de « Tout » (musique, vidéos, podcasts). */
+    var tabs: List<String>
+        get() = str("tabs", "music,videos,podcasts").split(',').filter { it in listOf("music", "videos", "podcasts") }
+        set(v) = put("tabs", v.joinToString(","))
+
+    /** Onglet ouvert au lancement. */
+    var startTab: String
+        get() = str("startTab", "all")
+        set(v) = put("startTab", v)
+
+    /** Sections de « Tout », dans l'ordre ; masquées à part. */
+    val homeSections = listOf(
+        "quick" to "Mes artistes et mes lectures",
+        "favs" to "Mes favoris",
+        "device" to "Sur le téléphone",
+        "resume" to "Reprendre",
+        "recap" to "Récap du mois",
+        "suggest" to "Suggestions",
+        "albums" to "Ta musique",
+        "episodes" to "Nouveaux épisodes",
+        "channels" to "Nouveautés de tes chaînes",
+        "foryou" to "Pour toi"
+    )
+    var homeOrder: List<String>
+        get() {
+            val saved = str("homeOrder", "").split(',').filter { k -> homeSections.any { it.first == k } }
+            return saved + homeSections.map { it.first }.filterNot { it in saved }
+        }
+        set(v) = put("homeOrder", v.joinToString(","))
+    var homeHidden: Set<String>
+        get() = str("homeHidden", "").split(',').filter { it.isNotEmpty() }.toSet()
+        set(v) = put("homeHidden", v.joinToString(","))
+
+    /** Écran « Lecture en cours » : pochette, vinyle ou épuré. */
+    val npStyles = listOf("cover" to "Pochette", "vinyl" to "Vinyle", "minimal" to "Épuré")
+    var npStyle: String
+        get() = str("npStyle", "cover")
+        set(v) = put("npStyle", v)
+
+    /** Fond de « Lecture en cours » : pochette floutée ou couleur unie de la pochette. */
+    var npBlur: Boolean
+        get() = bool("npBlur", true)
+        set(v) = setBool("npBlur", v)
+
+    var haptics: Boolean
+        get() = bool("haptics", true)
+        set(v) = setBool("haptics", v)
+
+    /** Bulles du bas : avec ou sans nom sous les logos. */
+    var bubbleLabels: Boolean
+        get() = bool("bubbleLabels", false)
+        set(v) = setBool("bubbleLabels", v)
 
     val cards get() = layout == "cards"
 

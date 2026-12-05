@@ -27,4 +27,20 @@
     <color name="teal_on_primary">#FFFFFF</color>
     <color name="teal_container">#9CF1F0</color>
     <color name="teal_on_container">#1D1B20</color>
+    <color name="yellow_primary">#8B6A00</color>
+    <color name="yellow_on_primary">#FFFFFF</color>
+    <color name="yellow_container">#FFE08A</color>
+    <color name="yellow_on_container">#1D1B20</color>
+    <color name="indigo_primary">#3F51B5</color>
+    <color name="indigo_on_primary">#FFFFFF</color>
+    <color name="indigo_container">#DEE0FF</color>
+    <color name="indigo_on_container">#1D1B20</color>
+    <color name="brown_primary">#8B5A2B</color>
+    <color name="brown_on_primary">#FFFFFF</color>
+    <color name="brown_container">#FFDCC2</color>
+    <color name="brown_on_container">#1D1B20</color>
+    <color name="grey_primary">#4A5568</color>
+    <color name="grey_on_primary">#FFFFFF</color>
+    <color name="grey_container">#DDE3EA</color>
+    <color name="grey_on_container">#1D1B20</color>
 </resources>

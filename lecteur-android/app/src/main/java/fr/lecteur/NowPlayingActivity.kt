@@ -105,6 +105,16 @@ class NowPlayingActivity : AppCompatActivity() {
     private val swipeDown by lazy {
         val density = resources.displayMetrics.density
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            // Double appui sur la pochette : j'aime (avec un cœur qui éclot)
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                val r = android.graphics.Rect(); coverCard.getGlobalVisibleRect(r)
+                if (!coverCard.isShown || !r.contains(e.rawX.toInt(), e.rawY.toInt())) return false
+                val t = currentTrack() ?: return false
+                if (!Store.isLiked(t.url)) Store.toggleLike(t)
+                heartPop()
+                refresh()
+                return true
+            }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
                 if (e1 == null) return false
                 val dy = e2.y - e1.y
@@ -128,6 +138,69 @@ class NowPlayingActivity : AppCompatActivity() {
                 return true
             }
         })
+    }
+
+    private fun heartPop() {
+        val frame = coverCard.parent as FrameLayout
+        val d = resources.displayMetrics.density
+        val heart = ImageView(this).apply {
+            setImageResource(R.drawable.ic_heart)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            alpha = 0f; scaleX = 0.4f; scaleY = 0.4f
+            elevation = 20 * d
+        }
+        frame.addView(heart, FrameLayout.LayoutParams((110 * d).toInt(), (110 * d).toInt(), android.view.Gravity.CENTER))
+        try { coverCard.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM) } catch (_: Exception) {}
+        heart.animate().alpha(0.95f).scaleX(1.1f).scaleY(1.1f).setDuration(220)
+            .setInterpolator(android.view.animation.OvershootInterpolator(2.5f)).withEndAction {
+                heart.animate().alpha(0f).scaleX(1.3f).scaleY(1.3f).translationY(-30 * d).setStartDelay(250).setDuration(300)
+                    .withEndAction { frame.removeView(heart) }.start()
+            }.start()
+    }
+
+    // ——— Style de l'écran : pochette, vinyle (disque qui tourne), épuré ———
+
+    private var spin: android.animation.ObjectAnimator? = null
+    private var hole: View? = null
+
+    private fun applyCoverStyle(size: Int) {
+        val d = resources.displayMetrics.density
+        when (Settings.npStyle) {
+            "vinyl" -> {
+                coverCard.radius = size / 2f
+                coverCard.cardElevation = 14 * d
+                coverCard.strokeWidth = (6 * d).toInt()
+                coverCard.strokeColor = 0xFF111111.toInt()
+                if (hole == null) {
+                    // Centre du disque : étiquette sombre avec un trou
+                    hole = View(this).apply {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(0xFF161616.toInt())
+                            setStroke((3 * d).toInt(), 0x66FFFFFF)
+                        }
+                    }
+                    coverCard.addView(hole)
+                }
+                val hs = (size * 0.14f).toInt()
+                hole?.layoutParams = FrameLayout.LayoutParams(hs, hs, android.view.Gravity.CENTER)
+                if (spin == null) spin = android.animation.ObjectAnimator.ofFloat(coverCard, View.ROTATION, 0f, 360f).apply {
+                    duration = 14_000
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    interpolator = android.view.animation.LinearInterpolator()
+                }
+            }
+            "minimal" -> {
+                coverCard.cardElevation = 0f
+            }
+        }
+    }
+
+    private fun updateSpin(playing: Boolean) {
+        val a = spin ?: return
+        if (playing && !showLyrics) {
+            if (!a.isStarted) a.start() else if (a.isPaused) a.resume()
+        } else if (a.isRunning) a.pause()
     }
 
     /** Petite glissade de la pochette dans le sens du geste, puis titre suivant / précédent. */
@@ -177,12 +250,18 @@ class NowPlayingActivity : AppCompatActivity() {
         // Pochette carrée, la plus grande possible
         val frame = coverCard.parent as FrameLayout
         frame.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            val size = minOf(v.width - v.paddingLeft - v.paddingRight, v.height - v.paddingTop - v.paddingBottom)
+            val full = minOf(v.width - v.paddingLeft - v.paddingRight, v.height - v.paddingTop - v.paddingBottom)
+            val size = when (Settings.npStyle) {
+                "minimal" -> (full * 0.78f).toInt()
+                "vinyl" -> (full * 0.94f).toInt()
+                else -> full
+            }
             val lp = coverCard.layoutParams as FrameLayout.LayoutParams
             if (size > 0 && lp.width != size) {
                 lp.width = size
                 lp.height = size
                 coverCard.layoutParams = lp
+                v.post { applyCoverStyle(size) }
             }
         }
 
@@ -266,6 +345,7 @@ class NowPlayingActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        spin?.cancel()
         Caster.listener = prevCast
         player.removeListener(listener)
         super.onDestroy()
@@ -356,6 +436,7 @@ class NowPlayingActivity : AppCompatActivity() {
         val playing = if (Caster.isCasting) Caster.isPlaying
         else player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
         play.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        updateSpin(playing)
         val t = currentTrack()
         like.setImageResource(if (t != null && Store.isLiked(t.url)) R.drawable.ic_heart else R.drawable.ic_heart_outline)
         shuffle.isVisible = Music.active
@@ -387,7 +468,7 @@ class NowPlayingActivity : AppCompatActivity() {
                         (bottom and 0x00FFFFFF) or (0xF2 shl 24)
                     )
                 )
-                root.background = if (bmp == null) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(base, bottom))
+                root.background = if (bmp == null || !Settings.npBlur) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(base, bottom))
                 else {
                     // Pochette très floutée en fond (réduite à quelques pixels puis agrandie en douceur), assombrie
                     val tiny = android.graphics.Bitmap.createScaledBitmap(

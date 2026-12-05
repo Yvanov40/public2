@@ -64,4 +64,36 @@
         <item name="colorSurfaceContainerHighest">#242424</item>
         <item name="android:windowBackground">#000000</item>
     </style>
+    <style name="ThemeOverlay.Lecteur.Yellow" parent="">
+        <item name="colorPrimary">@color/yellow_primary</item>
+        <item name="colorOnPrimary">@color/yellow_on_primary</item>
+        <item name="colorPrimaryContainer">@color/yellow_container</item>
+        <item name="colorOnPrimaryContainer">@color/yellow_on_container</item>
+        <item name="colorSecondaryContainer">@color/yellow_container</item>
+        <item name="colorOnSecondaryContainer">@color/yellow_on_container</item>
+    </style>
+    <style name="ThemeOverlay.Lecteur.Indigo" parent="">
+        <item name="colorPrimary">@color/indigo_primary</item>
+        <item name="colorOnPrimary">@color/indigo_on_primary</item>
+        <item name="colorPrimaryContainer">@color/indigo_container</item>
+        <item name="colorOnPrimaryContainer">@color/indigo_on_container</item>
+        <item name="colorSecondaryContainer">@color/indigo_container</item>
+        <item name="colorOnSecondaryContainer">@color/indigo_on_container</item>
+    </style>
+    <style name="ThemeOverlay.Lecteur.Brown" parent="">
+        <item name="colorPrimary">@color/brown_primary</item>
+        <item name="colorOnPrimary">@color/brown_on_primary</item>
+        <item name="colorPrimaryContainer">@color/brown_container</item>
+        <item name="colorOnPrimaryContainer">@color/brown_on_container</item>
+        <item name="colorSecondaryContainer">@color/brown_container</item>
+        <item name="colorOnSecondaryContainer">@color/brown_on_container</item>
+    </style>
+    <style name="ThemeOverlay.Lecteur.Grey" parent="">
+        <item name="colorPrimary">@color/grey_primary</item>
+        <item name="colorOnPrimary">@color/grey_on_primary</item>
+        <item name="colorPrimaryContainer">@color/grey_container</item>
+        <item name="colorOnPrimaryContainer">@color/grey_on_container</item>
+        <item name="colorSecondaryContainer">@color/grey_container</item>
+        <item name="colorOnSecondaryContainer">@color/grey_on_container</item>
+    </style>
 </resources>

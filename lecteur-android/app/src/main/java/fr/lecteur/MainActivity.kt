@@ -516,6 +516,9 @@ class MainActivity : AppCompatActivity() {
         }
         renderAll()
         if (savedInstanceState == null) {
+            // Onglet choisi au démarrage
+            Settings.startTab.takeIf { it != "all" && it in filters }?.let { selectFilter(it, 0) }
+            Shortcuts.publish(this)
             handleIntent(intent)
             autoUpdateCheck()
         }
@@ -969,13 +972,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val filters = listOf("all", "music", "videos", "podcasts")
-    private val filterIcons = listOf(
+    /** Onglets affichés (Réglages → Onglets) : « Tout » toujours, les autres au choix. */
+    private val filters get() = listOf("all") + Settings.tabs
+    private val allFilterIcons = listOf(
         Triple("all", "Tout", R.drawable.ic_all),
         Triple("music", "Musique", R.drawable.ic_music),
         Triple("videos", "Vidéos", R.drawable.ic_video),
         Triple("podcasts", "Podcasts", R.drawable.ic_podcast)
     )
+    private val filterIcons get() = allFilterIcons.filter { it.first in filters }
 
     /**
      * Bulle en logo (Tout, Musique, Vidéos, Podcasts) : rond comme la recherche,
@@ -1014,11 +1019,23 @@ class MainActivity : AppCompatActivity() {
             }
             iconSize = (24 * d).toInt()
             cornerRadius = if (square) 0 else (24 * d).toInt()
-            // Largeur adaptée à l'écran : les 4 logos tiennent toujours, sans défilement
-            val avail = resources.configuration.screenWidthDp - 56 - 24 - 1 - 16 - 4 * 8
-            val unit = minOf(58f, avail / 4.4f).coerceAtLeast(40f)
-            layoutParams = LinearLayout.LayoutParams(((if (checked) unit * 1.38f else unit) * d).toInt(), (48 * d).toInt())
-                .apply { marginStart = (4 * d).toInt(); marginEnd = (4 * d).toInt() }
+            // Largeur adaptée à l'écran et au nombre d'onglets : tout tient, sans défilement
+            val n = filterIcons.size.coerceAtLeast(1)
+            val avail = resources.configuration.screenWidthDp - 56 - 24 - 1 - 16 - n * 8
+            val unit = minOf(if (n <= 2) 72f else 58f, avail / (n + 0.4f)).coerceAtLeast(40f)
+            val labelled = checked && Settings.bubbleLabels
+            if (labelled) {
+                text = label
+                textSize = 14f
+                iconPadding = (6 * d).toInt()
+                setPadding((14 * d).toInt(), 0, (16 * d).toInt(), 0)
+                setTextColor(fg)
+                isAllCaps = false
+                Ui.applyFont(this)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                if (labelled) ViewGroup.LayoutParams.WRAP_CONTENT else ((if (checked) unit * 1.38f else unit) * d).toInt(), (48 * d).toInt()
+            ).apply { marginStart = (4 * d).toInt(); marginEnd = (4 * d).toInt() }
             setOnClickListener { onClick() }
         }
     }
@@ -1311,6 +1328,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        // Raccourcis de l'icône (appui long dans le lanceur)
+        intent?.getStringExtra("shortcut")?.let { sc ->
+            intent.removeExtra("shortcut")
+            root.post {
+                when (sc) {
+                    "search" -> { show(ALL); if (!searchOpen) toggleSearch() }
+                    "resume" -> resumeCandidates().firstOrNull()?.go?.invoke() ?: snack("Rien à reprendre pour l'instant")
+                    "mix" -> playMix()
+                    "liked" -> {
+                        val likes = Store.likes()
+                        show(MUSIC); musicStack.clear(); pushMusic(MPage.Liked)
+                        if (likes.isNotEmpty()) { Music.play(likes.shuffled(), 0); openNowPlayingSoon() } else snack("Aucun titre liké pour l'instant")
+                    }
+                }
+            }
+            return
+        }
         // Depuis « Lecture en cours » : ouvrir l'artiste, l'album, la chaîne ou le podcast
         intent?.getStringExtra("openKind")?.let { kind ->
             val name = intent.getStringExtra("openName").orEmpty()
@@ -1904,37 +1938,50 @@ class MainActivity : AppCompatActivity() {
             quick += left.getOrNull(i) ?: blank
             quick += right.getOrNull(i) ?: blank
         }
-        if (quick.isNotEmpty()) rows += Row.Quick(quick.take(8), "Mes artistes" to "Mes lectures")
-        stripFavorites(rows)
-        deviceRows(rows, "all")
-
-        val watched = Store.watched()
-        resumeRows(rows, watched)
-        recapEntry(rows)
-        suggestMixed(rows)
-        val albums = Store.recentAlbums() + Store.savedAlbums().filterNot { s -> Store.recentAlbums().any { it.url == s.url } }
-        if (albums.size > 3) {
-            rows += Row.Header("Ta musique", "Tout voir") { show(MUSIC) }
-            rows += Row.Cards(albums.map { a ->
-                Row.Card(a.title, a.artist, a.thumb, onClick = { show(MUSIC); pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) })
-            })
-        }
-        podFeed?.takeIf { it.isNotEmpty() }?.let { f ->
-            rows += Row.Header("Nouveaux épisodes", "Tout voir") { subsMode = "pod"; show(SUBS) }
-            f.indices.take(3).forEach { rows += episodeRow(f, it, true) }
-        }
-        subsFeed?.takeIf { it.isNotEmpty() }?.let { f ->
-            rows += Row.Header("Nouveautés de tes chaînes", "Tout voir") { subsMode = "yt"; show(HOME) }
-            f.take(4).forEach { rows += videoRow(it) }
-        }
-        val fd = feed
-        if (Store.searches().isNotEmpty()) {
-            if (fd == null) loadFeed()
-            else if (fd.isNotEmpty()) {
-                rows += Row.Header("Pour toi", "Tout voir") { show(HOME) }
-                fd.take(4).forEach { rows += videoRow(it) }
+        // Sections dans l'ordre choisi (Réglages → Personnaliser l'accueil)
+        val hidden = Settings.homeHidden
+        for (key in Settings.homeOrder) {
+            if (key in hidden) continue
+            when (key) {
+                "quick" -> if (quick.isNotEmpty()) rows += Row.Quick(quick.take(8), "Mes artistes" to "Mes lectures")
+                "favs" -> stripFavorites(rows)
+                "device" -> deviceRows(rows, "all")
+                "resume" -> resumeRows(rows, qWatched)
+                "recap" -> recapEntry(rows)
+                "suggest" -> suggestMixed(rows)
+                "albums" -> {
+                    val albums = Store.recentAlbums() + Store.savedAlbums().filterNot { s -> Store.recentAlbums().any { it.url == s.url } }
+                    if (albums.size > 3) {
+                        rows += Row.Header("Ta musique", "Tout voir") { show(MUSIC) }
+                        rows += Row.Cards(albums.map { a ->
+                            Row.Card(a.title, a.artist, a.thumb, onClick = { show(MUSIC); pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) })
+                        })
+                    }
+                }
+                "episodes" -> podFeed?.takeIf { it.isNotEmpty() }?.let { f ->
+                    rows += Row.Header("Nouveaux épisodes", "Tout voir") { subsMode = "pod"; show(SUBS) }
+                    f.indices.take(3).forEach { rows += episodeRow(f, it, true) }
+                }
+                "channels" -> subsFeed?.takeIf { it.isNotEmpty() }?.let { f ->
+                    rows += Row.Header("Nouveautés de tes chaînes", "Tout voir") { subsMode = "yt"; show(HOME) }
+                    f.take(4).forEach { rows += videoRow(it) }
+                }
+                "foryou" -> {
+                    val fd = feed
+                    if (Store.searches().isNotEmpty()) {
+                        if (fd == null) loadFeed()
+                        else if (fd.isNotEmpty()) {
+                            rows += Row.Header("Pour toi", "Tout voir") { show(HOME) }
+                            fd.take(4).forEach { rows += videoRow(it) }
+                        }
+                    }
+                }
             }
         }
+        if (rows.isNotEmpty()) rows += Row.Entry(
+            "Personnaliser cet écran", "Choisir et ranger les sections de « Tout »", null, R.drawable.ic_settings,
+            onClick = { customizeHome() }
+        )
         if (rows.isEmpty()) {
             rows += Row.Note(
                 "Bienvenue !\nTouche la loupe en bas pour chercher une vidéo, une musique ou un podcast. " +
@@ -2701,7 +2748,7 @@ class MainActivity : AppCompatActivity() {
             s0.keys += keyOf(o); s0.items[keyOf(o)] = o
         }
         s0.last = i
-        try { root.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) } catch (_: Exception) {}
+        tick()
         updateSelBar()
         renderPhys(pager.currentItem)
     }
@@ -2742,6 +2789,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun vibrate() {
+        if (!Settings.haptics) return
         try { root.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) } catch (_: Exception) {}
     }
 
@@ -4325,6 +4373,37 @@ class MainActivity : AppCompatActivity() {
             Settings.fonts.indexOfFirst { it.first == Settings.font }.coerceAtLeast(0)
         ) { i -> Settings.font = Settings.fonts[i].first; recreate() }
 
+        rows += Row.Header("Personnalisation")
+        rows += Row.Entry(
+            "Personnaliser « Tout »", "Choisir les sections de l'accueil et leur ordre", null, R.drawable.ic_all,
+            onClick = { customizeHome() }
+        )
+        listOf("music" to "Onglet Musique", "videos" to "Onglet Vidéos", "podcasts" to "Onglet Podcasts").forEach { (k, label) ->
+            rows += Row.Toggle(label, if (k == "music") "Masque les onglets dont tu ne te sers pas (« Tout » reste toujours là)" else null, k in Settings.tabs) { on ->
+                Settings.tabs = listOf("music", "videos", "podcasts").filter { t -> if (t == k) on else t in Settings.tabs }
+                if (Settings.startTab !in filters) Settings.startTab = "all"
+                bubbleKey = ""; updateBubbles(); render(SETTINGS)
+            }
+        }
+        val starts = filters
+        rows += Row.Choice(
+            "Onglet au démarrage", null, starts.map { k -> allFilterIcons.first { it.first == k }.second },
+            starts.indexOf(Settings.startTab).coerceAtLeast(0)
+        ) { i -> Settings.startTab = starts[i] }
+        rows += Row.Toggle(
+            "Nom de l'onglet choisi", "Affiche « Musique », « Vidéos »… à côté du logo sélectionné", Settings.bubbleLabels
+        ) { on -> Settings.bubbleLabels = on; bubbleKey = ""; updateBubbles() }
+        rows += Row.Choice(
+            "Écran de lecture", "Pochette : carrée · Vinyle : disque qui tourne pendant la musique · Épuré : pochette plus petite, plus d'air",
+            Settings.npStyles.map { it.second }, Settings.npStyles.indexOfFirst { it.first == Settings.npStyle }.coerceAtLeast(0)
+        ) { i -> Settings.npStyle = Settings.npStyles[i].first }
+        rows += Row.Toggle(
+            "Fond flouté", "Écran de lecture : la pochette floutée en fond (sinon, un dégradé de sa couleur)", Settings.npBlur
+        ) { on -> Settings.npBlur = on }
+        rows += Row.Toggle(
+            "Vibrations", "Petit retour au toucher : sélection, glisser, rangement", Settings.haptics
+        ) { on -> Settings.haptics = on }
+
         rows += Row.Header("Lecture")
         val qualities = heights
         rows += Row.Choice(
@@ -4442,6 +4521,107 @@ class MainActivity : AppCompatActivity() {
             Settings.autoUpdate
         ) { on -> Settings.autoUpdate = on }
         rows += Row.Note("Wire · version $version")
+    }
+
+    /**
+     * Personnaliser « Tout » : cocher les sections voulues et les ranger en les faisant glisser.
+     */
+    private fun customizeHome() {
+        val d = resources.displayMetrics.density
+        val order = Settings.homeOrder.toMutableList()
+        val hidden = Settings.homeHidden.toMutableSet()
+        val label = Settings.homeSections.toMap()
+        val list = RecyclerView(this).apply {
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(context)
+            setPadding(0, (8 * d).toInt(), 0, 0)
+        }
+        lateinit var touch: androidx.recyclerview.widget.ItemTouchHelper
+        val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = order.size
+            override fun onCreateViewHolder(parent: ViewGroup, type: Int): RecyclerView.ViewHolder {
+                val row = LinearLayout(parent.context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding((20 * d).toInt(), (2 * d).toInt(), (12 * d).toInt(), (2 * d).toInt())
+                    layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (56 * d).toInt())
+                    addView(com.google.android.material.checkbox.MaterialCheckBox(parent.context).apply { id = R.id.title })
+                    addView(TextView(parent.context).apply {
+                        id = R.id.sub
+                        textSize = 16f
+                        setPadding((8 * d).toInt(), 0, 0, 0)
+                        Ui.applyFont(this)
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(TextView(parent.context).apply {
+                        id = R.id.more
+                        text = "≡"
+                        textSize = 24f
+                        gravity = android.view.Gravity.CENTER
+                        contentDescription = "Déplacer"
+                    }, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()))
+                }
+                return object : RecyclerView.ViewHolder(row) {}
+            }
+            @android.annotation.SuppressLint("ClickableViewAccessibility")
+            override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) {
+                val key = order[pos]
+                val cb = h.itemView.findViewById<com.google.android.material.checkbox.MaterialCheckBox>(R.id.title)
+                cb.setOnCheckedChangeListener(null)
+                cb.isChecked = key !in hidden
+                cb.setOnCheckedChangeListener { _, on -> if (on) hidden -= key else hidden += key }
+                h.itemView.findViewById<TextView>(R.id.sub).text = label[key]
+                h.itemView.setOnClickListener { cb.toggle() }
+                h.itemView.findViewById<View>(R.id.more).setOnTouchListener { _, e ->
+                    if (e.actionMasked == MotionEvent.ACTION_DOWN) touch.startDrag(h)
+                    false
+                }
+            }
+        }
+        touch = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+            androidx.recyclerview.widget.ItemTouchHelper.UP or androidx.recyclerview.widget.ItemTouchHelper.DOWN, 0
+        ) {
+            override fun onMove(rv: RecyclerView, a: RecyclerView.ViewHolder, b: RecyclerView.ViewHolder): Boolean {
+                val from = a.bindingAdapterPosition; val to = b.bindingAdapterPosition
+                if (from < 0 || to < 0) return false
+                order.add(to, order.removeAt(from))
+                adapter.notifyItemMoved(from, to)
+                tick()
+                return true
+            }
+            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
+            override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, state: Int) {
+                super.onSelectedChanged(vh, state)
+                vh?.itemView?.animate()?.scaleX(1.03f)?.scaleY(1.03f)?.translationZ(8 * d)?.setDuration(120)?.start()
+            }
+            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+                super.clearView(rv, vh)
+                vh.itemView.animate().scaleX(1f).scaleY(1f).translationZ(0f).setDuration(120).start()
+            }
+        })
+        list.adapter = adapter
+        touch.attachToRecyclerView(list)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Personnaliser « Tout »")
+            .setMessage("Coche les sections à afficher. Fais glisser ≡ pour les ranger.")
+            .setView(list)
+            .setPositiveButton("Enregistrer") { _, _ ->
+                Settings.homeOrder = order
+                Settings.homeHidden = hidden
+                renderAll()
+                snack("Accueil personnalisé")
+            }
+            .setNeutralButton("Par défaut") { _, _ ->
+                Settings.homeOrder = Settings.homeSections.map { it.first }
+                Settings.homeHidden = emptySet()
+                renderAll()
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
+    /** Petit retour tactile (désactivable dans les réglages). */
+    private fun tick() {
+        if (!Settings.haptics) return
+        try { root.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) } catch (_: Exception) {}
     }
 
     /** Applique disposition, colonnes et taille sans redémarrer l'écran. */
