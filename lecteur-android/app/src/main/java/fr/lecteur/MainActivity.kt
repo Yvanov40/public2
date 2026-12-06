@@ -496,7 +496,7 @@ class MainActivity : AppCompatActivity() {
                     v == MUSIC && musicStack.isNotEmpty() -> popMusic()
                     v == OFFLINE && folderStack.isNotEmpty() -> leaveFolder()
                     phys == 0 && (searchQuery != null || musicQuery != null || podQuery != null) -> clearSearch()
-                    phys == 0 && homeFilter != "all" -> show(ALL)
+                    phys == 0 && homeFilter != startTab() -> selectFilter(startTab(), -1)
                     phys != 0 -> pager.setCurrentItem(0, true)
                     else -> moveTaskToBack(true) // l'audio continue
                 }
@@ -522,7 +522,7 @@ class MainActivity : AppCompatActivity() {
         renderAll()
         if (savedInstanceState == null) {
             // Onglet choisi au démarrage
-            Settings.startTab.takeIf { it != "all" && it in filters }?.let { selectFilter(it, 0) }
+            if (homeFilter != startTab()) selectFilter(startTab(), 0)
             Shortcuts.publish(this)
             Alarm.schedule(this)
             handleIntent(intent)
@@ -736,7 +736,7 @@ class MainActivity : AppCompatActivity() {
                 query.setText("")
                 renderAll()
             }
-            phys == 0 && homeFilter != "all" -> show(ALL)
+            phys == 0 && homeFilter != startTab() -> selectFilter(startTab(), -1)
             phys == 1 && (folderStack.isNotEmpty() || libFilter != "all") -> {
                 libFilter = "all"
                 folderStack.clear()
@@ -801,7 +801,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderAll() = (0 until PAGES).forEach { renderPhys(it) }
+    private fun renderAll() {
+        fixHome()
+        (0 until PAGES).forEach { renderPhys(it) }
+    }
+
+    /** Onglet ouvert au démarrage (ou le premier affiché). */
+    private fun startTab() = Settings.startTab.takeIf { it in filters } ?: filters.first()
+
+    /**
+     * Plus d'onglet « Tout » : hors résultats de recherche, l'accueil affiche toujours un onglet
+     * (celui choisi au démarrage quand on revient d'une recherche ou d'un raccourci).
+     */
+    private fun fixHome() {
+        if (homeFilter != "all" || searchQuery != null || musicQuery != null || podQuery != null) return
+        homeFilter = startTab()
+        if (homeFilter == "videos") subsMode = "yt"
+        if (homeFilter == "podcasts") subsMode = "pod"
+        if (::pager.isInitialized) ensureLoads()
+    }
 
     private fun render(v: Int) {
         for (phys in 0 until PAGES) if (v in deps(virtualFor(phys))) renderPhys(phys)
@@ -1486,10 +1504,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Onglets affichés (Réglages → Onglets) : « Tout » toujours, les autres au choix. */
-    private val filters get() = listOf("all") + Settings.tabs
+    /** Onglets affichés (Réglages → Onglets), au moins un. */
+    private val filters get() = Settings.tabs.ifEmpty { listOf("music", "videos", "podcasts") }
     private val allFilterIcons = listOf(
-        Triple("all", "Tout", R.drawable.ic_all),
         Triple("music", "Musique", R.drawable.ic_music),
         Triple("videos", "Vidéos", R.drawable.ic_video),
         Triple("podcasts", "Podcasts", R.drawable.ic_podcast)
@@ -5388,21 +5405,22 @@ class MainActivity : AppCompatActivity() {
         ) { i -> Settings.font = Settings.fonts[i].first; recreate() }
 
         rows += Row.Header("Personnalisation")
-        rows += Row.Entry(
-            "Personnaliser « Tout »", "Choisir les sections de l'accueil et leur ordre", null, R.drawable.ic_all,
-            onClick = { customizeHome() }
-        )
         listOf("music" to "Onglet Musique", "videos" to "Onglet Vidéos", "podcasts" to "Onglet Podcasts").forEach { (k, label) ->
-            rows += Row.Toggle(label, if (k == "music") "Masque les onglets dont tu ne te sers pas (« Tout » reste toujours là)" else null, k in Settings.tabs) { on ->
-                Settings.tabs = listOf("music", "videos", "podcasts").filter { t -> if (t == k) on else t in Settings.tabs }
-                if (Settings.startTab !in filters) Settings.startTab = "all"
+            rows += Row.Toggle(label, if (k == "music") "Masque les onglets dont tu ne te sers pas (il en reste toujours un)" else null, k in Settings.tabs) { on ->
+                val next = listOf("music", "videos", "podcasts").filter { t -> if (t == k) on else t in Settings.tabs }
+                if (next.isEmpty()) snack("Il faut garder au moins un onglet")
+                else {
+                    Settings.tabs = next
+                    if (Settings.startTab !in filters) Settings.startTab = filters.first()
+                    if (homeFilter !in filters && homeFilter != "all") homeFilter = filters.first()
+                }
                 bubbleKey = ""; updateBubbles(); render(SETTINGS)
             }
         }
         val starts = filters
         rows += Row.Choice(
             "Onglet au démarrage", null, starts.map { k -> allFilterIcons.first { it.first == k }.second },
-            starts.indexOf(Settings.startTab).coerceAtLeast(0)
+            starts.indexOf(startTab()).coerceAtLeast(0)
         ) { i -> Settings.startTab = starts[i] }
         rows += Row.Toggle(
             "Nom de l'onglet choisi", "Affiche « Musique », « Vidéos »… à côté du logo sélectionné", Settings.bubbleLabels
