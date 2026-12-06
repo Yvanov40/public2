@@ -6,6 +6,11 @@ on:
       - 'lecteur-android/**'
       - '.github/workflows/lecteur-apk.yml'
   workflow_dispatch:
+    inputs:
+      auto:
+        description: "Vérification automatique : ne publie que si NewPipeExtractor a changé"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -46,6 +51,25 @@ jobs:
           echo "NewPipeExtractor $TAG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
+      # Vérification automatique (chaque jour) : on ne publie une version que si NewPipeExtractor
+      # a sorti un correctif depuis la dernière APK. Sinon on s'arrête là (le cache de la clé a été relu, il reste en vie).
+      - name: Faut-il publier ?
+        id: go
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTO: ${{ inputs.auto }}
+        run: |
+          if [ "$AUTO" != "true" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          LAST=$(gh release view lecteur -R "${{ github.repository }}" --json body -q .body 2>/dev/null \
+            | grep -oE 'NewPipeExtractor v[0-9][0-9.]*' | head -1 | cut -d' ' -f2 || true)
+          echo "Dernière APK : NewPipeExtractor ${LAST:-inconnu} · disponible : ${{ steps.npe.outputs.tag }}"
+          if [ "$LAST" = "${{ steps.npe.outputs.tag }}" ]; then
+            echo "Rien de nouveau, pas de nouvelle version"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # Clé de signature fixe, gardée d'une compilation à l'autre (sinon Android
       # refuse d'installer la mise à jour par-dessus l'ancienne version)
       - uses: actions/cache@v4
@@ -54,6 +78,7 @@ jobs:
           key: lecteur-signing-v1
 
       - name: Clé de signature
+        if: steps.go.outputs.build == 'true'
         env:
           KS_B64: ${{ secrets.LECTEUR_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.LECTEUR_KEYSTORE_PASSWORD }}
@@ -77,22 +102,26 @@ jobs:
           fi
 
       - name: Compilation
+        if: steps.go.outputs.build == 'true'
         run: |
           ARGS="assembleRelease -PnpeVersion=${{ steps.npe.outputs.tag }} -PversionCode=${{ github.run_number }} -PversionName=1.${{ github.run_number }}"
           # Une nouvelle tentative si un dépôt de dépendances refuse temporairement (erreur 429…)
           gradle $ARGS || { echo "Nouvelle tentative dans 60 s"; sleep 60; gradle $ARGS; }
 
       - name: Nommer l'APK avec sa version
+        if: steps.go.outputs.build == 'true'
         run: |
           cp app/build/outputs/apk/release/app-release.apk "lecteur-v${{ github.run_number }}.apk"
           cp app/build/outputs/apk/release/app-release.apk lecteur.apk
 
       - uses: actions/upload-artifact@v4
+        if: steps.go.outputs.build == 'true'
         with:
           name: lecteur-v${{ github.run_number }}
           path: lecteur-android/lecteur-v${{ github.run_number }}.apk
 
       - name: Retirer les anciennes versions de la release
+        if: steps.go.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -101,6 +130,7 @@ jobs:
             | xargs -r -n1 gh release delete-asset lecteur -R "${{ github.repository }}" -y || true
 
       - name: Publier (release « lecteur »)
+        if: steps.go.outputs.build == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: lecteur
