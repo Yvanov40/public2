@@ -1029,9 +1029,9 @@ class MainActivity : AppCompatActivity() {
         b.text = info.label
         b.setIconResource(info.icon)
         b.contentDescription = info.label + if (on) ", affiché" else ", masqué"
-        val fg = if (on) Ui.blend(onSurface, primary, if (dark) 0.25f else 0.45f) else (onSurface and 0x00FFFFFF) or (0x99 shl 24)
+        val fg = if (on) Ui.blend(onSurface, primary, if (dark) 0.2f else 0.5f) else (onSurface and 0x00FFFFFF) or (0x88 shl 24)
         b.backgroundTintList = android.content.res.ColorStateList.valueOf(
-            if (on) Ui.blend(surface, primary, if (dark) 0.26f else 0.16f) else android.graphics.Color.TRANSPARENT
+            if (on) Ui.blend(surface, primary, if (dark) 0.34f else 0.24f) else android.graphics.Color.TRANSPARENT
         )
         b.strokeColor = android.content.res.ColorStateList.valueOf(
             if (on) Ui.blend(surface, primary, if (dark) 0.42f else 0.36f) else (onSurface and 0x00FFFFFF) or (0x30 shl 24)

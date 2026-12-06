@@ -93,7 +93,7 @@ class Sections(private val ad: RowAdapter) : RecyclerView.ItemDecoration() {
         val sharp = Settings.style == "sharp"
         val radius = when (Settings.style) { "soft" -> 30f; "sharp", "magazine" -> 0f; else -> 22f } * d
         // Deux nuances proches, alternées d'un bloc à l'autre
-        val base = when { Settings.black -> 0.13f; dark -> 0.11f; else -> 0.075f }
+        val base = when { Settings.black -> 0.14f; dark -> 0.12f; else -> 0.09f }
         val tints = floatArrayOf(base, base * 1.45f)
         stroke.strokeWidth = d.coerceAtLeast(1f)
         stroke.color = if (mode == "lines") Ui.blend(surface, primary, if (dark) 0.34f else 0.30f)
