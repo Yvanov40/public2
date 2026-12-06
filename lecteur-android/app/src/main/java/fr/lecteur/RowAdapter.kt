@@ -25,7 +25,13 @@ sealed class Row {
     ) : Row()
     class Video(val v: Vid, val onClick: () -> Unit, val onLong: () -> Unit) : Row()
     class Carousel(val items: List<Vid>, val onClick: (Vid) -> Unit, val onLong: (Vid) -> Unit) : Row()
-    class Avatars(val items: List<Chan>, val onClick: (Chan) -> Unit, val onLong: (Chan) -> Unit, val lines: Int = 1, val badges: Set<String> = emptySet()) : Row()
+    class Avatars(
+        val items: List<Chan>, val onClick: (Chan) -> Unit, val onLong: (Chan) -> Unit, val lines: Int = 1,
+        /** Pastille pleine : du nouveau. */
+        val badges: Set<String> = emptySet(),
+        /** Pastille plus discrète : pas encore tout écouté / vu. */
+        val softBadges: Set<String> = emptySet()
+    ) : Row()
     class Channel(
         val c: Chan, val subs: String?, val subscribed: Boolean,
         val onClick: () -> Unit, val onToggle: () -> Unit, val kind: String = "Chaîne"
@@ -483,7 +489,11 @@ class RowAdapter(
                     col.forEach { c ->
                         val a = inf.inflate(R.layout.item_avatar, parent, false)
                         a.findViewById<TextView>(R.id.name).text = c.name
-                        a.findViewById<View>(R.id.badge).visibility = if (c.url in row.badges) View.VISIBLE else View.GONE
+                        a.findViewById<View>(R.id.badge).apply {
+                            val fresh = c.url in row.badges
+                            visibility = if (fresh || c.url in row.softBadges) View.VISIBLE else View.GONE
+                            alpha = if (fresh) 1f else 0.45f
+                        }
                         Thumbs.load(a.findViewById(R.id.avatar), c.avatar, R.drawable.ic_person)
                         a.setOnClickListener { row.onClick(c) }
                         a.setOnLongClickListener { row.onLong(c); true }

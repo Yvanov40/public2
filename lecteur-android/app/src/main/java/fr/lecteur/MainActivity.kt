@@ -2659,15 +2659,68 @@ class MainActivity : AppCompatActivity() {
             artists.map { Chan(it.url, it.name, it.thumb) },
             onClick = { c -> artists.firstOrNull { it.url == c.url }?.let { pushMusic(MPage.ArtistP(it)) } },
             onLong = { c -> artists.firstOrNull { it.url == c.url }?.let { artistMenu(it, recent = !Store.isArtistSaved(it.url)) } },
-            lines = stripLines(artists.size)
+            lines = stripLines(artists.size),
+            badges = artistBadges()
         )
+        checkArtistReleases()
+    }
+
+    // ——— Pastilles : du nouveau (pleine) ou pas encore tout écouté / vu (discrète) ———
+
+    private val freshWindow get() = System.currentTimeMillis() - 30L * 86_400_000
+    private fun chanId(url: String?) = url?.trimEnd('/')?.substringAfterLast('/')
+
+    /** Podcasts : épisode sorti depuis la dernière ouverture (pleine), ou épisode récent pas écouté jusqu'au bout. */
+    private fun podBadges(): Pair<Set<String>, Set<String>> {
+        val recent = podFeed.orEmpty().filter { it.date > freshWindow && Store.position(Pod.mediaId(it)) != -1L }
+        val fresh = recent.filter { it.date > Store.podOpened(it.feedUrl) && Store.position(Pod.mediaId(it)) == 0L }.map { it.feedUrl }.toSet()
+        return fresh to (recent.map { it.feedUrl }.toSet() - fresh)
+    }
+
+    /** Chaînes : vidéo sortie depuis la dernière ouverture (pleine), ou vidéo récente pas vue jusqu'au bout. */
+    private fun chanBadges(subs: List<Chan>): Pair<Set<String>, Set<String>> {
+        val byId = subs.associateBy { chanId(it.url) }
+        val recent = subsFeed.orEmpty().filter { it.date > freshWindow && Store.position(it.url) != -1L }
+        val fresh = HashSet<String>(); val soft = HashSet<String>()
+        recent.forEach { v ->
+            val c = byId[chanId(v.uploaderUrl)] ?: return@forEach
+            if (v.date > Store.chanOpened(c.url) && Store.position(v.url) == 0L) fresh += c.url else soft += c.url
+        }
+        return fresh to (soft - fresh)
+    }
+
+    /** Artistes : nouvelle sortie (album ou single) depuis la dernière visite de sa page. */
+    private fun artistBadges(): Set<String> =
+        (Store.savedArtists() + Store.recentArtists()).map { it.url }.filter { Store.artistNew(it) }.toSet()
+
+    private var artistCheck: kotlinx.coroutines.Job? = null
+
+    /** Deux fois par jour au plus : regarde les dernières sorties des artistes suivis. */
+    private fun checkArtistReleases() {
+        if (artistCheck?.isActive == true || System.currentTimeMillis() - Store.artistsChecked() < 12 * 3_600_000L) return
+        val list = (Store.savedArtists() + Store.recentArtists()).distinctBy { it.url }.take(16)
+        if (list.isEmpty()) return
+        artistCheck = lifecycleScope.launch {
+            var changed = false
+            for (a in list) {
+                val albums = runCatching { Music.artist(a).third }.getOrNull() ?: continue
+                val ids = albums.take(6).map { it.url }.toSet()
+                if (ids.isEmpty()) continue
+                val seen = Store.artistSeen(a.url)
+                if (seen.isEmpty()) Store.setArtistSeen(a.url, ids)
+                else if (!Store.artistNew(a.url) && (ids - seen).isNotEmpty()) { Store.setArtistNew(a.url); changed = true }
+            }
+            Store.setArtistsChecked()
+            if (changed) render(MUSIC)
+        }
     }
 
     private fun stripChannels(rows: MutableList<Row>) {
         val subs = Store.subs()
         if (subs.isEmpty()) return
         rows += Row.Header("Mes chaînes")
-        rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) }, lines = stripLines(subs.size))
+        val (fresh, soft) = chanBadges(subs)
+        rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) }, lines = stripLines(subs.size), badges = fresh, softBadges = soft)
     }
 
     /** Tout : artistes suivis, podcasts et chaînes réunis. */
@@ -2966,7 +3019,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (strip) {
             rows += Row.Header("Mes chaînes")
-            rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) }, lines = stripLines(subs.size))
+            val (fresh, soft) = chanBadges(subs)
+            rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) }, lines = stripLines(subs.size), badges = fresh, softBadges = soft)
         }
         rows += Row.Header("Nouveautés")
         val f = subsFeed
@@ -3151,12 +3205,8 @@ class MainActivity : AppCompatActivity() {
         }
         quickPodcasts()?.let { rows += it }
         deviceRows(rows, "podcast")
-        // Pastille : un épisode sorti depuis la dernière ouverture du podcast (14 jours max), pas encore écouté
-        val since = System.currentTimeMillis() - 14L * 86_400_000
-        val heard = Store.recentEpisodes().map { it.audioUrl }.toSet()
-        val fresh = podFeed.orEmpty().filter { e ->
-            e.date > maxOf(since, Store.podOpened(e.feedUrl)) && e.audioUrl !in heard && Store.position(Pod.mediaId(e)) == 0L
-        }.map { it.feedUrl }.toSet()
+        // Pastilles : nouvel épisode depuis la dernière ouverture, ou épisodes récents pas tout écoutés
+        val (fresh, soft) = podBadges()
         laterRows(rows)
         rows += Row.Header("Mes podcasts")
         rows += Row.Avatars(
@@ -3165,7 +3215,8 @@ class MainActivity : AppCompatActivity() {
             onLong = { c -> pods.firstOrNull { it.feedUrl == c.url }?.let { confirmUnsubscribePodcast(it) } },
             // Podcasts seulement : 2 ou 3 rangées pour en voir beaucoup d'un coup
             lines = stripLines(pods.size),
-            badges = fresh
+            badges = fresh,
+            softBadges = soft
         )
         radioRows(rows)
         suggestPodcasts(rows)
@@ -3810,6 +3861,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openChannel(c: Chan) {
+        Store.setChanOpened(c.url)
         val page = pager.currentItem
         if (podPage?.page == page) podPage = null
         val cp = ChannelPage(page, c)
@@ -4448,6 +4500,7 @@ class MainActivity : AppCompatActivity() {
                     p.songs = songs
                     p.albums = albums
                     Store.addRecentArtist(a)
+                    albums.take(6).map { it.url }.toSet().takeIf { it.isNotEmpty() }?.let { Store.setArtistSeen(p.artist.url, it) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

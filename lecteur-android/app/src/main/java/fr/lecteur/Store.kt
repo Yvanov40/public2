@@ -207,6 +207,19 @@ object Store {
     @Synchronized fun podOpened(feed: String): Long = prefs.getLong("podOpened_$feed", 0)
     @Synchronized fun setPodOpened(feed: String) = prefs.edit().putLong("podOpened_$feed", System.currentTimeMillis()).apply()
 
+    /** Dernière ouverture d'une chaîne (pastille « nouvelle vidéo »). */
+    @Synchronized fun chanOpened(url: String): Long = prefs.getLong("chanOpened_$url", 0)
+    @Synchronized fun setChanOpened(url: String) = prefs.edit().putLong("chanOpened_$url", System.currentTimeMillis()).apply()
+
+    /** Sorties d'un artiste déjà vues (albums, singles) et pastille « nouvelle sortie ». */
+    @Synchronized fun artistSeen(url: String): Set<String> = prefs.getStringSet("artistSeen_$url", null) ?: emptySet()
+    @Synchronized fun setArtistSeen(url: String, ids: Set<String>) =
+        prefs.edit().putStringSet("artistSeen_$url", HashSet(ids)).putBoolean("artistNew_$url", false).apply()
+    @Synchronized fun artistNew(url: String): Boolean = prefs.getBoolean("artistNew_$url", false)
+    @Synchronized fun setArtistNew(url: String) = prefs.edit().putBoolean("artistNew_$url", true).apply()
+    @Synchronized fun artistsChecked(): Long = prefs.getLong("artistsChecked", 0)
+    @Synchronized fun setArtistsChecked() = prefs.edit().putLong("artistsChecked", System.currentTimeMillis()).apply()
+
     // ——— Musique : likes, playlists, écoutés récemment ———
     private fun trackJson(t: Track) = JSONObject().put("url", t.url).put("title", t.title).put("artist", t.artist)
         .put("artistUrl", t.artistUrl).put("thumb", t.thumb).put("duration", t.duration).put("album", t.album)
