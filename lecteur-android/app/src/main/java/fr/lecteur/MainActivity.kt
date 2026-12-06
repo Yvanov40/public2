@@ -1064,7 +1064,7 @@ class MainActivity : AppCompatActivity() {
         val bar = findViewById<View>(R.id.blockBar) as? RecyclerView ?: return
         val phys = pager.currentItem
         val pb = pageBlocks[phys]
-        val show = pb != null && !fullscreen && !searchOpen && sel == null
+        val show = pb != null && !fullscreen && !searchOpen && sel == null && !Settings.blockTilesHidden
         bar.isVisible = show
         if (!show || pb == null || blockDragging) return
         if (blockBarAdapter == null) setupBlockBar(bar)
@@ -1199,6 +1199,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
         return true
+    }
+
+    /** Appui long sur Musique, Vidéos ou Podcasts : affiche ou cache les tuiles des blocs juste au-dessus. */
+    private fun toggleBlockTiles(k: String) {
+        vibrate()
+        if (homeFilter != k || settingsOpen) selectFilter(k, 0)
+        if (!Settings.blockBar) {
+            Settings.blockBar = true
+            Settings.blockTilesHidden = false
+            renderAll()
+        } else {
+            Settings.blockTilesHidden = !Settings.blockTilesHidden
+            updateBlockBar()
+        }
+        val bar = findViewById<View>(R.id.blockBar)
+        if (bar.isVisible && Settings.moving) {
+            bar.alpha = 0f; bar.translationY = 12 * resources.displayMetrics.density
+            bar.animate().alpha(1f).translationY(0f).setDuration(200).start()
+        }
+        snack(if (Settings.blockTilesHidden) "Tuiles masquées · appui long sur un onglet pour les retrouver" else "Tuiles affichées")
     }
 
     /** Toucher une tuile : la liste glisse jusqu'au bloc (déplié pour l'occasion s'il était replié). */
@@ -1517,7 +1537,7 @@ class MainActivity : AppCompatActivity() {
      * Bulle en logo (Tout, Musique, Vidéos, Podcasts) : rond comme la recherche,
      * un peu plus large et en couleur quand elle est choisie. Appui long : son nom.
      */
-    private fun iconBubble(label: String, icon: Int, checked: Boolean, onClick: () -> Unit): View {
+    private fun iconBubble(label: String, icon: Int, checked: Boolean, onLong: (() -> Unit)? = null, onClick: () -> Unit): View {
         val d = resources.displayMetrics.density
         val square = Settings.style == "sharp" || Settings.style == "magazine"
         return com.google.android.material.button.MaterialButton(
@@ -1568,6 +1588,7 @@ class MainActivity : AppCompatActivity() {
                 if (labelled) ViewGroup.LayoutParams.WRAP_CONTENT else ((if (checked) unit * 1.38f else unit) * d).toInt(), (48 * d).toInt()
             ).apply { marginStart = (4 * d).toInt(); marginEnd = (4 * d).toInt() }
             setOnClickListener { onClick() }
+            if (onLong != null) setOnLongClickListener { onLong(); true }
         }
     }
 
@@ -1672,7 +1693,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (phys == 0) {
             filterIcons.forEach { (k, label, icon) ->
-                box.addView(iconBubble(label, icon, homeFilter == k && !settingsOpen) { selectFilter(k, 0) })
+                box.addView(iconBubble(label, icon, homeFilter == k && !settingsOpen, onLong = { toggleBlockTiles(k) }) { selectFilter(k, 0) })
             }
             // La bulle choisie s'élargit avec un petit rebond
             val sel = if (settingsOpen) -1 else filterIcons.indexOfFirst { it.first == homeFilter }

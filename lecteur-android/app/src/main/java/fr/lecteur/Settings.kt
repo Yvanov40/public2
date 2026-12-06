@@ -231,6 +231,11 @@ object Settings {
         get() = bool("blockBar", true)
         set(v) = setBool("blockBar", v)
 
+    /** Tuiles des blocs cachées (appui long sur un onglet), sans toucher aux blocs pliés. */
+    var blockTilesHidden: Boolean
+        get() = bool("blockTilesHidden", false)
+        set(v) = setBool("blockTilesHidden", v)
+
     /** Ordre des blocs d'une page, choisi en glissant les tuiles. */
     fun blockOrder(page: String): List<String> =
         p.getString("blockOrder_$page", null)?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
