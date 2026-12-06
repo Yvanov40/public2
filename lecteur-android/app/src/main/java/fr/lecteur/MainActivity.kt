@@ -967,7 +967,7 @@ class MainActivity : AppCompatActivity() {
             out += all.getValue(k).second
         }
         if (starts.isEmpty()) out += Row.Note(
-            "Toutes les sections sont masquées.\nTouche une icône juste au-dessus des bulles pour en afficher une.",
+            "Toutes les sections sont pliées.\nTouche une icône juste au-dessus des bulles pour en ouvrir une.",
             R.drawable.ic_expand_more
         )
         out += footer
@@ -1071,23 +1071,26 @@ class MainActivity : AppCompatActivity() {
                 val info = blockItems[pos]
                 val page = pageBlocks[pager.currentItem]?.first ?: return
                 styleTile(b, info, blockShown(page, info.key))
-                b.setOnClickListener { toggleBlock(info.key) }
+                b.setOnClickListener { goToBlock(info.key) }
+                b.setOnLongClickListener { blockMenu(page, info.key); true } // accessibilité
+                b.setOnTouchListener { v, e -> holdTouch(v, h, info, e) }
             }
         }
         blockBarAdapter = ad
         bar.adapter = ad
-        // Maintenir : la tuile se soulève. Relâcher sur place = réglages du bloc ; glisser = changer l'ordre.
+        // Maintenir 4 s : la tuile se soulève. Relâcher sur place = réglages du bloc ; glisser = changer l'ordre.
         var moved = false
         val touch = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
             androidx.recyclerview.widget.ItemTouchHelper.LEFT or androidx.recyclerview.widget.ItemTouchHelper.RIGHT, 0
         ) {
+            override fun isLongPressDragEnabled() = false
             override fun onMove(rv: RecyclerView, from: RecyclerView.ViewHolder, to: RecyclerView.ViewHolder): Boolean {
                 val a = from.bindingAdapterPosition
                 val b = to.bindingAdapterPosition
                 if (a < 0 || b < 0) return false
                 java.util.Collections.swap(blockItems, a, b)
                 ad.notifyItemMoved(a, b)
-                if (!moved) moved = true
+                if (!moved) { moved = true; hideTip() }
                 tick()
                 return true
             }
@@ -1107,6 +1110,7 @@ class MainActivity : AppCompatActivity() {
                 vh.itemView.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
                 vh.itemView.translationZ = 0f
                 blockDragging = false
+                hideTip()
                 val page = pageBlocks[pager.currentItem]?.first ?: return
                 if (moved) {
                     moved = false
@@ -1119,17 +1123,134 @@ class MainActivity : AppCompatActivity() {
             }
         })
         touch.attachToRecyclerView(bar)
+        blockTouch = touch
     }
 
-    /** Toucher une tuile : le bloc apparaît (et la liste l'amène à l'écran) ou disparaît. */
-    private fun toggleBlock(key: String) {
+    private var blockTouch: androidx.recyclerview.widget.ItemTouchHelper? = null
+    private var holdStage = 0
+    private val holdSteps = ArrayList<Runnable>()
+
+    /**
+     * Appui sur une tuile : simple = aller au bloc ; maintenu 2 s = le plier ou le déplier ;
+     * maintenu 4 s = la tuile se soulève (glisser pour la déplacer, relâcher pour le menu).
+     * Une petite bulle au-dessus explique ce qui va se passer.
+     */
+    private fun holdTouch(v: View, h: RecyclerView.ViewHolder, info: BlockInfo, e: android.view.MotionEvent): Boolean {
+        val page = pageBlocks[pager.currentItem]?.first ?: return false
+        fun stop() { holdSteps.forEach { ui.removeCallbacks(it) }; holdSteps.clear() }
+        fun later(ms: Long, r: () -> Unit) { val run = Runnable(r); holdSteps += run; ui.postDelayed(run, ms) }
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                stop()
+                holdStage = 0
+                blockDragging = true // la barre ne bouge pas pendant l'appui
+                v.isPressed = true
+                val shown = blockShown(page, info.key)
+                later(350) {
+                    holdStage = 1
+                    showTip(v, "Maintiens… 2 s : ${if (shown) "replier" else "déplier"} ce bloc · 4 s : menu et déplacer")
+                }
+                later(2000) {
+                    holdStage = 2
+                    tick()
+                    v.animate().scaleX(1.06f).scaleY(1.06f).setDuration(150).start()
+                    showTip(v, "Relâche pour ${if (shown) "replier" else "déplier"} « ${info.label} » · continue pour le menu")
+                }
+                later(4000) {
+                    if (h.itemView.parent == null || blockTouch == null) return@later
+                    holdStage = 3
+                    showTip(v, "Glisse pour déplacer · relâche pour les réglages")
+                    v.isPressed = false
+                    blockTouch?.startDrag(h)
+                }
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                stop()
+                if (holdStage == 3) return true // le glisser-déposer a pris la main
+                v.isPressed = false
+                v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                hideTip()
+                blockDragging = false
+                if (e.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                    if (holdStage >= 2) foldBlock(info.key) else v.performClick()
+                }
+                holdStage = 0
+                ui.post { updateBlockBar() }
+                return true
+            }
+        }
+        return true
+    }
+
+    /** Toucher une tuile : la liste glisse jusqu'au bloc (déplié pour l'occasion s'il était replié). */
+    private fun goToBlock(key: String) {
         val phys = pager.currentItem
         val page = pageBlocks[phys]?.first ?: return
-        val on = !blockShown(page, key)
-        blockSession.getOrPut(page) { HashMap() }[key] = on
         tick()
-        if (on) blockToReveal = phys to key
+        blockToReveal = phys to key
+        if (!blockShown(page, key)) {
+            blockSession.getOrPut(page) { HashMap() }[key] = true
+            renderPhys(phys)
+        } else revealBlock(phys)
+    }
+
+    /** Maintenir 2 s : plier ou déplier le bloc, et le garder ainsi les prochaines fois. */
+    private fun foldBlock(key: String) {
+        val phys = pager.currentItem
+        val page = pageBlocks[phys]?.first ?: return
+        val show = !blockShown(page, key)
+        val folded = Settings.blockFolded(page)
+        Settings.setBlockFolded(page, if (show) folded - key else folded + key)
+        blockSession[page]?.remove(key)
+        vibrate()
+        if (show) blockToReveal = phys to key
         renderPhys(phys)
+    }
+
+    private var tip: android.widget.PopupWindow? = null
+    private var tipText: TextView? = null
+
+    /** Petite bulle d'explication au-dessus d'une tuile, par-dessus le reste. */
+    private fun showTip(anchor: View, text: String) {
+        if (!anchor.isAttachedToWindow) return
+        val d = resources.displayMetrics.density
+        val tv = tipText ?: TextView(this).apply {
+            textSize = 13f
+            maxWidth = (300 * d).toInt()
+            setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
+            setTextColor(MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = if (Settings.style == "sharp" || Settings.style == "magazine") 0f else 14 * d
+                setColor(MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSurface))
+            }
+            elevation = 8 * d
+            Ui.applyFont(this)
+        }.also { tipText = it }
+        tv.text = text
+        tv.measure(
+            View.MeasureSpec.makeMeasureSpec((300 * d).toInt(), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val x = (anchor.width - tv.measuredWidth) / 2
+        val y = -(anchor.height + tv.measuredHeight + (10 * d).toInt())
+        val p = tip
+        if (p != null && p.isShowing) {
+            p.update(anchor, x, y, tv.measuredWidth, tv.measuredHeight)
+        } else {
+            (tv.parent as? ViewGroup)?.removeView(tv)
+            tip = android.widget.PopupWindow(tv, tv.measuredWidth, tv.measuredHeight, false).apply {
+                isTouchable = false
+                elevation = 8 * d
+                animationStyle = android.R.style.Animation_Toast
+                showAsDropDown(anchor, x, y)
+            }
+        }
+    }
+
+    private fun hideTip() {
+        tip?.dismiss()
+        tip = null
     }
 
     /** Maintenir une tuile : réglage par défaut du bloc (déplié ou replié), affichage seul, ordre d'origine. */
@@ -1162,7 +1283,7 @@ class MainActivity : AppCompatActivity() {
             Settings.clearBlockOrder(page)
             renderPhys(phys)
         }
-        sheet(info.label, "Maintiens et glisse une icône pour changer l'ordre des blocs.", opts)
+        sheet(info.label, "Toucher une icône : aller au bloc · maintenir 2 s : le plier ou le déplier · 4 s : ce menu, et glisser pour changer l'ordre.", opts)
     }
 
     // ——— Animations : entrée des pages, en-têtes qui défilent ———
@@ -5229,8 +5350,8 @@ class MainActivity : AppCompatActivity() {
         }
         rows += Row.Toggle(
             "Barre des blocs",
-            "Une icône par section, juste au-dessus des bulles. Toucher : afficher ou masquer la section · " +
-                "maintenir : la déplier ou la replier par défaut · maintenir et glisser : changer l'ordre",
+            "Une icône par section, juste au-dessus des bulles. Toucher : aller à la section · " +
+                "maintenir 2 s : la plier ou la déplier · 4 s : réglages, et glisser pour changer l'ordre",
             Settings.blockBar
         ) { on -> Settings.blockBar = on; renderAll() }
 
@@ -5871,53 +5992,43 @@ class MainActivity : AppCompatActivity() {
         fun tint(c: Int) {
             val deep = Ui.blend(c, android.graphics.Color.BLACK, 0.55f)
             veil.background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf((deep and 0x00FFFFFF) or (0x30 shl 24), (deep and 0x00FFFFFF) or (0x99 shl 24), (deep and 0x00FFFFFF) or (0xF5 shl 24), (deep and 0x00FFFFFF) or (0xFF shl 24))
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf((deep and 0x00FFFFFF) or (0xF2 shl 24), (deep and 0x00FFFFFF) or (0xCC shl 24), (deep and 0x00FFFFFF) or (0x8C shl 24))
             )
         }
         tint(if (net) android.graphics.Color.BLACK else MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary))
         if (!net) Thumbs.get(this, item.thumb) { bmp -> if (bmp != null) tint(Ui.ambientOf(bmp)) }
+        // Même hauteur que le mini-lecteur : une ligne « type · reste », puis le titre sur deux lignes
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(9f), dp(7f), dp(9f), dp(8f))
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(10f), dp(5f), dp(30f), dp(6f))
         }
+        val remain = if (item.durMs > 0 && item.pos > 0) ((item.durMs - item.pos) / 60_000).coerceAtLeast(1) else 0
+        val kind = when (item.kind) { "video" -> "▶ VIDÉO"; "episode" -> "◉ PODCAST"; else -> "♪ MUSIQUE" }
+        val more = (if (remain > 0 && item.kind != "music") "reste $remain min" else item.sub).orEmpty()
         val label = TextView(this).apply {
-            text = when (item.kind) { "video" -> "▶ VIDÉO"; "episode" -> "◉ PODCAST"; else -> "♪ MUSIQUE" }
+            text = if (more.isEmpty()) kind else "$kind · $more"
             textSize = 9.5f
-            letterSpacing = 0.12f
-            setShadowLayer(4f, 0f, 1f, 0x66000000)
+            letterSpacing = 0.06f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setShadowLayer(4f, 0f, 1f, 0x99000000.toInt())
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(android.graphics.Color.WHITE)
-            setPadding(dp(6f), dp(1.5f), dp(6f), dp(1.5f))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = if (net) 0f else 20 * d
-                setColor(0x66000000)
-            }
+            setTextColor(0xDDFFFFFF.toInt())
         }
-        val space = View(this)
         val title = TextView(this).apply {
             text = item.title
-            textSize = 13.5f
+            textSize = 13f
             setShadowLayer(8f, 0f, 1f, 0xAA000000.toInt())
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setLineSpacing(0f, 1.05f)
+            setLineSpacing(0f, 0.95f)
             setTextColor(android.graphics.Color.WHITE)
             Ui.title(this, 700)
         }
-        val remain = if (item.durMs > 0 && item.pos > 0) ((item.durMs - item.pos) / 60_000).coerceAtLeast(1) else 0
-        val sub = TextView(this).apply {
-            text = (if (remain > 0 && item.kind != "music") "reste $remain min" else item.sub).orEmpty()
-            textSize = 11f
-            setShadowLayer(6f, 0f, 1f, 0x99000000.toInt())
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setTextColor(0xCCFFFFFF.toInt())
-        }
-        box.addView(label, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        box.addView(space, LinearLayout.LayoutParams(1, 0, 1f))
+        box.addView(label)
         box.addView(title)
-        box.addView(sub)
         val bar = View(this).apply {
             setBackgroundColor(android.graphics.Color.WHITE)
             pivotX = 0f
@@ -5934,7 +6045,7 @@ class MainActivity : AppCompatActivity() {
         frame.addView(img, android.widget.FrameLayout.LayoutParams(mp, mp))
         frame.addView(veil, android.widget.FrameLayout.LayoutParams(mp, mp))
         frame.addView(box, android.widget.FrameLayout.LayoutParams(mp, mp))
-        frame.addView(playIcon, android.widget.FrameLayout.LayoutParams(dp(26f), dp(26f), android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = dp(6f); marginEnd = dp(6f) })
+        frame.addView(playIcon, android.widget.FrameLayout.LayoutParams(dp(24f), dp(24f), android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.END).apply { marginEnd = dp(5f) })
         if (item.pos > 0 && item.durMs > 0) {
             frame.addView(track, android.widget.FrameLayout.LayoutParams(mp, dp(2.5f), android.view.Gravity.BOTTOM))
             frame.addView(bar, android.widget.FrameLayout.LayoutParams(mp, dp(2.5f), android.view.Gravity.BOTTOM))
