@@ -116,10 +116,13 @@ class RowAdapter(
 
     private var secStart = IntArray(0)
     private var secEnd = IntArray(0)
+    private var secRank = IntArray(0)
 
     /** Première / dernière ligne de la section encadrée qui contient [p], ou -1 hors section. */
     fun secStart(p: Int) = secStart.getOrElse(p) { -1 }
     fun secEnd(p: Int) = secEnd.getOrElse(p) { -1 }
+    /** Rang de la section commençant en [start] (0, 1, 2…) : les blocs voisins alternent de nuance. */
+    fun secRank(start: Int) = secRank.getOrElse(start) { 0 }
 
     private fun pageHeader(r: Row) = r is Row.MusicHeader || r is Row.ChannelHeader
 
@@ -127,8 +130,10 @@ class RowAdapter(
         val n = rows.size
         secStart = IntArray(n) { -1 }
         secEnd = IntArray(n) { -1 }
+        secRank = IntArray(n)
         if (compact || Settings.blocks == "none") return
         var i = 0
+        var rank = 0
         while (i < n) {
             val r = rows[i]
             val headed = r is Row.Header
@@ -137,7 +142,10 @@ class RowAdapter(
             if (!headed && !afterPage) { i++; continue }
             var j = i + 1
             while (j < n && rows[j] !is Row.Header && !pageHeader(rows[j]) && !groupable(rows[j])) j++
-            if (j - i >= (if (headed) 2 else 1)) for (k in i until j) { secStart[k] = i; secEnd[k] = j - 1 }
+            if (j - i >= (if (headed) 2 else 1)) {
+                for (k in i until j) { secStart[k] = i; secEnd[k] = j - 1 }
+                secRank[i] = rank++
+            }
             i = j
         }
     }
@@ -337,7 +345,7 @@ class RowAdapter(
             if (row0 is Row.Header) {
                 // Titre en tête d'un bloc : moins d'espace au-dessus (le cadre sépare déjà)
                 val d = v.resources.displayMetrics.density
-                val boxed = secStart(position) == position && Settings.blocks == "cards"
+                val boxed = secStart(position) == position && Settings.boxed
                 v.setPadding(v.paddingLeft, ((if (boxed) 12 else 20) * d).toInt(), v.paddingRight, v.paddingBottom)
                 if (boxed && Settings.style == "sharp") v.background = null // le cadre remplace le filet
             }

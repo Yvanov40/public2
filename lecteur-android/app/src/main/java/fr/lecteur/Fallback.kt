@@ -244,10 +244,10 @@ object Fallback {
         if (o.has("error")) throw IOException(o.optString("error"))
         val audios = o.optJSONArray("audioStreams") ?: JSONArray()
         val videos = o.optJSONArray("videoStreams") ?: JSONArray()
-        val audio = (0 until audios.length()).mapNotNull { audios.optJSONObject(it) }
+        val audioAll = (0 until audios.length()).mapNotNull { audios.optJSONObject(it) }
             .filter { it.optString("url").isNotEmpty() }
-            .sortedWith(compareByDescending<JSONObject> { it.optString("mimeType").contains("mp4") }.thenByDescending { it.optInt("bitrate") })
-            .firstOrNull()?.optString("url")
+        val audio = Sources.byQuality(audioAll.filter { it.optString("mimeType").contains("mp4") }.ifEmpty { audioAll }) { it.optLong("bitrate") }
+            ?.optString("url")
         val all = (0 until videos.length()).mapNotNull { videos.optJSONObject(it) }.filter { it.optString("url").isNotEmpty() }
         fun height(v: JSONObject) = v.optInt("height").takeIf { it > 0 } ?: v.optString("quality").substringBefore('p').toIntOrNull() ?: 0
         val video = all.filter { it.optBoolean("videoOnly") && height(it) in 1..Settings.maxHeight }
@@ -294,9 +294,10 @@ object Fallback {
         if (o.has("error")) throw IOException(o.optString("error"))
         val adaptive = o.optJSONArray("adaptiveFormats")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
             .filter { it.optString("url").isNotEmpty() }
-        val audio = adaptive.filter { it.optString("type").startsWith("audio/") }
-            .sortedWith(compareByDescending<JSONObject> { it.optString("type").contains("mp4") }.thenByDescending { it.optString("bitrate").toLongOrNull() ?: 0 })
-            .firstOrNull()?.let { abs(base, it.optString("url")) }
+        val audioAll = adaptive.filter { it.optString("type").startsWith("audio/") }
+        val audio = Sources.byQuality(audioAll.filter { it.optString("type").contains("mp4") }.ifEmpty { audioAll }) {
+            it.optString("bitrate").toLongOrNull() ?: 0
+        }?.let { abs(base, it.optString("url")) }
         fun height(v: JSONObject) = v.optString("resolution").substringBefore('p').toIntOrNull()
             ?: v.optString("qualityLabel").substringBefore('p').toIntOrNull() ?: 0
         val video = adaptive.filter { it.optString("type").startsWith("video/") && height(it) in 1..Settings.maxHeight }

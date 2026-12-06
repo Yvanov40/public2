@@ -476,6 +476,7 @@ class MainActivity : AppCompatActivity() {
         Caster.listener = { runOnUiThread { updateCastBar() } }
 
         setupSwipeDown()
+        setupFullscreenButtons()
         playerView.setFullscreenButtonClickListener { full ->
             requestedOrientation = if (full) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -844,7 +845,8 @@ class MainActivity : AppCompatActivity() {
             v == SUBS -> subsRows(rows)
             v == OFFLINE -> offlineRows(rows)
         }
-        adapters[phys].submit(rows)
+        adapters[phys].submit(applyBlocks(phys, rows))
+        revealBlock(phys)
         val sig = pageSignature(phys)
         if (pageSig[phys] != sig) {
             pageSig[phys] = sig
@@ -856,6 +858,311 @@ class MainActivity : AppCompatActivity() {
             updateTopTitle()
             updateAmbient()
         }
+    }
+
+    // ——— Barre des blocs : une tuile par section de la page, pour l'afficher, la masquer, la ranger ———
+
+    private class BlockInfo(val key: String, val label: String, val icon: Int)
+
+    /** Blocs de chaque page affichée (page, tuiles), lus par la barre. */
+    private val pageBlocks = HashMap<Int, Pair<String, List<BlockInfo>>>()
+    /** Choix du moment (tuile enfoncée ou non), par page : prioritaire sur le réglage par défaut. */
+    private val blockSession = HashMap<String, HashMap<String, Boolean>>()
+    /** Première ligne de chaque bloc affiché (pour y amener la liste quand on l'ouvre). */
+    private val blockStarts = HashMap<Int, Map<String, Int>>()
+    private var blockToReveal: Pair<Int, String>? = null
+
+    /** Clé de la page si elle peut se ranger en blocs (pages principales, hors recherche et sous-pages). */
+    private fun blockPage(phys: Int): String? {
+        if (!Settings.blockBar || settingsOpen || virtualFor(phys) == SETTINGS) return null
+        if (podPage?.page == phys || channelPage?.page == phys) return null
+        return if (phys == 0) {
+            if (searchQuery != null || musicQuery != null || podQuery != null) null
+            else if (homeFilter == "music" && musicStack.isNotEmpty()) null
+            else "home_$homeFilter"
+        } else if (folderStack.isEmpty()) "lib_$libFilter" else null
+    }
+
+    private fun blockShown(page: String, key: String) =
+        blockSession[page]?.get(key) ?: (key !in Settings.blockFolded(page))
+
+    private fun blockKey(text: String) =
+        text.substringBefore(" · ").replace(Regex("\\d+"), "").trim().lowercase()
+
+    private fun blockLabel(text: String): String {
+        val t = text.substringBefore(" · ").replace(Regex("^(Tes|Mes|Ta|Ma|Ton|Mon|Tous les|Toutes les) ", RegexOption.IGNORE_CASE), "").trim()
+        return t.replaceFirstChar { it.uppercase() }.let { if (it.length > 18) it.take(17).trimEnd() + "…" else it }
+    }
+
+    private fun blockIcon(key: String): Int = when {
+        key == "_top" -> R.drawable.ic_all
+        listOf("reprendre", "en cours").any { it in key } -> R.drawable.ic_replay_ring
+        listOf("favori", "aimé").any { it in key } -> R.drawable.ic_heart
+        "réveil" in key -> R.drawable.ic_timer
+        listOf("épisode", "podcast", "à écouter").any { it in key } -> R.drawable.ic_podcast
+        listOf("téléphone", "dossier", "fichier", "ajoutés").any { it in key } -> R.drawable.ic_folder
+        listOf("chaîne", "artiste").any { it in key } -> R.drawable.ic_person
+        listOf("album", "playlist").any { it in key } -> R.drawable.ic_library
+        listOf("genre", "ambiance", "radio", "explorer").any { it in key } -> R.drawable.ic_radio
+        listOf("recherche", "quand tu", "récemment", "récents", "mois").any { it in key } -> R.drawable.ic_timer
+        listOf("nouveau", "nouveauté").any { it in key } -> R.drawable.ic_update
+        listOf("vidéo", "regard").any { it in key } -> R.drawable.ic_video
+        "audio" in key -> R.drawable.ic_audio
+        listOf("pour toi", "d'après", "découvrir", "proposé").any { it in key } -> R.drawable.ic_heart_outline
+        listOf("titre", "musique", "écout").any { it in key } -> R.drawable.ic_music
+        else -> R.drawable.ic_all
+    }
+
+    /** Lignes « contenu » d'un en-tête de page sans titre (accès rapide, carrousels…). */
+    private fun blockContent(r: Row) = r is Row.Quick || r is Row.Carousel || r is Row.Avatars || r is Row.Cards ||
+        r is Row.Video || r is Row.Track || r is Row.Channel || (r is Row.Entry && r.icon != R.drawable.ic_settings)
+
+    /**
+     * Découpe la page en blocs (un titre et ce qui suit), les range dans l'ordre choisi
+     * et ne garde que ceux dont la tuile est enfoncée. Les lignes d'outils (filtres, personnaliser) restent.
+     */
+    private fun applyBlocks(phys: Int, rows: List<Row>): List<Row> {
+        pageBlocks.remove(phys)
+        blockStarts.remove(phys)
+        val page = blockPage(phys) ?: return rows
+        val fixed = mutableListOf<Row>()
+        val top = mutableListOf<Row>()
+        val blocks = LinkedHashMap<String, Pair<String, MutableList<Row>>>()
+        var cur: MutableList<Row>? = null
+        for (r in rows) {
+            if (r is Row.Header) {
+                var k = blockKey(r.text).ifEmpty { "bloc" }
+                var n = 2
+                while (k in blocks) k = blockKey(r.text) + "#" + n++
+                cur = mutableListOf(r)
+                blocks[k] = r.text to cur
+            } else if (cur != null) cur.add(r)
+            else if (blockContent(r)) top += r
+            else fixed += r
+        }
+        // Lignes d'outils en fin de page (« Personnaliser cet écran ») : toujours là
+        val footer = mutableListOf<Row>()
+        blocks.values.lastOrNull()?.second?.let { last ->
+            while (last.size > 1 && (last.last() as? Row.Entry)?.icon == R.drawable.ic_settings) footer.add(0, last.removeAt(last.size - 1))
+        }
+        val all = LinkedHashMap<String, Pair<String, List<Row>>>()
+        if (top.isNotEmpty()) all["_top"] = "Raccourcis" to top
+        all.putAll(blocks)
+        if (all.size < 2) return rows
+
+        // Ordre : celui choisi en glissant les tuiles ; un bloc nouveau se place après son voisin d'origine
+        val natural = all.keys.toList()
+        val order = Settings.blockOrder(page).filter { it in all }.toMutableList()
+        natural.forEachIndexed { i, k ->
+            if (k in order) return@forEachIndexed
+            val prev = natural.take(i).lastOrNull { it in order }
+            order.add(if (prev == null) 0 else order.indexOf(prev) + 1, k)
+        }
+
+        val out = ArrayList<Row>(fixed)
+        val starts = HashMap<String, Int>()
+        for (k in order) {
+            if (!blockShown(page, k)) continue
+            starts[k] = out.size
+            out += all.getValue(k).second
+        }
+        if (starts.isEmpty()) out += Row.Note(
+            "Toutes les sections sont masquées.\nTouche une icône juste au-dessus des bulles pour en afficher une.",
+            R.drawable.ic_expand_more
+        )
+        out += footer
+        pageBlocks[phys] = page to order.map { k ->
+            BlockInfo(k, if (k == "_top") "Raccourcis" else blockLabel(all.getValue(k).first), blockIcon(k))
+        }
+        blockStarts[phys] = starts
+        return out
+    }
+
+    /** Après l'ouverture d'un bloc : la liste glisse jusqu'à lui. */
+    private fun revealBlock(phys: Int) {
+        val (p, key) = blockToReveal ?: return
+        if (p != phys) return
+        blockToReveal = null
+        val pos = blockStarts[phys]?.get(key) ?: return
+        val rv = lists[phys] ?: return
+        rv.post {
+            val sc = object : androidx.recyclerview.widget.LinearSmoothScroller(this) {
+                override fun getVerticalSnapPreference() = SNAP_TO_START
+            }
+            sc.targetPosition = pos
+            rv.layoutManager?.startSmoothScroll(sc)
+        }
+    }
+
+    private var blockBarSig = ""
+    private var blockDragging = false
+    private val blockItems = ArrayList<BlockInfo>()
+    private var blockBarAdapter: RecyclerView.Adapter<RecyclerView.ViewHolder>? = null
+
+    private fun blockTile(ctx: android.content.Context): com.google.android.material.button.MaterialButton {
+        val d = resources.displayMetrics.density
+        val square = Settings.style == "sharp" || Settings.style == "magazine"
+        return com.google.android.material.button.MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            insetTop = 0; insetBottom = 0
+            minWidth = 0; minHeight = 0; minimumWidth = 0; minimumHeight = 0
+            iconSize = (18 * d).toInt()
+            iconPadding = (6 * d).toInt()
+            setPadding((11 * d).toInt(), 0, (13 * d).toInt(), 0)
+            cornerRadius = if (square) 0 else (17 * d).toInt()
+            textSize = 13f
+            isAllCaps = false
+            maxLines = 1
+            Ui.applyFont(this)
+            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (34 * d).toInt()).apply {
+                marginEnd = (8 * d).toInt()
+            }
+        }
+    }
+
+    private fun styleTile(b: com.google.android.material.button.MaterialButton, info: BlockInfo, on: Boolean) {
+        val d = resources.displayMetrics.density
+        fun c(attr: Int) = MaterialColors.getColor(b, attr)
+        val surface = c(com.google.android.material.R.attr.colorSurface)
+        val primary = c(com.google.android.material.R.attr.colorPrimary)
+        val onSurface = c(com.google.android.material.R.attr.colorOnSurface)
+        val dark = android.graphics.Color.luminance(surface) < 0.5f
+        b.text = info.label
+        b.setIconResource(info.icon)
+        b.contentDescription = info.label + if (on) ", affiché" else ", masqué"
+        val fg = if (on) Ui.blend(onSurface, primary, if (dark) 0.25f else 0.45f) else (onSurface and 0x00FFFFFF) or (0x99 shl 24)
+        b.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            if (on) Ui.blend(surface, primary, if (dark) 0.26f else 0.16f) else android.graphics.Color.TRANSPARENT
+        )
+        b.strokeColor = android.content.res.ColorStateList.valueOf(
+            if (on) Ui.blend(surface, primary, if (dark) 0.42f else 0.36f) else (onSurface and 0x00FFFFFF) or (0x30 shl 24)
+        )
+        b.strokeWidth = d.toInt().coerceAtLeast(1)
+        b.setTextColor(fg)
+        b.iconTint = android.content.res.ColorStateList.valueOf(fg)
+    }
+
+    /** Affiche la barre des blocs de la page visible (masquée en plein écran, en recherche, en sélection). */
+    private fun updateBlockBar() {
+        val bar = findViewById<View>(R.id.blockBar) as? RecyclerView ?: return
+        val phys = pager.currentItem
+        val pb = pageBlocks[phys]
+        val show = pb != null && !fullscreen && !searchOpen && sel == null
+        bar.isVisible = show
+        if (!show || pb == null || blockDragging) return
+        if (blockBarAdapter == null) setupBlockBar(bar)
+        val (page, items) = pb
+        val sig = page + "|" + items.joinToString(",") { it.key + "=" + blockShown(page, it.key) + "/" + it.label } + "|" + Settings.style
+        if (sig == blockBarSig) return
+        val samePage = blockBarSig.substringBefore('|') == page
+        blockBarSig = sig
+        blockItems.clear(); blockItems += items
+        blockBarAdapter?.notifyDataSetChanged()
+        if (!samePage) bar.scrollToPosition(0)
+    }
+
+    private fun setupBlockBar(bar: RecyclerView) {
+        bar.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        bar.itemAnimator = null
+        val ad = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = blockItems.size
+            override fun onCreateViewHolder(parent: ViewGroup, type: Int): RecyclerView.ViewHolder = object : RecyclerView.ViewHolder(blockTile(parent.context)) {}
+            override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) {
+                val b = h.itemView as com.google.android.material.button.MaterialButton
+                val info = blockItems[pos]
+                val page = pageBlocks[pager.currentItem]?.first ?: return
+                styleTile(b, info, blockShown(page, info.key))
+                b.setOnClickListener { toggleBlock(info.key) }
+            }
+        }
+        blockBarAdapter = ad
+        bar.adapter = ad
+        // Maintenir : la tuile se soulève. Relâcher sur place = réglages du bloc ; glisser = changer l'ordre.
+        var moved = false
+        val touch = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+            androidx.recyclerview.widget.ItemTouchHelper.LEFT or androidx.recyclerview.widget.ItemTouchHelper.RIGHT, 0
+        ) {
+            override fun onMove(rv: RecyclerView, from: RecyclerView.ViewHolder, to: RecyclerView.ViewHolder): Boolean {
+                val a = from.bindingAdapterPosition
+                val b = to.bindingAdapterPosition
+                if (a < 0 || b < 0) return false
+                java.util.Collections.swap(blockItems, a, b)
+                ad.notifyItemMoved(a, b)
+                if (!moved) moved = true
+                tick()
+                return true
+            }
+            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
+            override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, state: Int) {
+                super.onSelectedChanged(vh, state)
+                if (state == androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG && vh != null) {
+                    moved = false
+                    blockDragging = true
+                    vibrate()
+                    vh.itemView.animate().scaleX(1.12f).scaleY(1.12f).setDuration(120).start()
+                    vh.itemView.translationZ = 6 * resources.displayMetrics.density
+                }
+            }
+            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+                super.clearView(rv, vh)
+                vh.itemView.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                vh.itemView.translationZ = 0f
+                blockDragging = false
+                val page = pageBlocks[pager.currentItem]?.first ?: return
+                if (moved) {
+                    moved = false
+                    Settings.setBlockOrder(page, blockItems.map { it.key })
+                    ui.post { renderPhys(pager.currentItem) }
+                } else {
+                    val key = blockItems.getOrNull(vh.bindingAdapterPosition)?.key
+                    ui.post { if (key != null) blockMenu(page, key); updateBlockBar() }
+                }
+            }
+        })
+        touch.attachToRecyclerView(bar)
+    }
+
+    /** Toucher une tuile : le bloc apparaît (et la liste l'amène à l'écran) ou disparaît. */
+    private fun toggleBlock(key: String) {
+        val phys = pager.currentItem
+        val page = pageBlocks[phys]?.first ?: return
+        val on = !blockShown(page, key)
+        blockSession.getOrPut(page) { HashMap() }[key] = on
+        tick()
+        if (on) blockToReveal = phys to key
+        renderPhys(phys)
+    }
+
+    /** Maintenir une tuile : réglage par défaut du bloc (déplié ou replié), affichage seul, ordre d'origine. */
+    private fun blockMenu(page: String, key: String) {
+        val phys = pager.currentItem
+        val info = pageBlocks[phys]?.second?.firstOrNull { it.key == key } ?: return
+        val keys = pageBlocks[phys]?.second?.map { it.key }.orEmpty()
+        val folded = Settings.blockFolded(page)
+        val opts = mutableListOf<Opt>()
+        opts += Opt(R.drawable.ic_expand_more, (if (key !in folded) "✓ " else "") + "Déplié par défaut") {
+            Settings.setBlockFolded(page, folded - key)
+            blockSession[page]?.remove(key)
+            renderPhys(phys)
+        }
+        opts += Opt(R.drawable.ic_close, (if (key in folded) "✓ " else "") + "Replié par défaut") {
+            Settings.setBlockFolded(page, folded + key)
+            blockSession[page]?.remove(key)
+            renderPhys(phys)
+        }
+        opts += Opt(R.drawable.ic_check, "Afficher seulement ce bloc") {
+            blockSession[page] = HashMap(keys.associateWith { it == key })
+            blockToReveal = phys to key
+            renderPhys(phys)
+        }
+        opts += Opt(R.drawable.ic_all, "Tout afficher") {
+            blockSession[page] = HashMap(keys.associateWith { true })
+            renderPhys(phys)
+        }
+        if (Settings.blockOrder(page).isNotEmpty()) opts += Opt(R.drawable.ic_retry, "Remettre l'ordre d'origine") {
+            Settings.clearBlockOrder(page)
+            renderPhys(phys)
+        }
+        sheet(info.label, "Maintiens et glisse une icône pour changer l'ordre des blocs.", opts)
     }
 
     // ——— Animations : entrée des pages, en-têtes qui défilent ———
@@ -1201,6 +1508,7 @@ class MainActivity : AppCompatActivity() {
     private var lastBubble: String? = null
 
     private fun updateBubbles() {
+        updateBlockBar()
         val phys = pager.currentItem
         val back = canGoBack()
         val searching = searchOpen || searchQuery != null || musicQuery != null || podQuery != null
@@ -2998,6 +3306,14 @@ class MainActivity : AppCompatActivity() {
                 musicStack += MPage.AlbumP(Store.savedAlbums().first()).also { it.tracks = tracks }
             }
             "settings" -> settingsOpen = true
+            // Barre des blocs : n'affiche que la deuxième section de la page (puis tout réafficher)
+            "fold" -> {
+                renderAll()
+                pageBlocks[pager.currentItem]?.let { (page, items) ->
+                    blockSession[page] = HashMap(items.mapIndexed { i, b -> b.key to (i == 1) }.toMap())
+                }
+            }
+            "unfold" -> blockSession.clear()
             "search" -> if (!searchOpen) toggleSearch()
             "nosearch" -> if (searchOpen) toggleSearch()
             // Bulle de recherche avec des résultats d'exemple (sans réseau)
@@ -3175,6 +3491,7 @@ class MainActivity : AppCompatActivity() {
         val bar = findViewById<View>(R.id.selBar)
         val s0 = sel
         bar.isVisible = s0 != null
+        updateBlockBar()
         findViewById<View>(R.id.topBar).isVisible = s0 == null && !fullscreen
         if (s0 == null) return
         val n = s0.keys.size
@@ -4586,15 +4903,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyQuality(h: Int) {
         Settings.maxHeight = h
-        val v = PlayerHolder.current ?: return
-        if (!PlayerHolder.videoMode) { snack("Qualité ${h}p pour les prochaines vidéos"); return }
+        reloadVideo("Qualité ${h}p", "Qualité ${h}p pour les prochaines vidéos")
+    }
+
+    /** Relance la vidéo en cours à la même position (nouvelle qualité d'image ou de son). */
+    private fun reloadVideo(done: String, later: String) {
+        val v = PlayerHolder.current
+        if (v == null || !PlayerHolder.videoMode) { snack(later); return }
         val pos = player.currentPosition
         if (pos > 0) Store.setPosition(v.url, pos)
         lifecycleScope.launch {
             busy(true)
             try {
                 Playback.playYoutube(v.url, audioOnly = false)
-                snack("Qualité ${h}p")
+                snack(done)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -4603,6 +4925,64 @@ class MainActivity : AppCompatActivity() {
                 busy(false)
             }
         }
+    }
+
+    /** Qualité du son : retenue pour les prochaines lectures, appliquée tout de suite à la vidéo en cours. */
+    private fun audioQualityMenu() {
+        val notes = mapOf("best" to " · le meilleur flux", "normal" to " · environ 128 kb/s", "saver" to " · le plus léger")
+        sheet(
+            "Qualité du son", "Retenue pour les prochaines lectures. Économie = moins de données mobiles.",
+            Settings.audioQualities.map { (k, label) ->
+                val mark = if (k == Settings.audioQuality) "✓ " else ""
+                Opt(R.drawable.ic_audio, "$mark$label${notes[k].orEmpty()}") {
+                    Settings.audioQuality = k
+                    reloadVideo("Son : $label", "Son : $label pour les prochaines lectures")
+                }
+            }
+        )
+    }
+
+    /** Plein écran : image et son au même endroit. */
+    private fun fullscreenQualityMenu() {
+        val h = player.videoFormat?.height?.takeIf { it > 0 }
+        val aLabel = Settings.audioQualities.firstOrNull { it.first == Settings.audioQuality }?.second ?: "Meilleure"
+        val kbps = player.audioFormat?.bitrate?.takeIf { it > 0 }?.let { " (${it / 1000} kb/s)" } ?: ""
+        val opts = mutableListOf<Opt>()
+        if (PlayerHolder.current != null) opts += Opt(R.drawable.ic_hd, "Image · " + (h?.let { "${it}p" } ?: "${Settings.maxHeight}p max")) { qualityMenu() }
+        opts += Opt(R.drawable.ic_audio, "Son · $aLabel$kbps") { audioQualityMenu() }
+        sheet("Qualité", null, opts)
+    }
+
+    private var fsButtons: List<View> = emptyList()
+
+    /**
+     * Plein écran : boutons « Son » (volume, égaliseur) et « Qualité » dans la barre du bas du lecteur,
+     * à côté des sous-titres et des réglages. Ils apparaissent et disparaissent avec les commandes.
+     */
+    private fun setupFullscreenButtons() {
+        val bar = playerView.findViewById<View>(androidx.media3.ui.R.id.exo_basic_controls) as? ViewGroup ?: return
+        val d = resources.displayMetrics.density
+        fun button(icon: Int, desc: String, run: () -> Unit) = ImageButton(this).apply {
+            setImageResource(icon)
+            contentDescription = desc
+            imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            val pad = (12 * d).toInt()
+            setPadding(pad, pad, pad, pad)
+            background = with(android.util.TypedValue()) {
+                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, this, true)
+                androidx.core.content.ContextCompat.getDrawable(this@MainActivity, resourceId)
+            }
+            layoutParams = LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt())
+            tooltipText = desc
+            setOnClickListener { run() }
+        }
+        val sound = button(R.drawable.ic_volume, "Son") { VolumeBoost.show(this) { updateChips() } }
+        val quality = button(R.drawable.ic_hd, "Qualité") { fullscreenQualityMenu() }
+        bar.addView(quality, 0)
+        bar.addView(sound, 0)
+        fsButtons = listOf(sound, quality)
+        fsButtons.forEach { it.isVisible = fullscreen }
     }
 
     private fun sleepMenu() {
@@ -4836,15 +5216,23 @@ class MainActivity : AppCompatActivity() {
             { "${it.toInt()} %" }
         ) { v -> Settings.tileScale = v.toInt() / 100f; relayout() }
 
-        val blockKeys = listOf("cards", "lines", "none")
+        val blockKeys = listOf("cards", "gradient", "lines", "none")
         rows += Row.Choice(
-            "Séparation des sections", "Blocs : chaque section dans un cadre légèrement teinté · Filets : un trait fin entre elles · Aucune : tout uni",
-            listOf("Blocs", "Filets", "Aucune"), blockKeys.indexOf(Settings.blocks).coerceAtLeast(0)
+            "Séparation des sections",
+            "Teinté : chaque section sur un fond aux nuances de la couleur de l'appli · Dégradé : la teinte s'efface vers la droite · " +
+                "Filets : un trait fin entre elles · Aucune : tout uni",
+            listOf("Teinté", "Dégradé", "Filets", "Aucune"), blockKeys.indexOf(Settings.blocks).coerceAtLeast(0)
         ) { i ->
             Settings.blocks = blockKeys[i]
             renderAll()
             lists.forEach { it?.invalidateItemDecorations() }
         }
+        rows += Row.Toggle(
+            "Barre des blocs",
+            "Une icône par section, juste au-dessus des bulles. Toucher : afficher ou masquer la section · " +
+                "maintenir : la déplier ou la replier par défaut · maintenir et glisser : changer l'ordre",
+            Settings.blockBar
+        ) { on -> Settings.blockBar = on; renderAll() }
 
         rows += Row.Header("Apparence")
         val styleIdx = Settings.styles.indexOfFirst { it.first == Settings.style }.coerceAtLeast(0)
@@ -4923,6 +5311,11 @@ class MainActivity : AppCompatActivity() {
             "Qualité vidéo maximale", "Aussi pour les téléchargements. Plus bas = moins de données.",
             qualities.map { "${it}p" }, qualities.indexOf(Settings.maxHeight).let { if (it < 0) 4 else it }
         ) { i -> Settings.maxHeight = qualities[i]; render(SETTINGS) }
+        val aq = Settings.audioQualities
+        rows += Row.Choice(
+            "Qualité du son", "Meilleure : le meilleur flux · Normale : environ 128 kb/s · Économie : le plus léger, pour les données mobiles",
+            listOf("Meilleure", "Normale", "Économie"), aq.indexOfFirst { it.first == Settings.audioQuality }.coerceAtLeast(0)
+        ) { i -> Settings.audioQuality = aq[i].first; render(SETTINGS) }
         rows += Row.Toggle(
             "HD sur la télé (Chromecast)",
             "Image jusqu'à 1080p. Si l'écran la refuse, retour automatique en 360p.",
@@ -5143,10 +5536,12 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Enregistrer") { _, _ ->
                 Settings.homeOrder = order
                 Settings.homeHidden = hidden
+                Settings.clearBlockOrder("home_all")
                 renderAll()
                 snack("Accueil personnalisé")
             }
             .setNeutralButton("Par défaut") { _, _ ->
+                Settings.clearBlockOrder("home_all")
                 Settings.homeOrder = Settings.homeSections.map { it.first }
                 Settings.homeHidden = emptySet()
                 renderAll()
@@ -5589,6 +5984,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.topBar).isVisible = !fullscreen && sel == null
         findViewById<View>(R.id.selBar).isVisible = !fullscreen && sel != null
         findViewById<View>(R.id.bubbleBar).isVisible = !fullscreen
+        fsButtons.forEach { it.isVisible = fullscreen }
+        updateBlockBar()
         pager.isVisible = !fullscreen
         bottomNav.isVisible = false
         if (fullscreen) loading.visibility = View.INVISIBLE

@@ -2,18 +2,23 @@ package fr.lecteur
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.view.View
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
 
 /**
- * Découpe visuelle d'une page : chaque section (un titre et son contenu) est posée dans un cadre
- * à peine teinté (« Blocs »), ou séparée de la suivante par un filet fin (« Filets »).
- * Le fond reste visible au travers : le halo de couleur en haut de l'écran n'est pas masqué.
+ * Découpe visuelle d'une page : chaque section (un titre et son contenu) est posée sur un fond
+ * fait uniquement de nuances de la couleur de l'appli, mêlée au blanc (thème clair) ou au noir (thème sombre),
+ * jamais loin du fond de l'écran. Un fin cadre de la même couleur, un peu plus marqué, en dessine le bord.
+ * « Teinté » : fond uni ; « Dégradé » : la teinte s'efface de gauche à droite ; « Filets » : un trait fin entre les sections.
+ * Deux blocs voisins n'ont pas tout à fait la même nuance : l'œil distingue les sections sans effort.
  */
 class Sections(private val ad: RowAdapter) : RecyclerView.ItemDecoration() {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -23,17 +28,19 @@ class Sections(private val ad: RowAdapter) : RecyclerView.ItemDecoration() {
     private val bottoms = HashMap<Int, Float>()
     private val firsts = HashSet<Int>()
     private val lasts = HashSet<Int>()
+    private val shaderMatrix = Matrix()
+    private val shaderKeys = arrayOfNulls<String>(2)
+    private val shaders = arrayOfNulls<LinearGradient>(2)
 
     private fun grid(rv: RecyclerView) = rv.layoutManager as? GridLayoutManager
     private fun line(rv: RecyclerView, pos: Int): Int =
         grid(rv)?.let { it.spanSizeLookup.getSpanGroupIndex(pos, it.spanCount) } ?: pos
 
-    private fun margin(rv: RecyclerView) = if (Settings.blocks == "cards") 10 * rv.resources.displayMetrics.density else 0f
+    private fun margin(rv: RecyclerView) = if (Settings.boxed) 10 * rv.resources.displayMetrics.density else 0f
     private fun innerTop(rv: RecyclerView, start: Int) =
-        if (ad.rowAt(start) is Row.Header || Settings.blocks != "cards") 0f else 8 * rv.resources.displayMetrics.density
-    private fun innerBottom(rv: RecyclerView) = (if (Settings.blocks == "cards") 10 else 4) * rv.resources.displayMetrics.density
+        if (ad.rowAt(start) is Row.Header || !Settings.boxed) 0f else 8 * rv.resources.displayMetrics.density
+    private fun innerBottom(rv: RecyclerView) = (if (Settings.boxed) 10 else 4) * rv.resources.displayMetrics.density
     private fun gap(rv: RecyclerView) = 14 * rv.resources.displayMetrics.density
-
     override fun getItemOffsets(out: Rect, view: View, rv: RecyclerView, state: RecyclerView.State) {
         if (Settings.blocks == "none") return
         val pos = rv.getChildAdapterPosition(view)
@@ -81,13 +88,16 @@ class Sections(private val ad: RowAdapter) : RecyclerView.ItemDecoration() {
         if (tops.isEmpty()) return
         val d = rv.resources.displayMetrics.density
         val surface = MaterialColors.getColor(rv, com.google.android.material.R.attr.colorSurface)
+        val primary = MaterialColors.getColor(rv, com.google.android.material.R.attr.colorPrimary)
         val dark = Color.luminance(surface) < 0.5f
-        val on = MaterialColors.getColor(rv, com.google.android.material.R.attr.colorOnSurface)
         val sharp = Settings.style == "sharp"
         val radius = when (Settings.style) { "soft" -> 30f; "sharp", "magazine" -> 0f; else -> 22f } * d
-        fill.color = (on and 0x00FFFFFF) or ((if (Settings.black) 0x17 else if (dark) 0x13 else 0x09) shl 24)
-        stroke.color = (on and 0x00FFFFFF) or ((if (sharp) 0x38 else 0x1C) shl 24)
-        stroke.strokeWidth = if (mode == "lines") d.coerceAtLeast(1f) else d.coerceAtLeast(1f)
+        // Deux nuances proches, alternées d'un bloc à l'autre
+        val base = when { Settings.black -> 0.13f; dark -> 0.11f; else -> 0.075f }
+        val tints = floatArrayOf(base, base * 1.45f)
+        stroke.strokeWidth = d.coerceAtLeast(1f)
+        stroke.color = if (mode == "lines") Ui.blend(surface, primary, if (dark) 0.34f else 0.30f)
+        else Ui.blend(surface, primary, if (dark) (if (sharp) 0.42f else 0.30f) else (if (sharp) 0.40f else 0.26f))
         val m = margin(rv)
         val left = rv.paddingLeft + m
         val right = rv.width - rv.paddingRight - m
@@ -105,8 +115,32 @@ class Sections(private val ad: RowAdapter) : RecyclerView.ItemDecoration() {
                 continue
             }
             rect.set(left, t, right, b)
-            if (sharp) c.drawRect(rect, stroke)
-            else c.drawRoundRect(rect, radius, radius, fill)
+            val k = tints[ad.secRank(s) % 2]
+            if (mode == "gradient") {
+                fill.color = Color.BLACK
+                fill.shader = gradient(surface, primary, k, ad.secRank(s) % 2)
+                shaderMatrix.setScale(right - left, 1f)
+                shaderMatrix.postTranslate(left, 0f)
+                fill.shader.setLocalMatrix(shaderMatrix)
+            } else {
+                fill.shader = null
+                fill.color = Ui.blend(surface, primary, k)
+            }
+            val inset = stroke.strokeWidth / 2
+            c.drawRoundRect(rect, radius, radius, fill)
+            rect.inset(inset, inset)
+            c.drawRoundRect(rect, (radius - inset).coerceAtLeast(0f), (radius - inset).coerceAtLeast(0f), stroke)
         }
+    }
+
+    /** Dégradé horizontal (stable au défilement) : teinte plus franche à gauche, qui s'adoucit vers la droite. */
+    private fun gradient(surface: Int, primary: Int, k: Float, i: Int): LinearGradient {
+        val key = "$surface/$primary/$k"
+        shaders[i]?.takeIf { shaderKeys[i] == key }?.let { return it }
+        return LinearGradient(
+            0f, 0f, 1f, 0f,
+            intArrayOf(Ui.blend(surface, primary, k * 1.7f), Ui.blend(surface, primary, k * 0.9f), Ui.blend(surface, primary, k * 0.35f)),
+            floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
+        ).also { shaders[i] = it; shaderKeys[i] = key }
     }
 }

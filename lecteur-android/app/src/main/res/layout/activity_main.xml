@@ -369,6 +369,21 @@
         android:layout_height="28dp"
         android:layout_marginTop="-28dp" />
 
+    <!-- Barre des blocs : une icône par section de la page (afficher, masquer, ranger) -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/blockBar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingStart="14dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="3dp"
+        android:scrollbars="none"
+        android:visibility="gone" />
+
     <!-- Bulles : recherche et filtres -->
     <LinearLayout
         android:id="@+id/bubbleBar"

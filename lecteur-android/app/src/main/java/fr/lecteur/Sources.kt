@@ -100,14 +100,29 @@ object Sources {
             ?: best { true }
     }
 
-    fun pickAudio(list: List<AudioStream>): AudioStream? {
+    fun pickAudio(list: List<AudioStream>, quality: String = Settings.audioQuality): AudioStream? {
         val ok = list.filter {
             it.isUrl && it.itagItem != null && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
         }
         val original = ok.filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
             .ifEmpty { ok }
-        return original.filter { it.format == MediaFormat.M4A }.maxByOrNull { it.averageBitrate }
-            ?: original.maxByOrNull { it.averageBitrate }
+        return byQuality(original.filter { it.format == MediaFormat.M4A }, quality) { it.averageBitrate.toLong() }
+            ?: byQuality(original, quality) { it.averageBitrate.toLong() }
+    }
+
+    /**
+     * Flux audio selon la qualité choisie : le meilleur, le plus proche de 128 kb/s (« Normale »),
+     * ou le plus léger (« Économie de données »). Débits en kb/s ou en b/s, au choix.
+     */
+    fun <T> byQuality(list: List<T>, quality: String = Settings.audioQuality, bitrate: (T) -> Long): T? {
+        if (list.isEmpty()) return null
+        fun k(t: T) = bitrate(t).let { if (it > 4000) it / 1000 else it }
+        val known = list.filter { k(it) > 0 }
+        return when (quality) {
+            "saver" -> known.minByOrNull(::k)
+            "normal" -> known.filter { k(it) <= 140 }.maxByOrNull(::k) ?: known.minByOrNull(::k)
+            else -> known.maxByOrNull(::k)
+        } ?: list.first()
     }
 
     /** Vidéo pour téléchargement : H.264 (assemblable en MP4), 720p max pour rester léger. */

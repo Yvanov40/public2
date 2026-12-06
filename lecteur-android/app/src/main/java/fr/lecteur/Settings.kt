@@ -218,10 +218,36 @@ object Settings {
         get() = str("npStyle", "cover")
         set(v) = put("npStyle", v)
 
-    /** Séparation des sections d'une page : cards (cadres teintés), lines (filets), none (tout uni). */
+    /** Séparation des sections d'une page : cards (fond teinté), gradient (fond en dégradé), lines (filets), none (tout uni). */
     var blocks: String
         get() = p.getString("blocks", "cards") ?: "cards"
         set(v) = p.edit().putString("blocks", v).apply()
+
+    /** Les sections sont posées dans un bloc (teinté ou en dégradé). */
+    val boxed get() = blocks == "cards" || blocks == "gradient"
+
+    /** Barre d'icônes au-dessus des bulles : une tuile par bloc de la page, pour l'afficher ou le masquer. */
+    var blockBar: Boolean
+        get() = bool("blockBar", true)
+        set(v) = setBool("blockBar", v)
+
+    /** Ordre des blocs d'une page, choisi en glissant les tuiles. */
+    fun blockOrder(page: String): List<String> =
+        p.getString("blockOrder_$page", null)?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
+    fun setBlockOrder(page: String, keys: List<String>) =
+        p.edit().putString("blockOrder_$page", keys.joinToString("\n")).apply()
+    fun clearBlockOrder(page: String) = p.edit().remove("blockOrder_$page").apply()
+
+    /** Blocs repliés par défaut sur une page. */
+    fun blockFolded(page: String): Set<String> = p.getStringSet("blockFolded_$page", emptySet()) ?: emptySet()
+    fun setBlockFolded(page: String, keys: Set<String>) =
+        p.edit().putStringSet("blockFolded_$page", HashSet(keys)).apply()
+
+    /** Qualité du son : best (la meilleure), normal (~128 kb/s), saver (économie de données). */
+    val audioQualities = listOf("best" to "Meilleure", "normal" to "Normale", "saver" to "Économie de données")
+    var audioQuality: String
+        get() = str("audioQuality", "best")
+        set(v) = put("audioQuality", v)
 
     /** Animations et effets : fond vivant, pochette qui respire, entrées en cascade… */
     var motion: Boolean

@@ -108,7 +108,7 @@ class DownloadService : Service() {
             val uri: Uri
             val path: String
             if (!t.video) {
-                val a = Sources.pickAudio(info.audioStreams) ?: error("aucun flux audio")
+                val a = Sources.pickAudio(info.audioStreams, "best") ?: error("aucun flux audio")
                 val m4a = a.format == MediaFormat.M4A
                 val f = File(work, "audio")
                 fetch(t, a, f) { p -> update(t, "Audio", (p * 100).toInt()) }
@@ -119,7 +119,7 @@ class DownloadService : Service() {
                 path = "Music/Lecteur/$base.$ext"
             } else {
                 val v = Sources.pickVideoForDownload(info.videoOnlyStreams)
-                val a = Sources.pickAudio(info.audioStreams)?.takeIf { it.format == MediaFormat.M4A }
+                val a = Sources.pickAudio(info.audioStreams, "best")?.takeIf { it.format == MediaFormat.M4A }
                 val out = File(work, "sortie.mp4")
                 if (v != null && a != null) {
                     val vf = File(work, "video")

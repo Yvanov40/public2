@@ -197,6 +197,9 @@ class Apercu {
         a.apercu("search"); settle(25); shot(a, "$prefix-11-recherche")
         a.apercu("livesearch", tracks = tracks.map { it.copy(artist = "Orelsan") }); settle(15); shot(a, "$prefix-12-bulle")
         a.apercu("nosearch"); settle(10)
+        // Barre des blocs : seule la deuxième section reste affichée
+        a.apercu("music"); a.apercu("fold"); settle(20); shot(a, "$prefix-13-blocs")
+        a.apercu("unfold"); a.apercu("home"); settle(10)
         val all = mutableListOf<String>()
         texts(a.window.decorView, all)
         println("Textes visibles (accueil) : " + all.take(40).joinToString(" | "))
