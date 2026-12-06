@@ -85,7 +85,7 @@ class Sections(private val ad: RowAdapter) : RecyclerView.ItemDecoration() {
         val on = MaterialColors.getColor(rv, com.google.android.material.R.attr.colorOnSurface)
         val sharp = Settings.style == "sharp"
         val radius = when (Settings.style) { "soft" -> 30f; "sharp", "magazine" -> 0f; else -> 22f } * d
-        fill.color = (on and 0x00FFFFFF) or ((if (Settings.black) 0x17 else if (dark) 0x13 else 0x0D) shl 24)
+        fill.color = (on and 0x00FFFFFF) or ((if (Settings.black) 0x17 else if (dark) 0x13 else 0x09) shl 24)
         stroke.color = (on and 0x00FFFFFF) or ((if (sharp) 0x38 else 0x1C) shl 24)
         stroke.strokeWidth = if (mode == "lines") d.coerceAtLeast(1f) else d.coerceAtLeast(1f)
         val m = margin(rv)
