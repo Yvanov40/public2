@@ -932,7 +932,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Lignes « contenu » d'un en-tête de page sans titre (accès rapide, carrousels…). */
-    private fun blockContent(r: Row) = r is Row.Quick || r is Row.Carousel || r is Row.Avatars || r is Row.Cards ||
+    private fun blockContent(r: Row) = r is Row.Quick || r is Row.Grid || r is Row.Carousel || r is Row.Avatars || r is Row.Cards ||
         r is Row.Video || r is Row.Track || r is Row.Channel || (r is Row.Entry && r.icon != R.drawable.ic_settings)
 
     /**
@@ -2353,7 +2353,10 @@ class MainActivity : AppCompatActivity() {
     /** Genres : une rangée de vignettes colorées, avec un lien vers la liste complète. */
     private fun genreRows(rows: MutableList<Row>) {
         rows += Row.Header("Explorer par genre", "Tout voir") { pushMusic(MPage.Genres) }
-        rows += Row.Cards(Music.genres.map { g -> Row.Card(g.name, null, g.art, onClick = { pushMusic(MPage.GenreP(g)) }) })
+        // 6 genres en 3 colonnes sur 2 lignes (Rock, Pop, Indie d'abord) ; « Tout voir » pour les autres
+        val first = listOf("rock", "pop", "indie", "rapfr", "electro", "hiphop")
+        val six = first.mapNotNull { Music.genre(it) }
+        rows += Row.Grid(six.map { g -> Row.Card(g.name, null, g.art, onClick = { pushMusic(MPage.GenreP(g)) }) }, 3)
     }
 
     // ——— Récap du mois ———
@@ -4876,9 +4879,9 @@ class MainActivity : AppCompatActivity() {
             is MPage.Recap -> recapRows(page.month, rows)
             is MPage.Genres -> {
                 rows += Row.Header("Genres et ambiances")
-                Music.genres.forEach { g ->
-                    rows += Row.Track(g.name, "Playlists d'auditeurs", g.art, onClick = { pushMusic(MPage.GenreP(g)) })
-                }
+                val lead = listOf("rock", "pop", "indie")
+                val all = lead.mapNotNull { Music.genre(it) } + Music.genres.filter { it.key !in lead }
+                rows += Row.Grid(all.map { g -> Row.Card(g.name, null, g.art, onClick = { pushMusic(MPage.GenreP(g)) }) }, 3)
             }
             is MPage.GenreP -> {
                 val g = page.genre

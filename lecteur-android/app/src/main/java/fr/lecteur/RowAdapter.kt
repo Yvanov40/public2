@@ -68,6 +68,8 @@ sealed class Row {
     ) : Row()
     class Card(val title: String, val sub: String?, val thumb: String?, val round: Boolean = false, val onClick: () -> Unit, val onLong: (() -> Unit)? = null)
     class Cards(val items: List<Card>) : Row()
+    /** Grille fixe de tuiles carrées (genres) : toujours en [columns] colonnes, quelle que soit la disposition. */
+    class Grid(val items: List<Card>, val columns: Int = 3) : Row()
     class MusicHeader(
         val title: String, val sub: String?, val thumb: String?, val round: Boolean,
         val onPlay: (() -> Unit)?, val onShuffle: (() -> Unit)?, val onMore: (() -> Unit)? = null,
@@ -175,6 +177,7 @@ class RowAdapter(
         is Row.Cards -> 16
         is Row.MusicHeader -> 17
         is Row.Quick -> 18
+        is Row.Grid -> 20
     }
 
     /** Nombre de colonnes occupées. En « Cartes » à 1 colonne, la grille en a 2 :
@@ -203,7 +206,7 @@ class RowAdapter(
             0 -> make(R.layout.item_header)
             1 -> make(R.layout.item_note)
             15 -> make(R.layout.item_track)
-            18 -> H(LinearLayout(parent.context).apply {
+            18, 20 -> H(LinearLayout(parent.context).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 val d = resources.displayMetrics.density
@@ -709,6 +712,39 @@ class RowAdapter(
                     box.addView(card)
                 }
             }
+            is Row.Grid -> {
+                val box = v as LinearLayout
+                box.removeAllViews()
+                val d = box.resources.displayMetrics.density
+                val gap = (8 * d).toInt()
+                row.items.chunked(row.columns).forEach { line ->
+                    val r = LinearLayout(box.context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                            .apply { bottomMargin = gap }
+                    }
+                    for (i in 0 until row.columns) {
+                        val c = line.getOrNull(i)
+                        val img = SquareImage(box.context)
+                        img.scaleType = ImageView.ScaleType.CENTER_CROP
+                        if (c != null) {
+                            shape(img, c.round, 14f)
+                            Thumbs.load(img, c.thumb, R.drawable.ic_music)
+                            img.contentDescription = c.title
+                            img.setOnClickListener { c.onClick() }
+                            c.onLong?.let { l -> img.setOnLongClickListener { l(); true } }
+                            img.foreground = android.util.TypedValue().let { tv ->
+                                box.context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                                androidx.core.content.ContextCompat.getDrawable(box.context, tv.resourceId)
+                            }
+                        } else img.visibility = View.INVISIBLE
+                        r.addView(img, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (i > 0) marginStart = gap
+                        })
+                    }
+                    box.addView(r)
+                }
+            }
             is Row.Quick -> {
                 val box = v as LinearLayout
                 box.removeAllViews()
@@ -868,4 +904,9 @@ class RowAdapter(
         b.setTextColor(fg)
         b.setOnClickListener { onToggle() }
     }
+}
+
+/** Image carrée : sa hauteur suit sa largeur (tuiles de genre en grille). */
+class SquareImage(ctx: android.content.Context) : com.google.android.material.imageview.ShapeableImageView(ctx) {
+    override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
 }
