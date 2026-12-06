@@ -1,21 +1,27 @@
-name: Lecteur — recompilation hebdomadaire
+name: Lecteur — mise à jour automatique
 
-# Chaque lundi, relance la compilation de l'appli Lecteur (branche de développement) :
-# dernière version de NewPipeExtractor contre les blocages de YouTube,
-# et clé de signature gardée en vie dans le cache.
+# Chaque jour, vérifie si NewPipeExtractor (la bibliothèque qui lit YouTube) a sorti un correctif.
+# Si oui, « APK Lecteur » compile et publie une nouvelle version de l'appli (branche de développement) ;
+# sinon rien n'est publié. Chaque passage relit aussi la clé de signature, ce qui la garde en vie dans le cache.
+# La tâche se réactive elle-même à chaque passage : GitHub ne la coupe pas, même sans activité sur le dépôt.
 on:
   schedule:
-    - cron: '23 3 * * 1'
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
   actions: write
 
 jobs:
-  relancer:
+  verifier:
     runs-on: ubuntu-latest
     steps:
-      - name: Relancer « APK Lecteur »
+      - name: Vérifier NewPipeExtractor et publier si besoin
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run lecteur-apk.yml --ref ccr-fc039c6a-jtd25n -R "${{ github.repository }}"
+        run: gh workflow run lecteur-apk.yml --ref ccr-fc039c6a-jtd25n -f auto=true -R "${{ github.repository }}"
+
+      - name: Rester active indéfiniment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/lecteur-hebdo.yml/enable"
