@@ -111,7 +111,8 @@ public final class NightLight extends Activity {
 
     /**
      * La lumière : un halo au centre, qui se fond dans le noir vers les bords. Aucun texte.
-     * Glisser ↕ : intensité ; ↔ : couleur ; pincer / écarter : minuterie (vibrations : une longue
+     * Glisser ↕ : intensité ; ↔ : couleur ; tourner deux doigts → : bougie, ← : sans ;
+     * pincer / écarter : minuterie (vibrations : une longue
      * = sans fin, 1 courte = 15 min, 2 = 30 min, 3 = 1 h, 4 = 2 h) ; maintenir 2 s : quitter.
      */
     private final class Glow extends View {
@@ -123,7 +124,15 @@ public final class NightLight extends Activity {
         private int level = Math.max(1, Math.min(100, store.num("nightLevel", 12)));   // %
         private int timer = Math.max(0, Math.min(TIMERS.length - 1, store.num("nightTimer", 0)));
         private long started = SystemClock.uptimeMillis();
-        private float downX, downY, downLevel, pinchStart;
+        private float downX, downY, downLevel, pinchStart, angleStart, spreadStart;
+        /** Deux doigts : 0 pas encore décidé, 1 pincer (minuterie), 2 tourner (bougie). */
+        private int twoMode;
+        private boolean candle = store.flag("nightCandle", false);
+        private long candleAt;           // bascule de l'effet bougie (fondu)
+        // Flamme : intensité qui suit une valeur cible tirée au hasard, plus un léger frisson.
+        private float flame = 1f, flameTarget = 1f, wobbleX, wobbleY;
+        private long nextFlicker;
+        private final java.util.Random rnd = new java.util.Random();
         private boolean swiping, pinching, holdArmed;
         private final Runnable hold = () -> {
             buzz(2);
@@ -144,6 +153,7 @@ public final class NightLight extends Activity {
             store.setNum("nightColor", color);
             store.setNum("nightLevel", level);
             store.setNum("nightTimer", timer);
+            store.setFlag("nightCandle", candle);
         }
 
         /** Part restante de la lumière : 1, puis fondu les 2 dernières minutes de la minuterie. */
@@ -170,10 +180,25 @@ public final class NightLight extends Activity {
             // Changement de couleur en fondu.
             float ct = Math.min(1f, (now - colorAt) / 600f);
             int base = mix(COLORS[prevColor], COLORS[color], ct);
+            // Effet bougie : la flamme vacille (intensité, un peu plus orangée, le halo bouge à peine).
+            float cw = Math.min(1f, (now - candleAt) / 800f);
+            float candleMix = candle ? cw : 1f - cw;
+            if (candleMix > 0f) {
+                if (now >= nextFlicker) {
+                    flameTarget = 0.78f + rnd.nextFloat() * 0.27f;
+                    if (rnd.nextFloat() < 0.07f) flameTarget = 0.62f; // petit coup de vent
+                    nextFlicker = now + 60 + rnd.nextInt(140);
+                }
+                flame += (flameTarget - flame) * 0.18f;
+                wobbleX += ((rnd.nextFloat() - 0.5f) * 10 * dp - wobbleX) * 0.08f;
+                wobbleY += ((rnd.nextFloat() - 0.5f) * 8 * dp - wobbleY) * 0.08f;
+                breath *= 1f + (flame - 1f) * candleMix;
+                base = mix(base, 0xFFFF8A2E, 0.35f * candleMix);
+            }
             // Halo au milieu ; il occupe le centre de l'écran et laisse les bords dans le noir.
-            float radius = Math.min(w, h) * 0.62f;
+            float radius = Math.min(w, h) * 0.62f * (1f + (flame - 1f) * 0.12f * candleMix);
             int core = mix(Color.BLACK, base, Math.min(1f, (0.05f + 0.95f * k) * breath));
-            paint.setShader(new RadialGradient(w / 2f, h / 2f, radius,
+            paint.setShader(new RadialGradient(w / 2f + wobbleX * candleMix, h / 2f + wobbleY * candleMix, radius,
                     new int[]{core, mix(Color.BLACK, base, (0.05f + 0.95f * k) * 0.55f),
                             mix(Color.BLACK, base, (0.05f + 0.95f * k) * 0.18f), Color.BLACK},
                     new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
@@ -201,12 +226,34 @@ public final class NightLight extends Activity {
                         removeCallbacks(hold);
                         pinching = true;
                         swiping = false;
+                        twoMode = 0;
                         pinchStart = spread(e);
+                        spreadStart = pinchStart;
+                        angleStart = angle(e);
                     }
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     if (pinching) {
                         if (e.getPointerCount() < 2 || pinchStart <= 0) return true;
+                        if (twoMode == 0) {
+                            // Tourner les deux doigts : effet bougie ; les écarter ou pincer : minuterie.
+                            float turn = turn(angle(e) - angleStart);
+                            float grow = Math.abs(spread(e) - spreadStart);
+                            if (Math.abs(turn) > 30f) {
+                                twoMode = 2;
+                                boolean on = turn > 0; // sens des aiguilles d'une montre : allumer
+                                if (on != candle) {
+                                    candle = on;
+                                    candleAt = SystemClock.uptimeMillis();
+                                    save();
+                                }
+                                buzz(on ? 2 : 1);
+                                return true;
+                            }
+                            if (grow > 40 * dp) twoMode = 1;
+                            else return true;
+                        }
+                        if (twoMode == 2) return true;
                         float ratio = spread(e) / pinchStart;
                         int step = ratio > 1.35f ? 1 : ratio < 0.74f ? -1 : 0;
                         if (step != 0) {
@@ -246,6 +293,19 @@ public final class NightLight extends Activity {
                     return true;
             }
             return true;
+        }
+
+        /** Angle (en degrés) de la ligne qui relie les deux doigts. */
+        private float angle(MotionEvent e) {
+            if (e.getPointerCount() < 2) return 0f;
+            return (float) Math.toDegrees(Math.atan2(e.getY(1) - e.getY(0), e.getX(1) - e.getX(0)));
+        }
+
+        /** Écart d'angle ramené entre -180 et 180 (positif : sens des aiguilles d'une montre). */
+        private float turn(float d) {
+            while (d > 180f) d -= 360f;
+            while (d < -180f) d += 360f;
+            return d;
         }
 
         private float spread(MotionEvent e) {

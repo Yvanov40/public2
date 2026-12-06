@@ -469,7 +469,8 @@ public final class SettingsActivity extends Activity {
         note("Aussi dans le menu de l'accueil (tuile Veilleuse) et comme action de geste. Dans la "
                 + "veilleuse, rien ne s'affiche : glisser ↕ règle l'intensité, ↔ change la couleur, pincer "
                 + "ou écarter deux doigts règle la minuterie (vibrations : 1 = 15 min, 2 = 30 min, 3 = 1 h, "
-                + "4 = 2 h ; une longue = sans fin). Maintenir le doigt 2 s pour quitter. "
+                + "4 = 2 h ; une longue = sans fin). Tourner deux doigts vers la droite allume l'effet bougie, "
+                + "vers la gauche l'éteint. Maintenir le doigt 2 s pour quitter. "
                 + "L'épinglage se quitte en maintenant Retour et Applis récentes ; il faut d'abord "
                 + "l'autoriser : Paramètres > Sécurité > Épinglage d'application.");
 
