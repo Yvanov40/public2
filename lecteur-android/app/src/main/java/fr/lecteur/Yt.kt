@@ -14,7 +14,10 @@ import java.time.OffsetDateTime
 import java.util.Locale
 
 object Yt {
-    class ChannelData(val chan: Chan, val subs: String?, val videos: List<Vid>)
+    class ChannelData(val chan: Chan, val subs: String?, val videos: List<Vid>, val more: More? = null)
+
+    /** Suite de l'onglet Vidéos d'une chaîne (page suivante). */
+    class More(val tab: org.schabi.newpipe.extractor.linkhandler.ListLinkHandler, val page: org.schabi.newpipe.extractor.Page)
 
     /** filter : "all" (vidéos + chaînes) ou "videos". */
     /** Suggestions de recherche (comme sous la barre de YouTube), pendant la frappe. */
@@ -43,7 +46,16 @@ object Yt {
     suspend fun channel(url: String): ChannelData = withContext(Dispatchers.IO) {
         val info = ChannelInfo.getInfo(url)
         val chan = Chan(info.url, info.name, Sources.bestThumb(info.avatars, 88))
-        ChannelData(chan, subs(info.subscriberCount), channelVideos(info).ifEmpty { feed(url) })
+        val (vids, more) = channelPage(info)
+        if (vids.isEmpty()) ChannelData(chan, subs(info.subscriberCount), feed(url))
+        else ChannelData(chan, subs(info.subscriberCount), vids, more)
+    }
+
+    /** Vidéos plus anciennes d'une chaîne, et de quoi charger la page d'après (null : c'était la dernière). */
+    suspend fun channelMore(m: More): Pair<List<Vid>, More?> = withContext(Dispatchers.IO) {
+        val r = ChannelTabInfo.getMoreItems(ServiceList.YouTube, m.tab, m.page)
+        val next = r.nextPage?.takeIf { org.schabi.newpipe.extractor.Page.isValid(it) }
+        r.items.filterIsInstance<StreamInfoItem>().map(::vid) to next?.let { More(m.tab, it) }
     }
 
     /** Dernières vidéos d'une chaîne (flux RSS léger, sinon l'onglet Vidéos). */
@@ -61,13 +73,18 @@ object Yt {
         emptyList()
     }
 
-    private fun channelVideos(info: ChannelInfo): List<Vid> = try {
+    private fun channelVideos(info: ChannelInfo): List<Vid> = channelPage(info).first
+
+    private fun channelPage(info: ChannelInfo): Pair<List<Vid>, More?> = try {
         val tab = info.tabs.firstOrNull { it.contentFilters.contains(ChannelTabs.VIDEOS) }
-        if (tab == null) emptyList()
-        else ChannelTabInfo.getInfo(ServiceList.YouTube, tab).relatedItems
-            .filterIsInstance<StreamInfoItem>().map(::vid)
+        if (tab == null) emptyList<Vid>() to null
+        else {
+            val t = ChannelTabInfo.getInfo(ServiceList.YouTube, tab)
+            val next = t.nextPage?.takeIf { org.schabi.newpipe.extractor.Page.isValid(it) }
+            t.relatedItems.filterIsInstance<StreamInfoItem>().map(::vid) to next?.let { More(tab, it) }
+        }
     } catch (_: Exception) {
-        emptyList()
+        emptyList<Vid>() to null
     }
 
     fun vid(it: StreamInfoItem): Vid {

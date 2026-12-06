@@ -85,6 +85,10 @@ class MainActivity : AppCompatActivity() {
         var subs: String? = null
         var videos: List<Vid>? = null
         var error: String? = null
+        /** Page suivante de l'onglet Vidéos (null : tout est chargé). */
+        var more: Yt.More? = null
+        var loadingMore = false
+        var moreError = false
     }
 
     private class Opt(val icon: Int, val label: String, val run: () -> Unit)
@@ -1359,7 +1363,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val headerScroll = object : RecyclerView.OnScrollListener() {
-        override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = parallax(rv)
+        override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+            parallax(rv)
+            if (dy > 0) maybeMoreChannel(rv)
+        }
     }
 
     /**
@@ -3891,6 +3898,7 @@ class MainActivity : AppCompatActivity() {
                 cp.chan = d.chan
                 cp.subs = d.subs
                 cp.videos = d.videos
+                cp.more = d.more
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -3918,8 +3926,47 @@ class MainActivity : AppCompatActivity() {
             else -> {
                 rows += Row.Header("Vidéos")
                 vids.forEach { rows += videoRow(it) }
+                when {
+                    cp.loadingMore -> rows += Row.Note("Chargement…")
+                    cp.moreError && cp.more != null -> rows += Row.Entry(
+                        "Charger les vidéos plus anciennes", "Le chargement a échoué : toucher pour réessayer", null,
+                        R.drawable.ic_retry, onClick = { moreChannel(cp, force = true) }
+                    )
+                }
             }
         }
+    }
+
+    /** Arrivé en bas d'une chaîne : on charge les vidéos plus anciennes (page suivante), au fil du défilement. */
+    private fun moreChannel(cp: ChannelPage, force: Boolean = false) {
+        val m = cp.more ?: return
+        if (cp.loadingMore || (cp.moreError && !force)) return
+        cp.loadingMore = true
+        cp.moreError = false
+        renderPhys(cp.page)
+        lifecycleScope.launch {
+            try {
+                val (vids, next) = Yt.channelMore(m)
+                val known = cp.videos.orEmpty().map { it.url }.toHashSet()
+                cp.videos = cp.videos.orEmpty() + vids.filter { it.url !in known }
+                cp.more = next
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Lecteur", "Chaîne, suite", e)
+                cp.moreError = true
+            }
+            cp.loadingMore = false
+            if (channelPage === cp) renderPhys(cp.page)
+        }
+    }
+
+    private fun maybeMoreChannel(rv: RecyclerView) {
+        val cp = channelPage ?: return
+        if (rv !== lists[cp.page] || cp.more == null || cp.loadingMore || cp.moreError || cp.videos == null) return
+        val lm = rv.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: return
+        val count = rv.adapter?.itemCount ?: return
+        if (lm.findLastVisibleItemPosition() >= count - 6) moreChannel(cp)
     }
 
     private fun toggleSub(c: Chan) {
