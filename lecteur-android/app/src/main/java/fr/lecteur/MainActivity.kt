@@ -804,6 +804,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderAll() {
         fixHome()
         (0 until PAGES).forEach { renderPhys(it) }
+        // La barre « Reprendre » n'a rien à faire dans les réglages
+        if (::playerView.isInitialized) updateResumeBar(player.mediaItemCount == 0 && !fullscreen && !Caster.isCasting)
     }
 
     /** Onglet ouvert au démarrage (ou le premier affiché). */
@@ -849,8 +851,9 @@ class MainActivity : AppCompatActivity() {
             v == HOME -> {
                 if (searchQuery == null) {
                     quickVideos()?.let { rows += it }
-                    stripChannels(rows)
+                    // Raccourcis de l'appareil en haut, hors des blocs (sinon ils tombent dans « Mes chaînes »)
                     deviceRows(rows, "video")
+                    stripChannels(rows)
                     suggestVideos(rows)
                 }
                 homeRows(rows, showResume = false)
@@ -1776,27 +1779,7 @@ class MainActivity : AppCompatActivity() {
             slot.addView(panel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
                 marginStart = (14 * d).toInt(); marginEnd = (14 * d).toInt(); bottomMargin = (10 * d).toInt()
             })
-            // Recherches récentes en pastilles, juste au-dessus
-            searchChips = null
-            val recent = Store.searches().take(5)
-            if (recent.isNotEmpty() && homeFilter != "music" && homeFilter != "podcasts") {
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding((12 * d).toInt(), 0, (12 * d).toInt(), (8 * d).toInt()) }
-                recent.forEach { q ->
-                    val chip = com.google.android.material.chip.Chip(this).apply {
-                        text = q
-                        setOnClickListener { query.setText(q); query.setSelection(q.length) }
-                    }
-                    Ui.styleChip(chip, false)
-                    row.addView(chip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() })
-                }
-                val chips = android.widget.HorizontalScrollView(this).apply {
-                    isHorizontalScrollBarEnabled = false
-                    isClickable = true // toucher entre deux pastilles ne referme pas
-                    addView(row)
-                }
-                searchChips = chips
-                slot.addView(chips)
-            }
+            // Bulle vide : les recherches récentes (voir updatePanel)
             slot.addView(searchBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (56 * d).toInt()).apply {
                 marginStart = (14 * d).toInt(); marginEnd = (14 * d).toInt()
             })
@@ -1971,7 +1954,6 @@ class MainActivity : AppCompatActivity() {
     // ——— Recherche en direct, dans la bulle ———
 
     private var searchPanelView: com.google.android.material.card.MaterialCardView? = null
-    private var searchChips: View? = null
     private var liveProgress: View? = null
     private val liveAdapter = RowAdapter(compact = true)
     private var liveJob: kotlinx.coroutines.Job? = null
@@ -1988,8 +1970,12 @@ class MainActivity : AppCompatActivity() {
             override fun onSingleTapUp(e: MotionEvent) = true
         })
     }
+    /** La bulle montre les recherches récentes (un toucher relance la recherche, sans fermer). */
+    private var showingRecents = false
+
     private val pickCloser = object : RecyclerView.SimpleOnItemTouchListener() {
         override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+            if (showingRecents) return false
             if (pickDetector.onTouchEvent(e) && e.actionMasked == MotionEvent.ACTION_UP) {
                 val child = rv.findChildViewUnder(e.x, e.y)
                 val r = child?.let { liveAdapter.rowAt(rv.getChildAdapterPosition(it)) }
@@ -2092,8 +2078,16 @@ class MainActivity : AppCompatActivity() {
     private fun updatePanel() {
         val panel = searchPanelView ?: return
         val text = query.text.toString().trim()
-        val show = searchOpen && text.length >= 2 && !Yt.looksLikeUrl(text)
-        searchChips?.isVisible = text.isEmpty()
+        val live = searchOpen && text.length >= 2 && !Yt.looksLikeUrl(text)
+        // Rien de tapé : les recherches récentes, dans une bulle à leur taille, juste au-dessus de la barre
+        val recents = if (searchOpen && text.isEmpty()) Store.searches().take(8) else emptyList()
+        val show = live || recents.isNotEmpty()
+        showingRecents = !live
+        (panel.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            val h = if (live) 0 else LinearLayout.LayoutParams.WRAP_CONTENT
+            val w = if (live) 1f else 0f
+            if (lp.height != h || lp.weight != w) { lp.height = h; lp.weight = w; panel.layoutParams = lp }
+        }
         if (show != panel.isVisible) {
             panel.isVisible = show
             if (show && Settings.moving) {
@@ -2103,9 +2097,31 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (!show) return
+        if (!live) {
+            liveProgress?.isVisible = false
+            liveAdapter.submit(recentRows(recents))
+            return
+        }
         val q = liveQ ?: text
         liveProgress?.isVisible = !liveDone(q)
         liveAdapter.submit(liveRows(q))
+    }
+
+    /** Bulle de recherche vide : les dernières recherches (toucher pour relancer, maintenir pour l'oublier). */
+    private fun recentRows(list: List<String>): List<Row> {
+        val rows = mutableListOf<Row>()
+        rows += Row.Header("Recherches récentes", "Effacer") {
+            Store.clearSearches()
+            feed = emptyList()
+            updatePanel()
+            render(HOME)
+        }
+        list.forEach { q ->
+            rows += Row.Entry(q, null, null, R.drawable.ic_history,
+                onClick = { query.setText(q); query.setSelection(q.length) },
+                onLong = { Store.removeSearch(q); feed = null; updatePanel(); render(HOME) })
+        }
+        return rows
     }
 
     /** Contenu de la bulle : suggestions, puis le meilleur de la musique, des vidéos et des podcasts. */
@@ -2537,7 +2553,7 @@ class MainActivity : AppCompatActivity() {
         val running = Downloads.all().count {
             it.state == Downloads.State.WAITING || it.state == Downloads.State.RUNNING
         }
-        val dlTitle = "Téléchargés · ${list.size}" + if (running > 0) " · $running en cours" else ""
+        val dlTitle = "Téléchargés" + (if (list.isNotEmpty()) " · ${list.size}" else "") + if (running > 0) " · $running en cours" else ""
         val libKey = when (kind) { "music" -> "audio"; "video" -> "video"; "podcast" -> "podcast"; else -> "all" }
         val items = mutableListOf(
             Row.QuickItem(dlTitle, list.firstOrNull()?.thumb?.takeIf { it.startsWith("http") }, R.drawable.ic_download, { openLib(libKey) })
@@ -4828,10 +4844,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Accueil musique
+        // Accueil musique : raccourcis de l'appareil en haut, hors des blocs
+        deviceRows(rows, "music")
         quickMusic(rows)
         stripArtists(rows)
-        deviceRows(rows, "music")
         suggestTracks(rows)
         communityPlaylists(rows)
         genreRows(rows)
@@ -4848,7 +4864,7 @@ class MainActivity : AppCompatActivity() {
         pls.forEach { p ->
             rows += Row.Track(
                 p.name, "Playlist · ${p.tracks.size} titres", p.tracks.firstOrNull()?.thumb,
-                onClick = { pushMusic(MPage.PlaylistP(p.id)) }, onLong = { playlistMenu(p) }
+                onClick = { pushMusic(MPage.PlaylistP(p.id)) }, onLong = { playlistMenu(p) }, tile = false
             )
         }
         rows += Row.Track("Nouvelle playlist…", null, null, onClick = {
@@ -5439,8 +5455,7 @@ class MainActivity : AppCompatActivity() {
         }
         rows += Row.Toggle(
             "Barre des blocs",
-            "Une icône par section, juste au-dessus des bulles. Toucher : aller à la section · " +
-                "maintenir 2 s : la plier ou la déplier · 4 s : réglages, et glisser pour changer l'ordre",
+            "Une icône par section, au-dessus des bulles. Toucher : y aller · 2 s : plier · 4 s : ranger",
             Settings.blockBar
         ) { on -> Settings.blockBar = on; renderAll() }
 
@@ -6040,7 +6055,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateResumeBar(allowed: Boolean) {
         val bar = findViewById<View>(R.id.resumeBar)
         val row = findViewById<LinearLayout>(R.id.resumeRow)
-        val items = if (allowed) resumeCandidates() else emptyList()
+        val items = if (allowed && !settingsOpen) resumeCandidates() else emptyList()
         if (items.isEmpty()) {
             bar.isVisible = false
             resumeKey = ""
@@ -6050,8 +6065,9 @@ class MainActivity : AppCompatActivity() {
         if (key == resumeKey && bar.isVisible) return
         resumeKey = key
         row.removeAllViews()
-        // Largeur : 2,6 tuiles visibles, la suivante dépasse pour inviter à faire défiler
-        val w = ((resources.displayMetrics.widthPixels - 12 * resources.displayMetrics.density) / (if (items.size <= 3) items.size.coerceAtLeast(1).toFloat() else 2.6f)).toInt()
+        // Largeur : une ou deux tuiles remplissent la barre ; au-delà, un peu plus de deux tuiles visibles
+        // (la suivante dépasse pour inviter à faire défiler) pour que les titres restent lisibles
+        val w = ((resources.displayMetrics.widthPixels - 12 * resources.displayMetrics.density) / (if (items.size <= 2) items.size.coerceAtLeast(1).toFloat() else 2.15f)).toInt()
         items.forEach { row.addView(resumeTile(it, w)) }
         (bar as? android.widget.HorizontalScrollView)?.scrollTo(0, 0)
         if (!bar.isVisible) {

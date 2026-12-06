@@ -70,7 +70,9 @@ sealed class Row {
     class Track(
         val title: String, val sub: String?, val thumb: String?, val number: String? = null,
         val playing: Boolean = false, val liked: Boolean = false, val round: Boolean = false,
-        val onClick: () -> Unit, val onLong: (() -> Unit)? = null
+        val onClick: () -> Unit, val onLong: (() -> Unit)? = null,
+        /** En disposition « Cartes », devient une tuile carrée s'il a une image (non pour les listes de liens). */
+        val tile: Boolean = true
     ) : Row()
     class Card(val title: String, val sub: String?, val thumb: String?, val round: Boolean = false, val onClick: () -> Unit, val onLong: (() -> Unit)? = null)
     class Cards(val items: List<Card>) : Row()
@@ -160,7 +162,7 @@ class RowAdapter(
 
     /** En disposition « Cartes », épisodes, fichiers et morceaux deviennent des tuiles carrées. */
     private fun isTile(r: Row) = cards &&
-        ((r is Row.Entry && r.tile) || (r is Row.Track && r.number == null && r.thumb != null))
+        ((r is Row.Entry && r.tile) || (r is Row.Track && r.tile && r.number == null && r.thumb != null))
 
     override fun getItemCount() = rows.size
 
@@ -204,7 +206,7 @@ class RowAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inf = LayoutInflater.from(parent.context)
-        fun make(layout: Int) = H(inf.inflate(layout, parent, false).also { Ui.applyFont(it) })
+        fun make(layout: Int) = H(inf.inflate(layout, parent, false).also { Ui.applyFont(it); Ui.squareButtons(it) })
         return when (viewType) {
             10 -> make(R.layout.item_video_row)
             19 -> make(R.layout.item_tile)
@@ -407,6 +409,12 @@ class RowAdapter(
                 val t = v.findViewById<TextView>(R.id.text)
                 t.text = row.text
                 Ui.title(t, if (Settings.style == "soft") 600 else 700)
+                // Magazine : grands titres à empattements, un cran plus petits quand le texte est long
+                if (Settings.style == "magazine") t.textSize = when {
+                    row.text.length <= 18 -> 28f
+                    row.text.length <= 24 -> 23f
+                    else -> 20f
+                }
                 // Net : filet fin au-dessus de chaque section ; Magazine : filet épais, comme dans un journal
                 val d = v.resources.displayMetrics.density
                 v.background = when (Settings.style) {

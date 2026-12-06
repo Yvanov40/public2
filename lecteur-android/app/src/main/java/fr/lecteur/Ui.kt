@@ -80,6 +80,21 @@ object Ui {
         else baseDp * ctx.resources.displayMetrics.density
     }
 
+    /** Styles à angles droits : boutons, bulles et cartes carrés. */
+    val square get() = Settings.style == "sharp" || Settings.style == "magazine"
+
+    /**
+     * Les boutons Material sont toujours en pilule (aucun attribut de thème ne le change) :
+     * en « Net » et « Magazine », on les remet carrés dans toute la vue.
+     */
+    fun squareButtons(v: View) {
+        if (!square) return
+        when (v) {
+            is com.google.android.material.button.MaterialButton -> v.cornerRadius = 0
+            is ViewGroup -> for (i in 0 until v.childCount) squareButtons(v.getChildAt(i))
+        }
+    }
+
     /** Arrondi des bulles : pilule en « Doux », carré en « Net » / « Magazine ». */
     fun chipCorner(ctx: android.content.Context): Float {
         val d = ctx.resources.displayMetrics.density
