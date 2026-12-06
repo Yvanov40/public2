@@ -620,6 +620,7 @@ class MainActivity : AppCompatActivity() {
                 h.list.layoutManager = glm
                 attachPinch(h.list)
                 h.list.addOnScrollListener(headerScroll)
+                h.list.addItemDecoration(Sections(adapters[position]))
             }
             h.list.adapter = adapters[position]
             applyGrid(h.list)
@@ -4834,6 +4835,16 @@ class MainActivity : AppCompatActivity() {
             "Taille des tuiles", "Taille du texte et des miniatures", pct.toFloat(), 70f, 140f, 10f,
             { "${it.toInt()} %" }
         ) { v -> Settings.tileScale = v.toInt() / 100f; relayout() }
+
+        val blockKeys = listOf("cards", "lines", "none")
+        rows += Row.Choice(
+            "Séparation des sections", "Blocs : chaque section dans un cadre légèrement teinté · Filets : un trait fin entre elles · Aucune : tout uni",
+            listOf("Blocs", "Filets", "Aucune"), blockKeys.indexOf(Settings.blocks).coerceAtLeast(0)
+        ) { i ->
+            Settings.blocks = blockKeys[i]
+            renderAll()
+            lists.forEach { it?.invalidateItemDecorations() }
+        }
 
         rows += Row.Header("Apparence")
         val styleIdx = Settings.styles.indexOfFirst { it.first == Settings.style }.coerceAtLeast(0)

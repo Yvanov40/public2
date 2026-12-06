@@ -108,7 +108,38 @@ class RowAdapter(
                 Row.Track(c.title, c.sub, c.thumb, round = c.round, onClick = c.onClick, onLong = c.onLong)
             } else listOf(r)
         }
+        computeSections()
         notifyDataSetChanged()
+    }
+
+    // ——— Sections : un titre et ce qui le suit, dessinées en bloc par [Sections] ———
+
+    private var secStart = IntArray(0)
+    private var secEnd = IntArray(0)
+
+    /** Première / dernière ligne de la section encadrée qui contient [p], ou -1 hors section. */
+    fun secStart(p: Int) = secStart.getOrElse(p) { -1 }
+    fun secEnd(p: Int) = secEnd.getOrElse(p) { -1 }
+
+    private fun pageHeader(r: Row) = r is Row.MusicHeader || r is Row.ChannelHeader
+
+    private fun computeSections() {
+        val n = rows.size
+        secStart = IntArray(n) { -1 }
+        secEnd = IntArray(n) { -1 }
+        if (compact || Settings.blocks == "none") return
+        var i = 0
+        while (i < n) {
+            val r = rows[i]
+            val headed = r is Row.Header
+            // Le contenu juste sous l'en-tête d'un album, d'un artiste ou d'un podcast forme aussi un bloc
+            val afterPage = i > 0 && pageHeader(rows[i - 1]) && !pageHeader(r) && !groupable(r)
+            if (!headed && !afterPage) { i++; continue }
+            var j = i + 1
+            while (j < n && rows[j] !is Row.Header && !pageHeader(rows[j]) && !groupable(rows[j])) j++
+            if (j - i >= (if (headed) 2 else 1)) for (k in i until j) { secStart[k] = i; secEnd[k] = j - 1 }
+            i = j
+        }
     }
 
     /** En disposition « Cartes », épisodes, fichiers et morceaux deviennent des tuiles carrées. */
@@ -303,6 +334,13 @@ class RowAdapter(
         }
         try {
             bindRow(holder, v, row0)
+            if (row0 is Row.Header) {
+                // Titre en tête d'un bloc : moins d'espace au-dessus (le cadre sépare déjà)
+                val d = v.resources.displayMetrics.density
+                val boxed = secStart(position) == position && Settings.blocks == "cards"
+                v.setPadding(v.paddingLeft, ((if (boxed) 12 else 20) * d).toInt(), v.paddingRight, v.paddingBottom)
+                if (boxed && Settings.style == "sharp") v.background = null // le cadre remplace le filet
+            }
         } finally {
             group(v, position)
         }

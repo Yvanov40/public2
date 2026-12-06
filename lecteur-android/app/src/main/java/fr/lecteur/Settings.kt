@@ -218,6 +218,11 @@ object Settings {
         get() = str("npStyle", "cover")
         set(v) = put("npStyle", v)
 
+    /** Séparation des sections d'une page : cards (cadres teintés), lines (filets), none (tout uni). */
+    var blocks: String
+        get() = p.getString("blocks", "cards") ?: "cards"
+        set(v) = p.edit().putString("blocks", v).apply()
+
     /** Animations et effets : fond vivant, pochette qui respire, entrées en cascade… */
     var motion: Boolean
         get() = bool("motion", true)
