@@ -23,7 +23,8 @@ sealed class Row {
         val items: List<String>, val onClick: (String) -> Unit, val onLong: (String) -> Unit,
         val selected: Set<String> = emptySet()
     ) : Row()
-    class Video(val v: Vid, val onClick: () -> Unit, val onLong: () -> Unit) : Row()
+    /** fresh : vidéo d'une chaîne suivie, pas encore regardée (pastille comme les épisodes). */
+    class Video(val v: Vid, val onClick: () -> Unit, val onLong: () -> Unit, val fresh: Boolean = false) : Row()
     class Carousel(val items: List<Vid>, val onClick: (Vid) -> Unit, val onLong: (Vid) -> Unit) : Row()
     class Avatars(
         val items: List<Chan>, val onClick: (Chan) -> Unit, val onLong: (Chan) -> Unit, val lines: Int = 1,
@@ -530,7 +531,7 @@ class RowAdapter(
                     title.textSize = 14.5f * scale
                     sub.textSize = 12f * scale
                 }
-                v.findViewById<TextView>(R.id.title).text = row.v.title
+                v.findViewById<TextView>(R.id.title).text = if (row.fresh) dotted(v, "● " + row.v.title) else row.v.title
                 v.findViewById<TextView>(R.id.sub).text = row.v.meta ?: row.v.uploader
                 val dur = v.findViewById<TextView>(R.id.duration)
                 val ds = Yt.formatDuration(row.v.duration)

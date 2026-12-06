@@ -840,6 +840,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderPhys(phys: Int) {
+        seenCache = null
         val rows = mutableListOf<Row>()
         val v = virtualFor(phys)
         val cp = channelPage
@@ -2941,7 +2942,17 @@ class MainActivity : AppCompatActivity() {
         return v.copy(meta = listOfNotNull((v.meta ?: v.uploader)?.ifEmpty { null }, r).joinToString(" · "))
     }
 
-    private fun videoRow(v: Vid) = Row.Video(withResume(v), onClick = { play(v.url) }, onLong = { videoMenu(v) })
+    private fun videoRow(v: Vid) = Row.Video(withResume(v), onClick = { play(v.url) }, onLong = { videoMenu(v) }, fresh = unseen(v))
+
+    /** Identifiants des chaînes suivies, relus à chaque rendu (pour les pastilles « pas regardée »). */
+    private var seenCache: Set<String>? = null
+
+    /** Pastille sur une vidéo : chaîne suivie, jamais commencée (ni marquée comme vue). */
+    private fun unseen(v: Vid): Boolean {
+        val subs = seenCache ?: Store.subs().mapNotNull { chanId(it.url) }.toHashSet().also { seenCache = it }
+        val id = chanId(v.uploaderUrl) ?: return false
+        return id in subs && Store.position(v.url) == 0L
+    }
 
     private fun searchRow(item: InfoItem): Row? = when (item) {
         is StreamInfoItem -> videoRow(Yt.vid(item))
@@ -4053,6 +4064,11 @@ class MainActivity : AppCompatActivity() {
             Opt(R.drawable.ic_audio, "Télécharger l'audio") { startDownload(v.url, false, v.title) },
             Opt(R.drawable.ic_download, "Télécharger la vidéo") { startDownload(v.url, true, v.title) }
         )
+        val seen = Store.position(v.url) != 0L
+        opts += Opt(R.drawable.ic_check, if (seen) "Marquer comme pas vue" else "Marquer comme vue") {
+            Store.setPosition(v.url, if (seen) 0 else -1)
+            renderAll()
+        }
         v.uploaderUrl?.let { u ->
             opts += Opt(R.drawable.ic_person, "Voir la chaîne") { openChannel(Chan(u, v.uploader ?: "Chaîne", null)) }
         }
