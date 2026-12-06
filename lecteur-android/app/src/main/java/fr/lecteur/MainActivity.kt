@@ -1838,13 +1838,8 @@ class MainActivity : AppCompatActivity() {
         // Une recherche en cours se voit à la loupe colorée ; retour l'efface.
         searchBar.isVisible = searchOpen && allowed
         showSearchOverlay(searchOpen && allowed)
-        query.hint = getString(
-            when (homeFilter) {
-                "music" -> R.string.hint_music
-                "podcasts" -> R.string.hint_podcasts
-                else -> R.string.hint
-            }
-        )
+        // La recherche porte toujours sur tout : musique, vidéos et podcasts
+        query.hint = getString(R.string.hint)
     }
 
     // ——— Entrées : partage, lien, recherche ———
