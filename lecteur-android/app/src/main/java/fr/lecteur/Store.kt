@@ -235,8 +235,8 @@ object Store {
     // ——— Épisodes écoutés récemment (pour « Reprendre ») ———
     @Synchronized fun recentEpisodes(): List<Episode> = objects("recentEps").map { o ->
         Episode(
-            o.optString("title"), o.optString("audioUrl"), o.optLong("date"), o.optLong("duration"),
-            o.str("image"), o.optString("podcastTitle"), o.str("podcastArt"), o.optString("feedUrl")
+            Pod.clean(o.optString("title")), o.optString("audioUrl"), o.optLong("date"), o.optLong("duration"),
+            o.str("image"), Pod.clean(o.optString("podcastTitle")), o.str("podcastArt"), o.optString("feedUrl")
         )
     }
 
@@ -461,8 +461,8 @@ object Store {
         .put("podcastArt", x.podcastArt).put("feedUrl", x.feedUrl)
 
     fun episodeOf(o: JSONObject) = Episode(
-        o.optString("title"), o.optString("audioUrl"), o.optLong("date"), o.optLong("duration"),
-        o.str("image"), o.optString("podcastTitle"), o.str("podcastArt"), o.optString("feedUrl")
+        Pod.clean(o.optString("title")), o.optString("audioUrl"), o.optLong("date"), o.optLong("duration"),
+        o.str("image"), Pod.clean(o.optString("podcastTitle")), o.str("podcastArt"), o.optString("feedUrl")
     )
 
     /** Dernière vidéo ou dernier épisode commencé, pour « Reprendre » sur l'autre appareil. */

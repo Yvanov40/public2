@@ -30,6 +30,33 @@ data class Episode(
 
 /** Podcasts : recherche dans l'annuaire Apple et lecture des flux RSS (Acast, etc.). */
 object Pod {
+    private val entity = Regex("&(#[xX][0-9a-fA-F]+|#[0-9]+|amp|quot|apos|lt|gt|nbsp|rsquo|lsquo|rdquo|ldquo|hellip|ndash|mdash|eacute|egrave|agrave|ccedil);")
+
+    /**
+     * Certains flux codent deux fois les caractères (« &amp;#x27; » au lieu de « ' ») :
+     * on décode les entités HTML, jusqu'à deux passes, sans toucher au reste du texte.
+     */
+    fun clean(s: String): String {
+        if ('&' !in s) return s
+        var out = s
+        repeat(2) {
+            out = entity.replace(out) { m ->
+                val k = m.groupValues[1]
+                when {
+                    k.startsWith("#x") || k.startsWith("#X") -> k.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value
+                    k.startsWith("#") -> k.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value
+                    else -> when (k) {
+                        "amp" -> "&"; "quot" -> "\""; "apos" -> "'"; "lt" -> "<"; "gt" -> ">"; "nbsp" -> "\u00A0"
+                        "rsquo" -> "’"; "lsquo" -> "‘"; "rdquo" -> "”"; "ldquo" -> "“"; "hellip" -> "…"
+                        "ndash" -> "–"; "mdash" -> "—"; "eacute" -> "é"; "egrave" -> "è"; "agrave" -> "à"; "ccedil" -> "ç"
+                        else -> m.value
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     private val client get() = DownloaderImpl.instance.client
 
     private fun get(url: String): String {
@@ -282,7 +309,7 @@ object Pod {
                         }
                         p.name == "image" -> inImage = false
                         m != null -> when (p.name) {
-                            "title" -> if (t.isNotEmpty()) m["title"] = t
+                            "title" -> if (t.isNotEmpty()) m["title"] = Pod.clean(t)
                             "pubDate", "published" -> m["date"] = t
                             "itunes:duration" -> m["duration"] = t
                             "content:encoded" -> if (t.isNotEmpty()) m["desc"] = t
@@ -290,8 +317,8 @@ object Pod {
                                 if (t.isNotEmpty() && m["desc"] == null) m["desc"] = t
                         }
                         inImage && p.name == "url" -> { if (t.isNotEmpty() && art == null) art = t }
-                        p.name == "title" && title.isEmpty() -> title = t
-                        p.name == "itunes:author" && author == null -> author = t.ifEmpty { null }
+                        p.name == "title" && title.isEmpty() -> title = Pod.clean(t)
+                        p.name == "itunes:author" && author == null -> author = Pod.clean(t).ifEmpty { null }
                     }
                     text.setLength(0)
                 }
