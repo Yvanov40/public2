@@ -343,6 +343,7 @@ class MainActivity : AppCompatActivity() {
 
         root = findViewById(R.id.root)
         Ui.applyFont(root)
+        IntroView.play(this, root)
         setupAmbient()
         playerView = findViewById(R.id.player)
         nowPanel = findViewById(R.id.nowPanel)

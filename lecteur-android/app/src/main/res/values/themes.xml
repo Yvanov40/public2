@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.Lecteur" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/on_primary</item>
@@ -7,6 +7,9 @@
         <item name="colorSecondaryContainer">@color/secondary_container</item>
         <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
+        <!-- Écran de démarrage (Android 12+) : rouge de l'icône, pour enchaîner avec l'animation d'ouverture -->
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/icon_bg</item>
+        <item name="android:windowSplashScreenIconBackgroundColor" tools:targetApi="31">@color/icon_bg</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Lecteur.BottomSheet</item>
         <!-- Style « Moderne » (par défaut) -->
         <item name="lecteurCornerL">16dp</item>
