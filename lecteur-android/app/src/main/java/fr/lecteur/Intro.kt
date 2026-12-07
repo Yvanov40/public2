@@ -61,6 +61,7 @@ class IntroView(ctx: Context, private val content: View, private val onEnd: () -
         color = Color.WHITE; strokeWidth = 7 * unit
         maskFilter = BlurMaskFilter(14 * d, BlurMaskFilter.Blur.NORMAL)
     }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 64 * d
@@ -91,7 +92,6 @@ class IntroView(ctx: Context, private val content: View, private val onEnd: () -
             })
             start()
         }
-        try { performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) } catch (_: Exception) {}
     }
 
     private var done = false
@@ -104,7 +104,14 @@ class IntroView(ctx: Context, private val content: View, private val onEnd: () -
 
     private fun phase(from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 
+    private var snapped = false
+
     private fun tick() {
+        // Petite vibration au moment où le fil claque
+        if (!snapped && t >= 950f) {
+            snapped = true
+            try { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) } catch (_: Exception) {}
+        }
         // L'appli derrière se pose pendant que le cercle s'ouvre
         val r = easeOut.getInterpolation(phase(1050f, 1650f))
         content.scaleX = 1.06f - 0.06f * r; content.scaleY = content.scaleX
@@ -173,19 +180,27 @@ class IntroView(ctx: Context, private val content: View, private val onEnd: () -
         c.drawCircle(cx - halfW, firstY, dotR, dot)
         c.drawCircle(cx + halfW, lastY, dotR, dot)
 
+        // Onde de choc quand le fil claque, tendu d'un bord à l'autre
+        val shock = phase(900f, 1300f)
+        if (shock > 0f && shock < 1f) {
+            ring.alpha = (150 * (1f - shock)).toInt()
+            ring.strokeWidth = 10 * d * (1f - shock) + d
+            c.drawCircle(cx, cy, easeOut.getInterpolation(shock) * hypot(w, h) * 0.55f, ring)
+        }
+
         // 3. « Wire » surgit au-dessus du fil, lettre par lettre
         val word = "Wire"
         val textAlpha = 1f - phase(1150f, 1450f)
-        if (t > 560f && textAlpha > 0f) {
+        if (t > 680f && textAlpha > 0f) {
             val total = text.measureText(word)
             var x = cx - total / 2
             for ((i, ch) in word.withIndex()) {
                 val s = ch.toString()
                 val cw = text.measureText(s)
-                val p = phase(560f + i * 70f, 900f + i * 70f)
+                val p = phase(680f + i * 60f, 980f + i * 60f)
                 val pop = back.getInterpolation(p)
                 c.save()
-                val baseY = cy - 34 * d
+                val baseY = cy - 48 * d
                 c.translate(x + cw / 2, baseY + (1f - pop) * 40 * d)
                 val sc = max(0f, 0.6f + 0.4f * pop)
                 c.scale(sc, sc)
