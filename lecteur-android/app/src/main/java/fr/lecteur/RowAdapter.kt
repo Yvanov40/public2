@@ -24,7 +24,11 @@ sealed class Row {
         val selected: Set<String> = emptySet()
     ) : Row()
     /** fresh : vidéo d'une chaîne suivie, pas encore regardée (pastille comme les épisodes). */
-    class Video(val v: Vid, val onClick: () -> Unit, val onLong: () -> Unit, val fresh: Boolean = false) : Row()
+    class Video(
+        val v: Vid, val onClick: () -> Unit, val onLong: () -> Unit, val fresh: Boolean = false,
+        /** Balayer la ligne : 1 = vers la droite, -1 = vers la gauche. */
+        val onSwipe: ((Int) -> Unit)? = null
+    ) : Row()
     class Carousel(val items: List<Vid>, val onClick: (Vid) -> Unit, val onLong: (Vid) -> Unit) : Row()
     class Avatars(
         val items: List<Chan>, val onClick: (Chan) -> Unit, val onLong: (Chan) -> Unit, val lines: Int = 1,
@@ -59,7 +63,11 @@ sealed class Row {
         /** Avancement de la lecture, 0 à 1 (barre sous la vignette). */
         val progress: Float = 0f,
         /** En cours de lecture : titre dans la couleur de l'appli. */
-        val playing: Boolean = false
+        val playing: Boolean = false,
+        /** Bouton « ⋯ » au bout de la ligne (options). */
+        val onMore: (() -> Unit)? = null,
+        /** Balayer la ligne : 1 = vers la droite, -1 = vers la gauche. */
+        val onSwipe: ((Int) -> Unit)? = null
     ) : Row()
     class Choice(val title: String, val sub: String?, val labels: List<String>, val selected: Int, val onSelect: (Int) -> Unit) : Row()
     class Slider(
@@ -75,8 +83,15 @@ sealed class Row {
         /** En disposition « Cartes », devient une tuile carrée s'il a une image (non pour les listes de liens). */
         val tile: Boolean = true
     ) : Row()
-    class Card(val title: String, val sub: String?, val thumb: String?, val round: Boolean = false, val onClick: () -> Unit, val onLong: (() -> Unit)? = null)
+    class Card(
+        val title: String, val sub: String?, val thumb: String?, val round: Boolean = false, val onClick: () -> Unit,
+        val onLong: (() -> Unit)? = null,
+        /** Petit bouton ▶ sur la pochette : lire sans ouvrir la page. */
+        val onPlay: (() -> Unit)? = null
+    )
     class Cards(val items: List<Card>) : Row()
+    /** Aperçu en direct du style, de la disposition et des sections (réglages « Apparence »). */
+    object Preview : Row()
     /** Grille fixe de tuiles carrées (genres) : toujours en [columns] colonnes, quelle que soit la disposition. */
     class Grid(val items: List<Card>, val columns: Int = 3) : Row()
     class MusicHeader(
@@ -111,6 +126,13 @@ class RowAdapter(
     private val cards get() = Settings.cards && !compact
 
     fun rowAt(p: Int): Row? = rows.getOrNull(p)
+
+    /** Action du balayage pour cette ligne (null : la ligne ne se balaie pas). */
+    fun swipeAt(p: Int): ((Int) -> Unit)? = when (val r = rows.getOrNull(p)) {
+        is Row.Video -> r.onSwipe
+        is Row.Entry -> r.onSwipe
+        else -> null
+    }
 
     fun submit(list: List<Row>) {
         rows = if (cards) list else list.flatMap { r ->
@@ -187,6 +209,7 @@ class RowAdapter(
         is Row.MusicHeader -> 17
         is Row.Quick -> 18
         is Row.Grid -> 20
+        is Row.Preview -> 21
     }
 
     /** Nombre de colonnes occupées. En « Cartes » à 1 colonne, la grille en a 2 :
@@ -242,6 +265,9 @@ class RowAdapter(
             6 -> make(R.layout.item_channel)
             7 -> make(R.layout.item_channel_header)
             8 -> make(R.layout.item_entry)
+            21 -> H(StylePreview(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            })
             else -> make(R.layout.item_download)
         }
     }
@@ -538,6 +564,10 @@ class RowAdapter(
                 dur.text = ds
                 dur.visibility = if (ds.isEmpty()) View.GONE else View.VISIBLE
                 Thumbs.load(v.findViewById(R.id.thumb), row.v.thumb, R.drawable.ic_video)
+                v.findViewById<View>(R.id.rowMore)?.apply {
+                    visibility = View.VISIBLE
+                    setOnClickListener { row.onLong() }
+                }
                 setProgress(v, progressOf(row.v.url, row.v.duration))
                 v.setOnClickListener { row.onClick() }
                 v.setOnLongClickListener { row.onLong(); true }
@@ -575,6 +605,11 @@ class RowAdapter(
                 v.setOnClickListener { row.onClick() }
                 val long = row.onLong
                 if (long != null) v.setOnLongClickListener { long(); true } else v.setOnLongClickListener(null)
+                v.findViewById<View>(R.id.rowMore)?.apply {
+                    val m = row.onMore
+                    visibility = if (m != null) View.VISIBLE else View.GONE
+                    setOnClickListener { m?.invoke() }
+                }
             }
             is Row.Choice -> {
                 val content = settingBase(v, row.title, row.sub, null)
@@ -727,6 +762,11 @@ class RowAdapter(
                     Thumbs.load(img, c.thumb, if (c.round) R.drawable.ic_person else R.drawable.ic_music)
                     card.setOnClickListener { c.onClick() }
                     c.onLong?.let { l -> card.setOnLongClickListener { l(); true } }
+                    card.findViewById<View>(R.id.cardPlay)?.apply {
+                        val p = c.onPlay
+                        visibility = if (p != null && !c.round) View.VISIBLE else View.GONE
+                        setOnClickListener { p?.invoke() }
+                    }
                     Ui.applyFont(card)
                     box.addView(card)
                 }
@@ -856,6 +896,7 @@ class RowAdapter(
                 save.setOnLongClickListener { android.widget.Toast.makeText(save.context, row.saveLabel, android.widget.Toast.LENGTH_SHORT).show(); true }
                 save.setOnClickListener { row.onSave?.invoke() }
             }
+            is Row.Preview -> (v as? StylePreview)?.invalidate()
             is Row.Progress -> {
                 v.findViewById<ImageView>(R.id.kind).setImageResource(row.icon)
                 v.findViewById<TextView>(R.id.title).text = row.title

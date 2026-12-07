@@ -169,6 +169,17 @@ object Settings {
         get() = bool("autoUpdate", true)
         set(v) = setBool("autoUpdate", v)
     /** Bandeau « Reprendre » fermé pour cet élément (clé|date) : il revient si on réécoute autre chose. */
+    /** Groupes de réglages repliés (titres séparés par des virgules). */
+    var settingsFolded: Set<String>
+        get() = (p.getString("settingsFolded", null) ?: "Personnalisation,Lecture,SponsorBlock,Nouveautés,Données,Application")
+            .split(",").filter { it.isNotEmpty() }.toSet()
+        set(v) = p.edit().putString("settingsFolded", v.joinToString(",")).apply()
+
+    /** Astuces déjà montrées une fois. */
+    var tipsSeen: Set<String>
+        get() = (p.getString("tipsSeen", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
+        set(v) = p.edit().putString("tipsSeen", v.joinToString(",")).apply()
+
     var resumeHidden: String
         get() = p.getString("resumeHidden2", "") ?: ""
         set(v) = p.edit().putString("resumeHidden2", v).apply()

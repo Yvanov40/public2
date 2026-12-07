@@ -433,6 +433,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.miniSpeed).setOnClickListener { v -> SpeedUi.menu(v, player) { updateSpeedUi() } }
         miniPlayer.setOnLongClickListener { playerMenu(); true }
 
+        findViewById<View>(R.id.topBack).setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+
         // Mini-lecteur
         miniPlayer.setOnClickListener {
             // Musique ou audio : écran « en cours de lecture » ; vidéo : on réaffiche l'image
@@ -627,6 +629,7 @@ class MainActivity : AppCompatActivity() {
                 attachPinch(h.list)
                 h.list.addOnScrollListener(headerScroll)
                 h.list.addItemDecoration(Sections(adapters[position]))
+                rowSwipe(adapters[position]).attachToRecyclerView(h.list)
             }
             h.list.adapter = adapters[position]
             applyGrid(h.list)
@@ -809,6 +812,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderAll() {
         fixHome()
         (0 until PAGES).forEach { renderPhys(it) }
+        ui.removeCallbacks(tipRunnable)
+        ui.postDelayed(tipRunnable, 2600)
         // La barre « Reprendre » n'a rien à faire dans les réglages
         if (::playerView.isInitialized) updateResumeBar(player.mediaItemCount == 0 && !fullscreen && !Caster.isCasting)
     }
@@ -1259,6 +1264,41 @@ class MainActivity : AppCompatActivity() {
     private var tipText: TextView? = null
 
     /** Petite bulle d'explication au-dessus d'une tuile, par-dessus le reste. */
+    // ——— Astuces : chaque geste caché est expliqué une fois, au bon moment ———
+
+    private var lastTipAt = 0L
+    private val tipRunnable = Runnable { maybeTip() }
+
+    private fun maybeTip() {
+        if (isFinishing || fullscreen || searchOpen || settingsOpen || sel != null || tip?.isShowing == true) return
+        if (System.currentTimeMillis() - lastTipAt < 25_000) return
+        val seen = Settings.tipsSeen
+        val phys = pager.currentItem
+        val blockBar = findViewById<RecyclerView>(R.id.blockBar)
+        val resume = findViewById<View>(R.id.resumeBar)
+        val list = lists[phys]
+        val hasSwipeRow = list != null && (0 until list.childCount).any { i ->
+            val pos = list.getChildAdapterPosition(list.getChildAt(i)); pos >= 0 && adapters[phys].swipeAt(pos) != null
+        }
+        val candidates = listOf(
+            Triple("bubbles", findViewById<View>(R.id.bubbles).takeIf { phys == 0 && it.isShown },
+                "Touche à nouveau l'onglet ouvert pour revenir tout en haut · maintiens-le pour cacher les tuiles · glisse vers le haut pour chercher"),
+            Triple("rows", findViewById<View>(R.id.bubbles).takeIf { hasSwipeRow && it.isShown },
+                "Glisse une vidéo ou un épisode vers la droite pour le lire ensuite, vers la gauche pour le marquer comme vu"),
+            Triple("blocks", blockBar.getChildAt(0)?.takeIf { blockBar.isShown },
+                "Touche une tuile pour aller au bloc · maintiens 2 s pour le plier · 4 s pour le ranger"),
+            Triple("mini", miniPlayer.takeIf { it.isShown },
+                "Glisse le lecteur vers la gauche ou la droite pour changer de titre, vers le haut pour l'ouvrir"),
+            Triple("resume", resume.takeIf { it.isShown },
+                "Maintiens une tuile « Reprendre » pour la masquer")
+        )
+        val (key, anchor, text) = candidates.firstOrNull { it.first !in seen && it.second != null } ?: return
+        Settings.tipsSeen = seen + key
+        lastTipAt = System.currentTimeMillis()
+        showTip(anchor!!, text)
+        ui.postDelayed({ hideTip() }, 7000)
+    }
+
     private fun showTip(anchor: View, text: String) {
         if (!anchor.isAttachedToWindow) return
         val d = resources.displayMetrics.density
@@ -1364,6 +1404,70 @@ class MainActivity : AppCompatActivity() {
         rv.scheduleLayoutAnimation()
     }
 
+    /**
+     * Balayer une vidéo ou un épisode : vers la droite « Lire ensuite », vers la gauche « Vu / écouté ».
+     * La ligne revient en place aussitôt (l'action s'annule depuis le bandeau du bas).
+     */
+    private fun rowSwipe(ad: RowAdapter) = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.Callback() {
+        private val d = resources.displayMetrics.density
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 14 * d; isFakeBoldText = true }
+
+        override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int {
+            val p = vh.bindingAdapterPosition
+            // Seulement les lignes pleine largeur (liste, ou carte seule sur sa ligne)
+            val full = vh.itemView.width >= rv.width - rv.paddingLeft - rv.paddingRight - 80 * d
+            if (p < 0 || ad.swipeAt(p) == null || !full || sel != null) return 0
+            return makeMovementFlags(0, androidx.recyclerview.widget.ItemTouchHelper.LEFT or androidx.recyclerview.widget.ItemTouchHelper.RIGHT)
+        }
+
+        override fun onMove(rv: RecyclerView, a: RecyclerView.ViewHolder, b: RecyclerView.ViewHolder) = false
+        override fun getSwipeThreshold(vh: RecyclerView.ViewHolder) = 0.35f
+        override fun getSwipeEscapeVelocity(defaultValue: Float) = defaultValue * 3
+
+        override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {
+            val p = vh.bindingAdapterPosition
+            val action = ad.swipeAt(p)
+            ad.notifyItemChanged(p) // la ligne revient
+            vibrate()
+            action?.invoke(if (dir == androidx.recyclerview.widget.ItemTouchHelper.RIGHT) 1 else -1)
+        }
+
+        override fun onChildDraw(c: android.graphics.Canvas, rv: RecyclerView, vh: RecyclerView.ViewHolder, dX: Float, dY: Float, state: Int, active: Boolean) {
+            if (state == androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_SWIPE && dX != 0f) {
+                val v = vh.itemView
+                val right = dX > 0
+                val p = vh.bindingAdapterPosition
+                val video = ad.rowAt(p) is Row.Video
+                val reach = (kotlin.math.abs(dX) / (v.width * 0.35f)).coerceAtMost(1f)
+                val base = MaterialColors.getColor(rv, if (right) com.google.android.material.R.attr.colorPrimaryContainer else com.google.android.material.R.attr.colorTertiaryContainer)
+                val fg = MaterialColors.getColor(rv, if (right) com.google.android.material.R.attr.colorOnPrimaryContainer else com.google.android.material.R.attr.colorOnTertiaryContainer)
+                paint.color = base
+                paint.alpha = (110 + 145 * reach).toInt()
+                val l = if (right) v.left.toFloat() else v.right + dX
+                val r = if (right) v.left + dX else v.right.toFloat()
+                val rad = if (Ui.square) 0f else 14 * d
+                c.drawRoundRect(l, v.top + 2 * d, r, v.bottom - 2 * d, rad, rad, paint)
+                val seenNow = when (val row = ad.rowAt(p)) {
+                    is Row.Video -> Store.position(row.v.url) != 0L
+                    is Row.Entry -> row.dim
+                    else -> false
+                }
+                val text = when {
+                    right -> "▶  Lire ensuite"
+                    seenNow -> if (video) "Pas vue  ↺" else "Pas écouté  ↺"
+                    else -> if (video) "Vue  ✓" else "Écouté  ✓"
+                }
+                label.color = fg
+                label.alpha = (255 * reach).toInt()
+                label.textAlign = if (right) android.graphics.Paint.Align.LEFT else android.graphics.Paint.Align.RIGHT
+                val x = if (right) v.left + 20 * d else v.right - 20 * d
+                c.drawText(text, x, (v.top + v.bottom) / 2f + 5 * d, label)
+            }
+            super.onChildDraw(c, rv, vh, dX, dY, state, active)
+        }
+    })
+
     private val headerScroll = object : RecyclerView.OnScrollListener() {
         override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
             parallax(rv)
@@ -1431,6 +1535,8 @@ class MainActivity : AppCompatActivity() {
             else -> greeting()
         }
         t.alpha = 1f
+        // Flèche retour visible dès qu'on est dans une page « en profondeur »
+        findViewById<View>(R.id.topBack).isVisible = canGoBack() && !searchOpen
         lists[phys]?.let { l -> l.post { parallax(l) } }
     }
 
@@ -1604,6 +1710,44 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Nouveautés pas encore vues ou écoutées (30 derniers jours), pour les chiffres sur les bulles du bas. */
+    private fun newCounts(): Map<String, Int> = mapOf(
+        "videos" to subsFeed.orEmpty().count { it.date > freshWindow && unseen(it) },
+        "podcasts" to podFeed.orEmpty().count { it.date > freshWindow && Store.position(Pod.mediaId(it)) == 0L }
+    )
+
+    /** Petit chiffre en haut à droite d'une bulle. */
+    @android.annotation.SuppressLint("UnsafeOptInUsageError")
+    private fun countBadge(v: View, n: Int) {
+        if (!v.isAttachedToWindow) return
+        val badge = com.google.android.material.badge.BadgeDrawable.create(this).apply {
+            number = n
+            maxCharacterCount = 3
+            backgroundColor = MaterialColors.getColor(v, com.google.android.material.R.attr.colorError)
+            badgeTextColor = MaterialColors.getColor(v, com.google.android.material.R.attr.colorOnError)
+            horizontalOffset = (6 * resources.displayMetrics.density).toInt()
+            verticalOffset = (6 * resources.displayMetrics.density).toInt()
+        }
+        com.google.android.material.badge.BadgeUtils.attachBadgeDrawable(badge, v)
+    }
+
+    /**
+     * Toucher la bulle de l'onglet déjà ouvert : on remonte (page d'artiste, de chaîne… → accueil de l'onglet),
+     * puis tout en haut de la liste.
+     */
+    private fun tapBubble(k: String) {
+        if (homeFilter != k || settingsOpen || pager.currentItem != 0) { selectFilter(k, 0); return }
+        val deep = podPage?.page == 0 || channelPage?.page == 0 || musicStack.isNotEmpty() ||
+            searchQuery != null || musicQuery != null || podQuery != null
+        if (deep) { onReselect(0); lists[0]?.scrollToPosition(0); return }
+        lists[0]?.let { l ->
+            val lm = l.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+            // De loin : on saute près du haut, puis on finit en douceur
+            if ((lm?.findFirstVisibleItemPosition() ?: 0) > 12) l.scrollToPosition(8)
+            l.smoothScrollToPosition(0)
+        }
+    }
+
     /** Change de bulle sur l'Accueil. dir : 1 = vient de la droite (glissé vers la gauche), -1 = de la gauche, 0 = fondu. */
     private fun selectFilter(k: String, dir: Int) {
         settingsOpen = false
@@ -1645,10 +1789,21 @@ class MainActivity : AppCompatActivity() {
         val d = resources.displayMetrics.density
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean {
-                swipeBlocked = pager.currentItem != 0 || canGoBack() || searchOpen || startsOnSideScroller(e.rawX, e.rawY)
+                swipeBlocked = pager.currentItem != 0 || canGoBack() || searchOpen || startsOnSideScroller(e.rawX, e.rawY) ||
+                    startsOnSwipeRow(e.rawX, e.rawY)
                 return false
             }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                // Glisser vers le haut depuis les bulles du bas : la recherche s'ouvre
+                if (e1 != null && !searchOpen && e2.y - e1.y < -60 * d && abs(e2.y - e1.y) > abs(e2.x - e1.x) * 1.5f) {
+                    val bar = findViewById<View>(R.id.bubbleBar)
+                    val rc = android.graphics.Rect()
+                    if (bar.isShown && bar.getGlobalVisibleRect(rc) && rc.contains(e1.rawX.toInt(), e1.rawY.toInt())) {
+                        if (pager.currentItem != 0) pager.setCurrentItem(0, false)
+                        toggleSearch()
+                        return true
+                    }
+                }
                 if (swipeBlocked || e1 == null) return false
                 val dx = e2.x - e1.x
                 val dy = e2.y - e1.y
@@ -1660,6 +1815,16 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         })
+    }
+
+    /** Le toucher commence-t-il sur une vidéo ou un épisode qu'on peut balayer (lire ensuite / vu) ? */
+    private fun startsOnSwipeRow(x: Float, y: Float): Boolean {
+        val l = lists[pager.currentItem] ?: return false
+        val loc = IntArray(2)
+        l.getLocationOnScreen(loc)
+        val child = l.findChildViewUnder(x - loc[0], y - loc[1]) ?: return false
+        val pos = l.getChildAdapterPosition(child)
+        return pos >= 0 && adapters[pager.currentItem].swipeAt(pos) != null
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -1683,7 +1848,8 @@ class MainActivity : AppCompatActivity() {
         val phys = pager.currentItem
         val back = canGoBack()
         val searching = searchOpen || searchQuery != null || musicQuery != null || podQuery != null
-        val key = "$phys|$homeFilter|$libFilter|$searching|$settingsOpen|$back"
+        val counts = newCounts()
+        val key = "$phys|$homeFilter|$libFilter|$searching|$settingsOpen|$back|$counts"
         val box = findViewById<LinearLayout>(R.id.bubbles)
         if (key == bubbleKey && box.childCount > 0) return
         bubbleKey = key
@@ -1705,7 +1871,9 @@ class MainActivity : AppCompatActivity() {
         }
         if (phys == 0) {
             filterIcons.forEach { (k, label, icon) ->
-                box.addView(iconBubble(label, icon, homeFilter == k && !settingsOpen, onLong = { toggleBlockTiles(k) }) { selectFilter(k, 0) })
+                val b = iconBubble(label, icon, homeFilter == k && !settingsOpen, onLong = { toggleBlockTiles(k) }) { tapBubble(k) }
+                box.addView(b)
+                counts[k]?.takeIf { it > 0 }?.let { n -> b.post { countBadge(b, n) } }
             }
             // La bulle choisie s'élargit avec un petit rebond
             val sel = if (settingsOpen) -1 else filterIcons.indexOfFirst { it.first == homeFilter }
@@ -2372,7 +2540,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun playlistCard(a: Music.Album) = Row.Card(
         a.title, listOfNotNull(a.artist?.let { "par $it" }, a.count.takeIf { it > 0 }?.let { "$it titres" }).joinToString(" · ").ifEmpty { null },
-        a.thumb, onClick = { pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) }
+        a.thumb, onClick = { pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) }, onPlay = { playAlbum(a, false) }
     )
 
     /** Genres : une rangée de vignettes colorées, avec un lien vers la liste complète. */
@@ -2856,7 +3024,7 @@ class MainActivity : AppCompatActivity() {
                     if (albums.size > 3) {
                         rows += Row.Header("Ta musique", "Tout voir") { show(MUSIC) }
                         rows += Row.Cards(albums.map { a ->
-                            Row.Card(a.title, a.artist, a.thumb, onClick = { show(MUSIC); pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) })
+                            Row.Card(a.title, a.artist, a.thumb, onClick = { show(MUSIC); pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) }, onPlay = { playAlbum(a, false) })
                         })
                     }
                 }
@@ -2943,7 +3111,13 @@ class MainActivity : AppCompatActivity() {
         return v.copy(meta = listOfNotNull((v.meta ?: v.uploader)?.ifEmpty { null }, r).joinToString(" · "))
     }
 
-    private fun videoRow(v: Vid) = Row.Video(withResume(v), onClick = { play(v.url) }, onLong = { videoMenu(v) }, fresh = unseen(v))
+    private fun videoRow(v: Vid) = Row.Video(withResume(v), onClick = { play(v.url) }, onLong = { videoMenu(v) }, fresh = unseen(v),
+        onSwipe = { dir ->
+            if (dir > 0) {
+                Playback.addNext(Playback.QItem(v.title, v.uploader, v.thumb, ytUrl = v.url))
+                snack("« ${v.title} » sera lu ensuite")
+            } else markVideo(v, Store.position(v.url) == 0L)
+        })
 
     /** Identifiants des chaînes suivies, relus à chaque rendu (pour les pastilles « pas regardée »). */
     private var seenCache: Set<String>? = null
@@ -3057,7 +3231,13 @@ class MainActivity : AppCompatActivity() {
             val (fresh, soft) = chanBadges(subs)
             rows += Row.Avatars(subs, onClick = { openChannel(it) }, onLong = { confirmUnsubscribe(it) }, lines = stripLines(subs.size), badges = fresh, softBadges = soft)
         }
-        rows += Row.Header("Nouveautés")
+        val fresh = subsFeed.orEmpty().filter { unseen(it) }
+        if (fresh.isNotEmpty()) rows += Row.Header("Nouveautés · ${fresh.size} pas vues", "Tout marquer vu") {
+            val before = fresh.associate { it.url to Store.position(it.url) }
+            Store.setPositions(fresh.map { it.url }, -1)
+            snack("${fresh.size} vidéos marquées comme vues") { restorePositions(before) }
+            renderAll()
+        } else rows += Row.Header("Nouveautés")
         val f = subsFeed
         when {
             f == null -> rows += Row.Note("Chargement…")
@@ -3115,7 +3295,14 @@ class MainActivity : AppCompatActivity() {
             onLong = { if (sl != null) selRange(list, i) else selStart(true, list, i) },
             dim = pos < 0, tile = true, selected = sl?.keys?.contains(key) == true,
             progress = if (pos > 0 && e.duration > 0) pos / (e.duration * 1000f) else 0f,
-            playing = player.currentMediaItem?.mediaId == key
+            playing = player.currentMediaItem?.mediaId == key,
+            onMore = if (sl != null) null else ({ episodeMenu(list, i) }),
+            onSwipe = if (sl != null) null else ({ dir ->
+                if (dir > 0) {
+                    Playback.addNext(Playback.QItem(e.title, e.podcastTitle, e.image ?: e.podcastArt, uri = e.audioUrl, mediaId = key))
+                    snack("« ${e.title} » sera lu ensuite")
+                } else markAll(listOf(e), Store.position(key) >= 0L)
+            })
         ))
     }
 
@@ -3161,8 +3348,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun markAll(eps: List<Episode>, played: Boolean) {
-        Store.setPositions(eps.map { Pod.mediaId(it) }, if (played) -1 else 0)
-        snack(if (played) "${eps.size} épisodes marqués comme écoutés" else "${eps.size} épisodes marqués comme non écoutés")
+        val ids = eps.map { Pod.mediaId(it) }
+        val before = ids.associateWith { Store.position(it) }
+        Store.setPositions(ids, if (played) -1 else 0)
+        val what = if (eps.size == 1) "Épisode marqué" else "${eps.size} épisodes marqués"
+        snack(if (played) "$what comme écouté" + (if (eps.size > 1) "s" else "") else "$what comme non écouté" + (if (eps.size > 1) "s" else "")) {
+            restorePositions(before)
+        }
+        renderAll()
+    }
+
+    private fun markVideo(v: Vid, seen: Boolean) {
+        val before = mapOf(v.url to Store.position(v.url))
+        Store.setPosition(v.url, if (seen) -1 else 0)
+        snack(if (seen) "Marquée comme vue" else "Marquée comme pas vue") { restorePositions(before) }
+        renderAll()
+    }
+
+    /** Remet les positions d'avant (bouton « Annuler »). */
+    private fun restorePositions(before: Map<String, Long>) {
+        before.entries.groupBy { it.value }.forEach { (pos, list) -> Store.setPositions(list.map { it.key }, pos) }
         renderAll()
     }
 
@@ -3347,7 +3552,7 @@ class MainActivity : AppCompatActivity() {
     private fun togglePodcast(p: Podcast) {
         if (Store.isPodSubscribed(p.feedUrl)) {
             Store.unsubscribePodcast(p.feedUrl)
-            snack("Désabonné de ${p.title}")
+            snack("Désabonné de ${p.title}") { if (!Store.isPodSubscribed(p.feedUrl)) togglePodcast(p) }
         } else {
             val best = podPage?.podcast?.takeIf { it.feedUrl == p.feedUrl } ?: p
             Store.subscribePodcast(best)
@@ -3358,14 +3563,11 @@ class MainActivity : AppCompatActivity() {
         loadPodFeed()
     }
 
-    private fun confirmUnsubscribePodcast(p: Podcast) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(p.title)
-            .setMessage("Se désabonner de ce podcast ?")
-            .setPositiveButton("Se désabonner") { _, _ -> togglePodcast(p) }
-            .setNegativeButton("Annuler", null)
-            .show()
-    }
+    /** Plus de boîte de confirmation : on se désabonne, et « Annuler » dans le bandeau le rétablit. */
+    private fun confirmUnsubscribePodcast(p: Podcast) = sheet(p.title, p.author, listOf(
+        Opt(R.drawable.ic_podcast, "Ouvrir le podcast") { openPodcast(p) },
+        Opt(R.drawable.ic_close, "Se désabonner") { togglePodcast(p) }
+    ))
 
     private fun askRssUrl() {
         val d = resources.displayMetrics.density
@@ -3875,10 +4077,7 @@ class MainActivity : AppCompatActivity() {
                 Opt(R.drawable.ic_download, "Télécharger l'épisode") { downloadEpisode(e) },
                 if (Store.isLater(e.audioUrl)) Opt(R.drawable.ic_close, "Retirer de « À écouter »") { Store.removeLater(e.audioUrl); renderAll() }
                 else Opt(R.drawable.ic_playlist_add, "Écouter plus tard") { Store.addLater(listOf(e)); snack("Ajouté à « À écouter »"); renderAll() },
-                Opt(R.drawable.ic_play, if (done) "Marquer comme non écouté" else "Marquer comme écouté") {
-                    Store.setPosition(id, if (done) 0 else -1)
-                    renderAll()
-                },
+                Opt(R.drawable.ic_play, if (done) "Marquer comme non écouté" else "Marquer comme écouté") { markAll(listOf(e), !done) },
                 Opt(R.drawable.ic_play, "Marquer celui-ci et les plus anciens comme écoutés") {
                     val all = podPage?.episodes?.takeIf { l -> l.any { it.audioUrl == e.audioUrl } } ?: list
                     markAll(all.filter { it.feedUrl == e.feedUrl && it.date <= e.date }, true)
@@ -3984,7 +4183,7 @@ class MainActivity : AppCompatActivity() {
     private fun toggleSub(c: Chan) {
         if (Store.isSubscribed(c.url)) {
             Store.unsubscribe(c.url)
-            snack("Désabonné de ${c.name}")
+            snack("Désabonné de ${c.name}") { if (!Store.isSubscribed(c.url)) toggleSub(c) }
         } else {
             val best = channelPage?.chan?.takeIf { it.url == c.url && it.avatar != null } ?: c
             Store.subscribe(best)
@@ -3995,14 +4194,10 @@ class MainActivity : AppCompatActivity() {
         loadSubsFeed()
     }
 
-    private fun confirmUnsubscribe(c: Chan) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(c.name)
-            .setMessage("Se désabonner de cette chaîne ?")
-            .setPositiveButton("Se désabonner") { _, _ -> toggleSub(c) }
-            .setNegativeButton("Annuler", null)
-            .show()
-    }
+    private fun confirmUnsubscribe(c: Chan) = sheet(c.name, null, listOf(
+        Opt(R.drawable.ic_person, "Ouvrir la chaîne") { openChannel(c) },
+        Opt(R.drawable.ic_close, "Se désabonner") { toggleSub(c) }
+    ))
 
     // ——— Menus (appui long) ———
 
@@ -4066,10 +4261,7 @@ class MainActivity : AppCompatActivity() {
             Opt(R.drawable.ic_download, "Télécharger la vidéo") { startDownload(v.url, true, v.title) }
         )
         val seen = Store.position(v.url) != 0L
-        opts += Opt(R.drawable.ic_check, if (seen) "Marquer comme pas vue" else "Marquer comme vue") {
-            Store.setPosition(v.url, if (seen) 0 else -1)
-            renderAll()
-        }
+        opts += Opt(R.drawable.ic_check, if (seen) "Marquer comme pas vue" else "Marquer comme vue") { markVideo(v, !seen) }
         v.uploaderUrl?.let { u ->
             opts += Opt(R.drawable.ic_person, "Voir la chaîne") { openChannel(Chan(u, v.uploader ?: "Chaîne", null)) }
         }
@@ -4938,7 +5130,7 @@ class MainActivity : AppCompatActivity() {
         if (myAlbums.isNotEmpty()) {
             rows += Row.Header("Albums enregistrés")
             rows += Row.Cards(myAlbums.map { a ->
-                Row.Card(albumName(a.title), a.artist, a.thumb, onClick = { pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) })
+                Row.Card(albumName(a.title), a.artist, a.thumb, onClick = { pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a) }, onPlay = { playAlbum(a, false) })
             })
         }
         val myArtists = Store.savedArtists()
@@ -4946,7 +5138,7 @@ class MainActivity : AppCompatActivity() {
         if (recentAlbums.isNotEmpty()) {
             rows += Row.Header("Albums écoutés récemment")
             rows += Row.Cards(recentAlbums.map { a ->
-                Row.Card(albumName(a.title), a.artist, a.thumb, onClick = { pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a, recent = true) })
+                Row.Card(albumName(a.title), a.artist, a.thumb, onClick = { pushMusic(MPage.AlbumP(a)) }, onLong = { albumMenu(a, recent = true) }, onPlay = { playAlbum(a, false) })
             })
         }
         val recentArtists = Store.recentArtists().filterNot { r -> myArtists.any { it.url == r.url } }
@@ -5091,7 +5283,7 @@ class MainActivity : AppCompatActivity() {
                         val al = page.albums.orEmpty()
                         if (al.isNotEmpty()) {
                             rows += Row.Header("Albums")
-                            rows += Row.Cards(al.map { x -> Row.Card(x.title, x.artist, x.thumb, onClick = { pushMusic(MPage.AlbumP(x)) }, onLong = { albumMenu(x) }) })
+                            rows += Row.Cards(al.map { x -> Row.Card(x.title, x.artist, x.thumb, onClick = { pushMusic(MPage.AlbumP(x)) }, onLong = { albumMenu(x) }, onPlay = { playAlbum(x, false) }) })
                         }
                         if (songs.isEmpty() && al.isEmpty()) rows += Row.Note("Rien trouvé pour cet artiste.")
                     }
@@ -5488,7 +5680,32 @@ class MainActivity : AppCompatActivity() {
 
     // ——— Réglages ———
 
+    /** Réglages rangés en groupes repliables : toucher « Afficher » / « Replier » à droite du titre. */
     private fun settingsRows(rows: MutableList<Row>) {
+        val all = mutableListOf<Row>()
+        settingsAll(all)
+        val folded = Settings.settingsFolded
+        var i = 0
+        while (i < all.size) {
+            val h = all[i] as? Row.Header
+            if (h == null || h.action != null) { rows += all[i]; i++; continue }
+            var j = i + 1
+            while (j < all.size && !(all[j] is Row.Header && (all[j] as Row.Header).action == null)) j++
+            val n = all.subList(i + 1, j).count { it !is Row.Header }
+            val closed = h.text in folded
+            rows += Row.Header(h.text, if (closed) "Afficher ($n)" else "Replier") {
+                Settings.settingsFolded = if (closed) folded - h.text else folded + h.text
+                renderPhys(pager.currentItem)
+            }
+            if (!closed) {
+                if (h.text == "Apparence") rows += Row.Preview
+                rows.addAll(all.subList(i + 1, j))
+            }
+            i = j
+        }
+    }
+
+    private fun settingsAll(rows: MutableList<Row>) {
         rows += Row.Header("Affichage")
         rows += Row.Choice(
             "Disposition", "Partout : vidéos, épisodes, morceaux, albums, téléchargements. Tuiles, ou liste compacte",
@@ -6460,8 +6677,10 @@ class MainActivity : AppCompatActivity() {
         loading.visibility = if (loadingCount > 0 && !fullscreen) View.VISIBLE else View.INVISIBLE
     }
 
-    private fun snack(text: String) {
-        Snackbar.make(root, text, Snackbar.LENGTH_LONG)
+    /** Bandeau en bas ; avec undo, un bouton « Annuler » pendant quelques secondes. */
+    private fun snack(text: String, undo: (() -> Unit)? = null) {
+        Snackbar.make(root, text, if (undo != null) 5000 else Snackbar.LENGTH_LONG)
+            .apply { if (undo != null) setAction("Annuler") { undo() } }
             .setAnchorView(
                 when {
                     miniPlayer.isVisible -> miniPlayer

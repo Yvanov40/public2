@@ -8,13 +8,34 @@
     android:orientation="vertical"
     android:stateListAnimator="@animator/press_scale">
 
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/thumb"
+    <FrameLayout
         android:layout_width="140dp"
-        android:layout_height="140dp"
-        android:background="?attr/colorSurfaceContainerHighest"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop" />
+        android:layout_height="140dp">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/thumb"
+            android:layout_width="140dp"
+            android:layout_height="140dp"
+            android:background="?attr/colorSurfaceContainerHighest"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <!-- Lecture directe, sans ouvrir la page -->
+        <ImageButton
+            android:id="@+id/cardPlay"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="6dp"
+            android:background="@drawable/play_disc"
+            android:contentDescription="Lire"
+            android:elevation="4dp"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_play"
+            android:visibility="gone"
+            app:tint="?attr/colorOnPrimary" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/title"
