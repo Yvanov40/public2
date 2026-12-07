@@ -1725,8 +1725,9 @@ class MainActivity : AppCompatActivity() {
             maxCharacterCount = 3
             backgroundColor = MaterialColors.getColor(v, com.google.android.material.R.attr.colorError)
             badgeTextColor = MaterialColors.getColor(v, com.google.android.material.R.attr.colorOnError)
-            horizontalOffset = (6 * resources.displayMetrics.density).toInt()
-            verticalOffset = (6 * resources.displayMetrics.density).toInt()
+            // Dans la bulle : ce qui dépasse de ses bords serait coupé
+            horizontalOffset = (12 * resources.displayMetrics.density).toInt()
+            verticalOffset = (11 * resources.displayMetrics.density).toInt()
         }
         com.google.android.material.badge.BadgeUtils.attachBadgeDrawable(badge, v)
     }
