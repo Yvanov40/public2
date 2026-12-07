@@ -361,6 +361,9 @@ class NowPlayingActivity : AppCompatActivity() {
             val liked = Store.toggleLike(t)
             Toast.makeText(this, if (liked) "Ajouté aux titres likés" else "Retiré des titres likés", Toast.LENGTH_SHORT).show()
             refresh()
+            // Cœur qui rebondit, et une gerbe d'étincelles quand on aime
+            Fx.pop(like, if (liked) 0.5f else 0.8f)
+            if (liked) Fx.burst(like, 0xFFFF5277.toInt())
         }
         findViewById<View>(R.id.addBtn).setOnClickListener { currentTrack()?.let { addToPlaylist(this, it) } }
         findViewById<View>(R.id.queue).setOnClickListener { showQueue() }
@@ -510,7 +513,7 @@ class NowPlayingActivity : AppCompatActivity() {
         bindSource(m)
         val playing = if (Caster.isCasting) Caster.isPlaying
         else player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
-        play.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        Fx.swapIcon(play, if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         updateSpin(playing)
         seek.playing = playing
         seek.wavy = Settings.moving

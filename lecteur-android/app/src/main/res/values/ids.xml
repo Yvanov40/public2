@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Étiquettes des petites animations (Fx) -->
+    <item name="fx_icon" type="id" />
+    <item name="fx_count" type="id" />
+</resources>

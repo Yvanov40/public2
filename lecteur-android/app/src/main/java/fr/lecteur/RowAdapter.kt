@@ -226,6 +226,9 @@ class RowAdapter(
 
     private class H(v: View) : RecyclerView.ViewHolder(v)
 
+    /** Dernière page ouverte (pour n'animer l'en-tête qu'à l'arrivée sur une nouvelle page). */
+    private var lastHeader = ""
+
     private class StripHolder(v: View, val box: LinearLayout) : RecyclerView.ViewHolder(v)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -370,8 +373,25 @@ class RowAdapter(
         val row0 = rows[position]
         if (row0 is Row.MusicHeader || row0 is Row.ChannelHeader) {
             // L'image d'en-tête a pu être décalée par le défilement d'une autre page
-            (v.findViewById<View>(R.id.thumb) ?: v.findViewById(R.id.avatar))?.apply {
+            val img = v.findViewById<View>(R.id.thumb) ?: v.findViewById(R.id.avatar)
+            img?.apply {
                 translationY = 0f; alpha = 1f; scaleX = 1f; scaleY = 1f
+            }
+            // Nouvelle page (album, artiste, chaîne, podcast) : l'image s'ouvre, le titre monte
+            val key = when (row0) { is Row.MusicHeader -> "m:" + row0.title; is Row.ChannelHeader -> "c:" + row0.c.url; else -> "" }
+            if (key != lastHeader) {
+                lastHeader = key
+                if (Settings.moving && img != null) {
+                    val dd = v.resources.displayMetrics.density
+                    img.alpha = 0f; img.scaleX = 0.82f; img.scaleY = 0.82f
+                    img.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(340)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+                    (v.findViewById<View>(R.id.title) ?: v.findViewById(R.id.name))?.let { t ->
+                        t.alpha = 0f; t.translationY = 14 * dd
+                        t.animate().alpha(1f).translationY(0f).setStartDelay(80).setDuration(300)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+                    }
+                }
             }
         }
         if (isTile(row0)) {
@@ -524,12 +544,29 @@ class RowAdapter(
                     col.forEach { c ->
                         val a = inf.inflate(R.layout.item_avatar, parent, false)
                         a.findViewById<TextView>(R.id.name).text = c.name
-                        a.findViewById<View>(R.id.badge).apply {
-                            val fresh = c.url in row.badges
-                            visibility = if (fresh || c.url in row.softBadges) View.VISIBLE else View.GONE
-                            alpha = if (fresh) 1f else 0.45f
+                        // Du nouveau : un anneau aux couleurs de l'appli autour du rond (plein si nouveau,
+                        // plus discret s'il reste des choses pas vues), à la place d'un point rouge
+                        a.findViewById<View>(R.id.badge).visibility = View.GONE
+                        val av = a.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.avatar)
+                        val fresh = c.url in row.badges
+                        val soft = !fresh && c.url in row.softBadges
+                        val dd = av.resources.displayMetrics.density
+                        if (fresh || soft) {
+                            val ring = MaterialColors.getColor(av, com.google.android.material.R.attr.colorPrimary)
+                            av.strokeColor = ColorStateList.valueOf(if (fresh) ring else (ring and 0x00FFFFFF) or (0x70 shl 24))
+                            av.strokeWidth = (if (fresh) 2.5f else 1.5f) * dd
+                            // L'anneau sur le bord, l'image en retrait : un petit jour entre les deux
+                            val pad = (4.5f * dd).toInt()
+                            av.setContentPadding(pad, pad, pad, pad)
+                            av.background = null
                         }
-                        Thumbs.load(a.findViewById(R.id.avatar), c.avatar, R.drawable.ic_person)
+                        Thumbs.load(av, c.avatar, R.drawable.ic_person)
+                        if (fresh && Settings.moving) {
+                            // L'anneau « respire » une fois à l'affichage
+                            av.scaleX = 0.9f; av.scaleY = 0.9f
+                            av.animate().scaleX(1f).scaleY(1f).setStartDelay(150).setDuration(420)
+                                .setInterpolator(android.view.animation.OvershootInterpolator(2.5f)).start()
+                        }
                         a.setOnClickListener { row.onClick(c) }
                         a.setOnLongClickListener { row.onLong(c); true }
                         Ui.applyFont(a)
@@ -962,7 +999,14 @@ class RowAdapter(
         b.text = if (subscribed) "Abonné" else "S'abonner"
         b.backgroundTintList = ColorStateList.valueOf(bg)
         b.setTextColor(fg)
-        b.setOnClickListener { onToggle() }
+        b.setOnClickListener {
+            // S'abonner : le bouton rebondit dans une gerbe d'étincelles
+            if (!subscribed) {
+                Fx.burst(b, MaterialColors.getColor(b, com.google.android.material.R.attr.colorPrimary))
+                Fx.pop(b, 0.85f)
+            }
+            onToggle()
+        }
     }
 }
 

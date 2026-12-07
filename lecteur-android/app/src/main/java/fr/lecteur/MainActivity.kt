@@ -1023,6 +1023,16 @@ class MainActivity : AppCompatActivity() {
             }
             sc.targetPosition = pos
             rv.layoutManager?.startSmoothScroll(sc)
+            // Arrivé au bloc : son titre fait un petit signe (léger rebond)
+            if (Settings.moving) rv.postDelayed({
+                rv.findViewHolderForAdapterPosition(pos)?.itemView?.findViewById<View>(R.id.text)?.let { t ->
+                    t.pivotX = 0f
+                    t.animate().scaleX(1.12f).scaleY(1.12f).setDuration(140).withEndAction {
+                        t.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(2.5f)).start()
+                    }.start()
+                }
+            }, 380)
         }
     }
 
@@ -1430,6 +1440,12 @@ class MainActivity : AppCompatActivity() {
             val action = ad.swipeAt(p)
             ad.notifyItemChanged(p) // la ligne revient
             vibrate()
+            // Petite gerbe du côté où l'action s'est affichée
+            val v = vh.itemView
+            val loc = IntArray(2); v.getLocationInWindow(loc)
+            val right = dir == androidx.recyclerview.widget.ItemTouchHelper.RIGHT
+            Fx.burst(v, MaterialColors.getColor(v, if (right) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorTertiary),
+                loc[0] + if (right) 48 * d else v.width - 48 * d, loc[1] + v.height / 2f)
             action?.invoke(if (dir == androidx.recyclerview.widget.ItemTouchHelper.RIGHT) 1 else -1)
         }
 
@@ -1525,7 +1541,7 @@ class MainActivity : AppCompatActivity() {
             "soft" -> t.textSize = 28f
             else -> t.textSize = 27f
         }
-        t.text = when {
+        val newTitle = when {
             settingsOpen -> "Réglages"
             podPage?.page == phys || channelPage?.page == phys -> ""
             phys != 0 -> when (libFilter) { "video" -> "Vidéos téléchargées"; "audio" -> "Audio téléchargé"; "podcast" -> "Épisodes téléchargés"; "folders" -> "Sur le téléphone"; else -> "Téléchargés" }
@@ -1534,7 +1550,9 @@ class MainActivity : AppCompatActivity() {
             homeFilter == "podcasts" -> "Podcasts"
             else -> greeting()
         }
-        t.alpha = 1f
+        // Le titre de l'onglet change en montant, en fondu
+        if (t.text.isNullOrEmpty() || newTitle.isEmpty()) { t.animate().cancel(); t.text = newTitle; t.alpha = 1f; t.translationY = 0f }
+        else Fx.swapText(t, newTitle)
         // Flèche retour visible dès qu'on est dans une page « en profondeur »
         findViewById<View>(R.id.topBack).isVisible = canGoBack() && !searchOpen
         lists[phys]?.let { l -> l.post { parallax(l) } }
@@ -1716,20 +1734,15 @@ class MainActivity : AppCompatActivity() {
         "podcasts" to podFeed.orEmpty().count { it.date > freshWindow && Store.position(Pod.mediaId(it)) == 0L }
     )
 
-    /** Petit chiffre en haut à droite d'une bulle. */
-    @android.annotation.SuppressLint("UnsafeOptInUsageError")
+    /** Petit chiffre dans le coin d'une bulle, aux couleurs de l'appli. */
     private fun countBadge(v: View, n: Int) {
         if (!v.isAttachedToWindow) return
-        val badge = com.google.android.material.badge.BadgeDrawable.create(this).apply {
-            number = n
-            maxCharacterCount = 3
-            backgroundColor = MaterialColors.getColor(v, com.google.android.material.R.attr.colorError)
-            badgeTextColor = MaterialColors.getColor(v, com.google.android.material.R.attr.colorOnError)
-            // Dans la bulle : ce qui dépasse de ses bords serait coupé
-            horizontalOffset = (12 * resources.displayMetrics.density).toInt()
-            verticalOffset = (11 * resources.displayMetrics.density).toInt()
-        }
-        com.google.android.material.badge.BadgeUtils.attachBadgeDrawable(badge, v)
+        Fx.count(
+            v, n,
+            MaterialColors.getColor(v, com.google.android.material.R.attr.colorTertiary),
+            MaterialColors.getColor(v, com.google.android.material.R.attr.colorOnTertiary),
+            MaterialColors.getColor(v, com.google.android.material.R.attr.colorSurface)
+        )
     }
 
     /**
@@ -6666,7 +6679,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateMiniPlay() {
-        miniPlay.setImageResource(
+        Fx.swapIcon(miniPlay,
             if (player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING))
                 R.drawable.ic_pause
             else R.drawable.ic_play
