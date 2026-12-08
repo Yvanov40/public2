@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Une page : trois lignes de texte et une ligne surlignée (une variable) -->
+    <path android:fillColor="#0B0B10" android:pathData="M34,28h40a4,4 0 0 1 4,4v44a4,4 0 0 1 -4,4h-40a4,4 0 0 1 -4,-4v-44a4,4 0 0 1 4,-4z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M38,38h32v4h-32z M38,48h20v4h-20z M38,66h26v4h-26z" />
+    <path android:fillColor="#B8F5D0" android:pathData="M37,56h34v7h-34z" />
+    <path android:fillColor="#0B0B10" android:pathData="M40,58h14v3h-14z" />
+</vector>

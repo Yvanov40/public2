@@ -1,0 +1,168 @@
+name: Trame
+
+# À chaque modification de Trame : compile l'APK Android et les logiciels Windows, Mac et Linux,
+# puis publie tout dans la release « trame ». Les applis installées y trouvent leurs mises à jour :
+# - trame.html + trame-version.json : nouvelle page, appliquée sans réinstaller ;
+# - trame.apk, Trame-Setup.exe, Trame-mac-*.dmg, Trame.AppImage : nouvelle appli (quand trame/shell.json change).
+on:
+  push:
+    paths:
+      - 'trame/**'
+      - 'trame-android/**'
+      - 'trame-desktop/**'
+      - '.github/workflows/trame.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trame
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Numéro de version de la page
+        run: echo "${{ github.run_number }}" > trame/version.txt
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: false
+
+      # Clé de signature fixe, gardée d'une compilation à l'autre : sinon Android
+      # refuse d'installer la mise à jour par-dessus l'ancienne version
+      - uses: actions/cache@v4
+        with:
+          path: ~/.trame/signing.keystore
+          key: trame-signing-v1
+
+      - name: Clé de signature
+        env:
+          KS_B64: ${{ secrets.TRAME_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.TRAME_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p "$HOME/.trame"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$HOME/.trame/secret.keystore"
+            echo "TRAME_KEYSTORE=$HOME/.trame/secret.keystore" >> "$GITHUB_ENV"
+            echo "TRAME_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            KS="$HOME/.trame/signing.keystore"
+            if [ ! -f "$KS" ]; then
+              echo "Création de la clé de signature"
+              keytool -genkeypair -keystore "$KS" -alias trame -keyalg RSA -keysize 2048 \
+                -validity 20000 -storepass trame-ci -keypass trame-ci -dname "CN=Trame"
+            else
+              echo "Clé de signature réutilisée"
+            fi
+            echo "TRAME_KEYSTORE=$KS" >> "$GITHUB_ENV"
+            echo "TRAME_KEYSTORE_PASSWORD=trame-ci" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilation
+        working-directory: trame-android
+        run: gradle assembleRelease || { echo "Nouvelle tentative dans 60 s"; sleep 60; gradle assembleRelease; }
+
+      - name: APK
+        run: |
+          mkdir -p out
+          cp trame-android/app/build/outputs/apk/release/app-release.apk out/trame.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trame-android
+          path: out/trame.apk
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win
+            name: windows
+          - os: macos-latest
+            args: --mac --arm64 --x64
+            name: mac
+          - os: ubuntu-latest
+            args: --linux
+            name: linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: trame-desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Préparer la page
+        run: |
+          echo "${{ github.run_number }}" > ../trame/version.txt
+          SHELL_V=$(grep -oE '[0-9]+' ../trame/shell.json | head -1)
+          npm pkg set version="1.${SHELL_V}.${{ github.run_number }}"
+          npm install --no-audit --no-fund
+          npm run prepare-web
+
+      - name: Paquet
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder ${{ matrix.args }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trame-${{ matrix.name }}
+          path: |
+            trame-desktop/dist/Trame-Setup.exe
+            trame-desktop/dist/Trame-mac-*.dmg
+            trame-desktop/dist/Trame.AppImage
+          if-no-files-found: error
+
+  publish:
+    needs: [android, desktop]
+    if: always() && needs.android.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Page et numéros de version
+        run: |
+          cp trame/index.html out/trame.html
+          SHELL_V=$(grep -oE '[0-9]+' trame/shell.json | head -1)
+          echo "{\"web\": ${{ github.run_number }}, \"shell\": $SHELL_V, \"minShell\": $SHELL_V}" > out/trame-version.json
+          cat out/trame-version.json
+          ls -la out
+
+      - name: Publier (release « trame »)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: trame
+          name: Trame ${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          body: |
+            Trame, compilation ${{ github.run_number }}.
+            - Android : `trame.apk`
+            - Windows : `Trame-Setup.exe`
+            - Mac Apple (M1, M2…) : `Trame-mac-arm64.dmg` ; Mac Intel : `Trame-mac-x64.dmg`
+            - Linux : `Trame.AppImage`
+            Une fois installé, Trame se met à jour depuis l'appli.
+          files: out/*

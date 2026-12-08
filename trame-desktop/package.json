@@ -1,0 +1,30 @@
+{
+  "name": "trame",
+  "productName": "Trame",
+  "version": "1.1.0",
+  "description": "Trame : texte, tableaux, calculs et présentation dans un même document",
+  "author": "Trame",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "prepare-web": "node -e \"const f=require('fs');f.mkdirSync('app',{recursive:true});f.copyFileSync('../trame/index.html','app/index.html');f.copyFileSync('../trame/shell.json','shell.json');if(!f.existsSync('../trame/version.txt'))f.writeFileSync('app/version.txt','0');else f.copyFileSync('../trame/version.txt','app/version.txt')\"",
+    "start": "npm run prepare-web && electron ."
+  },
+  "devDependencies": {
+    "electron": "33.3.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "fr.trame.app",
+    "productName": "Trame",
+    "files": ["main.js", "preload.js", "shell.json", "app/**"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "publish": null,
+    "afterPack": "./adhoc.js",
+    "fileAssociations": [{ "ext": "trame", "name": "Document Trame", "role": "Editor" }],
+    "win": { "target": "nsis", "artifactName": "Trame-Setup.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "Trame" },
+    "mac": { "target": "dmg", "identity": null, "category": "public.app-category.productivity", "artifactName": "Trame-mac-${arch}.${ext}" },
+    "linux": { "target": "AppImage", "category": "Office", "artifactName": "Trame.${ext}" }
+  }
+}

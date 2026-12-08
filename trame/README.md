@@ -1,0 +1,25 @@
+# Trame
+
+Un document qui réunit texte, tableaux avec formules, graphiques, images et présentation.
+On sélectionne un mot ou un nombre du texte pour en faire une variable, réutilisable dans les formules.
+
+- `trame/index.html` : toute l'appli (une seule page)
+- `trame/shell.json` : version de la coque Android et ordinateur ; à augmenter seulement si `trame-android/` ou `trame-desktop/` change
+- `trame-android/` : appli Android (la page dans une WebView, fichiers, mise à jour)
+- `trame-desktop/` : logiciel Windows, Mac et Linux (Electron)
+- `.github/workflows/trame.yml` : compile tout et publie dans la release `trame`
+
+## Installer
+
+Release « trame » du dépôt : `trame.apk` (Android), `Trame-Setup.exe` (Windows),
+`Trame-mac-arm64.dmg` (Mac Apple) ou `Trame-mac-x64.dmg` (Mac Intel), `Trame.AppImage` (Linux).
+
+## Mises à jour
+
+À chaque modification poussée, la page est publiée (`trame.html`, `trame-version.json`).
+Les applis installées la récupèrent au démarrage : le bouton « Mise à jour disponible » apparaît,
+un clic la télécharge et recharge Trame, sans réinstaller. Si `trame/shell.json` augmente,
+le bouton propose la nouvelle appli : installation directe sur Android et Windows,
+remplacement du fichier sur Linux, image disque à ouvrir sur Mac.
+
+Les documents restent sur l'appareil ; « Fichier » les enregistre en `.trame`.

@@ -1,0 +1,9 @@
+<resources>
+    <!-- Suit le mode clair ou sombre du téléphone -->
+    <style name="Theme.Trame" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">#0B0B10</item>
+        <item name="android:navigationBarColor">#0B0B10</item>
+    </style>
+</resources>
