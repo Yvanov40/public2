@@ -559,6 +559,7 @@ class NowPlayingActivity : AppCompatActivity() {
                     pal.getMutedColor(pal.getLightMutedColor(base)),
                     pal.getDominantColor(base)
                 )
+                queueTint = base
                 ambient.set(if (Settings.npBlur) bmp else null, base, bottom, blobs)
                 if (root.background !== ambient) root.background = ambient
                 // Halo coloré sous la pochette (Android 9 et plus)
@@ -672,26 +673,135 @@ class NowPlayingActivity : AppCompatActivity() {
         setPadding(0, (8 * d).toInt(), 0, (8 * d).toInt())
     }
 
+    /** Couleur de la pochette en cours : fond de la feuille « À suivre ». */
+    private var queueTint = 0xFF303030.toInt()
+
+    /**
+     * « À suivre » : feuille sombre aux couleurs de la pochette. Le titre en cours en tête,
+     * puis les suivants avec leur vignette, l'artiste en dessous et la durée à droite.
+     */
     private fun showQueue() {
+        val d = resources.displayMetrics.density
+        fun dp(x: Float) = (x * d).toInt()
+        class Item(val title: String, val sub: String?, val thumb: String?, val dur: Long, val go: (() -> Unit)?)
+        val current: Item?
+        val items: List<Item>
         if (Music.active) {
-            val up = Music.upcoming().take(50)
-            if (up.isEmpty()) {
-                Toast.makeText(this, "Rien après ce titre", Toast.LENGTH_SHORT).show()
-                return
-            }
-            MaterialAlertDialogBuilder(this)
-                .setTitle("À suivre")
-                .setItems(up.map { (_, t) -> listOfNotNull(t.title, t.artist).joinToString(" · ") }.toTypedArray()) { _, w ->
-                    Music.jumpTo(up[w].first)
-                }
-                .show()
+            current = Music.tracks.getOrNull(Music.index)?.let { Item(it.title, it.artist, it.thumb, it.duration, null) }
+            items = Music.upcoming().take(80).map { (i, t) -> Item(t.title, t.artist, t.thumb, t.duration) { Music.jumpTo(i) } }
         } else {
-            val q = Playback.queue
-            MaterialAlertDialogBuilder(this)
-                .setTitle("File d'attente")
-                .setItems(if (q.isEmpty()) arrayOf("Vide") else q.map { it.title }.toTypedArray(), null)
-                .show()
+            current = null
+            items = Playback.queue.map { Item(it.title, it.artist, it.thumb, 0, null) }
         }
+        if (items.isEmpty()) {
+            Toast.makeText(this, if (Music.active) "Rien après ce titre" else "La file d'attente est vide", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val dlg = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val bg = blend(queueTint, Color.BLACK, 0.45f)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8f), dp(14f), dp(8f), dp(24f))
+        }
+        val total = items.sumOf { it.dur }
+        box.addView(TextView(this).apply {
+            text = if (Music.active) "À suivre" else "File d'attente"
+            setTextColor(Color.WHITE)
+            textSize = 24f
+            Ui.title(this, 800)
+            setPadding(dp(14f), 0, dp(14f), 0)
+        })
+        box.addView(TextView(this).apply {
+            text = listOfNotNull("${items.size} titre" + if (items.size > 1) "s" else "",
+                total.takeIf { it > 0 }?.let { s -> val m = s / 60; if (m >= 60) "${m / 60} h ${"%02d".format(m % 60)}" else "$m min" }).joinToString(" · ")
+            setTextColor(0x99FFFFFF.toInt())
+            textSize = 13f
+            setPadding(dp(14f), dp(2f), dp(14f), dp(10f))
+        })
+        fun row(it: Item, playing: Boolean, n: Int?): View {
+            val r = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(10f), dp(7f), dp(14f), dp(7f))
+                val tv = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                setBackgroundResource(tv.resourceId)
+                if (playing) background = GradientDrawable().apply {
+                    cornerRadius = if (Ui.square) 0f else 16 * d
+                    setColor(0x1FFFFFFF)
+                }
+            }
+            // Numéro discret, ou barres d'égaliseur pour le titre en cours
+            r.addView(TextView(this).apply {
+                text = if (playing) "▶" else n?.toString().orEmpty()
+                setTextColor(if (playing) Color.WHITE else 0x66FFFFFF)
+                textSize = if (playing) 11f else 12f
+                gravity = android.view.Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(24f), -2))
+            val img = com.google.android.material.imageview.ShapeableImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                shapeAppearanceModel = shapeAppearanceModel.toBuilder().setAllCornerSizes(if (Ui.square) 0f else 8 * d).build()
+                setBackgroundColor(0x22FFFFFF)
+            }
+            Thumbs.load(img, it.thumb, R.drawable.ic_music)
+            r.addView(img, LinearLayout.LayoutParams(dp(46f), dp(46f)).apply { marginStart = dp(4f); marginEnd = dp(12f) })
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(TextView(this).apply {
+                text = it.title
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                Ui.title(this, if (playing) 700 else 500)
+            })
+            if (!it.sub.isNullOrEmpty()) texts.addView(TextView(this).apply {
+                text = it.sub
+                setTextColor(0x99FFFFFF.toInt())
+                textSize = 12.5f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+            if (it.dur > 0) r.addView(TextView(this).apply {
+                text = Yt.formatDuration(it.dur)
+                setTextColor(0x80FFFFFF.toInt())
+                textSize = 12f
+                setPadding(dp(10f), 0, 0, 0)
+            })
+            val go = it.go
+            if (go != null) r.setOnClickListener { dlg.dismiss(); go() }
+            return r
+        }
+        current?.let {
+            box.addView(row(it, true, null))
+            box.addView(TextView(this).apply {
+                text = "ENSUITE"
+                setTextColor(0x80FFFFFF.toInt())
+                textSize = 11f
+                letterSpacing = 0.12f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(dp(14f), dp(14f), dp(14f), dp(4f))
+            })
+        }
+        items.forEachIndexed { i, it ->
+            val v = row(it, false, i + 1)
+            box.addView(v)
+            if (Settings.moving && i < 12) {
+                v.alpha = 0f; v.translationY = dp(10f).toFloat()
+                v.animate().alpha(1f).translationY(0f).setStartDelay(25L * i).setDuration(220).start()
+            }
+        }
+        Ui.applyFont(box)
+        dlg.setContentView(androidx.core.widget.NestedScrollView(this).apply { addView(box) })
+        // Fond de la feuille : la couleur de la pochette, assombrie, coins arrondis en haut
+        dlg.setOnShowListener {
+            dlg.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.background = GradientDrawable().apply {
+                val r = if (Ui.square) 0f else 28 * d
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setColor(bg)
+            }
+        }
+        dlg.show()
     }
 
     private fun sleepDialog() {
