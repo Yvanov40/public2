@@ -123,7 +123,42 @@ class RowAdapter(
     private val compact: Boolean = false
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private var rows: List<Row> = emptyList()
-    private val cards get() = Settings.cards && !compact
+
+    companion object {
+        /** Grille de 12 : se partage en 1, 2, 3 ou 4 colonnes selon la section. */
+        const val SPAN = 12
+
+        /** Nom stable d'une section : sans les compteurs (« Nouveautés · 131 pas vues » → « Nouveautés »). */
+        fun sectionKey(text: String): String {
+            if (text.startsWith("Résultats pour")) return "Résultats"
+            return text.substringBefore(" · ").replace(Regex("\\d+"), "").trim()
+        }
+    }
+
+    /** Disposition de chaque ligne : 0 = liste, 1 à 4 = cartes sur autant de colonnes. */
+    private var lvl = IntArray(0)
+    private var scl = FloatArray(0)
+    /** Titres de section dont on peut changer l'affichage (vidéos, épisodes, tuiles, albums dessous). */
+    private var adjustable = BooleanArray(0)
+    private var keys = arrayOfNulls<String>(0)
+
+    /** Maintenir un titre de section : réglage d'affichage de cette section. */
+    var onSectionLong: ((anchor: View, key: String, title: String) -> Unit)? = null
+
+    fun levelAt(p: Int) = lvl.getOrElse(p) { 0 }
+    fun adjustableAt(p: Int) = adjustable.getOrElse(p) { false } && onSectionLong != null
+    private fun scaleAt(p: Int) = scl.getOrElse(p) { Settings.tileScale }
+    /** Au moins une section en plusieurs colonnes : la liste prend une petite marge sur les côtés. */
+    fun multiColumn() = lvl.any { it > 1 }
+
+    private fun look(key: String?): Pair<Int, Float> {
+        val global = (if (Settings.cards) Settings.columns.coerceIn(1, 4) else 0) to Settings.tileScale
+        if (compact) return 0 to Settings.tileScale
+        return key?.let { Settings.sectionLook(it) } ?: global
+    }
+
+    private fun shapeable(r: Row) = r is Row.Video || r is Row.Cards ||
+        (r is Row.Entry && r.tile) || (r is Row.Track && r.tile && r.number == null && r.thumb != null)
 
     fun rowAt(p: Int): Row? = rows.getOrNull(p)
 
@@ -135,12 +170,30 @@ class RowAdapter(
     }
 
     fun submit(list: List<Row>) {
-        rows = if (cards) list else list.flatMap { r ->
+        val out = ArrayList<Row>(list.size)
+        val lv = ArrayList<Int>(list.size); val sc = ArrayList<Float>(list.size); val ks = ArrayList<String?>(list.size)
+        var key: String? = null
+        var cur = look(null)
+        for (r in list) {
+            if (r is Row.Header) { key = sectionKey(r.text); cur = look(key) }
+            else if (pageHeader(r)) { key = null; cur = look(null) }
             // Disposition « Liste » : les rangées d'albums / playlists deviennent des lignes
-            if (r is Row.Cards) r.items.map { c ->
+            val items = if (r is Row.Cards && cur.first == 0) r.items.map { c ->
                 Row.Track(c.title, c.sub, c.thumb, round = c.round, onClick = c.onClick, onLong = c.onLong)
             } else listOf(r)
+            for (x in items) { out += x; lv += cur.first; sc += cur.second; ks += key }
         }
+        rows = out
+        lvl = lv.toIntArray(); scl = sc.toFloatArray(); keys = ks.toTypedArray()
+        adjustable = BooleanArray(rows.size)
+        for (i in rows.indices) if (rows[i] is Row.Header && !compact) {
+            var j = i + 1
+            while (j < rows.size && rows[j] !is Row.Header && !pageHeader(rows[j])) {
+                if (shapeable(rows[j])) { adjustable[i] = true; break }
+                j++
+            }
+        }
+        recycler?.let { applyPad(it) }
         computeSections()
         notifyDataSetChanged()
     }
@@ -183,17 +236,27 @@ class RowAdapter(
         }
     }
 
+    private var recycler: RecyclerView? = null
+    override fun onAttachedToRecyclerView(rv: RecyclerView) { recycler = rv; applyPad(rv) }
+    override fun onDetachedFromRecyclerView(rv: RecyclerView) { if (recycler === rv) recycler = null }
+
+    private fun applyPad(list: RecyclerView) {
+        if (list.layoutManager !is androidx.recyclerview.widget.GridLayoutManager) return
+        val pad = if (multiColumn()) (7 * list.resources.displayMetrics.density).toInt() else 0
+        if (list.paddingLeft != pad) list.setPadding(pad, list.paddingTop, pad, list.paddingBottom)
+    }
+
     /** En disposition « Cartes », épisodes, fichiers et morceaux deviennent des tuiles carrées. */
-    private fun isTile(r: Row) = cards &&
+    private fun isTile(r: Row, p: Int) = levelAt(p) > 0 &&
         ((r is Row.Entry && r.tile) || (r is Row.Track && r.tile && r.number == null && r.thumb != null))
 
     override fun getItemCount() = rows.size
 
-    override fun getItemViewType(position: Int) = if (isTile(rows[position])) 19 else when (rows[position]) {
+    override fun getItemViewType(position: Int) = if (isTile(rows[position], position)) 19 else when (rows[position]) {
         is Row.Header -> 0
         is Row.Note -> 1
         is Row.Chips -> 2
-        is Row.Video -> if (cards) 3 else 10
+        is Row.Video -> if (levelAt(position) > 0) 3 else 10
         is Row.Carousel -> 4
         is Row.Avatars -> 5
         is Row.Channel -> 6
@@ -215,11 +278,12 @@ class RowAdapter(
     /** Nombre de colonnes occupées. En « Cartes » à 1 colonne, la grille en a 2 :
      *  la vidéo prend toute la largeur, les tuiles carrées vont par deux. */
     fun spanSize(position: Int, spanCount: Int): Int {
-        if (position !in rows.indices || !cards) return spanCount
+        val c = levelAt(position)
+        if (position !in rows.indices || c == 0) return spanCount
         val r = rows[position]
         return when {
-            isTile(r) -> 1
-            r is Row.Video -> if (Settings.columns <= 1) spanCount else 1
+            isTile(r, position) -> spanCount / c.coerceAtLeast(2)
+            r is Row.Video -> spanCount / c
             else -> spanCount
         }
     }
@@ -316,14 +380,16 @@ class RowAdapter(
         }
     }
 
-    private fun bindTile(v: View, row: Row) {
+    private fun bindTile(v: View, row: Row, position: Int) {
+        val cols = levelAt(position)
+        val tileScale = scaleAt(position)
         val title = v.findViewById<TextView>(R.id.title)
         val sub = v.findViewById<TextView>(R.id.sub)
         val img = v.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.thumb)
-        val scale = Settings.tileScale * when (Settings.columns) { 1, 2 -> 1f; 3 -> 0.9f; else -> 0.82f }
+        val scale = tileScale * when (cols) { 1, 2 -> 1f; 3 -> 0.9f; else -> 0.82f }
         title.textSize = 14f * scale
         sub.textSize = 12f * scale
-        title.maxLines = if (Settings.columns >= 3) 3 else 2
+        title.maxLines = if (cols >= 3) 3 else 2
         var subText: String? = null
         when (row) {
             is Row.Entry -> {
@@ -336,8 +402,8 @@ class RowAdapter(
                 title.setTextColor(MaterialColors.getColor(v, if (row.playing) com.google.android.material.R.attr.colorPrimary
                     else com.google.android.material.R.attr.colorOnSurface))
                 v.alpha = if (row.dim && !row.selected) 0.45f else 1f
-                v.findViewById<TextView>(R.id.title).textSize = 15f * Settings.tileScale
-                sub.textSize = 12f * Settings.tileScale
+                v.findViewById<TextView>(R.id.title).textSize = 15f * tileScale
+                sub.textSize = 12f * tileScale
                 v.setOnClickListener { row.onClick() }
                 val long = row.onLong
                 if (long != null) v.setOnLongClickListener { long(); true } else v.setOnLongClickListener(null)
@@ -394,11 +460,12 @@ class RowAdapter(
                 }
             }
         }
-        if (isTile(row0)) {
-            bindTile(v, row0)
+        if (isTile(row0, position)) {
+            bindTile(v, row0, position)
             return
         }
         try {
+            curPos = position
             bindRow(holder, v, row0)
             if (row0 is Row.Header) {
                 // Titre en tête d'un bloc : moins d'espace au-dessus (le cadre sépare déjà)
@@ -406,6 +473,14 @@ class RowAdapter(
                 val boxed = secStart(position) == position && Settings.boxed
                 v.setPadding(v.paddingLeft, ((if (boxed) 12 else 20) * d).toInt(), v.paddingRight, v.paddingBottom)
                 if (boxed && Settings.style == "sharp") v.background = null // le cadre remplace le filet
+                // Maintenir le titre : choisir l'affichage de cette section (liste, colonnes, taille)
+                val cb = onSectionLong
+                val k = keys.getOrNull(position)
+                val t = v.findViewById<TextView>(R.id.text)
+                if (cb != null && k != null && adjustable.getOrElse(position) { false }) {
+                    v.setOnLongClickListener { cb(t, k, row0.text); true }
+                    t.setOnLongClickListener { cb(t, k, row0.text); true }
+                } else { v.setOnLongClickListener(null); t.setOnLongClickListener(null); v.isLongClickable = false; t.isLongClickable = false }
             }
         } finally {
             group(v, position)
@@ -449,6 +524,9 @@ class RowAdapter(
         lp.setMargins((12 * d).toInt(), 0, (12 * d).toInt(), (if (last) 6 else 2).let { (it * d).toInt() })
         v.layoutParams = lp
     }
+
+    /** Position de la ligne en cours de liaison (pour sa disposition). */
+    private var curPos = 0
 
     private fun bindRow(holder: RecyclerView.ViewHolder, v: View, row0: Row) {
         when (val row = row0) {
@@ -575,12 +653,12 @@ class RowAdapter(
                 }
             }
             is Row.Video -> {
-                val scale = Settings.tileScale
+                val scale = scaleAt(curPos)
                 val d = v.resources.displayMetrics.density
                 val title = v.findViewById<TextView>(R.id.title)
                 val sub = v.findViewById<TextView>(R.id.sub)
-                if (cards) {
-                    val cols = Settings.columns
+                if (levelAt(curPos) > 0) {
+                    val cols = levelAt(curPos)
                     val f = scale * when (cols) { 1 -> 1f; 2 -> 0.9f; else -> 0.8f }
                     title.textSize = 15f * f
                     sub.textSize = 12.5f * f
@@ -774,8 +852,8 @@ class RowAdapter(
                 num.visibility = if (row.number == null) View.GONE else View.VISIBLE
                 v.findViewById<View>(R.id.liked).visibility = if (row.liked) View.VISIBLE else View.GONE
                 v.findViewById<View>(R.id.eqBars)?.let { eq -> eq.visibility = if (row.playing) View.VISIBLE else View.GONE; eq.invalidate() }
-                title.textSize = 16f * Settings.tileScale
-                sub.textSize = 12f * Settings.tileScale
+                title.textSize = 16f * scaleAt(curPos)
+                sub.textSize = 12f * scaleAt(curPos)
                 v.alpha = 1f
                 val img = v.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.thumb)
                 shape(img, row.round, 8f)

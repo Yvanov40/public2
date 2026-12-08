@@ -55,6 +55,19 @@ object Settings {
         get() = p.getFloat("tileScale", 1f)
         set(v) = p.edit().putFloat("tileScale", v).apply()
 
+    /** Affichage propre à une section (« Nouveautés »…) : niveau (0 = liste, 1 à 4 colonnes) et taille. Null : réglage général. */
+    fun sectionLook(key: String): Pair<Int, Float>? {
+        val v = p.getString("sec:$key", null) ?: return null
+        val parts = v.split(",")
+        val l = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        return l.coerceIn(0, 4) to (parts.getOrNull(1)?.toFloatOrNull() ?: tileScale)
+    }
+
+    fun setSectionLook(key: String, look: Pair<Int, Float>?) {
+        if (look == null) p.edit().remove("sec:$key").apply()
+        else p.edit().putString("sec:$key", "${look.first},${look.second}").apply()
+    }
+
     var color: String
         get() = str("color", "auto")
         set(v) = put("color", v)

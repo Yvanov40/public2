@@ -626,6 +626,7 @@ class MainActivity : AppCompatActivity() {
                     override fun getSpanSize(p: Int) = adapters[position].spanSize(p, glm.spanCount)
                 }
                 h.list.layoutManager = glm
+                adapters[position].onSectionLong = { a, k, t -> sectionLook(a, k, t) }
                 attachPinch(h.list)
                 h.list.addOnScrollListener(headerScroll)
                 h.list.addItemDecoration(Sections(adapters[position]))
@@ -696,12 +697,140 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun columns() = if (Settings.cards) Settings.columns.coerceIn(1, 4).coerceAtLeast(2) else 1
+    private fun columns() = RowAdapter.SPAN
 
     private fun applyGrid(list: RecyclerView) {
         (list.layoutManager as? GridLayoutManager)?.spanCount = columns()
-        val pad = if (Settings.cards && Settings.columns > 1) (7 * resources.displayMetrics.density).toInt() else 0
+        val pad = if ((list.adapter as? RowAdapter)?.multiColumn() == true) (7 * resources.displayMetrics.density).toInt() else 0
         list.setPadding(pad, list.paddingTop, pad, list.paddingBottom)
+    }
+
+    // ——— Maintenir un titre de section : sa disposition à elle ———
+
+    private var lookPop: android.widget.PopupWindow? = null
+
+    /**
+     * Petite bulle sous le titre d'une section (« Nouveautés », « Nouveaux épisodes »…) :
+     * liste ou cartes sur 1 à 4 colonnes, taille des vignettes. Le choix ne vaut que pour cette section ;
+     * « Comme ailleurs » la remet sur le réglage général.
+     */
+    private fun sectionLook(anchor: View, key: String, title: String) {
+        if (!anchor.isAttachedToWindow) return
+        lookPop?.dismiss()
+        val d = resources.displayMetrics.density
+        fun c(attr: Int) = MaterialColors.getColor(root, attr)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((14 * d).toInt(), (12 * d).toInt(), (14 * d).toInt(), (10 * d).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = if (Ui.square) 0f else 22 * d
+                setColor(c(com.google.android.material.R.attr.colorSurfaceContainerHigh))
+                if (Ui.square) setStroke(d.toInt().coerceAtLeast(1), (c(com.google.android.material.R.attr.colorOnSurface) and 0xFFFFFF) or (0x55 shl 24))
+            }
+            elevation = 10 * d
+        }
+        val head = TextView(this).apply {
+            text = "Affichage · " + RowAdapter.sectionKey(title)
+            textSize = 13f
+            setTextColor(c(com.google.android.material.R.attr.colorOnSurfaceVariant))
+            setPadding((2 * d).toInt(), 0, 0, (6 * d).toInt())
+        }
+        box.addView(head)
+        val levels = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val sizes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val sizeLabel = TextView(this).apply {
+            textSize = 13f
+            setTextColor(c(com.google.android.material.R.attr.colorOnSurface))
+            gravity = android.view.Gravity.CENTER
+            minWidth = (64 * d).toInt()
+        }
+        val reset = TextView(this).apply {
+            textSize = 13f
+            setTextColor(c(com.google.android.material.R.attr.colorPrimary))
+            setPadding((2 * d).toInt(), (8 * d).toInt(), (2 * d).toInt(), (2 * d).toInt())
+        }
+        fun current(): Pair<Int, Float> = Settings.sectionLook(key)
+            ?: ((if (Settings.cards) Settings.columns.coerceIn(1, 4) else 0) to Settings.tileScale)
+        lateinit var refresh: () -> Unit
+        fun apply(l: Pair<Int, Float>?) {
+            Settings.setSectionLook(key, l)
+            relayout()
+            refresh()
+        }
+        val labels = listOf("Liste", "1", "2", "3", "4")
+        val chips = labels.mapIndexed { i, label ->
+            com.google.android.material.chip.Chip(this).apply {
+                text = label
+                isCheckable = false
+                chipMinHeight = 34 * d
+                setEnsureMinTouchTargetSize(false)
+                contentDescription = if (i == 0) "Liste" else if (i == 1) "Cartes, 1 colonne" else "Cartes, $i colonnes"
+                setOnClickListener {
+                    if (current().first != i) { apply(i to current().second); Fx.pop(this, 0.85f) }
+                }
+            }.also {
+                levels.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { marginEnd = (6 * d).toInt() })
+            }
+        }
+        val colsNote = TextView(this).apply {
+            text = "Colonnes"
+            textSize = 11.5f
+            setTextColor(c(com.google.android.material.R.attr.colorOnSurfaceVariant))
+            setPadding((2 * d).toInt(), (2 * d).toInt(), 0, (8 * d).toInt())
+        }
+        fun step(label: String, delta: Float) = com.google.android.material.chip.Chip(this).apply {
+            text = label
+            textSize = 16f
+            chipMinHeight = 34 * d
+            setEnsureMinTouchTargetSize(false)
+            contentDescription = if (delta < 0) "Plus petit" else "Plus grand"
+            setOnClickListener {
+                val (l, s) = current()
+                val v = (Math.round((s + delta) * 10) / 10f).coerceIn(0.7f, 1.4f)
+                if (v != s) { apply(l to v); Fx.pop(sizeLabel, 0.85f) }
+            }
+        }
+        val minus = step("−", -0.1f)
+        val plus = step("+", 0.1f)
+        sizes.addView(TextView(this).apply {
+            text = "Taille"
+            textSize = 13f
+            setTextColor(c(com.google.android.material.R.attr.colorOnSurfaceVariant))
+            setPadding((2 * d).toInt(), 0, (10 * d).toInt(), 0)
+        })
+        sizes.addView(minus); sizes.addView(sizeLabel); sizes.addView(plus)
+        refresh = {
+            val (l, s) = current()
+            chips.forEachIndexed { i, ch -> Ui.styleChip(ch, i == l) }
+            Ui.styleChip(minus, false); Ui.styleChip(plus, false)
+            sizeLabel.text = "${Math.round(s * 100)} %"
+            colsNote.text = if (l == 0) "Liste · une ligne par élément" else if (l == 1) "Cartes · 1 colonne" else "Cartes · $l colonnes"
+            val own = Settings.sectionLook(key) != null
+            reset.text = if (own) "↺ Comme ailleurs (réglage général)" else "Suit le réglage général · ton choix ne vaudra qu'ici"
+            reset.isEnabled = own
+            reset.alpha = if (own) 1f else 0.6f
+        }
+        reset.setOnClickListener { if (Settings.sectionLook(key) != null) apply(null) }
+        box.addView(levels)
+        box.addView(colsNote)
+        box.addView(sizes)
+        box.addView(reset)
+        refresh()
+        Ui.applyFont(box)
+        box.measure(
+            View.MeasureSpec.makeMeasureSpec((root.width - 24 * d).toInt(), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        try { anchor.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) } catch (_: Exception) {}
+        lookPop = android.widget.PopupWindow(box, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true
+            elevation = 10 * d
+            animationStyle = android.R.style.Animation_Dialog
+            setOnDismissListener { if (lookPop === this) lookPop = null }
+            showAsDropDown(anchor, 0, (4 * d).toInt())
+        }
+        Settings.tipsSeen = Settings.tipsSeen + "section"
     }
 
     private fun onPullRefresh(phys: Int) {
@@ -1290,6 +1419,12 @@ class MainActivity : AppCompatActivity() {
         val hasSwipeRow = list != null && (0 until list.childCount).any { i ->
             val pos = list.getChildAdapterPosition(list.getChildAt(i)); pos >= 0 && adapters[phys].swipeAt(pos) != null
         }
+        val sectionHead = list?.let { l ->
+            (0 until l.childCount).map { l.getChildAt(it) }.firstOrNull { ch ->
+                val pos = l.getChildAdapterPosition(ch)
+                pos >= 0 && adapters[phys].adjustableAt(pos) && ch.top > 0
+            }?.findViewById<View>(R.id.text)
+        }
         val candidates = listOf(
             Triple("bubbles", findViewById<View>(R.id.bubbles).takeIf { phys == 0 && it.isShown },
                 "Touche à nouveau l'onglet ouvert pour revenir tout en haut · maintiens-le pour cacher les tuiles · glisse vers le haut pour chercher"),
@@ -1299,6 +1434,8 @@ class MainActivity : AppCompatActivity() {
                 "Touche une tuile pour aller au bloc · maintiens 2 s pour le plier · 4 s pour le ranger"),
             Triple("mini", miniPlayer.takeIf { it.isShown },
                 "Glisse le lecteur vers la gauche ou la droite pour changer de titre, vers le haut pour l'ouvrir"),
+            Triple("section", sectionHead?.takeIf { it.isShown },
+                "Maintiens le titre d'une section pour choisir son affichage : liste, colonnes, taille"),
             Triple("resume", resume.takeIf { it.isShown },
                 "Maintiens une tuile « Reprendre » pour la masquer")
         )
