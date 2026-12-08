@@ -1512,8 +1512,8 @@ class MainActivity : AppCompatActivity() {
                 "Glisse le lecteur vers la gauche ou la droite pour changer de titre, vers le haut pour l'ouvrir"),
             Triple("section", sectionHead?.takeIf { it.isShown },
                 "Maintiens le titre d'une section pour choisir son affichage, la déplacer ou la masquer"),
-            Triple("resume", resume.takeIf { it.isShown },
-                "Maintiens une tuile « Reprendre » pour la masquer")
+            Triple("resume2", resume.takeIf { it.isShown },
+                "Glisse le bandeau vers le haut pour voir toutes tes écoutes récentes · maintiens une tuile pour la masquer")
         )
         val (key, anchor, text) = candidates.firstOrNull { it.first !in seen && it.second != null } ?: return
         Settings.tipsSeen = seen + key
@@ -2025,6 +2025,12 @@ class MainActivity : AppCompatActivity() {
                 if (e1 != null && !searchOpen && e2.y - e1.y < -60 * d && abs(e2.y - e1.y) > abs(e2.x - e1.x) * 1.5f) {
                     val bar = findViewById<View>(R.id.bubbleBar)
                     val rc = android.graphics.Rect()
+                    // … depuis le bandeau « Reprendre » : toutes les écoutes récentes
+                    val resume = findViewById<View>(R.id.resumeBar)
+                    if (resume.isShown && resume.getGlobalVisibleRect(rc) && rc.contains(e1.rawX.toInt(), e1.rawY.toInt())) {
+                        resumeSheet()
+                        return true
+                    }
                     if (bar.isShown && bar.getGlobalVisibleRect(rc) && rc.contains(e1.rawX.toInt(), e1.rawY.toInt())) {
                         if (pager.currentItem != 0) pager.setCurrentItem(0, false)
                         toggleSearch()
@@ -2056,7 +2062,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (dragTouch(ev)) return true
-        filterSwipe.onTouchEvent(ev)
+        if (filterSwipe.onTouchEvent(ev) && ev.actionMasked == MotionEvent.ACTION_UP) {
+            // Geste reconnu : la tuile ou la bulle sous le doigt ne doit pas aussi recevoir un toucher
+            ev.action = MotionEvent.ACTION_CANCEL
+            super.dispatchTouchEvent(ev)
+            return true
+        }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -6518,13 +6529,17 @@ class MainActivity : AppCompatActivity() {
      * Les 10 dernières écoutes, tous types mélangés (vidéos, épisodes, musique), de la plus récente à la plus ancienne.
      * La musique en cours de liste reprend à l'endroit exact ; les autres titres relancent les titres récents.
      */
-    private fun resumeCandidates(): List<ResumeItem> {
+    private fun resumeCandidates(
+        limit: Int = 10,
+        kind: String? = when (homeFilter) { "music" -> "music"; "videos" -> "video"; "podcasts" -> "episode"; else -> null },
+        days: Int = 30
+    ): List<ResumeItem> {
         val list = mutableListOf<ResumeItem>()
-        Store.watched().take(10).forEach { v ->
+        Store.watched().take(limit).forEach { v ->
             list += ResumeItem(v.url, "video", v.title, v.uploader, v.thumb, Store.position(v.url).coerceAtLeast(0),
                 v.duration * 1000, Store.positionAt(v.url)) { play(v.url) }
         }
-        Store.recentEpisodes().take(10).forEach { e ->
+        Store.recentEpisodes().take(limit).forEach { e ->
             val id = Pod.mediaId(e)
             list += ResumeItem(id, "episode", e.title, e.podcastTitle, e.image ?: e.podcastArt,
                 Store.position(id).coerceAtLeast(0), e.duration * 1000, Store.positionAt(id)) { playEpisodes(listOf(e), 0) }
@@ -6536,19 +6551,17 @@ class MainActivity : AppCompatActivity() {
                 session.duration * 1000, m.at) { Music.play(m.tracks, m.index, startAt = m.pos) }
         }
         val recent = Store.recentTracks()
-        recent.take(10).forEachIndexed { i, t ->
+        recent.take(limit).forEachIndexed { i, t ->
             if (t.url == session?.url) return@forEachIndexed
             list += ResumeItem("music:" + t.url, "music", t.title, t.artist, t.thumb, 0, t.duration * 1000, Store.trackAt(t.url)) {
                 Music.play(recent, i)
             }
         }
         val hidden = hiddenResume()
-        val old = System.currentTimeMillis() - 30L * 86_400_000
-        // Sur Musique, Vidéos ou Podcasts : seulement ce type
-        val kind = when (homeFilter) { "music" -> "music"; "videos" -> "video"; "podcasts" -> "episode"; else -> null }
-        // Date inconnue : gardé, mais rangé après les autres
+        val old = System.currentTimeMillis() - days * 86_400_000L
+        // Sur Musique, Vidéos ou Podcasts : seulement ce type ; date inconnue : gardé, mais rangé après les autres
         return list.filter { it.hideKey !in hidden && (it.at == 0L || it.at > old) && (kind == null || it.kind == kind) }
-            .distinctBy { it.key }.sortedByDescending { it.at }.take(10)
+            .distinctBy { it.key }.sortedByDescending { it.at }.take(limit)
     }
 
     private fun updateResumeBar(allowed: Boolean) {
@@ -6578,7 +6591,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Une tuile : la pochette en fond, voile sombre aux couleurs de l'image, type, titre et avancement. */
-    private fun resumeTile(item: ResumeItem, width: Int): View {
+    private fun resumeTile(item: ResumeItem, width: Int, onGo: (() -> Unit)? = null, onHidden: (() -> Unit)? = null): View {
         val d = resources.displayMetrics.density
         fun dp(x: Float) = (x * d).toInt()
         val net = Settings.style == "sharp"
@@ -6656,18 +6669,81 @@ class MainActivity : AppCompatActivity() {
             frame.addView(bar, android.widget.FrameLayout.LayoutParams(mp, dp(2.5f), android.view.Gravity.BOTTOM))
         }
         card.addView(frame)
-        card.setOnClickListener { item.go() }
+        card.setOnClickListener { onGo?.invoke(); item.go() }
         // Appui long : masquer cette tuile (elle revient à la prochaine écoute)
         card.setOnLongClickListener {
             Settings.resumeHidden = (hiddenResume().toList().takeLast(19) + item.hideKey).joinToString("\n")
             card.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(160).withEndAction {
                 resumeKey = ""
                 updateResumeBar(true)
+                onHidden?.invoke()
             }.start()
             snack("« ${item.title} » masqué")
             true
         }
         return card
+    }
+
+    /**
+     * Glisser le bandeau « Reprendre » vers le haut : toutes les écoutes récentes (jusqu'à 60, sur 3 mois),
+     * en grille de deux, avec un tri par type.
+     */
+    private fun resumeSheet() {
+        val dlg = BottomSheetDialog(this)
+        val d = resources.displayMetrics.density
+        fun dp(x: Float) = (x * d).toInt()
+        var kind: String? = when (homeFilter) { "music" -> "music"; "videos" -> "video"; "podcasts" -> "episode"; else -> null }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10f), dp(4f), dp(10f), dp(24f))
+        }
+        val title = TextView(this).apply {
+            text = "Récemment"
+            TextViewCompat.setTextAppearance(this, attrRes(com.google.android.material.R.attr.textAppearanceTitleLarge))
+            Ui.title(this, 700)
+            setPadding(dp(8f), dp(6f), dp(8f), dp(6f))
+        }
+        val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(4f), 0, 0, dp(8f)) }
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(title); box.addView(android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; addView(chipRow)
+        }); box.addView(grid)
+        val kinds = listOf(null to "Tout", "music" to "Musique", "video" to "Vidéos", "episode" to "Podcasts")
+        val chips = ArrayList<com.google.android.material.chip.Chip>()
+        lateinit var fill: () -> Unit
+        fill = {
+            chips.forEachIndexed { i, c -> Ui.styleChip(c, kinds[i].first == kind) }
+            grid.removeAllViews()
+            val items = resumeCandidates(limit = 60, kind = kind, days = 92)
+            val w = (resources.displayMetrics.widthPixels - dp(20f)) / 2
+            if (items.isEmpty()) grid.addView(TextView(this).apply {
+                text = "Rien d'écouté récemment ici."
+                setPadding(dp(8f), dp(16f), dp(8f), dp(16f))
+                alpha = 0.7f
+            })
+            items.chunked(2).forEachIndexed { r, pair ->
+                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                pair.forEach { line.addView(resumeTile(it, w, onGo = { dlg.dismiss() }, onHidden = { fill() })) }
+                grid.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(76f)).apply { bottomMargin = dp(6f) })
+                if (Settings.moving) {
+                    line.alpha = 0f; line.translationY = dp(14f).toFloat()
+                    line.animate().alpha(1f).translationY(0f).setStartDelay((r * 30L).coerceAtMost(240)).setDuration(220).start()
+                }
+            }
+        }
+        kinds.forEach { (k, label) ->
+            chips += com.google.android.material.chip.Chip(this).apply {
+                text = label
+                setEnsureMinTouchTargetSize(false)
+                setOnClickListener { if (kind != k) { kind = k; tick(); fill() } }
+            }.also { chipRow.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6f) }) }
+        }
+        fill()
+        Ui.applyFont(box)
+        dlg.setContentView(androidx.core.widget.NestedScrollView(this).apply { addView(box) })
+        dlg.behavior.skipCollapsed = true
+        dlg.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        dlg.show()
     }
 
     private fun openFromMini() {
