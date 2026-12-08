@@ -6524,6 +6524,20 @@ class MainActivity : AppCompatActivity() {
         } else {
             insets.show(WindowInsetsCompat.Type.systemBars())
         }
+        // Paysage plein écran : la vidéo va jusqu'aux bords, encoche (caméra) et place de la barre de
+        // navigation comprises — sinon une bande vide restait sur le côté
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val mode = if (fullscreen) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            if (window.attributes.layoutInDisplayCutoutMode != mode) {
+                window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = mode }
+            }
+        }
+        if (root.fitsSystemWindows == fullscreen) {
+            root.fitsSystemWindows = !fullscreen
+            if (fullscreen) root.setPadding(0, 0, 0, 0)
+            androidx.core.view.ViewCompat.requestApplyInsets(root)
+        }
         updateNowPlaying()
         updateMiniPlay()
         updateCastBar()
