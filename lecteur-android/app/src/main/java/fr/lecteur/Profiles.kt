@@ -27,13 +27,13 @@ object Profiles {
     }
 
     /** Utilisateur en cours ("" : le premier, celui des données d'origine). */
-    val active: String get() = p.getString("active", "") ?: ""
+    val active: String get() = if (!::p.isInitialized) "" else p.getString("active", "") ?: ""
 
     /** Nom du fichier de données [base] pour l'utilisateur [id]. */
     fun file(base: String, id: String = active) = if (id.isEmpty()) base else "${base}_$id"
 
     fun list(): List<Profile> {
-        val a = try { JSONArray(p.getString("list", "[]")) } catch (_: Exception) { JSONArray() }
+        val a = try { JSONArray(if (::p.isInitialized) p.getString("list", "[]") else "[]") } catch (_: Exception) { JSONArray() }
         val out = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
             Profile(it.optString("id"), it.optString("name"), it.optString("icon"))
         }.toMutableList()
@@ -63,10 +63,57 @@ object Profiles {
     fun remove(ctx: Context, id: String) {
         if (id.isEmpty() || id == active) return
         save(list().filterNot { it.id == id })
+        photoFile(ctx, id).delete()
         for (base in listOf("store", "settings", "stats")) {
             ctx.getSharedPreferences(file(base, id), Context.MODE_PRIVATE).edit().clear().commit()
             try { ctx.deleteSharedPreferences(file(base, id)) } catch (_: Exception) {}
         }
+    }
+
+    // ——— Photo comme icône : icon = « photo:<version> », image carrée dans les fichiers de l'appli ———
+
+    fun isPhoto(icon: String) = icon.startsWith("photo:")
+
+    fun photoFile(ctx: Context, id: String) =
+        java.io.File(ctx.filesDir, "profils").apply { mkdirs() }.let { java.io.File(it, (if (id.isEmpty()) "premier" else id) + ".jpg") }
+
+    /** Photo en attente (choisie dans la fenêtre de création, avant d'avoir un identifiant). */
+    fun pendingFile(ctx: Context) = photoFile(ctx, "_attente")
+
+    fun photo(ctx: Context, id: String, icon: String): android.graphics.Bitmap? {
+        if (!isPhoto(icon)) return null
+        val f = if (icon == "photo:attente") pendingFile(ctx) else photoFile(ctx, id)
+        return if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path) else null
+    }
+
+    /** Lit l'image choisie, la recadre en carré au centre (320 px) et la garde en attente. */
+    fun importPhoto(ctx: Context, uri: android.net.Uri): Boolean = try {
+        val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+        var sample = 1
+        while (minOf(opts.outWidth, opts.outHeight) / (sample * 2) >= 320) sample *= 2
+        val bmp = ctx.contentResolver.openInputStream(uri)?.use {
+            android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: error("image illisible")
+        // Photo prise de travers : on suit l'orientation EXIF
+        val rot = try {
+            ctx.contentResolver.openInputStream(uri)?.use {
+                when (android.media.ExifInterface(it).getAttributeInt(
+                    android.media.ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+            } ?: 0f
+        } catch (_: Throwable) { 0f }
+        val side = minOf(bmp.width, bmp.height)
+        val m = android.graphics.Matrix().apply { val s = 320f / side; postScale(s, s); postRotate(rot) }
+        val sq = android.graphics.Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, m, true)
+        pendingFile(ctx).outputStream().use { sq.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        true
+    } catch (_: Exception) { false }
+
+    /** Valide la photo en attente pour l'utilisateur [id] : renvoie la nouvelle valeur d'icône. */
+    fun commitPhoto(ctx: Context, id: String): String {
+        val f = pendingFile(ctx)
+        if (f.exists()) { photoFile(ctx, id).delete(); f.renameTo(photoFile(ctx, id)) }
+        return "photo:" + System.currentTimeMillis()
     }
 
     /** Couleur choisie par un utilisateur (clé de [Settings.colors]). */

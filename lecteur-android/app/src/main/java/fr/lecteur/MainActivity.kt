@@ -304,6 +304,18 @@ class MainActivity : AppCompatActivity() {
             render(OFFLINE)
         }
     }
+    /** Photo d'utilisateur : la fenêtre d'édition attend le résultat. */
+    private var onProfilePhoto: ((Boolean) -> Unit)? = null
+    private val profilePhotoPick = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val cb = onProfilePhoto ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { Profiles.importPhoto(this@MainActivity, uri) }
+            if (!ok) snack("Impossible de lire cette image")
+            cb(ok)
+        }
+    }
+
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val storagePerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val p = pendingDownload
@@ -2729,11 +2741,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Icône (emoji) ou photo de l'utilisateur dans un rond, cerclé de sa couleur si [ring]. */
+    private fun setAvatar(tv: TextView, id: String, icon: String, ring: Boolean = false, color: Int? = null) {
+        val bmp = Profiles.photo(this, id, icon)
+        if (bmp == null) {
+            tv.text = if (Profiles.isPhoto(icon)) "🙂" else icon
+            tv.background = if (color == null) avatarBg(id, ring) else android.graphics.drawable.GradientDrawable().apply {
+                shape = if (Ui.square) android.graphics.drawable.GradientDrawable.RECTANGLE else android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Ui.blend(color, MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface), 0.55f))
+                if (ring) setStroke((3 * resources.displayMetrics.density).toInt(), color)
+            }
+            return
+        }
+        tv.text = ""
+        val pic = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(resources, bmp).apply {
+            if (Ui.square) cornerRadius = 0f else isCircular = true
+        }
+        tv.background = if (!ring) pic else android.graphics.drawable.LayerDrawable(arrayOf(pic, android.graphics.drawable.GradientDrawable().apply {
+            shape = if (Ui.square) android.graphics.drawable.GradientDrawable.RECTANGLE else android.graphics.drawable.GradientDrawable.OVAL
+            setStroke((3 * resources.displayMetrics.density).toInt(), color ?: profileColor(id))
+        }))
+    }
+
     private fun setupProfileButton() {
         val b = findViewById<TextView>(R.id.profileBtn)
         val pr = Profiles.current()
-        b.text = pr.icon
-        b.background = avatarBg(pr.id)
+        setAvatar(b, pr.id, pr.icon)
         b.contentDescription = "Utilisateur : ${pr.name} · toucher pour changer"
         b.setOnClickListener { Fx.pop(b, 0.85f); profileSheet() }
         // Juste après un changement d'utilisateur : petit bonjour
@@ -2746,7 +2779,7 @@ class MainActivity : AppCompatActivity() {
                         .setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
                     b.postDelayed({ Fx.burst(b, profileColor(pr.id)) }, 260)
                 }
-                snack("Bonjour ${pr.name} ${pr.icon}")
+                snack("Bonjour ${pr.name}" + if (Profiles.isPhoto(pr.icon)) "" else " ${pr.icon}")
             }
         }
     }
@@ -2773,7 +2806,7 @@ class MainActivity : AppCompatActivity() {
         })
         val grid = android.widget.GridLayout(this).apply { columnCount = 4 }
         val cell = (resources.displayMetrics.widthPixels - dp(24f)) / 4
-        fun tile(icon: String, name: String, bg: android.graphics.drawable.Drawable, current: Boolean, click: () -> Unit, long: (() -> Unit)?) =
+        fun tile(icon: String, name: String, bg: android.graphics.drawable.Drawable?, current: Boolean, click: () -> Unit, long: (() -> Unit)?, id: String? = null) =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = android.view.Gravity.CENTER_HORIZONTAL
@@ -2786,7 +2819,7 @@ class MainActivity : AppCompatActivity() {
                     textSize = 30f
                     gravity = android.view.Gravity.CENTER
                     includeFontPadding = false
-                    background = bg
+                    if (id != null) setAvatar(this, id, icon, ring = current) else background = bg
                 }, LinearLayout.LayoutParams(dp(64f), dp(64f)))
                 addView(TextView(context).apply {
                     text = name
@@ -2802,9 +2835,9 @@ class MainActivity : AppCompatActivity() {
             }.also { grid.addView(it, android.widget.GridLayout.LayoutParams().apply { width = cell }) }
         val active = Profiles.active
         Profiles.list().forEachIndexed { i, pr ->
-            val t = tile(pr.icon, pr.name, avatarBg(pr.id, ring = pr.id == active), pr.id == active,
+            val t = tile(pr.icon, pr.name, null, pr.id == active,
                 click = { dlg.dismiss(); if (pr.id != active) switchProfile(pr.id) },
-                long = { dlg.dismiss(); editProfile(pr) })
+                long = { dlg.dismiss(); editProfile(pr) }, id = pr.id)
             if (Settings.moving) {
                 t.alpha = 0f; t.scaleX = 0.7f; t.scaleY = 0.7f
                 t.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(40L * i).setDuration(300)
@@ -2827,6 +2860,7 @@ class MainActivity : AppCompatActivity() {
     private fun editProfile(pr: Profiles.Profile?) {
         val d = resources.displayMetrics.density
         fun dp(x: Float) = (x * d).toInt()
+        Profiles.pendingFile(this).delete()
         var icon = pr?.icon ?: Profiles.icons.filter { i -> Profiles.list().none { it.icon == i } }.randomOrNull() ?: Profiles.icons.random()
         var color = pr?.let { Profiles.colorOf(this, it.id) } ?: Settings.colors.drop(1).map { it.key }
             .filter { k -> Profiles.list().none { Profiles.colorOf(this, it.id) == k } }.randomOrNull() ?: "blue"
@@ -2845,14 +2879,9 @@ class MainActivity : AppCompatActivity() {
         }
         box.addView(name)
         fun refreshPreview() {
-            preview.text = icon
             val seed = Settings.colors.firstOrNull { it.key == color }?.seed?.takeIf { it != 0 }
                 ?: MaterialColors.getColor(root, com.google.android.material.R.attr.colorPrimary)
-            preview.background = android.graphics.drawable.GradientDrawable().apply {
-                shape = if (Ui.square) android.graphics.drawable.GradientDrawable.RECTANGLE else android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Ui.blend(seed, MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface), 0.55f))
-                setStroke(dp(3f), seed)
-            }
+            setAvatar(preview, pr?.id ?: "_attente", icon, ring = true, color = seed)
         }
         fun label(t: String) = TextView(this).apply {
             text = t
@@ -2860,7 +2889,22 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(14f), 0, dp(6f))
         }
         box.addView(label("Icône"))
-        val icons = android.widget.GridLayout(this).apply { columnCount = 6 }
+        lateinit var icons: android.widget.GridLayout
+        box.addView(com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Choisir une photo"
+            setIconResource(R.drawable.ic_folder)
+            setOnClickListener {
+                onProfilePhoto = { ok ->
+                    if (ok) {
+                        icon = "photo:attente"
+                        for (i in 0 until icons.childCount) icons.getChildAt(i).alpha = 0.45f
+                        refreshPreview(); Fx.pop(preview, 0.8f)
+                    }
+                }
+                try { profilePhotoPick.launch("image/*") } catch (_: Exception) { snack("Aucune galerie pour choisir une photo") }
+            }
+        }, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(6f) })
+        icons = android.widget.GridLayout(this).apply { columnCount = 6 }
         val iconViews = Profiles.icons.map { ic ->
             TextView(this).apply {
                 text = ic
@@ -2902,9 +2946,12 @@ class MainActivity : AppCompatActivity() {
                 val n = name.text?.toString()?.trim().orEmpty().ifEmpty { "Utilisateur ${Profiles.list().size + 1}" }
                 if (pr == null) {
                     val np = Profiles.add(n, icon)
+                    if (icon == "photo:attente") Profiles.update(np.id, n, Profiles.commitPhoto(this, np.id))
                     Profiles.setColor(this, np.id, color)
                     switchProfile(np.id)
                 } else {
+                    if (icon == "photo:attente") icon = Profiles.commitPhoto(this, pr.id)
+                    else if (!Profiles.isPhoto(icon)) Profiles.photoFile(this, pr.id).delete()
                     Profiles.update(pr.id, n, icon)
                     val oldColor = Profiles.colorOf(this, pr.id)
                     if (pr.id == Profiles.active) {
@@ -6169,7 +6216,7 @@ class MainActivity : AppCompatActivity() {
         val me = Profiles.current()
         rows += Row.Header("Utilisateur")
         rows += Row.Entry(
-            "${me.icon}  ${me.name}",
+            if (Profiles.isPhoto(me.icon)) me.name else "${me.icon}  ${me.name}",
             if (Profiles.list().size > 1) "Toucher pour changer d'utilisateur ou en ajouter un" else "Ajoute d'autres utilisateurs : chacun ses abonnements, son historique, ses couleurs",
             null, R.drawable.ic_person, onClick = { profileSheet() }, onLong = { editProfile(me) }
         )
