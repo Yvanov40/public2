@@ -626,7 +626,7 @@ class MainActivity : AppCompatActivity() {
                     override fun getSpanSize(p: Int) = adapters[position].spanSize(p, glm.spanCount)
                 }
                 h.list.layoutManager = glm
-                adapters[position].onSectionLong = { a, k, t -> sectionLook(a, k, t) }
+                adapters[position].onSectionLong = { a, k, t, adj -> sectionMenu(a, k, t, adj) }
                 attachPinch(h.list)
                 h.list.addOnScrollListener(headerScroll)
                 h.list.addItemDecoration(Sections(adapters[position]))
@@ -714,8 +714,13 @@ class MainActivity : AppCompatActivity() {
      * liste ou cartes sur 1 à 4 colonnes, taille des vignettes. Le choix ne vaut que pour cette section ;
      * « Comme ailleurs » la remet sur le réglage général.
      */
-    private fun sectionLook(anchor: View, key: String, title: String) {
-        if (!anchor.isAttachedToWindow) return
+    private fun sectionMenu(anchor: View, key: String, title: String, adjustable: Boolean) {
+        if (!anchor.isAttachedToWindow || settingsOpen) return
+        val phys = pager.currentItem
+        val page = blockPage(phys)
+        val bKey = blockKey(title).ifEmpty { "bloc" }
+        val canArrange = page != null && pageBlocks[phys]?.second?.any { it.key == bKey } == true
+        if (!adjustable && !canArrange) return
         lookPop?.dismiss()
         val d = resources.displayMetrics.density
         fun c(attr: Int) = MaterialColors.getColor(root, attr)
@@ -730,7 +735,7 @@ class MainActivity : AppCompatActivity() {
             elevation = 10 * d
         }
         val head = TextView(this).apply {
-            text = "Affichage · " + RowAdapter.sectionKey(title)
+            text = RowAdapter.sectionKey(title)
             textSize = 13f
             setTextColor(c(com.google.android.material.R.attr.colorOnSurfaceVariant))
             setPadding((2 * d).toInt(), 0, 0, (6 * d).toInt())
@@ -812,10 +817,80 @@ class MainActivity : AppCompatActivity() {
             reset.alpha = if (own) 1f else 0.6f
         }
         reset.setOnClickListener { if (Settings.sectionLook(key) != null) apply(null) }
-        box.addView(levels)
-        box.addView(colsNote)
-        box.addView(sizes)
-        box.addView(reset)
+        if (adjustable) {
+            box.addView(levels)
+            box.addView(colsNote)
+            box.addView(sizes)
+            box.addView(reset)
+        }
+        // Ranger la section : monter, descendre, masquer, ou tout ranger d'un coup
+        var arrangeRefresh: () -> Unit = {}
+        if (canArrange && page != null) {
+            if (adjustable) box.addView(View(this).apply {
+                setBackgroundColor((c(com.google.android.material.R.attr.colorOnSurface) and 0xFFFFFF) or (0x22 shl 24))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, d.toInt().coerceAtLeast(1)).apply {
+                topMargin = (8 * d).toInt(); bottomMargin = (8 * d).toInt()
+            })
+            val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            fun visibleKeys() = pageBlocks[phys]?.second?.map { it.key }.orEmpty().filter { blockShown(page, it) }
+            fun move(dir: Int) {
+                val keys = pageBlocks[phys]?.second?.map { it.key }?.toMutableList() ?: return
+                val vis = visibleKeys()
+                val target = vis.getOrNull(vis.indexOf(bKey) + dir) ?: return
+                keys.remove(bKey)
+                val ti = keys.indexOf(target)
+                keys.add(if (dir < 0) ti else ti + 1, bKey)
+                Settings.setBlockOrder(page, keys)
+                // Le titre reste sous le doigt : c'est le reste de la page qui bouge autour
+                val item = generateSequence(anchor as View?) { it.parent as? View }.firstOrNull { it.parent === lists[phys] }
+                val offset = item?.top ?: 0
+                renderPhys(phys)
+                tick()
+                val pos = blockStarts[phys]?.get(bKey)
+                val rv = lists[phys]
+                if (pos != null && rv != null) {
+                    (rv.layoutManager as? GridLayoutManager)?.scrollToPositionWithOffset(pos, offset)
+                    rv.post {
+                        val t = rv.findViewHolderForAdapterPosition(pos)?.itemView?.findViewById<View>(R.id.text)
+                        if (t != null && t.isAttachedToWindow) lookPop?.update(t, 0, (4 * d).toInt(), -1, -1)
+                    }
+                }
+                arrangeRefresh()
+            }
+            fun act(label: String, desc: String, run: () -> Unit) = com.google.android.material.chip.Chip(this).apply {
+                text = label
+                chipMinHeight = 34 * d
+                setEnsureMinTouchTargetSize(false)
+                contentDescription = desc
+                setOnClickListener { run() }
+                Ui.styleChip(this, false)
+            }.also {
+                acts.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { marginEnd = (6 * d).toInt() })
+            }
+            val up = act("↑", "Monter la section") { move(-1) }
+            val down = act("↓", "Descendre la section") { move(1) }
+            act("Masquer", "Masquer la section") {
+                lookPop?.dismiss()
+                val label = RowAdapter.sectionKey(title)
+                Settings.setBlockFolded(page, Settings.blockFolded(page) + bKey)
+                blockSession[page]?.remove(bKey)
+                renderPhys(phys)
+                snack("« $label » masquée · maintiens un autre titre puis « Ranger » pour la retrouver") {
+                    Settings.setBlockFolded(page, Settings.blockFolded(page) - bKey)
+                    renderPhys(phys)
+                }
+            }
+            act("Ranger…", "Choisir l'ordre et les sections affichées") { lookPop?.dismiss(); organizeSections(phys) }
+            arrangeRefresh = {
+                val vis = visibleKeys()
+                val i = vis.indexOf(bKey)
+                up.isEnabled = i > 0; up.alpha = if (i > 0) 1f else 0.35f
+                down.isEnabled = i in 0 until vis.size - 1; down.alpha = if (down.isEnabled) 1f else 0.35f
+            }
+            box.addView(acts)
+            arrangeRefresh()
+        }
         refresh()
         Ui.applyFont(box)
         box.measure(
@@ -831,6 +906,29 @@ class MainActivity : AppCompatActivity() {
             showAsDropDown(anchor, 0, (4 * d).toInt())
         }
         Settings.tipsSeen = Settings.tipsSeen + "section"
+    }
+
+    /** « Ranger… » : toutes les sections de la page, à cocher pour les afficher et à faire glisser pour l'ordre. */
+    private fun organizeSections(phys: Int) {
+        val page = blockPage(phys) ?: return
+        val items = pageBlocks[phys]?.second ?: return
+        val label = items.associate { it.key to it.label }
+        orderDialog(
+            "Sections de la page", "Coche les sections à afficher. Fais glisser ≡ pour les ranger.",
+            items.map { it.key }, items.map { it.key }.filterNot { blockShown(page, it) }.toSet(), label,
+            onSave = { order, hidden ->
+                Settings.setBlockOrder(page, order)
+                Settings.setBlockFolded(page, hidden)
+                blockSession.remove(page)
+                renderPhys(phys)
+            },
+            onDefault = {
+                Settings.clearBlockOrder(page)
+                Settings.setBlockFolded(page, emptySet())
+                blockSession.remove(page)
+                renderPhys(phys)
+            }
+        )
     }
 
     private fun onPullRefresh(phys: Int) {
@@ -1035,7 +1133,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Clé de la page si elle peut se ranger en blocs (pages principales, hors recherche et sous-pages). */
     private fun blockPage(phys: Int): String? {
-        if (!Settings.blockBar || settingsOpen || virtualFor(phys) == SETTINGS) return null
+        if (settingsOpen || virtualFor(phys) == SETTINGS) return null
         if (podPage?.page == phys || channelPage?.page == phys) return null
         return if (phys == 0) {
             if (searchQuery != null || musicQuery != null || podQuery != null) null
@@ -1127,9 +1225,9 @@ class MainActivity : AppCompatActivity() {
             starts[k] = out.size
             out += all.getValue(k).second
         }
-        if (starts.isEmpty()) out += Row.Note(
-            "Toutes les sections sont pliées.\nTouche une icône juste au-dessus des bulles pour en ouvrir une.",
-            R.drawable.ic_expand_more
+        if (starts.isEmpty()) out += Row.Entry(
+            "Toutes les sections sont masquées", "Touche ici pour en afficher", null, R.drawable.ic_expand_more,
+            onClick = { organizeSections(phys) }
         )
         out += footer
         pageBlocks[phys] = page to order.map { k ->
@@ -1217,7 +1315,8 @@ class MainActivity : AppCompatActivity() {
         val bar = findViewById<View>(R.id.blockBar) as? RecyclerView ?: return
         val phys = pager.currentItem
         val pb = pageBlocks[phys]
-        val show = pb != null && !fullscreen && !searchOpen && sel == null && !Settings.blockTilesHidden
+        // Remplacée par le menu des titres de section (maintenir un titre)
+        val show = false
         bar.isVisible = show
         if (!show || pb == null || blockDragging) return
         if (blockBarAdapter == null) setupBlockBar(bar)
@@ -1354,26 +1453,6 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    /** Appui long sur Musique, Vidéos ou Podcasts : affiche ou cache les tuiles des blocs juste au-dessus. */
-    private fun toggleBlockTiles(k: String) {
-        vibrate()
-        if (homeFilter != k || settingsOpen) selectFilter(k, 0)
-        if (!Settings.blockBar) {
-            Settings.blockBar = true
-            Settings.blockTilesHidden = false
-            renderAll()
-        } else {
-            Settings.blockTilesHidden = !Settings.blockTilesHidden
-            updateBlockBar()
-        }
-        val bar = findViewById<View>(R.id.blockBar)
-        if (bar.isVisible && Settings.moving) {
-            bar.alpha = 0f; bar.translationY = 12 * resources.displayMetrics.density
-            bar.animate().alpha(1f).translationY(0f).setDuration(200).start()
-        }
-        snack(if (Settings.blockTilesHidden) "Tuiles masquées · appui long sur un onglet pour les retrouver" else "Tuiles affichées")
-    }
-
     /** Toucher une tuile : la liste glisse jusqu'au bloc (déplié pour l'occasion s'il était replié). */
     private fun goToBlock(key: String) {
         val phys = pager.currentItem
@@ -1413,7 +1492,6 @@ class MainActivity : AppCompatActivity() {
         if (System.currentTimeMillis() - lastTipAt < 25_000) return
         val seen = Settings.tipsSeen
         val phys = pager.currentItem
-        val blockBar = findViewById<RecyclerView>(R.id.blockBar)
         val resume = findViewById<View>(R.id.resumeBar)
         val list = lists[phys]
         val hasSwipeRow = list != null && (0 until list.childCount).any { i ->
@@ -1422,20 +1500,18 @@ class MainActivity : AppCompatActivity() {
         val sectionHead = list?.let { l ->
             (0 until l.childCount).map { l.getChildAt(it) }.firstOrNull { ch ->
                 val pos = l.getChildAdapterPosition(ch)
-                pos >= 0 && adapters[phys].adjustableAt(pos) && ch.top > 0
+                pos >= 0 && adapters[phys].rowAt(pos) is Row.Header && ch.top > 0 && blockPage(phys) != null
             }?.findViewById<View>(R.id.text)
         }
         val candidates = listOf(
             Triple("bubbles", findViewById<View>(R.id.bubbles).takeIf { phys == 0 && it.isShown },
-                "Touche à nouveau l'onglet ouvert pour revenir tout en haut · maintiens-le pour cacher les tuiles · glisse vers le haut pour chercher"),
+                "Touche à nouveau l'onglet ouvert pour revenir tout en haut · glisse vers le haut pour chercher"),
             Triple("rows", findViewById<View>(R.id.bubbles).takeIf { hasSwipeRow && it.isShown },
                 "Glisse une vidéo ou un épisode vers la droite pour le lire ensuite, vers la gauche pour le marquer comme vu"),
-            Triple("blocks", blockBar.getChildAt(0)?.takeIf { blockBar.isShown },
-                "Touche une tuile pour aller au bloc · maintiens 2 s pour le plier · 4 s pour le ranger"),
             Triple("mini", miniPlayer.takeIf { it.isShown },
                 "Glisse le lecteur vers la gauche ou la droite pour changer de titre, vers le haut pour l'ouvrir"),
             Triple("section", sectionHead?.takeIf { it.isShown },
-                "Maintiens le titre d'une section pour choisir son affichage : liste, colonnes, taille"),
+                "Maintiens le titre d'une section pour choisir son affichage, la déplacer ou la masquer"),
             Triple("resume", resume.takeIf { it.isShown },
                 "Maintiens une tuile « Reprendre » pour la masquer")
         )
@@ -2022,7 +2098,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (phys == 0) {
             filterIcons.forEach { (k, label, icon) ->
-                val b = iconBubble(label, icon, homeFilter == k && !settingsOpen, onLong = { toggleBlockTiles(k) }) { tapBubble(k) }
+                val b = iconBubble(label, icon, homeFilter == k && !settingsOpen, onLong = null) { tapBubble(k) }
                 box.addView(b)
                 counts[k]?.takeIf { it > 0 }?.let { n -> b.post { countBadge(b, n) } }
             }
@@ -5858,22 +5934,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun settingsAll(rows: MutableList<Row>) {
         rows += Row.Header("Affichage")
-        rows += Row.Choice(
-            "Disposition", "Partout : vidéos, épisodes, morceaux, albums, téléchargements. Tuiles, ou liste compacte",
-            listOf("Cartes", "Liste"), if (Settings.cards) 0 else 1
-        ) { i -> Settings.layout = if (i == 0) "cards" else "list"; relayout() }
-        if (Settings.cards) {
-            rows += Row.Slider(
-                "Colonnes", "Nombre de vidéos par ligne (à 1, les tuiles carrées vont par deux)", Settings.columns.toFloat(), 1f, 4f, 1f,
-                { it.toInt().toString() }
-            ) { v -> Settings.columns = v.toInt(); relayout() }
-        }
-        val pct = (Math.round(Settings.tileScale * 10) * 10).coerceIn(70, 140)
-        rows += Row.Slider(
-            "Taille des tuiles", "Taille du texte et des miniatures", pct.toFloat(), 70f, 140f, 10f,
-            { "${it.toInt()} %" }
-        ) { v -> Settings.tileScale = v.toInt() / 100f; relayout() }
-
         val blockKeys = listOf("cards", "gradient", "lines", "none")
         rows += Row.Choice(
             "Séparation des sections",
@@ -5885,11 +5945,6 @@ class MainActivity : AppCompatActivity() {
             renderAll()
             lists.forEach { it?.invalidateItemDecorations() }
         }
-        rows += Row.Toggle(
-            "Barre des blocs",
-            "Une icône par section, au-dessus des bulles. Toucher : y aller · 2 s : plier · 4 s : ranger",
-            Settings.blockBar
-        ) { on -> Settings.blockBar = on; renderAll() }
 
         rows += Row.Header("Apparence")
         val styleIdx = Settings.styles.indexOfFirst { it.first == Settings.style }.coerceAtLeast(0)
@@ -6115,10 +6170,33 @@ class MainActivity : AppCompatActivity() {
      * Personnaliser « Tout » : cocher les sections voulues et les ranger en les faisant glisser.
      */
     private fun customizeHome() {
+        orderDialog(
+            "Personnaliser « Tout »", "Coche les sections à afficher. Fais glisser ≡ pour les ranger.",
+            Settings.homeOrder, Settings.homeHidden, Settings.homeSections.toMap(),
+            onSave = { order, hidden ->
+                Settings.homeOrder = order
+                Settings.homeHidden = hidden
+                Settings.clearBlockOrder("home_all")
+                renderAll()
+                snack("Accueil personnalisé")
+            },
+            onDefault = {
+                Settings.clearBlockOrder("home_all")
+                Settings.homeOrder = Settings.homeSections.map { it.first }
+                Settings.homeHidden = emptySet()
+                renderAll()
+            }
+        )
+    }
+
+    /** Liste à cocher et à ranger en glissant (sections d'une page). */
+    private fun orderDialog(
+        title: String, message: String, initial: List<String>, initialHidden: Set<String>, label: Map<String, String>,
+        onSave: (List<String>, Set<String>) -> Unit, onDefault: () -> Unit
+    ) {
         val d = resources.displayMetrics.density
-        val order = Settings.homeOrder.toMutableList()
-        val hidden = Settings.homeHidden.toMutableSet()
-        val label = Settings.homeSections.toMap()
+        val order = initial.toMutableList()
+        val hidden = initialHidden.toMutableSet()
         val list = RecyclerView(this).apply {
             layoutManager = androidx.recyclerview.widget.LinearLayoutManager(context)
             setPadding(0, (8 * d).toInt(), 0, 0)
@@ -6188,22 +6266,11 @@ class MainActivity : AppCompatActivity() {
         list.adapter = adapter
         touch.attachToRecyclerView(list)
         MaterialAlertDialogBuilder(this)
-            .setTitle("Personnaliser « Tout »")
-            .setMessage("Coche les sections à afficher. Fais glisser ≡ pour les ranger.")
+            .setTitle(title)
+            .setMessage(message)
             .setView(list)
-            .setPositiveButton("Enregistrer") { _, _ ->
-                Settings.homeOrder = order
-                Settings.homeHidden = hidden
-                Settings.clearBlockOrder("home_all")
-                renderAll()
-                snack("Accueil personnalisé")
-            }
-            .setNeutralButton("Par défaut") { _, _ ->
-                Settings.clearBlockOrder("home_all")
-                Settings.homeOrder = Settings.homeSections.map { it.first }
-                Settings.homeHidden = emptySet()
-                renderAll()
-            }
+            .setPositiveButton("Enregistrer") { _, _ -> onSave(order, hidden) }
+            .setNeutralButton("Par défaut") { _, _ -> onDefault() }
             .setNegativeButton("Annuler", null)
             .show()
     }

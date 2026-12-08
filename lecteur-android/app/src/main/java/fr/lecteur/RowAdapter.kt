@@ -143,10 +143,9 @@ class RowAdapter(
     private var keys = arrayOfNulls<String>(0)
 
     /** Maintenir un titre de section : réglage d'affichage de cette section. */
-    var onSectionLong: ((anchor: View, key: String, title: String) -> Unit)? = null
+    var onSectionLong: ((anchor: View, key: String, title: String, adjustable: Boolean) -> Unit)? = null
 
     fun levelAt(p: Int) = lvl.getOrElse(p) { 0 }
-    fun adjustableAt(p: Int) = adjustable.getOrElse(p) { false } && onSectionLong != null
     private fun scaleAt(p: Int) = scl.getOrElse(p) { Settings.tileScale }
     /** Au moins une section en plusieurs colonnes : la liste prend une petite marge sur les côtés. */
     fun multiColumn() = lvl.any { it > 1 }
@@ -477,9 +476,10 @@ class RowAdapter(
                 val cb = onSectionLong
                 val k = keys.getOrNull(position)
                 val t = v.findViewById<TextView>(R.id.text)
-                if (cb != null && k != null && adjustable.getOrElse(position) { false }) {
-                    v.setOnLongClickListener { cb(t, k, row0.text); true }
-                    t.setOnLongClickListener { cb(t, k, row0.text); true }
+                if (cb != null && k != null && !compact) {
+                    val adj = adjustable.getOrElse(position) { false }
+                    v.setOnLongClickListener { cb(t, k, row0.text, adj); true }
+                    t.setOnLongClickListener { cb(t, k, row0.text, adj); true }
                 } else { v.setOnLongClickListener(null); t.setOnLongClickListener(null); v.isLongClickable = false; t.isLongClickable = false }
             }
         } finally {
