@@ -6686,7 +6686,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Glisser le bandeau « Reprendre » vers le haut : toutes les écoutes récentes (jusqu'à 60, sur 3 mois),
-     * en grille de deux, avec un tri par type.
+     * en grille de deux, avec un tri par type (bulles, ou glisser à gauche / à droite).
      */
     private fun resumeSheet() {
         val dlg = BottomSheetDialog(this)
@@ -6711,11 +6711,11 @@ class MainActivity : AppCompatActivity() {
         val kinds = listOf(null to "Tout", "music" to "Musique", "video" to "Vidéos", "episode" to "Podcasts")
         val chips = ArrayList<com.google.android.material.chip.Chip>()
         lateinit var fill: () -> Unit
+        var slide = 0
         fill = {
             chips.forEachIndexed { i, c -> Ui.styleChip(c, kinds[i].first == kind) }
             grid.removeAllViews()
             val items = resumeCandidates(limit = 60, kind = kind, days = 92)
-            val w = (resources.displayMetrics.widthPixels - dp(20f)) / 2
             if (items.isEmpty()) grid.addView(TextView(this).apply {
                 text = "Rien d'écouté récemment ici."
                 setPadding(dp(8f), dp(16f), dp(8f), dp(16f))
@@ -6723,11 +6723,17 @@ class MainActivity : AppCompatActivity() {
             })
             items.chunked(2).forEachIndexed { r, pair ->
                 val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                pair.forEach { line.addView(resumeTile(it, w, onGo = { dlg.dismiss() }, onHidden = { fill() })) }
+                // Deux tuiles de même largeur, quelle que soit la largeur de la feuille
+                pair.forEach {
+                    line.addView(resumeTile(it, 0, onGo = { dlg.dismiss() }, onHidden = { fill() }),
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(3f); marginEnd = dp(3f) })
+                }
+                if (pair.size == 1) line.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(3f); marginEnd = dp(3f) })
                 grid.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(76f)).apply { bottomMargin = dp(6f) })
                 if (Settings.moving) {
-                    line.alpha = 0f; line.translationY = dp(14f).toFloat()
-                    line.animate().alpha(1f).translationY(0f).setStartDelay((r * 30L).coerceAtMost(240)).setDuration(220).start()
+                    line.alpha = 0f
+                    if (slide != 0) line.translationX = slide * dp(40f).toFloat() else line.translationY = dp(14f).toFloat()
+                    line.animate().alpha(1f).translationX(0f).translationY(0f).setStartDelay((r * 30L).coerceAtMost(240)).setDuration(220).start()
                 }
             }
         }
@@ -6735,12 +6741,40 @@ class MainActivity : AppCompatActivity() {
             chips += com.google.android.material.chip.Chip(this).apply {
                 text = label
                 setEnsureMinTouchTargetSize(false)
-                setOnClickListener { if (kind != k) { kind = k; tick(); fill() } }
+                setOnClickListener {
+                    if (kind != k) {
+                        val dir = kinds.indexOfFirst { it.first == k } - kinds.indexOfFirst { it.first == kind }
+                        kind = k; slide = if (dir > 0) 1 else -1; tick(); fill(); slide = 0
+                    }
+                }
             }.also { chipRow.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6f) }) }
         }
         fill()
         Ui.applyFont(box)
-        dlg.setContentView(androidx.core.widget.NestedScrollView(this).apply { addView(box) })
+        // Glisser à gauche / à droite dans la feuille : type suivant / précédent
+        val swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (e1 == null) return false
+                val dx = e2.x - e1.x; val dy = e2.y - e1.y
+                if (abs(dx) < 70 * d || abs(dx) < abs(dy) * 1.8f || abs(vx) < 500) return false
+                val i = kinds.indexOfFirst { it.first == kind }
+                val j = if (dx < 0) i + 1 else i - 1
+                if (j !in kinds.indices) return false
+                kind = kinds[j].first; slide = if (dx < 0) 1 else -1; tick(); fill(); slide = 0
+                chips.getOrNull(j)?.let { c -> chipRow.post { c.parent?.let { (it.parent as? android.widget.HorizontalScrollView)?.smoothScrollTo(c.left - dp(24f), 0) } } }
+                return true
+            }
+        })
+        dlg.setContentView(object : androidx.core.widget.NestedScrollView(this) {
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                if (swipe.onTouchEvent(ev) && ev.actionMasked == MotionEvent.ACTION_UP) {
+                    ev.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(ev)
+                    return true
+                }
+                return super.dispatchTouchEvent(ev)
+            }
+        }.apply { addView(box) })
         dlg.behavior.skipCollapsed = true
         dlg.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         dlg.show()
