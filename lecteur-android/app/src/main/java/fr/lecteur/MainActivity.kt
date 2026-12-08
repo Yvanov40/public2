@@ -6465,7 +6465,6 @@ class MainActivity : AppCompatActivity() {
                 Settings.homeHidden = hidden
                 Settings.clearBlockOrder("home_all")
                 renderAll()
-                snack("Accueil personnalisé")
             },
             onDefault = {
                 Settings.clearBlockOrder("home_all")
@@ -6520,7 +6519,7 @@ class MainActivity : AppCompatActivity() {
                 val cb = h.itemView.findViewById<com.google.android.material.checkbox.MaterialCheckBox>(R.id.title)
                 cb.setOnCheckedChangeListener(null)
                 cb.isChecked = key !in hidden
-                cb.setOnCheckedChangeListener { _, on -> if (on) hidden -= key else hidden += key }
+                cb.setOnCheckedChangeListener { _, on -> if (on) hidden -= key else hidden += key; tick(); onSave(order, hidden) }
                 h.itemView.findViewById<TextView>(R.id.sub).text = label[key]
                 h.itemView.setOnClickListener { cb.toggle() }
                 h.itemView.findViewById<View>(R.id.more).setOnTouchListener { _, e ->
@@ -6548,18 +6547,51 @@ class MainActivity : AppCompatActivity() {
             override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
                 super.clearView(rv, vh)
                 vh.itemView.animate().scaleX(1f).scaleY(1f).translationZ(0f).setDuration(120).start()
+                // Lâché : la page derrière se range aussitôt
+                onSave(order, hidden)
             }
         })
         list.adapter = adapter
         touch.attachToRecyclerView(list)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setView(list)
-            .setPositiveButton("Enregistrer") { _, _ -> onSave(order, hidden) }
-            .setNeutralButton("Par défaut") { _, _ -> onDefault() }
-            .setNegativeButton("Annuler", null)
-            .show()
+        // Feuille du bas : chaque case et chaque déplacement s'appliquent tout de suite (plus de bouton caché sous la liste)
+        val dlg = BottomSheetDialog(this)
+        fun dp(x: Float) = (x * d).toInt()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4f), 0, dp(12f)) }
+        box.addView(TextView(this).apply {
+            text = title
+            TextViewCompat.setTextAppearance(this, attrRes(com.google.android.material.R.attr.textAppearanceTitleLarge))
+            Ui.title(this, 700)
+            setPadding(dp(24f), dp(8f), dp(24f), dp(2f))
+        })
+        box.addView(TextView(this).apply {
+            text = "$message Les changements s'appliquent tout de suite."
+            TextViewCompat.setTextAppearance(this, attrRes(com.google.android.material.R.attr.textAppearanceBodySmall))
+            setPadding(dp(24f), 0, dp(24f), dp(4f))
+        })
+        val maxH = (resources.displayMetrics.heightPixels * 0.6f).toInt()
+        box.addView(list, LinearLayout.LayoutParams(-1, minOf(maxH, order.size * dp(56f) + dp(8f))))
+        val btns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.END
+            setPadding(dp(16f), dp(8f), dp(16f), 0)
+        }
+        btns.addView(com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = "Par défaut"
+            setOnClickListener { dlg.dismiss(); onDefault() }
+        })
+        btns.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        btns.addView(com.google.android.material.button.MaterialButton(this).apply {
+            text = "OK"
+            setOnClickListener { dlg.dismiss() }
+        })
+        box.addView(btns)
+        Ui.applyFont(box); Ui.squareButtons(box)
+        dlg.setContentView(box)
+        dlg.behavior.skipCollapsed = true
+        dlg.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        // Le glisser des sections ne doit pas fermer la feuille
+        dlg.behavior.isDraggable = false
+        dlg.show()
     }
 
     /** Petit retour tactile (désactivable dans les réglages). */
