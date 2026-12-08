@@ -8,6 +8,7 @@ import org.schabi.newpipe.extractor.localization.Localization
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        Profiles.init(this)
         Store.init(this)
         Settings.init(this)
         Stats.init(this)

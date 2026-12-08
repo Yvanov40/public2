@@ -16,7 +16,7 @@ object Store {
     var onChange: (() -> Unit)? = null
 
     fun init(ctx: Context) {
-        prefs = ctx.getSharedPreferences("store", Context.MODE_PRIVATE)
+        prefs = ctx.getSharedPreferences(Profiles.file("store"), Context.MODE_PRIVATE)
         positions = null
         played = null
         times = null

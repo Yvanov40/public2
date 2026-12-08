@@ -400,6 +400,7 @@ class MainActivity : AppCompatActivity() {
                 renderAll()
             }
         })
+        setupProfileButton()
         findViewById<View>(R.id.settingsBtn).setOnClickListener {
             settingsOpen = !settingsOpen
             renderAll()
@@ -2707,6 +2708,227 @@ class MainActivity : AppCompatActivity() {
                 busy(false)
             }
         }
+    }
+
+    // ——— Utilisateurs : chacun ses abonnements, son historique, ses réglages ———
+
+    private fun profileColor(id: String): Int {
+        val key = Profiles.colorOf(this, id)
+        val seed = Settings.colors.firstOrNull { it.key == key }?.seed ?: 0
+        return if (seed == 0) MaterialColors.getColor(root, com.google.android.material.R.attr.colorPrimary) else seed
+    }
+
+    /** Rond de couleur avec l'icône de l'utilisateur. */
+    private fun avatarBg(id: String, ring: Boolean = false): android.graphics.drawable.Drawable {
+        val d = resources.displayMetrics.density
+        val surface = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface)
+        return android.graphics.drawable.GradientDrawable().apply {
+            shape = if (Ui.square) android.graphics.drawable.GradientDrawable.RECTANGLE else android.graphics.drawable.GradientDrawable.OVAL
+            setColor(Ui.blend(profileColor(id), surface, 0.55f))
+            if (ring) setStroke((3 * d).toInt(), profileColor(id))
+        }
+    }
+
+    private fun setupProfileButton() {
+        val b = findViewById<TextView>(R.id.profileBtn)
+        val pr = Profiles.current()
+        b.text = pr.icon
+        b.background = avatarBg(pr.id)
+        b.contentDescription = "Utilisateur : ${pr.name} · toucher pour changer"
+        b.setOnClickListener { Fx.pop(b, 0.85f); profileSheet() }
+        // Juste après un changement d'utilisateur : petit bonjour
+        if (greetProfile) {
+            greetProfile = false
+            b.post {
+                if (Settings.moving) {
+                    b.scaleX = 0.3f; b.scaleY = 0.3f
+                    b.animate().scaleX(1f).scaleY(1f).setStartDelay(120).setDuration(420)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
+                    b.postDelayed({ Fx.burst(b, profileColor(pr.id)) }, 260)
+                }
+                snack("Bonjour ${pr.name} ${pr.icon}")
+            }
+        }
+    }
+
+    /** « Qui écoute ? » : les utilisateurs du téléphone ; toucher pour changer, maintenir pour modifier. */
+    private fun profileSheet() {
+        val dlg = BottomSheetDialog(this)
+        val d = resources.displayMetrics.density
+        fun dp(x: Float) = (x * d).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12f), dp(6f), dp(12f), dp(24f))
+        }
+        box.addView(TextView(this).apply {
+            text = "Qui écoute ?"
+            TextViewCompat.setTextAppearance(this, attrRes(com.google.android.material.R.attr.textAppearanceTitleLarge))
+            Ui.title(this, 700)
+            setPadding(dp(12f), dp(6f), dp(12f), dp(2f))
+        })
+        box.addView(TextView(this).apply {
+            text = "Chacun a ses abonnements, son historique, ses positions de lecture et ses couleurs. Maintiens un utilisateur pour le modifier."
+            TextViewCompat.setTextAppearance(this, attrRes(com.google.android.material.R.attr.textAppearanceBodySmall))
+            setPadding(dp(12f), 0, dp(12f), dp(12f))
+        })
+        val grid = android.widget.GridLayout(this).apply { columnCount = 4 }
+        val cell = (resources.displayMetrics.widthPixels - dp(24f)) / 4
+        fun tile(icon: String, name: String, bg: android.graphics.drawable.Drawable, current: Boolean, click: () -> Unit, long: (() -> Unit)?) =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                setPadding(0, dp(6f), 0, dp(10f))
+                val tv = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+                setBackgroundResource(tv.resourceId)
+                addView(TextView(context).apply {
+                    text = icon
+                    textSize = 30f
+                    gravity = android.view.Gravity.CENTER
+                    includeFontPadding = false
+                    background = bg
+                }, LinearLayout.LayoutParams(dp(64f), dp(64f)))
+                addView(TextView(context).apply {
+                    text = name
+                    textSize = 13f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(dp(4f), dp(6f), dp(4f), 0)
+                    if (current) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                }, LinearLayout.LayoutParams(-1, -2))
+                setOnClickListener { click() }
+                if (long != null) setOnLongClickListener { long(); true }
+            }.also { grid.addView(it, android.widget.GridLayout.LayoutParams().apply { width = cell }) }
+        val active = Profiles.active
+        Profiles.list().forEachIndexed { i, pr ->
+            val t = tile(pr.icon, pr.name, avatarBg(pr.id, ring = pr.id == active), pr.id == active,
+                click = { dlg.dismiss(); if (pr.id != active) switchProfile(pr.id) },
+                long = { dlg.dismiss(); editProfile(pr) })
+            if (Settings.moving) {
+                t.alpha = 0f; t.scaleX = 0.7f; t.scaleY = 0.7f
+                t.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(40L * i).setDuration(300)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
+            }
+        }
+        tile("+", "Ajouter", android.graphics.drawable.GradientDrawable().apply {
+            shape = if (Ui.square) android.graphics.drawable.GradientDrawable.RECTANGLE else android.graphics.drawable.GradientDrawable.OVAL
+            setStroke(dp(2f), (MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSurface) and 0xFFFFFF) or (0x55 shl 24))
+        }, false, click = { dlg.dismiss(); editProfile(null) }, long = null)
+        box.addView(grid)
+        Ui.applyFont(box)
+        dlg.setContentView(androidx.core.widget.NestedScrollView(this).apply { addView(box) })
+        dlg.behavior.skipCollapsed = true
+        dlg.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        dlg.show()
+    }
+
+    /** Créer (pr = null) ou modifier un utilisateur : nom, icône, couleur de l'appli. */
+    private fun editProfile(pr: Profiles.Profile?) {
+        val d = resources.displayMetrics.density
+        fun dp(x: Float) = (x * d).toInt()
+        var icon = pr?.icon ?: Profiles.icons.filter { i -> Profiles.list().none { it.icon == i } }.randomOrNull() ?: Profiles.icons.random()
+        var color = pr?.let { Profiles.colorOf(this, it.id) } ?: Settings.colors.drop(1).map { it.key }
+            .filter { k -> Profiles.list().none { Profiles.colorOf(this, it.id) == k } }.randomOrNull() ?: "blue"
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20f), dp(8f), dp(20f), 0) }
+        val preview = TextView(this).apply {
+            textSize = 40f
+            gravity = android.view.Gravity.CENTER
+            includeFontPadding = false
+        }
+        box.addView(preview, LinearLayout.LayoutParams(dp(84f), dp(84f)).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10f) })
+        val name = com.google.android.material.textfield.TextInputEditText(this).apply {
+            setText(pr?.name ?: "")
+            hint = "Prénom"
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        box.addView(name)
+        fun refreshPreview() {
+            preview.text = icon
+            val seed = Settings.colors.firstOrNull { it.key == color }?.seed?.takeIf { it != 0 }
+                ?: MaterialColors.getColor(root, com.google.android.material.R.attr.colorPrimary)
+            preview.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = if (Ui.square) android.graphics.drawable.GradientDrawable.RECTANGLE else android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Ui.blend(seed, MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface), 0.55f))
+                setStroke(dp(3f), seed)
+            }
+        }
+        fun label(t: String) = TextView(this).apply {
+            text = t
+            TextViewCompat.setTextAppearance(this, attrRes(com.google.android.material.R.attr.textAppearanceLabelLarge))
+            setPadding(0, dp(14f), 0, dp(6f))
+        }
+        box.addView(label("Icône"))
+        val icons = android.widget.GridLayout(this).apply { columnCount = 6 }
+        val iconViews = Profiles.icons.map { ic ->
+            TextView(this).apply {
+                text = ic
+                textSize = 24f
+                gravity = android.view.Gravity.CENTER
+                includeFontPadding = false
+                setOnClickListener { icon = ic; Fx.pop(this, 0.7f); Fx.pop(preview, 0.8f); refreshPreview(); (parent as ViewGroup).let { g -> for (i in 0 until g.childCount) g.getChildAt(i).alpha = if ((g.getChildAt(i) as TextView).text == icon) 1f else 0.45f } }
+                alpha = if (ic == icon) 1f else 0.45f
+            }.also { icons.addView(it, android.widget.GridLayout.LayoutParams().apply { width = dp(44f); height = dp(44f) }) }
+        }
+        box.addView(icons)
+        box.addView(label("Couleur de l'appli"))
+        val colors = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val dots = ArrayList<View>()
+        fun refreshDots() = dots.forEachIndexed { i, v -> v.alpha = if (Settings.colors[i].key == color) 1f else 0.4f; v.scaleX = if (Settings.colors[i].key == color) 1.15f else 1f; v.scaleY = v.scaleX }
+        Settings.colors.forEach { opt ->
+            val v = View(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(if (opt.seed != 0) opt.seed else MaterialColors.getColor(root, com.google.android.material.R.attr.colorPrimary))
+                }
+                contentDescription = opt.label
+                setOnClickListener { color = opt.key; refreshDots(); refreshPreview(); Fx.pop(preview, 0.85f) }
+            }
+            dots += v
+            colors.addView(v, LinearLayout.LayoutParams(dp(28f), dp(28f)).apply { marginEnd = dp(8f) })
+        }
+        box.addView(android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding(0, dp(4f), 0, dp(4f)); clipToPadding = false
+            addView(colors)
+        })
+        refreshPreview(); refreshDots()
+        Ui.applyFont(box)
+        val b = MaterialAlertDialogBuilder(this)
+            .setTitle(if (pr == null) "Nouvel utilisateur" else "Modifier")
+            .setView(androidx.core.widget.NestedScrollView(this).apply { addView(box) })
+            .setPositiveButton(if (pr == null) "Créer" else "Enregistrer") { _, _ ->
+                val n = name.text?.toString()?.trim().orEmpty().ifEmpty { "Utilisateur ${Profiles.list().size + 1}" }
+                if (pr == null) {
+                    val np = Profiles.add(n, icon)
+                    Profiles.setColor(this, np.id, color)
+                    switchProfile(np.id)
+                } else {
+                    Profiles.update(pr.id, n, icon)
+                    val oldColor = Profiles.colorOf(this, pr.id)
+                    if (pr.id == Profiles.active) {
+                        if (oldColor != color) { Settings.color = color; recreate() } else setupProfileButton()
+                    } else Profiles.setColor(this, pr.id, color)
+                }
+            }
+            .setNegativeButton("Annuler", null)
+        if (pr != null && pr.id.isNotEmpty() && pr.id != Profiles.active) b.setNeutralButton("Supprimer") { _, _ ->
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Supprimer ${pr.name} ?")
+                .setMessage("Ses abonnements, son historique et ses réglages seront effacés de ce téléphone.")
+                .setPositiveButton("Supprimer") { _, _ -> Profiles.remove(this, pr.id); snack("${pr.name} supprimé") }
+                .setNegativeButton("Annuler", null)
+                .show()
+        }
+        b.show()
+    }
+
+    private fun switchProfile(id: String) {
+        if (player.mediaItemCount > 0) stopPlayback()
+        Profiles.switchTo(this, id)
+        greetProfile = true
+        recreate()
     }
 
     private fun stopPlayback() {
@@ -5944,6 +6166,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun settingsAll(rows: MutableList<Row>) {
+        val me = Profiles.current()
+        rows += Row.Header("Utilisateur")
+        rows += Row.Entry(
+            "${me.icon}  ${me.name}",
+            if (Profiles.list().size > 1) "Toucher pour changer d'utilisateur ou en ajouter un" else "Ajoute d'autres utilisateurs : chacun ses abonnements, son historique, ses couleurs",
+            null, R.drawable.ic_person, onClick = { profileSheet() }, onLong = { editProfile(me) }
+        )
         rows += Row.Header("Affichage")
         val blockKeys = listOf("cards", "gradient", "lines", "none")
         rows += Row.Choice(
@@ -7035,6 +7264,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Utilisateur qui vient de changer : son icône dit bonjour à la réouverture. */
+        private var greetProfile = false
         /** Écrans réels (onglets) : Accueil et Bibliothèque. */
         private const val PAGES = 2
         /** Luminosité la plus basse demandée au téléphone, puis voile noir jusqu'à -80 %. */

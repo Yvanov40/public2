@@ -13,7 +13,7 @@ object Stats {
     private lateinit var p: SharedPreferences
 
     fun init(ctx: Context) {
-        p = ctx.getSharedPreferences("stats", Context.MODE_PRIVATE)
+        p = ctx.getSharedPreferences(Profiles.file("stats"), Context.MODE_PRIVATE)
     }
 
     private val ready get() = ::p.isInitialized

@@ -15,7 +15,7 @@ object Backup {
         val root = JSONObject().put("app", "lecteur").put("version", 1)
         for (name in files) {
             val o = JSONObject()
-            ctx.getSharedPreferences(name, Context.MODE_PRIVATE).all.forEach { (k, v) ->
+            ctx.getSharedPreferences(if (name == "lecteur") name else Profiles.file(name), Context.MODE_PRIVATE).all.forEach { (k, v) ->
                 val e = when (v) {
                     is String -> JSONObject().put("t", "s").put("v", v)
                     is Boolean -> JSONObject().put("t", "b").put("v", v)
@@ -38,7 +38,7 @@ object Backup {
         require(root.optString("app") == "lecteur") { "ce n'est pas une sauvegarde de Lecteur" }
         for (name in files) {
             val o = root.optJSONObject(name) ?: continue
-            val ed = ctx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
+            val ed = ctx.getSharedPreferences(if (name == "lecteur") name else Profiles.file(name), Context.MODE_PRIVATE).edit().clear()
             o.keys().forEach { k ->
                 val e = o.getJSONObject(k)
                 when (e.optString("t")) {

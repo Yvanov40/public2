@@ -9,7 +9,7 @@ object Settings {
     private lateinit var p: SharedPreferences
 
     fun init(ctx: Context) {
-        p = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        p = ctx.getSharedPreferences(Profiles.file("settings"), Context.MODE_PRIVATE)
     }
 
     class ColorOpt(val key: String, val label: String, val seed: Int, val overlay: Int)
