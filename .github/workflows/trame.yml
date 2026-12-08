@@ -12,6 +12,11 @@ on:
       - 'trame-desktop/**'
       - '.github/workflows/trame.yml'
   workflow_dispatch:
+    inputs:
+      cle:
+        description: "Seulement relire la clé de signature Android (la garde en vie, ne compile rien)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,7 +26,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Lancé tous les 3 jours par trame-cle.yml (branche main) : relire la clé suffit à la garder dans le cache
+  cle:
+    if: ${{ inputs.cle }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        id: c
+        with:
+          path: ~/.trame/signing.keystore
+          key: trame-signing-v1
+      - run: |
+          if [ "${{ steps.c.outputs.cache-hit }}" = "true" ]; then echo "Clé de signature présente"; else echo "::error::Clé de signature absente du cache"; exit 1; fi
+
   android:
+    if: ${{ !inputs.cle }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -84,6 +103,7 @@ jobs:
           path: out/trame.apk
 
   desktop:
+    if: ${{ !inputs.cle }}
     strategy:
       fail-fast: false
       matrix:
