@@ -157,6 +157,22 @@ class PlaybackService : MediaLibraryService() {
             return future
         }
 
+        /**
+         * « Lecture » sur les écouteurs (ou dans les contrôles d'Android) alors que Wire était fermé :
+         * on relance la dernière écoute nous-mêmes (sources YouTube préparées par Wire) ; la liste rendue
+         * reste vide pour que la session ne remplace pas ce qui se prépare.
+         */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            // Après la réponse à la session (qui vide puis relance le lecteur), on charge la dernière écoute
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Playback.resumeLast() }, 300)
+            future.set(MediaSession.MediaItemsWithStartPosition(ImmutableList.of(), 0, 0L))
+            return future
+        }
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,

@@ -249,10 +249,16 @@ object Playback {
      * on en redemande un neuf à la même position, au lieu d'attendre le refus de YouTube.
      */
     fun beforeResume(p: androidx.media3.common.Player) {
-        if (Music.active || recovering) return
+        if (recovering) return
+        if (Music.active) { Music.refreshIfStale(p); return }
         val id = p.currentMediaItem?.mediaId ?: return
-        if (!(id.contains("youtube.com/watch") || id.contains("youtu.be"))) return
-        if (resolvedAt == 0L || System.currentTimeMillis() - resolvedAt < 4 * 3600_000L) return
+        if (!(id.contains("youtube.com/watch") || id.contains("youtu.be"))) {
+            // Épisode ou fichier arrêté sur une erreur (réseau coupé pendant la pause) : on le reprépare
+            if (p.playerError != null || p.playbackState == androidx.media3.common.Player.STATE_IDLE) p.prepare()
+            return
+        }
+        val broken = p.playerError != null || p.playbackState == androidx.media3.common.Player.STATE_IDLE
+        if (!broken && (resolvedAt == 0L || System.currentTimeMillis() - resolvedAt < 4 * 3600_000L)) return
         val pos = p.currentPosition
         if (pos > 5_000) Store.setPosition(id, pos)
         val audioOnly = !PlayerHolder.videoMode
@@ -397,6 +403,43 @@ object Playback {
         }
         goingBack = true
         startYoutube(prev, !PlayerHolder.videoMode)
+        return true
+    }
+
+    /**
+     * Relance la dernière écoute quand le lecteur est vide (Wire fermé, puis « lecture » sur les écouteurs
+     * ou dans les contrôles d'Android) : musique, vidéo ou épisode, à l'endroit où on s'était arrêté.
+     */
+    fun resumeLast(): Boolean {
+        val p = PlayerHolder.peek() ?: return false
+        if (p.mediaItemCount > 0) return false
+        val m = Store.musicSession()
+        val v = Store.watched().firstOrNull()
+        val e = Store.recentEpisodes().firstOrNull()
+        val musicAt = m?.at ?: -1
+        val vidAt = v?.let { Store.positionAt(it.url) } ?: -1
+        val epAt = e?.let { Store.positionAt(Pod.mediaId(it)) } ?: -1
+        when {
+            m != null && musicAt >= vidAt && musicAt >= epAt -> Music.play(m.tracks, m.index, startAt = m.pos)
+            e != null && epAt >= vidAt -> {
+                val id = Pod.mediaId(e)
+                startedLocal()
+                PlayerHolder.videoMode = false
+                PlayerHolder.setVideoEnabled(p, false)
+                p.setMediaItem(
+                    androidx.media3.common.MediaItem.Builder().setUri(e.audioUrl).setMediaId(id)
+                        .setMediaMetadata(
+                            androidx.media3.common.MediaMetadata.Builder().setTitle(e.title).setArtist(e.podcastTitle)
+                                .setArtworkUri((e.image ?: e.podcastArt)?.let(android.net.Uri::parse)).build()
+                        ).build(),
+                    Store.position(id).coerceAtLeast(0)
+                )
+                p.prepare()
+                p.play()
+            }
+            v != null -> { PlayerHolder.videoMode = false; startYoutube(v.url, audioOnly = true) }
+            else -> return false
+        }
         return true
     }
 

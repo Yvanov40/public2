@@ -304,6 +304,25 @@ object Music {
     private val inPlayer = mutableListOf<Int>()
     private val resolving = HashSet<Int>()
     private var generation = 0
+    /** Heure où le titre en cours a été préparé : les liens YouTube expirent au bout de quelques heures. */
+    private var loadedAt = 0L
+
+    /**
+     * Reprise (bouton des écouteurs, notification, appli) : si le lien du titre a pu expirer pendant la pause
+     * ou si la lecture s'est arrêtée sur une erreur, on prépare à nouveau le titre là où il en était.
+     */
+    fun refreshIfStale(p: Player): Boolean {
+        if (!active) return false
+        val t = tracks.getOrNull(index) ?: return false
+        val broken = p.playerError != null || p.playbackState == Player.STATE_IDLE
+        val old = !t.local && loadedAt > 0 && System.currentTimeMillis() - loadedAt > 3 * 3600_000L
+        if (!broken && !old) return false
+        val pos = p.currentPosition.coerceAtLeast(0)
+        generation++
+        resolving.clear()
+        load(index, now = true, startAt = pos)
+        return true
+    }
 
     val current: Track? get() = if (active) tracks.getOrNull(index) else null
 
@@ -497,6 +516,7 @@ object Music {
                     player.setMediaSource(src, startAt)
                     player.prepare()
                     player.play()
+                    loadedAt = System.currentTimeMillis()
                 } else {
                     player.addMediaSource(src)
                     inPlayer += i
