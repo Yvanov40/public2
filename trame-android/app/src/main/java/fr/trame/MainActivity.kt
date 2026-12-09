@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private val main = Handler(Looper.getMainLooper())
     private var fileCb: ValueCallback<Array<Uri>>? = null
-    private var pendingSave: Pair<Int, String>? = null
+    private var pendingSave: Pair<Int, ByteArray>? = null
     private var pendingOpen: Int? = null
 
     private companion object {
@@ -158,10 +158,19 @@ class MainActivity : Activity() {
         } }
 
         @JavascriptInterface
-        fun saveFile(id: Int, name: String, text: String) { main.post {
-            pendingSave = id to text
+        fun saveFile(id: Int, name: String, text: String) = save(id, name, text.toByteArray(), "application/octet-stream")
+
+        /** Fichier binaire (PDF formulaire) transmis en base64. */
+        @JavascriptInterface
+        fun saveBin(id: Int, name: String, b64: String, mime: String) {
+            val bytes = try { android.util.Base64.decode(b64, android.util.Base64.DEFAULT) } catch (e: Exception) { fail(id, e); return }
+            save(id, name, bytes, mime)
+        }
+
+        private fun save(id: Int, name: String, bytes: ByteArray, mime: String) { main.post {
+            pendingSave = id to bytes
             val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name)
+                .setType(mime).putExtra(Intent.EXTRA_TITLE, name)
             @Suppress("DEPRECATION")
             try { startActivityForResult(i, REQ_SAVE) } catch (e: Exception) { pendingSave = null; fail(id, e) }
         } }
@@ -203,11 +212,11 @@ class MainActivity : Activity() {
         when (req) {
             REQ_FILE -> { fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data)); fileCb = null }
             REQ_SAVE -> {
-                val (id, text) = pendingSave ?: return
+                val (id, bytes) = pendingSave ?: return
                 pendingSave = null
                 if (uri == null) { reply(id, true, "false"); return }
                 try {
-                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
                     reply(id, true, "true")
                 } catch (e: Exception) { fail(id, e) }
             }

@@ -152,4 +152,21 @@ ipcMain.handle('pdf', async (_e, name, landscape) => {
   return true;
 });
 
+ipcMain.handle('pdfData', async (_e, landscape) => {
+  const data = await win.webContents.printToPDF({ pageSize: 'A4', landscape: !!landscape, printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
+  return Buffer.from(data).toString('base64');
+});
+
+ipcMain.handle('saveBin', async (_e, name, b64, mime) => {
+  const ext = path.extname(name).slice(1) || 'bin';
+  const r = await dialog.showSaveDialog(win, {
+    defaultPath: path.join(app.getPath('documents'), name),
+    filters: [{ name: ext.toUpperCase(), extensions: [ext] }]
+  });
+  if (r.canceled || !r.filePath) return false;
+  fs.writeFileSync(r.filePath, Buffer.from(b64, 'base64'));
+  if (mime === 'application/pdf') shell.openPath(r.filePath);
+  return true;
+});
+
 ipcMain.handle('copy', (_e, t) => { clipboard.writeText(String(t)); return true; });

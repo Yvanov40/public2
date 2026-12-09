@@ -23,3 +23,11 @@ le bouton propose la nouvelle appli : installation directe sur Android et Window
 remplacement du fichier sur Linux, image disque à ouvrir sur Mac.
 
 Les documents restent sur l'appareil ; « Fichier » les enregistre en `.trame`.
+
+## PDF formulaire
+
+Dans « Aperçu A4 », « PDF formulaire » exporte un PDF où variables et cellules saisies sont des champs à remplir,
+et où calculs et cellules à formule sont des champs calculés. Le moteur de formules (`#pdfrt`, en ES5)
+est incorporé au PDF : Acrobat Reader, Firefox, Chrome et Edge recalculent quand on modifie un champ.
+Les graphiques restent figés. Sur ordinateur, la page est vectorielle ; sur Android, elle est rendue en image
+haute définition sous les champs. `pdf-lib` (MIT) est inclus dans la page (`#pdflib`) et chargé à la demande.
