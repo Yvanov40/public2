@@ -65,3 +65,16 @@ Fonctions patrimoniales (barèmes 2026) : `DROITS.SUCCESSION(part taxable;"enfan
 `DROITS.DONATION`, `USUFRUIT(âge)` et `NUE.PROPRIETE(âge)` (art. 669 CGI), `IFI(base)` avec décote,
 `DROITS.AV(capital par bénéficiaire)` (art. 990 I), et `BAREME(montant;seuils;taux)` pour calculer avec un barème
 saisi dans un tableau du document.
+
+## Colonnes
+
+On glisse un élément par sa poignée ⠿ sur le bord gauche ou droit d'un autre élément : un trait vertical apparaît et,
+au dépôt, les deux se mettent côte à côte (jusqu'à quatre colonnes). On dépose d'autres éléments dans une colonne
+comme ailleurs (trait horizontal), on règle les largeurs en glissant le séparateur, et « Sortir des colonnes »
+remet la sélection en pleine largeur. Sur la page A4, une rangée de colonnes reste sur une même page.
+
+## Les résultats sont des variables
+
+Un calcul du texte, une cellule de tableau ou un nom du panneau Variables se glisse dans un paragraphe ou dans une
+cellule : il y est inséré comme valeur liée, qui suit l'original. S'il n'avait pas de nom, il en reçoit un
+automatiquement (tiré des mots qui le précèdent, ou de l'intitulé de la ligne et de la colonne), modifiable ensuite.
