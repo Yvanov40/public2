@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -170,6 +172,21 @@ class MainActivity : Activity() {
             val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             @Suppress("DEPRECATION")
             try { startActivityForResult(i, REQ_OPEN) } catch (e: Exception) { pendingOpen = null; fail(id, e) }
+        } }
+
+        /** PDF A4 : fenêtre d'impression d'Android, choisir « Enregistrer au format PDF ». */
+        @JavascriptInterface
+        fun printPdf(id: Int, name: String, landscape: Boolean) { main.post {
+            try {
+                val pm = getSystemService(PrintManager::class.java)
+                val a4 = PrintAttributes.MediaSize.ISO_A4
+                val attrs = PrintAttributes.Builder()
+                    .setMediaSize(if (landscape) a4.asLandscape() else a4.asPortrait())
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build()
+                pm.print(name.removeSuffix(".pdf"), web.createPrintDocumentAdapter(name), attrs)
+                reply(id, true, "true")
+            } catch (e: Exception) { fail(id, e) }
         } }
 
         @JavascriptInterface

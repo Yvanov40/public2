@@ -140,4 +140,16 @@ ipcMain.handle('open', async () => {
   return fs.readFileSync(r.filePaths[0], 'utf8');
 });
 
+ipcMain.handle('pdf', async (_e, name, landscape) => {
+  const r = await dialog.showSaveDialog(win, {
+    defaultPath: path.join(app.getPath('documents'), name),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }]
+  });
+  if (r.canceled || !r.filePath) return false;
+  const data = await win.webContents.printToPDF({ pageSize: 'A4', landscape: !!landscape, printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
+  fs.writeFileSync(r.filePath, data);
+  shell.openPath(r.filePath);
+  return true;
+});
+
 ipcMain.handle('copy', (_e, t) => { clipboard.writeText(String(t)); return true; });

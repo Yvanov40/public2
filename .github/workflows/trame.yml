@@ -166,8 +166,9 @@ jobs:
       - name: Page et numéros de version
         run: |
           cp trame/index.html out/trame.html
-          SHELL_V=$(grep -oE '[0-9]+' trame/shell.json | head -1)
-          echo "{\"web\": ${{ github.run_number }}, \"shell\": $SHELL_V, \"minShell\": $SHELL_V}" > out/trame-version.json
+          SHELL_V=$(jq -r '.shell' trame/shell.json)
+          MIN_V=$(jq -r '.minShell // .shell' trame/shell.json)
+          echo "{\"web\": ${{ github.run_number }}, \"shell\": $SHELL_V, \"minShell\": $MIN_V}" > out/trame-version.json
           cat out/trame-version.json
           ls -la out
 
