@@ -75,6 +75,37 @@ button,input,select,textarea{font:inherit;color:inherit}
 .page .var,.page .calc{background:none;color:inherit;padding:0;font-weight:inherit;white-space:normal}
 .page .calc.err{color:#c0262d}
 .page td.nm{background:none}
+#uov{position:absolute;inset:0;pointer-events:none;z-index:5}
+#uov .usel{position:absolute;border-radius:6px;background:rgb(37 99 235/.06);outline:1.5px solid rgb(37 99 235/.55)}
+#uov .udrop{position:absolute;height:4px;border-radius:2px;background:#2563eb;box-shadow:0 0 0 2px rgb(37 99 235/.2)}
+.uh{position:absolute;pointer-events:auto;width:24px;height:24px;border:1px solid #d6d6d2;background:#fff;color:#5b5d64;border-radius:6px;cursor:grab;font-size:15px;line-height:1;padding:0;touch-action:none;box-shadow:0 1px 3px rgb(0 0 0/.1)}
+.uh:hover{color:#111;border-color:#111}
+@media(pointer:coarse){.uh{width:30px;height:30px}}
+body.udragging,body.udragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.ubar{position:fixed;z-index:35;display:flex;gap:4px;align-items:center;background:var(--bg);color:var(--ink);border:1px solid var(--ink);border-radius:10px;padding:5px 6px;box-shadow:0 8px 24px rgb(0 0 0/.16);max-width:calc(100vw - 16px);overflow-x:auto}
+.ubar button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:4px 9px;font:13px/1.3 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.ubar button:hover{border-color:var(--ink)}
+.ubar .ubn{font-size:12px;color:var(--mut);padding:0 6px;white-space:nowrap}
+.seg.lcol{flex-direction:column;align-items:stretch}.seg button.on{background:var(--ink);color:var(--bg)}
+.trl{display:grid;gap:3px;max-height:170px;overflow:auto;margin:4px 0 8px}
+.trow{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:5px 8px;font:13px/1.3 Inter,system-ui,sans-serif;cursor:pointer}
+.trow:hover{border-color:var(--ink)}.trow b{white-space:nowrap}
+.chipb.bad{opacity:.6;text-decoration:line-through}
+#pop code{font-size:12px;word-break:break-word}
+.blk.lp-left{float:left;width:var(--lw,45%);margin:.3em 1.6em .8em 0;clear:left}
+.blk.lp-right{float:right;width:var(--lw,45%);margin:.3em 0 .8em 1.6em;clear:right}
+.blk.lp-bleed{margin-left:calc(-1 * var(--pml,0px));margin-right:calc(-1 * var(--pmr,0px));padding-left:max(var(--pml,0px),1.1em);padding-right:max(var(--pmr,0px),1.1em)}
+.blk.lbg{background:var(--lbg)}
+.blk.boxed{padding-top:.9em;padding-bottom:.9em;margin-bottom:1em}
+.blk.boxed:not(.lp-bleed){padding-left:1.1em;padding-right:1.1em;border-radius:6px}
+.blk.lbd-line{border:1.5px solid var(--ac)}
+.blk.lbd-bar{border-left:4px solid var(--ac);padding-left:1em}
+.blk.lfg{color:var(--lfg);--tc:var(--lfg)}
+.blk.boxed>:first-child,.blk.boxed>.txt>:first-child{margin-top:0}
+.blk.boxed>:last-child,.blk.boxed>.txt>:last-child{margin-bottom:0}
+.blk.lp-left .dwrap,.blk.lp-right .dwrap,.blk.lp-left .img,.blk.lp-right .img{margin-top:0}
+@media(max-width:600px){#doc .blk.lp-left,#doc .blk.lp-right{float:none;width:auto;margin:0 0 1em}}
+.sli .blk{float:none!important;width:auto!important;margin-left:0!important;margin-right:0!important}
 .dwrap{position:relative;margin:14px 0 22px}
 .dctl,.dfmt{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;font-size:13px;color:var(--mut);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:8px;scrollbar-width:thin}
 .dfmt{position:absolute;left:0;right:0;top:0;z-index:6;margin:0;box-shadow:0 4px 14px rgb(0 0 0/.12)}
@@ -292,7 +323,7 @@ body.native .web{display:none}
   <button class="tb" data-k="undo">Annuler</button>
 </nav>
 <main class="wrap">
-  <div class="desk" id="desk"><div id="sheet"><div id="mhead" title="Modifier le papier à en-tête"></div><article id="doc"></article><div id="mfoot"></div><div id="marks"></div></div></div>
+  <div class="desk" id="desk"><div id="sheet"><div id="mhead" title="Modifier le papier à en-tête"></div><article id="doc"></article><div id="mfoot"></div><div id="marks"></div><div id="uov"></div></div></div>
   <aside class="side" aria-label="Variables">
     <h2>Variables</h2>
     <ul class="help">
@@ -366,6 +397,7 @@ body.native .web{display:none}
 <div id="measure" aria-hidden="true"></div>
 <style id="pagestyle"></style>
 <input type="file" id="fdimg" accept="image/*" hidden>
+<div id="ubar" class="ubar" hidden></div>
 <div id="deck" hidden>
   <div id="slides"></div>
   <div class="dbar"><span id="dcount"></span>
@@ -756,6 +788,7 @@ function valid(d){if(!d||!Array.isArray(d.blocks))return null;d.name=String(d.na
  if(b.type==='text')b.html=clean(String(b.html||''));
  if(b.type==='table'){b.id=b.id||uid();b.name=String(b.name||'Tableau');b.rows=(Array.isArray(b.rows)&&b.rows.length?b.rows:[['']]).map(r=>(Array.isArray(r)?r:[]).map(v=>String(v??'')));b.fmt=Array.isArray(b.fmt)?b.fmt:[];b.names=b.names||{}}
  if(b.type==='image'&&!okImg(b.src))return null;
+ if(b.lay){b.lay=okLay(b.lay);if(!b.lay)delete b.lay}
  if(b.type==='draw'){b.id=b.id||uid();b.h=Math.max(150,Math.min(1600,+b.h||560));b.bg=okCol(b.bg,'');b.items=(Array.isArray(b.items)?b.items:[]).filter(it=>it&&typeof it==='object'&&typeof it.k==='string').map(it=>{it.id=String(it.id||uid());if(it.k==='img'&&!okImg(it.src))return null;if(it.k!=='line')it.txt=clean(String(it.txt||''));
   for(const k of['x','y','w','h','x1','y1','x2','y2','sw','fs','rot'])if(k in it)it[k]=+it[k]||0;for(const k of['fill','stroke','tc'])if(it[k])it[k]=okCol(it[k],'');if(it.bind&&typeof it.bind!=='object')delete it.bind;return it}).filter(Boolean)}
  return b}).filter(Boolean);return d}
@@ -773,7 +806,7 @@ const blockOf=el=>doc.blocks[+el.closest('.blk').dataset.i];
 
 /* ---------- rendu ---------- */
 function tableHTML(b){const nc=Math.max(1,...b.rows.map(r=>r.length));b.rows.forEach(r=>{while(r.length<nc)r.push('')});
- return `<div class="tbl"><div class="tbar ed"><label>Tableau <input class="tn" value="${esc(b.name)}" spellcheck="false"></label><span>Cellule <span class="ref">A1</span></span><label>Nom <input class="cn" placeholder="ex. total" spellcheck="false"></label><label>Format de colonne <select class="cf">${fmtOpts('num')}</select></label><span class="grp"><button type="button" data-t="addr">+ ligne</button><button type="button" data-t="delr">− ligne</button><button type="button" data-t="addc">+ colonne</button><button type="button" data-t="delc">− colonne</button><button type="button" data-t="fill">Recopier vers le bas</button></span></div>
+ return `<div class="tbl"><div class="tbar ed"><label>Tableau <input class="tn" value="${esc(b.name)}" spellcheck="false"></label><span>Cellule <span class="ref">A1</span></span><label>Nom <input class="cn" placeholder="ex. total" spellcheck="false"></label><label>Format de colonne <select class="cf">${fmtOpts('num')}</select></label><span class="grp"><button type="button" data-t="addr">+ ligne</button><button type="button" data-t="delr">− ligne</button><button type="button" data-t="addc">+ colonne</button><button type="button" data-t="delc">− colonne</button><button type="button" data-t="fill">Recopier vers le bas</button><button type="button" data-t="trace" title="Ce dont dépend la cellule et ce qu'elle alimente">Tracer</button></span></div>
  <div class="scroll"><table><tbody><tr class="colh ed"><th></th>${Array.from({length:nc},(_,c)=>`<th>${i2L(c)}</th>`).join('')}</tr>${b.rows.map((row,r)=>`<tr${r?'':' class="hd"'}><th class="rh ed">${r+1}</th>${row.map((_,c)=>`<td contenteditable="true" spellcheck="false" data-r="${r}" data-c="${c}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
 function chartHTML(b){const tabs=doc.blocks.filter(x=>x.type==='table'),t=tabs.find(x=>x.name.toLowerCase()===(b.table||'').toLowerCase()),nc=t?t.rows[0].length:0;
  const cols=v=>Array.from({length:nc},(_,c)=>`<option${i2L(c)===v?' selected':''}>${i2L(c)}</option>`).join('');
@@ -786,7 +819,7 @@ function inner(b){
  if(b.type==='draw')return drawHTML(b);
  return `<figure class="img w-${esc(b.w||'m')}"><img src="${esc(b.src)}" alt="${esc(b.cap)}"><figcaption contenteditable="true">${esc(b.cap)}</figcaption><div class="ictl ed">Taille <button type="button" data-w="s">Petite</button><button type="button" data-w="m">Moyenne</button><button type="button" data-w="l">Pleine largeur</button></div></figure>`}
 function render(){editTd=null;$('#dname').value=doc.name;
- D.innerHTML=doc.blocks.map((b,i)=>`<section class="blk b-${b.type}" data-i="${i}"><div class="gut ed"><button type="button" data-a="up" aria-label="Monter le bloc" title="Monter">↑</button><button type="button" data-a="dn" aria-label="Descendre le bloc" title="Descendre">↓</button><button type="button" data-a="del" aria-label="Supprimer le bloc" title="Supprimer">×</button></div>${inner(b)}</section>`).join('');
+ D.innerHTML=doc.blocks.map((b,i)=>`<section class="blk b-${b.type}${layCls(b)}" data-i="${i}"${layStyle(b)}>${inner(b)}</section>`).join('');
  applyTheme();sizeSheet();quiet=true;recalc();quiet=false}
 
 function buildNames(){NM=new Map();TB=new Map();dups=[];
@@ -837,7 +870,7 @@ const POP=$('#pop');
 function openPop(html,rect,nofocus){POP.innerHTML=html;POP.hidden=false;const w=Math.min(380,innerWidth-24);POP.style.width=w+'px';
  let x=rect?rect.left:(innerWidth-w)/2,y=rect?rect.bottom+8:100;x=Math.max(12,Math.min(x,innerWidth-w-12));POP.style.left=x+'px';POP.style.top=y+'px';
  const h=POP.offsetHeight;if(y+h>innerHeight-12)POP.style.top=Math.max(12,rect?rect.top-h-8:12)+'px';if(!nofocus)$('input',POP)?.focus()}
-function closePop(){POP.hidden=true;POP.innerHTML='';popCtx=null}
+function closePop(){POP.hidden=true;POP.innerHTML='';popCtx=null;trCur=null}
 function askVar(){const r=selRange();if(!r||r.collapsed||!r.toString().trim()){toast('Sélectionnez d\'abord un mot ou un nombre dans le texte.');return}
  const a=elOf(r.startContainer),b=elOf(r.endContainer);if(a.closest('.var,.calc')||b.closest('.var,.calc')){toast('Cette sélection touche déjà une variable ou un calcul.');return}
  if(a.closest('.txt,.stx')!==b.closest('.txt,.stx')||!a.closest('.txt,.stx')){toast('La sélection doit rester dans un même paragraphe ou une même forme.');return}
@@ -851,7 +884,7 @@ function askCalc(el){let r=null;
  if(!el){r=selRange();if(!r){const t=curIdx>=0&&doc.blocks[curIdx]?.type==='text'?$(`.blk[data-i="${curIdx}"] .txt`,D):$$('.txt',D).pop();if(!t){toast('Ajoutez d\'abord un paragraphe.');return}r=document.createRange();r.selectNodeContents(t.lastElementChild||t);r.collapse(false)}}
  popCtx={el,r};const f=el?el.dataset.f:'',n=el?.dataset.n||'',fm=el?.dataset.fmt||'eur';
  const chips=[...NM.values()].map(s=>`<button class="chipb" type="button" data-ins="${esc(s.name)}">${esc(s.name)}</button>`).join('');
- openPop(`<h4>${el?'Modifier le calcul':'Insérer un calcul'}</h4><label for="pf">Formule</label><div class="fx"><span>=</span><input id="pf" value="${esc(f)}" placeholder="ex. revenus*0,1" autocomplete="off" spellcheck="false"></div><p class="pv" id="pp"></p><div class="chips">${chips}</div><div class="two"><div><label for="pn">Nom (facultatif)</label><input id="pn" value="${esc(n)}" placeholder="pour le réutiliser" spellcheck="false"></div><div><label for="pfm">Format</label><select id="pfm">${fmtOpts(fm)}</select></div></div><p class="perr" id="pe"></p><div class="act"><button class="pri" type="button" data-p="mkcalc">${el?'Mettre à jour':'Insérer'}</button>${el?'<button type="button" data-p="delcalc">Supprimer</button>':''}<button type="button" data-p="close">Annuler</button></div>`,(el||r).getBoundingClientRect());
+ openPop(`<h4>${el?'Modifier le calcul':'Insérer un calcul'}</h4><label for="pf">Formule</label><div class="fx"><span>=</span><input id="pf" value="${esc(f)}" placeholder="ex. revenus*0,1" autocomplete="off" spellcheck="false"></div><p class="pv" id="pp"></p><div class="chips">${chips}</div><div class="two"><div><label for="pn">Nom (facultatif)</label><input id="pn" value="${esc(n)}" placeholder="pour le réutiliser" spellcheck="false"></div><div><label for="pfm">Format</label><select id="pfm">${fmtOpts(fm)}</select></div></div><p class="perr" id="pe"></p><div class="act"><button class="pri" type="button" data-p="mkcalc">${el?'Mettre à jour':'Insérer'}</button>${el?'<button type="button" data-p="trcalc">Tracer</button><button type="button" data-p="delcalc">Supprimer</button>':''}<button type="button" data-p="close">Annuler</button></div>`,(el||r).getBoundingClientRect());
  preview()}
 function preview(){const f=$('#pf')?.value||'';if(!f.trim()){$('#pp').textContent='Tapez une formule : les noms ci-dessous sont utilisables.';return}cache=new Map();vis=new Set();const v=safe(()=>evalF(f,null));
  $('#pp').innerHTML=v instanceof Err?`<span class="perr">${esc(errMsg(v))}</span>`:'Résultat : <b>'+esc(fmtV(v,$('#pfm').value))+'</b>'}
@@ -863,7 +896,7 @@ function mkCalc(){const f=$('#pf').value.trim().replace(/^=/,''),n=$('#pn').valu
  closePop();syncAny(sp.closest('.txt,.stx'));recalc();sp.classList.add('flash')}
 POP.addEventListener('click',e=>{const b=e.target.closest('[data-p],[data-ins]');if(!b)return;
  if(b.dataset.ins){const i=$('#pf');const p=i.selectionStart??i.value.length;i.value=i.value.slice(0,p)+b.dataset.ins+i.value.slice(i.selectionEnd??p);i.focus();i.selectionStart=i.selectionEnd=p+b.dataset.ins.length;preview();return}
- const k=b.dataset.p;if(k==='close')closePop();else if(k==='mkvar')mkVar();else if(k==='mkcalc')mkCalc();
+ const k=b.dataset.p;if(k==='close')closePop();else if(k==='mkvar')mkVar();else if(k==='trcalc'){const el=popCtx.el;trStack=[];trace({calcEl:el})}else if(k==='mkcalc')mkCalc();
  else if(k==='delcalc'){const el=popCtx.el,t=el.closest('.txt,.stx');snap();el.remove();closePop();syncAny(t);recalc()}});
 POP.addEventListener('input',e=>{if(e.target.id==='pf'||e.target.id==='pfm')preview()});
 POP.addEventListener('change',e=>{if(e.target.id==='pfm')preview()});
@@ -878,6 +911,7 @@ $('#fimg').addEventListener('change',e=>{loadImg(e.target.files[0]);e.target.val
 D.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault()});
 D.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f&&/^image\//.test(f.type)){e.preventDefault();const s=e.target.closest('.blk');if(s)curIdx=+s.dataset.i;loadImg(f)}});
 function tableOp(btn){const sec=btn.closest('.blk'),i=+sec.dataset.i,b=doc.blocks[i],[r,c]=b._sel||[b.rows.length-1,0],k=btn.dataset.t,nc=b.rows[0].length;let fr=r,fc=c;
+ if(k==='trace'){trStack=[];trace({cell:{t:b.name.toLowerCase(),r,c}});return}
  if(k==='addr'){snap();b.rows.splice(r+1,0,Array(nc).fill(''));adjustAll(b,'r',r+1,1);fr=r+1}
  else if(k==='delr'){if(b.rows.length<2)return;snap();b.rows.splice(r,1);adjustAll(b,'r',r,-1);fr=Math.min(r,b.rows.length-1)}
  else if(k==='addc'){snap();b.rows.forEach(x=>x.splice(c+1,0,''));b.fmt.splice(c+1,0,'num');adjustAll(b,'c',c+1,1);fc=c+1}
@@ -929,7 +963,7 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 $('#dname').addEventListener('input',e=>{doc.name=e.target.value;save()});
 $('#flt').addEventListener('input',side);
 $('#vlist').addEventListener('click',e=>{const un=e.target.closest('[data-un]');if(un){const s=NM.get(un.dataset.un.toLowerCase());if(s?.el){snap();const t=s.el.closest('.txt,.stx');s.el.replaceWith(...s.el.childNodes);syncAny(t);recalc()}return}
- const g=e.target.closest('[data-go]');if(!g)return;const s=NM.get(g.dataset.go.toLowerCase());if(!s)return;
+ const g=e.target.closest('[data-go]');if(!g)return;const s=NM.get(g.dataset.go.toLowerCase());if(!s)return;trStack=[];trace({name:s.name.toLowerCase()});
  let el=s.el;if(s.k==='cell'){const i=doc.blocks.indexOf(s.t);el=$(`.blk[data-i="${i}"] td[data-r="${s.r}"][data-c="${s.c}"]`,D)}
  if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}});
 
@@ -1186,6 +1220,8 @@ const BX=(ref,x,y,w,h,txt,o={})=>({ref,k:'round',x,y,w,h,fill:'#eef3fb',stroke:'
 const CN=(from,to,o={})=>({k:'line',from,to,x1:0,y1:0,x2:0,y2:0,stroke:'#1d3557',sw:3,a2:true,route:'e',...o});
 const TPL=[
  {n:'Vide',d:'Une page blanche pour vos formes',make:()=>({h:560,items:[]})},
+ {n:'Page libre (A4)',d:'Toute la page comme une diapositive',make:()=>{const[w,h]=pageDim(),m=doc.page.m;return{h:Math.max(300,Math.min(1600,Math.round(1000*(h-m[0]-m[2]-40)/(w-m[1]-m[3])))),items:[]}}},
+ {n:'Bandeau de titre',d:'Titre sur fond de couleur, sous-titre',make:()=>({h:200,items:[{ref:'f',k:'rect',x:0,y:0,w:1000,h:200,fill:doc.theme.tc,stroke:'',sw:0,txt:''},{ref:'a',k:'rect',x:0,y:186,w:1000,h:14,fill:doc.theme.ac,stroke:'',sw:0,txt:''},{ref:'t',k:'text',x:50,y:36,w:900,h:80,fs:52,b:true,tc:'#ffffff',al:'l',txt:'<p>Titre du document</p>'},{ref:'s',k:'text',x:50,y:116,w:900,h:50,fs:24,tc:'#ffffff',al:'l',txt:'<p>Sous-titre, client, date</p>'}]})},
  {n:'Organigramme familial',d:'Couple, enfants, petits-enfants',make:()=>({h:600,items:[
   BX('c',330,40,340,110,'<p><b>Couple</b></p><p>Prénoms, régime matrimonial</p>',{fill:'#1d3557',tc:'#ffffff'}),
   BX('e1',110,250,300,100,'<p><b>Enfant 1</b></p><p>Âge, situation</p>'),BX('e2',590,250,300,100,'<p><b>Enfant 2</b></p><p>Âge, situation</p>'),
@@ -1199,6 +1235,131 @@ const TPL=[
   ...['Bilan','Analyse','Préconisations','Suivi'].map((t,i)=>({ref:'s'+i,k:'chevron',x:30+i*235,y:50,w:235,h:100,fill:i%2?'#b08d57':'#1d3557',stroke:'',sw:0,fs:22,b:true,tc:'#ffffff',txt:`<p>${t}</p>`})),
   ...['Situation, objectifs, documents','Forces et points d\'attention','Solutions chiffrées','Mise en œuvre et révision annuelle'].map((t,i)=>({ref:'d'+i,k:'text',x:40+i*235,y:180,w:205,h:120,fs:18,tc:'#1a1a1a',al:'l',va:'t',txt:`<p>${t}</p>`}))]})}];
 function askDraw(btn){openPop(`<h4>Nouveau schéma</h4><div class="tpls">${TPL.map((t,i)=>`<button type="button" data-dp="tpl" data-v="${i}"><b>${t.n}</b><span>${t.d}</span></button>`).join('')}</div>`,btn.getBoundingClientRect(),true)}
+
+/* ---------- éléments déplaçables : poignée par paragraphe, titre, tableau, schéma ---------- */
+// Le document est une suite d'éléments ; les paragraphes voisins de même disposition forment un même bloc de texte (continuité Word).
+const LPOS=[['','Pleine largeur'],['left','À gauche, texte à droite'],['right','À droite, texte à gauche'],['bleed','Bandeau bord à bord']];
+const layKey=l=>l&&Object.values(l).some(Boolean)?JSON.stringify(l):'';
+function layCls(b){const l=b.lay;if(!l)return '';return(l.pos?' lp-'+l.pos:'')+(l.bg?' lbg':'')+(l.fg?' lfg':'')+(l.bd?' lbd-'+l.bd:'')+(l.bg||l.bd==='line'?' boxed':'')}
+function layStyle(b){const l=b.lay;if(!l)return '';const s=[];if(l.w&&(l.pos==='left'||l.pos==='right'))s.push(`--lw:${+l.w}%`);if(l.bg)s.push(`--lbg:${l.bg}`);if(l.fg)s.push(`--lfg:${l.fg}`);return s.length?` style="${s.join(';')}"`:''}
+function okLay(l){if(!l||typeof l!=='object')return null;const o={};if(['left','right','bleed'].includes(l.pos))o.pos=l.pos;if(l.w)o.w=Math.max(20,Math.min(80,+l.w||45));
+ if(l.bg)o.bg=okCol(l.bg,'');if(l.fg)o.fg=okCol(l.fg,'');if(['line','bar'].includes(l.bd))o.bd=l.bd;for(const k in o)if(!o[k])delete o[k];return Object.keys(o).length?o:null}
+// texte isolé au premier niveau d'un bloc : rangé dans un paragraphe
+function normTxt(t){let run=null,ch=false;for(const n of[...t.childNodes]){const blockish=n.nodeType===1&&/^(P|H[1-6]|UL|OL|DIV|BLOCKQUOTE|TABLE|FIGURE|HR)$/.test(n.nodeName);
+  if(blockish||(n.nodeType===3&&!n.textContent.trim()&&!run)){run=null;if(n.nodeType===3){n.remove();ch=true}continue}
+  if(n.nodeType!==1&&n.nodeType!==3){continue}if(!run){run=document.createElement('p');t.insertBefore(run,n);ch=true}run.appendChild(n)}
+ if(ch)syncText(t)}
+function flowUnits(){const U=[];$$(':scope>.blk',D).forEach(sec=>{const b=doc.blocks[+sec.dataset.i];if(!b)return;
+ if(b.type==='text'){const t=$('.txt',sec);normTxt(t);for(const n of t.children)U.push({k:'t',el:n,sec,b})}else U.push({k:'b',el:sec,sec,b})});return U}
+function regroup(items){const out=[];for(const it of items){if(it.k==='b'){out.push(it.b);continue}const key=layKey(it.lay),last=out[out.length-1];
+  if(last&&last.type==='text'&&last.__k===key)last.html+=it.html;else{const nb={type:'text',html:it.html};if(key)nb.lay={...it.lay};Object.defineProperty(nb,'__k',{value:key,enumerable:false,writable:true});out.push(nb)}}return out}
+const asItems=U=>U.map(u=>u.k==='t'?{k:'t',html:u.el.outerHTML,lay:u.b.lay||null}:{k:'b',b:u.b});
+let US=null,uHover=null;// US = {a,b} : plage d'éléments sélectionnés (indices de flowUnits)
+const SH=$('#sheet'),UOV=$('#uov'),UBAR=$('#ubar');
+function relR(el){const r=el.getBoundingClientRect(),s=SH.getBoundingClientRect();return{x:r.left-s.left,y:r.top-s.top,w:r.width,h:r.height}}
+function unitOf(t){if(!t||!D.contains(t))return null;const tx=t.closest('.txt');if(tx){let n=t;while(n&&n.parentElement!==tx)n=n.parentElement;return n&&n.nodeType===1?n:null}return t.closest('#doc>.blk')}
+function drawUOv(drop){if(!UOV)return;const U=flowUnits();let h='';
+ if(US){for(let i=US.a;i<=US.b&&i<U.length;i++){const r=relR(U[i].el);h+=`<b class="usel" style="left:${r.x-6}px;top:${r.y-3}px;width:${r.w+12}px;height:${r.h+6}px"></b>`}}
+ const hv=uHover&&document.contains(uHover)?uHover:null;if(hv){const r=relR(hv),x=Math.max(2,r.x-30);h+=`<button type="button" id="uh" class="uh" style="left:${x}px;top:${r.y+Math.min(2,r.h/2-12)}px" title="Glisser pour déplacer · cliquer pour sélectionner (Maj : étendre)" aria-label="Déplacer cet élément">⠿</button>`}
+ if(drop)h+=`<b class="udrop" style="left:${drop.x}px;top:${drop.y-2}px;width:${drop.w}px"></b>`;
+ UOV.innerHTML=h;ubarPos()}
+function ubarPos(){if(!UBAR)return;if(!US){UBAR.hidden=true;return}const U=flowUnits(),u=U[US.a];if(!u){US=null;UBAR.hidden=true;return}
+ const n=US.b-US.a+1,b0=U[US.a].b,whole=U.filter(x=>x.b===b0).length;
+ UBAR.innerHTML=`<span class="ubn">${n} élément${n>1?'s':''}</span><button type="button" data-u="lay">Disposition ▾</button><button type="button" data-u="up" title="Monter (Alt+Maj+↑)">↑</button><button type="button" data-u="dn" title="Descendre (Alt+Maj+↓)">↓</button>${n<whole||US.a>0&&U[US.a-1].b===b0?'<button type="button" data-u="all">Tout le bloc</button>':''}<button type="button" data-u="dup">Dupliquer</button><button type="button" data-u="del">Supprimer</button><button type="button" data-u="x" aria-label="Terminer">✕</button>`;
+ UBAR.hidden=false;const r=u.el.getBoundingClientRect(),w=UBAR.offsetWidth;let y=r.top-UBAR.offsetHeight-10;if(y<64)y=Math.min(innerHeight-UBAR.offsetHeight-8,U[Math.min(US.b,U.length-1)].el.getBoundingClientRect().bottom+10);
+ UBAR.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';UBAR.style.top=y+'px'}
+function setUS(a,b){US=a==null?null:{a:Math.min(a,b),b:Math.max(a,b)};drawUOv()}
+function moveTo(gap){const U=flowUnits();if(!US)return;const{a,b}=US;if(gap>=a&&gap<=b+1)return;snap();const it=asItems(U),mv=it.slice(a,b+1),rest=[...it.slice(0,a),...it.slice(b+1)],g=gap>b?gap-(b-a+1):gap;
+ rest.splice(g,0,...mv);doc.blocks=regroup(rest);curIdx=-1;render();save();setUS(g,g+mv.length-1)}
+function unitOp(k){const U=flowUnits();if(!US)return;const{a,b}=US;
+ if(k==='x'){setUS(null);return}
+ if(k==='up'){if(a>0)moveTo(a-1);return}if(k==='dn'){if(b<U.length-1)moveTo(b+2);return}
+ if(k==='all'){const bl=U[a].b;let i=a,j=b;while(i>0&&U[i-1].b===bl)i--;while(j<U.length-1&&U[j+1].b===bl)j++;setUS(i,j);return}
+ if(k==='del'){snap();const it=asItems(U);it.splice(a,b-a+1);doc.blocks=regroup(it);if(!doc.blocks.length)doc.blocks=[{type:'text',html:'<p><br></p>'}];render();save();setUS(null);toast('Supprimé. « Annuler » le rétablit.');return}
+ if(k==='dup'){snap();const it=asItems(U),cp=it.slice(a,b+1).map(x=>x.k==='b'?{k:'b',b:dupBlock(x.b)}:{...x,html:x.html.replace(/\sdata-n="[^"]*"/g,'').replace(/(<span class="var"[^>]*?)\sdata-v="[^"]*"/g,'$1')});it.splice(b+1,0,...cp);doc.blocks=regroup(it);render();save();setUS(b+1,b+cp.length);toast('Dupliqué : les noms de variables et de calculs ne sont pas recopiés.');return}
+ if(k==='lay')layPop()}
+function dupBlock(b){const c=JSON.parse(JSON.stringify(b));if(c.type==='table'){c.id=uid();c.name=uniqTable(c.name.replace(/\d+$/,''));c.names={}}if(c.type==='draw'){c.id=uid();const m=new Map();c.items.forEach(i=>{const n=uid();m.set(i.id,n);i.id=n;if(i.txt)i.txt=i.txt.replace(/\sdata-n="[^"]*"/g,'')});c.items.forEach(i=>{if(i.from)i.from=m.get(i.from)||null;if(i.to)i.to=m.get(i.to)||null})}return c}
+function selLay(){const U=flowUnits();if(!US)return null;const l=U[US.a].b.lay||{};return{...l}}
+function layPop(){const l=selLay()||{},T=doc.theme,P=(k,cur,extra=[])=>`<div class="sw">${[...extra,T.tc,T.ac,'#ffffff','#f4f4f1','#eef3fb','#d8f3dc','#fff3a3','#ffe8cc','#1d3557','#1f7a4d','#b08d57','#1a1a1a'].filter((c,i,a)=>a.indexOf(c)===i).map(c=>`<button type="button" data-lp="${k}" data-v="${c}" style="background:${c}" aria-label="${c}"${c===cur?' class="cur"':''}></button>`).join('')}<button type="button" class="none" data-lp="${k}" data-v="" aria-label="Aucun">×</button></div>`;
+ openPop(`<h4>Disposition</h4><div class="seg lcol">${LPOS.map(([v,t])=>`<button type="button" data-lp="pos" data-v="${v}"${(l.pos||'')===v?' class="on"':''}>${t}</button>`).join('')}</div>
+ <label>Largeur (à gauche ou à droite)</label><div class="seg">${[30,40,50,60].map(w=>`<button type="button" data-lp="w" data-v="${w}"${+(l.w||45)===w?' class="on"':''}>${w} %</button>`).join('')}</div>
+ <label>Fond</label>${P('bg',l.bg)}<label>Couleur du texte</label>${P('fg',l.fg)}
+ <label>Cadre</label><div class="seg">${[['','Aucun'],['line','Filet'],['bar','Barre à gauche']].map(([v,t])=>`<button type="button" data-lp="bd" data-v="${v}"${(l.bd||'')===v?' class="on"':''}>${t}</button>`).join('')}</div>
+ <p class="pv">S'applique aux éléments sélectionnés : ils forment un bloc à part, le reste du texte continue autour.</p><div class="act"><button type="button" data-lp="reset">Par défaut</button><button type="button" data-p="close">Fermer</button></div>`,UBAR.getBoundingClientRect(),true)}
+function applyLay(k,v){const U=flowUnits();if(!US)return;const{a,b}=US;snap();const cur=selLay()||{};const nl=k==='reset'?null:okLay({...cur,[k]:k==='w'?+v:v,...(k==='pos'&&(v==='left'||v==='right')&&!cur.w?{w:45}:{})});
+ const it=asItems(U);for(let i=a;i<=b;i++){if(it[i].k==='t')it[i].lay=nl;else{if(nl)it[i].b.lay=nl;else delete it[i].b.lay}}
+ doc.blocks=regroup(it);render();save();setUS(a,b);if(!POP.hidden)layPop()}
+POP.addEventListener('mousedown',e=>{if(e.target.closest('[data-lp]'))e.preventDefault()});
+POP.addEventListener('click',e=>{const x=e.target.closest('[data-lp]');if(x)applyLay(x.dataset.lp,x.dataset.v)});
+UBAR.addEventListener('mousedown',e=>e.preventDefault());
+UBAR.addEventListener('click',e=>{const x=e.target.closest('[data-u]');if(x)unitOp(x.dataset.u)});
+// survol, sélection, glisser-déposer
+let hvRaf=0;
+D.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||uDrag)return;cancelAnimationFrame(hvRaf);hvRaf=requestAnimationFrame(()=>{const u=unitOf(e.target);if(u&&u!==uHover){uHover=u;drawUOv()}})});
+D.addEventListener('pointerdown',e=>{const u=unitOf(e.target);if(u&&u!==uHover){uHover=u;requestAnimationFrame(()=>drawUOv())}},true);
+document.addEventListener('selectionchange',()=>{const s=getSelection();if(!s.rangeCount)return;const u=unitOf(elOf(s.getRangeAt(0).startContainer));if(u&&u!==uHover){uHover=u;drawUOv()}});
+let uDrag=false;
+UOV.addEventListener('pointerdown',e=>{const h=e.target.closest('#uh');if(!h||!uHover)return;e.preventDefault();const U=flowUnits(),i=U.findIndex(u=>u.el===uHover);if(i<0)return;
+ const x0=e.clientX,y0=e.clientY,shift=e.shiftKey;let moved=false,gap=null,scT=0;
+ const pick=y=>{const L=flowUnits();let g=L.length;for(let k=0;k<L.length;k++){const r=L[k].el.getBoundingClientRect();if(y<r.top+r.height/2){g=k;break}}return{g,L}};
+ const mv=ev=>{if(!moved&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<5)return;if(!moved){moved=true;uDrag=true;if(!US||i<US.a||i>US.b)setUS(i,i);document.body.classList.add('udragging')}
+  ev.preventDefault();const{g,L}=pick(ev.clientY);gap=g;const s=SH.getBoundingClientRect(),ref=L[Math.min(g,L.length-1)].el.getBoundingClientRect(),y=(g<L.length?ref.top:ref.bottom+4)-s.top,c=$('#doc').getBoundingClientRect();
+  drawUOv(US&&g>=US.a&&g<=US.b+1?null:{x:c.left-s.left,y,w:c.width});
+  clearInterval(scT);const ed=ev.clientY<90?-14:ev.clientY>innerHeight-50?14:0;if(ed)scT=setInterval(()=>scrollBy(0,ed),16)};
+ const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);clearInterval(scT);uDrag=false;document.body.classList.remove('udragging');
+  if(!moved){if(shift&&US)setUS(Math.min(US.a,i),Math.max(US.b,i));else if(US&&US.a===i&&US.b===i)setUS(null);else setUS(i,i);return}
+  if(gap!=null)moveTo(gap);else drawUOv()};
+ addEventListener('pointermove',mv,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+D.addEventListener('keydown',e=>{if(!(e.altKey&&e.shiftKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')))return;const U=flowUnits(),i=U.findIndex(u=>u.el===uHover);if(i<0)return;e.preventDefault();if(!US||i<US.a||i>US.b)setUS(i,i);unitOp(e.key==='ArrowUp'?'up':'dn')});
+document.addEventListener('pointerdown',e=>{if(US&&!e.target.closest('#ubar,#uov,#pop'))setUS(null)});
+addEventListener('resize',()=>drawUOv());
+D.addEventListener('input',()=>{if(US||uHover)requestAnimationFrame(()=>drawUOv())});
+
+/* ---------- traçabilité des variables, comme « repérer les antécédents et dépendants » d'Excel ---------- */
+function refsOf(f,home){const s=String(f||'').replace(/"[^"]*"/g,'""'),cells=[],names=new Set();let m;REF.lastIndex=0;
+ while((m=REF.exec(s))){const[,tn,,c1,,r1,,c2,,r2]=m;const t=(tn||home||'').toLowerCase();if(!t)continue;const ca=L2i(c1),cb=c2?L2i(c2):ca,ra=+r1-1,rb=r2?+r2-1:ra;cells.push({t,r0:Math.min(ra,rb),r1:Math.max(ra,rb),c0:Math.min(ca,cb),c1:Math.max(ca,cb)})}
+ const re=/([A-Za-zÀ-ÿ_][\wÀ-ÿ.]*)(\s*[(!])?/g;while((m=re.exec(s))){const pre=s[m.index-1]||'';if(/[\wÀ-ÿ.$!]/.test(pre)||m[2])continue;const id=m[1];if(CELLISH.test(id)||/^(vrai|faux|true|false)$/i.test(id))continue;names.add(id.toLowerCase())}return{cells,names}}
+// tous les endroits qui contiennent une formule
+function traceIdx(){const L=[];const ctxOf=el=>{const tx=el.closest('.txt');if(tx){let n=el;while(n&&n.parentElement!==tx)n=n.parentElement;let h=n;while(h&&!/^H[1-3]$/.test(h.nodeName))h=h.previousElementSibling;return h?'Texte, « '+h.textContent.trim().slice(0,40)+' »':'Texte'}if(el.closest('.stx'))return 'Schéma';return 'Document'};
+ $$('.calc',D).forEach(el=>{const n=el.dataset.n;L.push({kind:'calc',el,f:el.dataset.f||'',home:null,def:n?n.toLowerCase():null,label:(n?`Calcul « ${n} »`:'Calcul')+' · '+ctxOf(el),val:el.textContent})});
+ doc.blocks.forEach((b,bi)=>{if(b.type==='table')b.rows.forEach((row,r)=>row.forEach((v,c)=>{if(String(v).startsWith('='))L.push({kind:'cell',b,r,c,f:v.slice(1),home:b.name,cell:{t:b.name.toLowerCase(),r,c},def:(b.names[r+','+c]||'').toLowerCase()||null,label:`Tableau ${b.name}!${i2L(c)}${r+1}`,val:fmtV(evalCell(b,r,c),b.fmt[c]||'num')})}));
+  if(b.type==='draw')b.items.forEach(it=>{for(const[k,f]of Object.entries(it.bind||{}))if(f)L.push({kind:'bind',b,it,f,home:null,label:`Schéma · ${(BINDS.find(x=>x[0]===k)||[,k])[1]} d'une forme`,val:''})});
+  if(b.type==='chart'&&b.table)L.push({kind:'chart',b,f:`${b.table}!${b.lab}${b.from}:${b.val}${b.to}`,home:null,label:`Graphique « ${b.title||''} »`,val:''})});
+ const M=doc.mask;for(const k of['hl','hr','fl','fc','fr'])for(const m of(M[k]||'').matchAll(/\{([\wÀ-ÿ.]+)\}/g))if(NM.has(m[1].toLowerCase()))L.push({kind:'mask',f:m[1],home:null,label:'Papier à en-tête',val:''});
+ L.forEach(x=>x.refs=refsOf(x.f,x.home));return L}
+const inCells=(refs,c)=>refs.cells.some(z=>z.t===c.t&&c.r>=z.r0&&c.r<=z.r1&&c.c>=z.c0&&c.c<=z.c1);
+function uses(x,tg){if(tg.name&&x.refs.names.has(tg.name))return true;if(tg.cell&&inCells(x.refs,tg.cell))return true;return false}
+function tgOf(k){if(k.calcEl)return{name:k.calcEl.dataset.n?k.calcEl.dataset.n.toLowerCase():null};if(k.cell){const b=doc.blocks.find(x=>x.type==='table'&&x.name.toLowerCase()===k.cell.t);const nm=b&&b.names[k.cell.r+','+k.cell.c];return{cell:k.cell,name:nm?nm.toLowerCase():null}}
+ const s=NM.get(k.name);if(s&&s.k==='cell')return{name:k.name,cell:{t:s.t.name.toLowerCase(),r:s.r,c:s.c}};return{name:k.name}}
+function traceInfo(k){const tg=tgOf(k),L=traceIdx();
+ const direct=L.filter(x=>uses(x,tg)),seen=new Set(direct),q=[...direct],ind=[];
+ while(q.length&&ind.length<200){const x=q.shift();const t2={name:x.def||null,cell:x.cell||null};if(!t2.name&&!t2.cell)continue;for(const y of L)if(!seen.has(y)&&uses(y,t2)){seen.add(y);ind.push(y);q.push(y)}}
+ let src='',f='',val='',home=null,go=null;const s=tg.name&&NM.get(tg.name);
+ if(k.calcEl){f=k.calcEl.dataset.f||'';val=k.calcEl.textContent;src='Calcul';go={el:k.calcEl}}
+ else if(tg.cell){const b=doc.blocks.find(x=>x.type==='table'&&x.name.toLowerCase()===tg.cell.t);if(b){const raw=b.rows[tg.cell.r]?.[tg.cell.c]??'';val=fmtV(evalCell(b,tg.cell.r,tg.cell.c),b.fmt[tg.cell.c]||'num');home=b.name;
+  if(raw.startsWith('=')){f=raw.slice(1);src=`Formule de ${b.name}!${i2L(tg.cell.c)}${tg.cell.r+1}`}else src=`Valeur saisie dans ${b.name}!${i2L(tg.cell.c)}${tg.cell.r+1}`;go={b,r:tg.cell.r,c:tg.cell.c}}}
+ else if(s&&s.k==='var'){val=fmtV(s.v,s.f);src='Saisie dans le texte';go={el:s.el}}
+ else if(s&&s.k==='calc'){f=s.f;val=fmtV(safe(()=>getName(s.name)),s.fm||'num');src='Calcul nommé';go={el:s.el}}
+ const pre=[];if(f){const R=refsOf(f,home);for(const n of R.names){const z=NM.get(n);pre.push({name:n,label:z?z.name:n,ok:!!z})}
+  for(const c of R.cells){const b=doc.blocks.find(x=>x.type==='table'&&x.name.toLowerCase()===c.t);if(!b)continue;const one=c.r0===c.r1&&c.c0===c.c1;pre.push({cell:{t:c.t,r:c.r0,c:c.c0},label:`${b.name}!${i2L(c.c0)}${c.r0+1}${one?'':':'+i2L(c.c1)+(c.r1+1)}`,ok:true,range:!one})}}
+ return{tg,direct,ind,src,f,val,pre,go}}
+var trStack=[],trCur=null;
+function trace(k,push){const I=traceInfo(k);if(push!==false)trStack.push(k);const title=k.calcEl?(k.calcEl.dataset.n||'calcul'):k.cell?I.go?`${I.go.b.name}!${i2L(k.cell.c)}${k.cell.r+1}`:'cellule':(NM.get(k.name)?.name||k.name);
+ const row=(x,i,grp)=>`<button type="button" class="trow" data-tr="${grp}:${i}"><span>${esc(x.label)}</span>${x.val?`<b>${esc(x.val)}</b>`:''}</button>`;
+ trCur={I};
+ openPop(`<h4>Traçabilité · ${esc(title)}</h4><p class="pv">Valeur : <b>${esc(I.val||'—')}</b><br>${esc(I.src||'')}${I.f?` : <code>= ${esc(I.f)}</code>`:''}</p>
+ <label>Dépend de</label>${I.pre.length?`<div class="chips">${I.pre.map((p,i)=>`<button class="chipb${p.ok?'':' bad'}" type="button" data-tp="${i}">${esc(p.label)}</button>`).join('')}</div>`:'<p class="mut">Rien : c\'est une donnée saisie.</p>'}
+ <label>Utilisé directement par (${I.direct.length})</label><div class="trl">${I.direct.map((x,i)=>row(x,i,'d')).join('')||'<p class="mut">Nulle part pour l\'instant.</p>'}</div>
+ ${I.ind.length?`<label>Puis, par ricochet (${I.ind.length})</label><div class="trl">${I.ind.map((x,i)=>row(x,i,'i')).join('')}</div>`:''}
+ <div class="act">${I.go?'<button class="pri" type="button" data-tg="go">Aller à la source</button>':''}<button type="button" data-tg="hl">Surligner les dépendants</button>${trStack.length>1?'<button type="button" data-tg="back">← Retour</button>':''}<button type="button" data-p="close">Fermer</button></div>`,null,true)}
+function goTo(x){let el=x.el;if(!el&&x.b){const i=doc.blocks.indexOf(x.b);const sec=$(`.blk[data-i="${i}"]`,D);el=x.it?$(`.it[data-id="${CSS.escape(x.it.id)}"]`,sec):x.r!=null?$(`td[data-r="${x.r}"][data-c="${x.c}"]`,sec):sec}if(!el&&x.kind==='mask')el=$('#mhead');
+ if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2500)}}
+POP.addEventListener('click',e=>{if(!trCur)return;const I=trCur.I;const p=e.target.closest('[data-tp]');if(p){const z=I.pre[+p.dataset.tp];trace(z.cell?{cell:z.cell}:{name:z.name});return}
+ const r=e.target.closest('[data-tr]');if(r){const[g,i]=r.dataset.tr.split(':');const x=(g==='d'?I.direct:I.ind)[+i];const t2=x.def?{name:x.def}:x.cell?{cell:x.cell}:null;goTo(x);if(t2)trace(t2);return}
+ const g=e.target.closest('[data-tg]');if(!g)return;const k=g.dataset.tg;
+ if(k==='go'&&I.go){closePop();goTo(I.go)}else if(k==='hl'){[...I.direct,...I.ind].forEach(x=>{const el=x.el||(x.b&&x.r!=null?$(`.blk[data-i="${doc.blocks.indexOf(x.b)}"] td[data-r="${x.r}"][data-c="${x.c}"]`,D):null)||(x.it?$(`.it[data-id="${CSS.escape(x.it.id)}"]`,D):null);if(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2500)}});toast(`${I.direct.length+I.ind.length} endroit${I.direct.length+I.ind.length>1?'s':''} surligné${I.direct.length+I.ind.length>1?'s':''}.`)}
+ else if(k==='back'){trStack.pop();const prev=trStack.pop();if(prev)trace(prev)}},true);
+addEventListener('scroll',()=>{if(US)ubarPos()},{passive:true});
 
 /* ---------- présentation ---------- */
 const deck=$('#deck'),track=$('#slides');
@@ -1256,7 +1417,7 @@ function applyTheme(){const t=doc.theme,r=document.documentElement.style;loadFon
 document.fonts?.addEventListener?.('loadingdone',()=>marksSoon());
 const pageDim=()=>doc.page.orient==='paysage'?[297,210]:[210,297];
 function sizeSheet(){const[w,h]=pageDim(),m=doc.page.m,S=$('#sheet');const paper=doc.page.view==='a4'&&$('#desk').clientWidth>=w*MM+32;
- S.classList.toggle('paper',paper);S.classList.toggle('fluid',!paper);S.style.width=paper?w+'mm':'';S.style.minHeight=paper?h+'mm':'';S.style.padding=paper?m.map(x=>x+'mm').join(' '):'';
+ S.classList.toggle('paper',paper);S.classList.toggle('fluid',!paper);S.style.width=paper?w+'mm':'';S.style.minHeight=paper?h+'mm':'';S.style.padding=paper?m.map(x=>x+'mm').join(' '):'';S.style.setProperty('--pml',paper?m[3]+'mm':'0px');S.style.setProperty('--pmr',paper?m[1]+'mm':'0px');
  $('#pagestyle').textContent=`@page{size:A4 ${doc.page.orient==='paysage'?'landscape':'portrait'};margin:0}`;return paper}
 const longDate=()=>new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
 function fill(str,p,n){return esc(str||'').replace(/\{([\wÀ-ÿ.]+)\}/g,(m0,k)=>{const K=k.toLowerCase();if(K==='page')return p;if(K==='pages')return n;if(K==='date')return esc(longDate());if(K==='titre')return esc(doc.name);
@@ -1268,18 +1429,19 @@ function renderMask(){const h=doc.mask.first?headHTML(1,nPages):'';$('#mhead').i
 $('#mhead').addEventListener('click',()=>openLay());
 
 function units(){const U=[];$$(':scope>.blk',D).forEach(sec=>{const b=doc.blocks[+sec.dataset.i];
- if(b.type==='text'){for(const n of $('.txt',sec).childNodes){if(n.nodeType===3){if(n.textContent.trim())U.push({k:'el',el:n,txt:1});continue}if(n.nodeType!==1)continue;
-  if(/^(UL|OL)$/.test(n.nodeName)){for(const li of n.children)U.push({k:'li',el:li,list:n})}else U.push({k:'el',el:n})}}
- else if(b.type==='table'){const rows=$$('tr:not(.colh)',sec),hd=rows[0];if(rows.length<2)U.push({k:'tr',el:null,tbl:sec,hd});else rows.slice(1).forEach(tr=>U.push({k:'tr',el:tr,tbl:sec,hd}))}
+ if(b.type==='text'){const W=b.lay?sec:null;for(const n of $('.txt',sec).childNodes){if(n.nodeType===3){if(n.textContent.trim())U.push({k:'el',el:n,txt:1,wrap:W});continue}if(n.nodeType!==1)continue;
+  if(/^(UL|OL)$/.test(n.nodeName)&&!W){for(const li of n.children)U.push({k:'li',el:li,list:n})}else U.push({k:'el',el:n,wrap:W})}}
+ else if(b.type==='table'&&!b.lay){const rows=$$('tr:not(.colh)',sec),hd=rows[0];if(rows.length<2)U.push({k:'tr',el:null,tbl:sec,hd});else rows.slice(1).forEach(tr=>U.push({k:'tr',el:tr,tbl:sec,hd}))}
  else if(b.type==='break')U.push({k:'break',el:sec});
  else U.push({k:'el',el:sec})});return U}
 function cl(n){const c=n.cloneNode(true);if(c.nodeType!==1)return c;c.removeAttribute('contenteditable');c.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));c.querySelectorAll('.ed,.rh').forEach(e=>e.remove());c.classList.remove('chg','flash');c.querySelectorAll('.chg,.flash').forEach(e=>e.classList.remove('chg','flash'));return c}
 // Range le contenu dans des pages A4 réelles en mesurant ce qui tient : tableaux et listes coupés entre deux lignes, titres gardés avec la suite
 function paginate(host){const[w,h]=pageDim(),m=doc.page.m,U=units(),pages=[];let body,ctx=null;host.innerHTML='';
- const newPage=()=>{const pg=document.createElement('div');pg.className='page';pg.style.cssText=`width:${w}mm;height:${h-.6}mm;padding:${m.map(x=>x+'mm').join(' ')}`;
+ const newPage=()=>{const pg=document.createElement('div');pg.className='page';pg.style.cssText=`width:${w}mm;height:${h-.6}mm;padding:${m.map(x=>x+'mm').join(' ')};--pml:${m[3]}mm;--pmr:${m[1]}mm`;
   pg.innerHTML=`<div class="phead">${pages.length||doc.mask.first?headHTML(1,1):''}</div><div class="pbody dc"></div><div class="pfoot">${footHTML(1,1)}</div>`;host.appendChild(pg);pages.push({el:pg,first:-1});body=pg.querySelector('.pbody');ctx=null};
  const over=()=>body.scrollHeight>body.clientHeight+1;
  const put=u=>{
+  if(u.wrap){let made=null;if(!(ctx&&ctx.src===u.wrap)){const Wr=u.wrap.cloneNode(false);Wr.removeAttribute('data-i');body.appendChild(Wr);ctx={src:u.wrap,node:Wr};made=Wr}const c=u.txt?Object.assign(document.createElement('p'),{textContent:u.el.textContent}):cl(u.el);ctx.node.appendChild(c);return()=>{c.remove();if(made){made.remove();ctx=null}}}
   if(u.k==='li'){let made=null;if(!(ctx&&ctx.src===u.list)){const L=u.list.cloneNode(false);if(L.nodeName==='OL')L.start=(u.list.start||1)+[...u.list.children].indexOf(u.el);body.appendChild(L);ctx={src:u.list,node:L};made=L}const c=cl(u.el);ctx.node.appendChild(c);return()=>{c.remove();if(made){made.remove();ctx=null}}}
   if(u.k==='tr'){let made=null;if(!(ctx&&ctx.src===u.tbl)){const W=document.createElement('div');W.className='tbl';W.dataset.i=u.tbl.dataset.i;W.innerHTML='<table><tbody></tbody></table>';const tb=W.querySelector('tbody');tb.appendChild(cl(u.hd));body.appendChild(W);ctx={src:u.tbl,node:tb};made=W}const c=u.el?cl(u.el):null;if(c)ctx.node.appendChild(c);return()=>{c&&c.remove();if(made){made.remove();ctx=null}}}
   ctx=null;const c=u.txt?Object.assign(document.createElement('p'),{textContent:u.el.textContent}):cl(u.el);body.appendChild(c);return()=>c.remove()};

@@ -40,3 +40,17 @@ On déplace, redimensionne et fait pivoter à la souris ou au doigt, avec magné
 sélection multiple, alignement et répartition, premier plan / arrière-plan, copier-coller et Ctrl+D.
 Le texte des formes accepte variables et calculs. « ƒ Lier aux données » pilote par formule le remplissage, le contour,
 la couleur du texte, la taille, la position, la rotation et l'affichage d'une forme. Coordonnées : largeur 1000 unités.
+
+## Déplacer et disposer les éléments
+
+Chaque titre, paragraphe, liste, tableau, graphique ou schéma est un élément. Au survol, une poignée ⠿ apparaît dans la marge :
+un clic sélectionne l'élément, Maj+clic étend la sélection (par exemple un titre et ses paragraphes), « Tout le bloc »
+sélectionne le bloc entier. On glisse la poignée pour déplacer la sélection, ou on utilise Alt+Maj+↑/↓.
+« Disposition » place la sélection en pleine largeur, à gauche ou à droite (le texte suivant l'entoure, comme dans Word),
+ou en bandeau bord à bord. On y règle aussi la largeur, le fond, la couleur du texte et le cadre. Les modèles de schéma
+« Bandeau de titre » et « Page libre (A4) » permettent un placement entièrement libre, comme dans PowerPoint.
+
+## Traçabilité
+
+« Tracer » (dans le panneau des noms, sur un calcul ou dans un tableau) montre, comme dans Excel, ce dont une valeur dépend,
+ce qu'elle alimente directement, puis par ricochet. On surligne chaque usage et on y saute en un clic.
