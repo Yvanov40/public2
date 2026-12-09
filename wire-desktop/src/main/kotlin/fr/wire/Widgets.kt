@@ -117,6 +117,8 @@ fun TopBar() {
         UpdateButton()
         Spacer(Modifier.width(4.dp))
         Text("Wire", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        ProfileButton()
     }
 }
 
@@ -147,11 +149,14 @@ fun submitQuery() {
 
 fun time(ms: Long) = Fmt.duration(ms / 1000).ifEmpty { "0:00" }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SectionTitle(text: String, action: String? = null, onAction: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        if (action != null) TextButton(onClick = onAction) { Text(action) }
+fun SectionTitle(text: String, action: String? = null, menu: List<ContextMenuItem> = emptyList(), onAction: () -> Unit = {}) {
+    ContextMenuArea(items = { menu }) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (action != null) TextButton(onClick = onAction) { Text(action) }
+        }
     }
 }
 

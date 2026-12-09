@@ -8,7 +8,9 @@ data class Vid(
     val uploaderUrl: String?,
     val thumb: String?,
     val duration: Long,
-    val meta: String? = null
+    val meta: String? = null,
+    /** Date de mise en ligne (ms), 0 si inconnue. */
+    val date: Long = 0
 )
 
 /** Un titre de musique (YouTube Music). */

@@ -1,5 +1,8 @@
 package fr.wire
 
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,6 +84,8 @@ object Feeds {
     var episodes by mutableStateOf<List<Episode>?>(null)
     private var at = 0L
 
+    fun reset() { episodes = null; at = 0L }
+
     suspend fun load(force: Boolean = false) {
         if (!force && episodes != null && System.currentTimeMillis() - at < 15 * 60_000) return
         val pods = Store.podcasts()
@@ -131,15 +136,93 @@ private fun playEpisodes(list: List<Episode>, i: Int) {
 
 // ——— Accueil ———
 
+/** Sections de l'accueil : ordre et masquage choisis par l'utilisateur (clic droit sur un titre). */
+object HomeLayout {
+    val all = listOf(
+        "resume" to "Reprendre", "subs" to "Nouveautés de tes chaînes", "suggest" to "Proposé pour toi",
+        "episodes" to "Nouveaux épisodes", "tracks" to "Titres écoutés", "watched" to "Vues récemment", "radio" to "Radio en direct"
+    )
+    var version by mutableStateOf(0); private set
+    var organizing by mutableStateOf(false)
+
+    fun order(): List<String> {
+        val saved = Store.text("homeOrder", "").split(',').filter { k -> all.any { it.first == k } }
+        return saved + all.map { it.first }.filter { it !in saved }
+    }
+    fun hidden(): Set<String> = Store.text("homeHidden", "").split(',').filter { it.isNotEmpty() }.toSet()
+    fun label(k: String) = all.firstOrNull { it.first == k }?.second ?: k
+
+    fun setOrder(l: List<String>) { Store.setSetting("homeOrder", l.joinToString(",")); version++ }
+    fun setHidden(k: String, hide: Boolean) {
+        Store.setSetting("homeHidden", (if (hide) hidden() + k else hidden() - k).joinToString(",")); version++
+    }
+    fun move(k: String, d: Int) {
+        val l = order().toMutableList(); val i = l.indexOf(k); val j = i + d
+        if (i < 0 || j !in l.indices) return
+        l[i] = l[j]; l[j] = k; setOrder(l)
+    }
+    /** Place [k] juste avant (ou après) la section visible [near], en sautant les sections masquées. */
+    private fun place(k: String, near: String, after: Boolean) {
+        val l = order().toMutableList(); l.remove(k)
+        l.add(l.indexOf(near) + if (after) 1 else 0, k); setOrder(l)
+    }
+    fun reset() { Store.setSetting("homeOrder", ""); Store.setSetting("homeHidden", ""); version++ }
+
+    fun menu(k: String): List<ContextMenuItem> {
+        val l = order().filter { it !in hidden() }
+        val i = l.indexOf(k)
+        return listOfNotNull(
+            if (i > 0) ContextMenuItem("Monter") { place(k, l[i - 1], after = false) } else null,
+            if (i in 0 until l.lastIndex) ContextMenuItem("Descendre") { place(k, l[i + 1], after = true) } else null,
+            ContextMenuItem("Masquer cette section") { setHidden(k, true) },
+            ContextMenuItem("Ranger les sections…") { organizing = true }
+        )
+    }
+}
+
+/** Dernières vidéos des chaînes suivies, toutes chaînes confondues. */
+object SubsFeed {
+    var videos by mutableStateOf<List<Vid>?>(null); private set
+    private var at = 0L
+    /** Ce qui est plus récent que la visite précédente porte une pastille. */
+    var seenBefore = 0L; private set
+
+    fun reset() { videos = null; at = 0L }
+
+    suspend fun load() {
+        if (videos != null && System.currentTimeMillis() - at < 15 * 60_000) return
+        val subs = Store.subs()
+        if (seenBefore == 0L) {
+            seenBefore = Store.long("subsSeenAt", System.currentTimeMillis() - 3 * 86_400_000L)
+            Store.setSetting("subsSeenAt", System.currentTimeMillis())
+        }
+        if (subs.isEmpty()) { videos = emptyList(); return }
+        val sem = Semaphore(4)
+        videos = kotlinx.coroutines.coroutineScope {
+            subs.map { c -> async { sem.withPermit { Yt.latest(c.url).take(6) } } }.awaitAll()
+        }.flatten().distinctBy { it.url }.sortedByDescending { it.date }.take(30)
+        seen = Store.watched().map { it.url }.toSet()
+        at = System.currentTimeMillis()
+    }
+
+    private var seen = emptySet<String>()
+    fun isNew(v: Vid) = v.date > seenBefore && v.url !in seen && Store.position(v.url) == 0L
+}
+
 @Composable
 fun HomeScreen() {
     LaunchedEffect(Unit) { Feeds.load() }
     LaunchedEffect(Unit) { Suggest.load() }
+    LaunchedEffect(Unit) { SubsFeed.load() }
+    @Suppress("UNUSED_VARIABLE") val lv = HomeLayout.version
     val watched = remember { Store.watched() }
     val eps = (Store.recentEpisodes() + Feeds.episodes.orEmpty()).distinctBy { it.audioUrl }
     val epById = eps.associateBy { it.id }
     val vidById = watched.associateBy { it.url }
     val resume = Store.started().mapNotNull { id -> vidById[id]?.let { Triple(id, it, null as Episode?) } ?: epById[id]?.let { Triple(id, null, it) } }.take(20)
+    val tracks = Store.recentTracks()
+    val hidden = HomeLayout.hidden()
+    val order = HomeLayout.order().filter { it !in hidden }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         // Ce qui était en cours sur le téléphone (après une synchronisation)
         Sync.offer?.let { o ->
@@ -151,40 +234,20 @@ fun HomeScreen() {
                 }
             }
         }
-        if (resume.isNotEmpty()) {
-            item { SectionTitle("Reprendre") }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(resume) { (id, v, e) ->
-                        Box(Modifier.width(280.dp)) {
-                            if (v != null) VideoCard(v.copy(meta = listOfNotNull(v.uploader, resumeText(id)).joinToString(" · ")), progressOf(id, v.duration), videoMenu(v)) { playVideo(v) }
-                            else if (e != null) {
-                                val card = Vid(id, e.title, e.podcastTitle, null, e.image ?: e.podcastArt, e.duration,
-                                    listOfNotNull("🎧 " + e.podcastTitle, resumeText(id)).joinToString(" · "))
-                                VideoCard(card, progressOf(id, e.duration)) {
-                                    val l = eps.filter { it.feedUrl == e.feedUrl }.sortedBy { it.date }
-                                    playEpisodes(l, l.indexOf(e).coerceAtLeast(0))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        val sv = Suggest.videos
-        val st = Suggest.tracks
-        if (sv.isNotEmpty() || st.isNotEmpty()) {
-            item { SectionTitle("Proposé pour toi") }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val n = maxOf(sv.size, st.size).coerceAtMost(10)
-                    items(n) { i ->
-                        Row {
-                            sv.getOrNull(i)?.let { v -> Box(Modifier.width(260.dp)) { VideoCard(v, 0f, videoMenu(v)) { playVideo(v) } } }
-                            st.getOrNull(i)?.let { t ->
-                                Box(Modifier.width(260.dp)) {
-                                    VideoCard(Vid(t.url, t.title, t.artist, null, t.thumb, t.duration, "♪ " + (t.artist ?: "Titre")), 0f, itemMenu(PlayItem.of(t))) {
-                                        Player.play(st.map(PlayItem::of), i)
+        for (key in order) when (key) {
+            "resume" -> if (resume.isNotEmpty()) {
+                item(key = key) { SectionTitle("Reprendre", menu = HomeLayout.menu(key)) }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(resume) { (id, v, e) ->
+                            Box(Modifier.width(280.dp)) {
+                                if (v != null) VideoCard(v.copy(meta = listOfNotNull(v.uploader, resumeText(id)).joinToString(" · ")), progressOf(id, v.duration), videoMenu(v)) { playVideo(v) }
+                                else if (e != null) {
+                                    val card = Vid(id, e.title, e.podcastTitle, null, e.image ?: e.podcastArt, e.duration,
+                                        listOfNotNull("🎧 " + e.podcastTitle, resumeText(id)).joinToString(" · "))
+                                    VideoCard(card, progressOf(id, e.duration)) {
+                                        val l = eps.filter { it.feedUrl == e.feedUrl }.sortedBy { it.date }
+                                        playEpisodes(l, l.indexOf(e).coerceAtLeast(0))
                                     }
                                 }
                             }
@@ -192,42 +255,126 @@ fun HomeScreen() {
                     }
                 }
             }
-        }
-        val fresh = Feeds.episodes.orEmpty().filter { Store.position(it.id) >= 0 }.take(8)
-        if (fresh.isNotEmpty()) {
-            item { SectionTitle("Nouveaux épisodes", "Tous les podcasts") { Nav.go(Screen.Podcasts, root = true) } }
-            itemsIndexed(fresh) { i, e -> EpisodeRow(fresh, i, showPodcast = true) }
-        }
-        val tracks = Store.recentTracks()
-        if (tracks.isNotEmpty()) {
-            item { SectionTitle("Titres écoutés", "Musique") { Nav.go(Screen.Music, root = true) } }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
-                    itemsIndexed(tracks.take(20)) { i, t ->
-                        SquareTile(t.title, t.artist, t.thumb, Icons.Default.MusicNote) { Player.play(tracks.map(PlayItem::of), i) }
+            "subs" -> SubsFeed.videos?.takeIf { it.isNotEmpty() }?.let { f ->
+                val n = f.count(SubsFeed::isNew)
+                item(key = key) {
+                    SectionTitle(if (n > 0) "Nouveautés de tes chaînes · $n" else "Nouveautés de tes chaînes", "Mes chaînes", HomeLayout.menu(key)) {
+                        Query.video = ""; Nav.go(Screen.Search, root = true)
+                    }
+                }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(f) { v ->
+                            Box(Modifier.width(260.dp)) {
+                                VideoCard(if (SubsFeed.isNew(v)) v.copy(meta = "● Nouveau · " + v.meta.orEmpty()) else v,
+                                    progressOf(v.url, v.duration), videoMenu(v)) { playVideo(v) }
+                            }
+                        }
                     }
                 }
             }
-        }
-        if (watched.isNotEmpty()) {
-            item { SectionTitle("Vues récemment") }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(watched.take(20)) { v -> Box(Modifier.width(260.dp)) { VideoCard(v, progressOf(v.url, v.duration), videoMenu(v)) { playVideo(v) } } }
+            "suggest" -> {
+                val sv = Suggest.videos
+                val st = Suggest.tracks
+                if (sv.isNotEmpty() || st.isNotEmpty()) {
+                    item(key = key) { SectionTitle("Proposé pour toi", menu = HomeLayout.menu(key)) }
+                    item {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val n = maxOf(sv.size, st.size).coerceAtMost(10)
+                            items(n) { i ->
+                                Row {
+                                    sv.getOrNull(i)?.let { v -> Box(Modifier.width(260.dp)) { VideoCard(v, 0f, videoMenu(v)) { playVideo(v) } } }
+                                    st.getOrNull(i)?.let { t ->
+                                        Box(Modifier.width(260.dp)) {
+                                            VideoCard(Vid(t.url, t.title, t.artist, null, t.thumb, t.duration, "♪ " + (t.artist ?: "Titre")), 0f, itemMenu(PlayItem.of(t))) {
+                                                Player.play(st.map(PlayItem::of), i)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        }
-        item { SectionTitle("Radio en direct", "Toutes les radios") { Nav.go(Screen.Radio, root = true) } }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
-                items(Radio.main) { s -> StationTile(s, Radio.main) }
+            "episodes" -> {
+                val fresh = Feeds.episodes.orEmpty().filter { Store.position(it.id) >= 0 }.take(8)
+                if (fresh.isNotEmpty()) {
+                    item(key = key) { SectionTitle("Nouveaux épisodes", "Tous les podcasts", HomeLayout.menu(key)) { Nav.go(Screen.Podcasts, root = true) } }
+                    itemsIndexed(fresh) { i, _ -> EpisodeRow(fresh, i, showPodcast = true) }
+                }
+            }
+            "tracks" -> if (tracks.isNotEmpty()) {
+                item(key = key) { SectionTitle("Titres écoutés", "Musique", HomeLayout.menu(key)) { Nav.go(Screen.Music, root = true) } }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
+                        itemsIndexed(tracks.take(20)) { i, t ->
+                            SquareTile(t.title, t.artist, t.thumb, Icons.Default.MusicNote) { Player.play(tracks.map(PlayItem::of), i) }
+                        }
+                    }
+                }
+            }
+            "watched" -> if (watched.isNotEmpty()) {
+                item(key = key) { SectionTitle("Vues récemment", menu = HomeLayout.menu(key)) }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(watched.take(20)) { v -> Box(Modifier.width(260.dp)) { VideoCard(v, progressOf(v.url, v.duration), videoMenu(v)) { playVideo(v) } } }
+                    }
+                }
+            }
+            "radio" -> {
+                item(key = key) { SectionTitle("Radio en direct", "Toutes les radios", HomeLayout.menu(key)) { Nav.go(Screen.Radio, root = true) } }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp)) {
+                        items(Radio.main) { s -> StationTile(s, Radio.main) }
+                    }
+                }
             }
         }
         if (resume.isEmpty() && watched.isEmpty() && tracks.isEmpty()) item {
             Text("Cherche une vidéo, un titre ou un podcast avec la barre en haut.\nL'accueil se remplira avec ce que tu écoutes.",
                 Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.Center) {
+                TextButton(onClick = { HomeLayout.organizing = true }) {
+                    Text(if (hidden.isEmpty()) "Ranger les sections" else "Ranger les sections · ${hidden.size} masquée" + if (hidden.size > 1) "s" else "")
+                }
+            }
+        }
     }
+    if (HomeLayout.organizing) OrganizeDialog()
+}
+
+/** Ordre et visibilité des sections, appliqués tout de suite. */
+@Composable
+private fun OrganizeDialog() {
+    @Suppress("UNUSED_VARIABLE") val lv = HomeLayout.version
+    val order = HomeLayout.order()
+    val hidden = HomeLayout.hidden()
+    AlertDialog(
+        onDismissRequest = { HomeLayout.organizing = false },
+        title = { Text("Sections de l'accueil") },
+        text = {
+            Column(Modifier.width(420.dp)) {
+                Text("Coche ce que tu veux voir et choisis l'ordre. C'est appliqué tout de suite.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                order.forEachIndexed { i, k ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { HomeLayout.setHidden(k, k !in hidden) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(k !in hidden, { HomeLayout.setHidden(k, !it) })
+                        Text(HomeLayout.label(k), Modifier.weight(1f),
+                            color = if (k in hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                        IconButton({ HomeLayout.move(k, -1) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, "Monter") }
+                        IconButton({ HomeLayout.move(k, 1) }, enabled = i < order.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, "Descendre") }
+                    }
+                }
+            }
+        },
+        dismissButton = { TextButton({ HomeLayout.reset() }) { Text("Par défaut") } },
+        confirmButton = { TextButton({ HomeLayout.organizing = false }) { Text("OK") } }
+    )
 }
 
 // ——— Vidéos ———

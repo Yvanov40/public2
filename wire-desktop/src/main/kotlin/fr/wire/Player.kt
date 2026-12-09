@@ -1,5 +1,6 @@
 package fr.wire
 
+import uk.co.caprica.vlcj.player.base.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -157,8 +158,18 @@ object Player {
     // ——— Commandes ———
 
     fun togglePause() {
-        if (!available || current == null) return
-        if (mp.status().isPlaying) { mp.controls().setPause(true); savePosition() } else mp.controls().play()
+        val c = current
+        if (!available || c == null || loading) return
+        if (mp.status().isPlaying) { mp.controls().setPause(true); savePosition(); pausedAt = System.currentTimeMillis(); return }
+        // Reprise fiable : après une erreur, une longue pause (les liens YouTube expirent) ou une radio
+        // restée en pause, on relance proprement au même endroit au lieu de rester bloqué.
+        val st = mp.status().state()
+        val broken = st == State.ERROR || st == State.STOPPED || st == State.NOTHING_SPECIAL || message?.startsWith("Lecture impossible") == true
+        val stale = isYoutube(c) && System.currentTimeMillis() - loadedAt > 3 * 3600_000L
+        val liveLag = c.kind == Kind.RADIO && pausedAt > 0 && System.currentTimeMillis() - pausedAt > 60_000
+        pausedAt = 0
+        if ((broken && st != State.ENDED) || stale || liveLag) { restartHere(); return }
+        mp.controls().play()
     }
 
     fun seek(ms: Long) { if (available && current?.kind != Kind.RADIO) mp.controls().setTime(ms.coerceAtLeast(0)) }
@@ -214,10 +225,16 @@ object Player {
 
     private fun restartHere() {
         val c = current ?: return
-        val t = mp.status().time()
-        if (t > 0) Store.setPosition(c.id, t)
+        val t = maxOf(mp.status().time(), time)
+        if (t > 0 && c.kind != Kind.RADIO) { Store.setPosition(c.id, t); resumeAt = t }
         start(c)
     }
+
+    /** Moment où le flux a été préparé (les adresses YouTube expirent au bout de quelques heures). */
+    private var loadedAt = 0L
+    private var pausedAt = 0L
+    /** Position où reprendre au prochain démarrage (utile pour la musique, qui ne garde pas de position). */
+    private var resumeAt = -1L
 
     // ——— Lecture ———
 
@@ -236,11 +253,14 @@ object Player {
         job = scope.launch {
             try {
                 val r = withContext(Dispatchers.IO) { if (relay) resolveRelay(item) else resolve(item) }
-                val startAt = Store.position(item.id).takeIf { it > 0 && item.kind != Kind.RADIO && item.kind != Kind.MUSIC }
+                val forced = resumeAt.also { resumeAt = -1 }
+                val startAt = forced.takeIf { it > 0 && item.kind != Kind.RADIO }
+                    ?: Store.position(item.id).takeIf { it > 0 && item.kind != Kind.RADIO && item.kind != Kind.MUSIC }
                 val opts = r.options.toMutableList()
                 if (startAt != null) opts += ":start-time=${startAt / 1000.0}"
                 hasVideo = r.video
                 mp.media().play(r.mrl, *opts.toTypedArray())
+                loadedAt = System.currentTimeMillis()
                 if (item.kind == Kind.VIDEO) launch(Dispatchers.IO) { SponsorBlock.load(item.url) }
             } catch (e: CancellationException) {
                 throw e

@@ -44,7 +44,7 @@ object Pod {
         return (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val feed = o.optString("xmlURL").ifEmpty { return@mapNotNull null }
-            Podcast(feed, o.optString("title").ifEmpty { feed }, o.optString("author").ifEmpty { null },
+            Podcast(feed, clean(o.optString("title")).ifEmpty { feed }, o.optString("author").ifEmpty { null }?.let { clean(it) },
                 o.optString("imgURL").ifEmpty { null })
         }
     }
@@ -74,6 +74,30 @@ object Pod {
             try { Net.get("https://" + url.removePrefix("http://")) } catch (_: Exception) { Net.get(url) }
         } else Net.get(url)
         parse(url, xml)
+    }
+
+    private val entity = Regex("&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);")
+
+    /** Décode les entités HTML des titres (certains flux les codent deux fois : « &amp;#x27; »). */
+    fun clean(s: String): String {
+        if ('&' !in s) return s
+        var out = s
+        repeat(2) {
+            out = entity.replace(out) { m ->
+                val k = m.groupValues[1]
+                when {
+                    k.startsWith("#x") || k.startsWith("#X") -> k.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value
+                    k.startsWith("#") -> k.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value
+                    else -> when (k) {
+                        "amp" -> "&"; "quot" -> "\""; "apos" -> "'"; "lt" -> "<"; "gt" -> ">"; "nbsp" -> "\u00A0"
+                        "rsquo" -> "’"; "lsquo" -> "‘"; "rdquo" -> "”"; "ldquo" -> "“"; "hellip" -> "…"
+                        "ndash" -> "–"; "mdash" -> "—"; "eacute" -> "é"; "egrave" -> "è"; "agrave" -> "à"; "ccedil" -> "ç"
+                        else -> m.value
+                    }
+                }
+            }
+        }
+        return out
     }
 
     private fun parse(feedUrl: String, xml: String): Pair<Podcast, List<Episode>> {
@@ -126,10 +150,10 @@ object Pod {
             }
             ev = p.next()
         }
-        val podcast = Podcast(feedUrl, title.ifEmpty { feedUrl }, author, art)
+        val podcast = Podcast(feedUrl, clean(title).ifEmpty { feedUrl }, author?.let { clean(it) }, art)
         val episodes = eps.mapNotNull { m ->
             val audio = m["url"] ?: return@mapNotNull null
-            Episode(m["title"] ?: "Épisode", audio, parseDate(m["date"]), parseDuration(m["duration"]),
+            Episode(m["title"]?.let { clean(it) } ?: "Épisode", audio, parseDate(m["date"]), parseDuration(m["duration"]),
                 m["image"], podcast.title, art, feedUrl, m["desc"])
         }
         return podcast to episodes

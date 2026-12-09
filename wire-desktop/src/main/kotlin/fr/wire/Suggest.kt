@@ -17,6 +17,8 @@ object Suggest {
     var tracks by mutableStateOf<List<Track>>(emptyList()); private set
     private var at = 0L
 
+    fun reset() { videos = emptyList(); tracks = emptyList(); at = 0L }
+
     private fun <T> interleave(lists: List<List<T>>): List<T> {
         val out = mutableListOf<T>()
         val n = lists.maxOfOrNull { it.size } ?: 0

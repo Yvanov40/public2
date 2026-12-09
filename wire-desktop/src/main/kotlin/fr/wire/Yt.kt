@@ -38,7 +38,7 @@ object Yt {
         val date = Fmt.ago(whenMs) ?: it.textualUploadDate?.takeIf { s -> !s.contains('T') }
         val meta = listOfNotNull(it.uploaderName?.ifEmpty { null }, Fmt.count(it.viewCount)?.let { v -> "$v vues" }, date)
             .joinToString(" · ")
-        return Vid(it.url, it.name, it.uploaderName, it.uploaderUrl, bestThumb(it.thumbnails, 300), it.duration, meta)
+        return Vid(it.url, it.name, it.uploaderName, it.uploaderUrl, bestThumb(it.thumbnails, 300), it.duration, meta, whenMs)
     }
 
     class Results(val videos: List<Vid>, val channels: List<Chan>)

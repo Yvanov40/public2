@@ -367,6 +367,27 @@ fun SettingsScreen() {
     var sb by remember { mutableStateOf(Store.flag("sponsorBlock", true)) }
     var msg by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { SectionTitle("Utilisateur") }
+        item {
+            val me = remember(Profiles.version) { Profiles.current() }
+            val n = remember(Profiles.version) { Profiles.list().size }
+            SettingRow(me.name, if (n > 1) "$n utilisateurs sur cet ordinateur · chacun garde ses chaînes, son historique et ses réglages"
+                else "Ajoute d'autres utilisateurs : chacun aura ses chaînes, son historique et ses réglages") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(me, 40.dp, ring = true)
+                    TextButton({ ProfileUi.editing = me }) { Text("Modifier") }
+                    TextButton({ ProfileUi.picker = true }) { Text(if (n > 1) "Changer" else "Ajouter") }
+                }
+            }
+        }
+        item { SectionTitle("Accueil") }
+        item {
+            val h = HomeLayout.hidden().size
+            SettingRow("Sections de l'accueil", if (h > 0) "$h masquée" + (if (h > 1) "s" else "") + " · clic droit sur un titre de section pour la déplacer ou la masquer"
+                else "Clic droit sur un titre de section pour la déplacer ou la masquer") {
+                TextButton({ HomeLayout.organizing = true; Nav.go(Screen.Home, root = true) }) { Text("Ranger…") }
+            }
+        }
         item { SectionTitle("Lecture") }
         item {
             SettingRow("Qualité vidéo maximale", "Aussi modifiable pendant la lecture") {

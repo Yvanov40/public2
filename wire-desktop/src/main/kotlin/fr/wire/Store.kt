@@ -6,20 +6,24 @@ import java.io.File
 import java.util.Timer
 import kotlin.concurrent.schedule
 
+/** Dossier des données de l'appli (indépendant de [Store], lu aussi par [Profiles]). */
+val wireDir: File by lazy {
+    val os = System.getProperty("os.name").lowercase()
+    val home = System.getProperty("user.home")
+    val d = when {
+        os.contains("win") -> File(System.getenv("APPDATA") ?: home, "Wire")
+        os.contains("mac") -> File(home, "Library/Application Support/Wire")
+        else -> File(home, ".wire")
+    }
+    d.mkdirs()
+    d
+}
+
 /** Données de l'appli : un fichier JSON dans le dossier de l'utilisateur. */
 object Store {
-    val dir: File by lazy {
-        val os = System.getProperty("os.name").lowercase()
-        val home = System.getProperty("user.home")
-        val d = when {
-            os.contains("win") -> File(System.getenv("APPDATA") ?: home, "Wire")
-            os.contains("mac") -> File(home, "Library/Application Support/Wire")
-            else -> File(home, ".wire")
-        }
-        d.mkdirs()
-        d
-    }
-    private val file get() = File(dir, "wire.json")
+    val dir: File get() = wireDir
+    /** Le premier utilisateur garde « wire.json » ; les autres ont leur propre fichier. */
+    private val file get() = Profiles.active.let { if (it.isEmpty()) File(dir, "wire.json") else File(dir, "wire-$it.json") }
     private var root: JSONObject = load()
     private var timer: Timer? = null
 
@@ -37,9 +41,17 @@ object Store {
         }
     }
 
+    /** Changement d'utilisateur : enregistre les données actuelles, applique [change], puis charge les nouvelles. */
+    @Synchronized fun swap(change: () -> Unit) {
+        timer?.cancel(); timer = null
+        flush()
+        change()
+        root = load()
+    }
+
     @Synchronized fun flush() {
         try {
-            val tmp = File(dir, "wire.json.tmp")
+            val tmp = File(dir, file.name + ".tmp")
             tmp.writeText(root.toString())
             tmp.renameTo(file).let { if (!it) { file.delete(); tmp.renameTo(file) } }
         } catch (_: Exception) {

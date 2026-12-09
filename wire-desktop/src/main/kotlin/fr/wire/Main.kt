@@ -22,7 +22,6 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -30,7 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isMetaPressed
@@ -81,22 +80,6 @@ object Nav {
     }
 }
 
-private val WireColors = darkColorScheme(
-    primary = Color(0xFFFF8A80),
-    onPrimary = Color(0xFF5A0A08),
-    primaryContainer = Color(0xFF8E1B17),
-    onPrimaryContainer = Color(0xFFFFDAD5),
-    secondaryContainer = Color(0xFF3A2A29),
-    onSecondaryContainer = Color(0xFFF5DDDA),
-    background = Color(0xFF0E0E0F),
-    surface = Color(0xFF0E0E0F),
-    surfaceVariant = Color(0xFF232325),
-    onSurfaceVariant = Color(0xFFC9C4C3),
-    surfaceContainer = Color(0xFF161618),
-    surfaceContainerHigh = Color(0xFF1E1E20),
-    surfaceContainerHighest = Color(0xFF28282B)
-)
-
 fun main(args: Array<String>) {
     Yt.init()
     val vlc = Player.init()
@@ -114,7 +97,8 @@ fun main(args: Array<String>) {
             icon = painterResource("wire.png"),
             onKeyEvent = { e -> if (e.type == KeyEventType.KeyDown && !Nav.typing) handleKey(e.key, e.isMetaPressed) else false }
         ) {
-            MaterialTheme(colorScheme = WireColors) {
+            val scheme = androidx.compose.runtime.remember(Profiles.version) { wireScheme(Profiles.seed()) }
+            MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (!vlc) NoVlc() else AppLayout()
                 }
@@ -161,8 +145,13 @@ private fun AppLayout() {
         }
         Column(Modifier.weight(1f).fillMaxSize()) {
             TopBar()
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (val s = Nav.screen) {
+            // Léger fondu à chaque changement d'écran ; tout est refait quand on change d'utilisateur
+            val screen = Nav.screen
+            val fade = androidx.compose.runtime.remember(screen) { androidx.compose.animation.core.Animatable(0.35f) }
+            androidx.compose.runtime.LaunchedEffect(screen) { fade.animateTo(1f, androidx.compose.animation.core.tween(200)) }
+            androidx.compose.runtime.key(Profiles.version) {
+              Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = fade.value }) {
+                when (val s = screen) {
                     Screen.Home -> HomeScreen()
                     Screen.Search -> SearchScreen()
                     Screen.Music -> MusicScreen()
@@ -177,12 +166,14 @@ private fun AppLayout() {
                     is Screen.ArtistPage -> ArtistScreen(s.artist)
                     is Screen.PlaylistPage -> PlaylistScreen(s.id)
                 }
+              }
             }
             PlayerBar()
         }
     }
     PlaylistPickerDialog()
     UpdateDialog()
+    ProfileDialogs()
 }
 
 @Composable
@@ -218,8 +209,22 @@ private fun selfTest(vlc: Boolean) {
             Thread.sleep(2500)
             println("Autotest : écran $s OK")
         }
+        fun ui(label: String, f: () -> Unit) {
+            javax.swing.SwingUtilities.invokeAndWait(f)
+            Thread.sleep(1500)
+            println("Autotest : $label OK")
+        }
         Thread.sleep(4000)
         on(Screen.Home)
+        ui("Qui écoute ?") { ProfileUi.picker = true }
+        ui("fermeture") { ProfileUi.picker = false; HomeLayout.organizing = true }
+        ui("sections") { HomeLayout.move("radio", -1); HomeLayout.setHidden("watched", true) }
+        ui("sections par défaut") { HomeLayout.reset(); HomeLayout.organizing = false }
+        val test = Profile(Profiles.newId(), "Test", "🦊", "teal")
+        ui("nouvel utilisateur") { Profiles.save(test); ProfileUi.editing = test }
+        ui("changement d'utilisateur") { ProfileUi.editing = null; Profiles.switchTo(test.id) }
+        on(Screen.Settings)
+        ui("retour au premier utilisateur") { Profiles.switchTo(""); Profiles.remove(test.id) }
         Query.video = "musique"; on(Screen.Search)
         Query.music = "jazz"; on(Screen.Music)
         Query.podcast = "france inter"; on(Screen.Podcasts)
