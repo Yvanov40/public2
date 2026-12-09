@@ -54,3 +54,14 @@ ou en bandeau bord à bord. On y règle aussi la largeur, le fond, la couleur du
 
 « Tracer » (dans le panneau des noms, sur un calcul ou dans un tableau) montre, comme dans Excel, ce dont une valeur dépend,
 ce qu'elle alimente directement, puis par ricochet. On surligne chaque usage et on y saute en un clic.
+
+## Audit civil et fiscal sans tableur
+
+Réglages, Modèles, Exemples, « Audit civil et fiscal » ouvre un audit complet en A4 paysage : généalogie, patrimoine,
+masses successorales, capacité d'emprunt, IFI, barèmes, droits du conjoint, succession selon l'ordre des décès,
+donation de la nue-propriété et économies. Les données du dossier sont saisies une fois ; tout le reste est calculé.
+
+Fonctions patrimoniales (barèmes 2026) : `DROITS.SUCCESSION(part taxable;"enfant"|"frère"|"neveu"|"tiers"|"conjoint")`,
+`DROITS.DONATION`, `USUFRUIT(âge)` et `NUE.PROPRIETE(âge)` (art. 669 CGI), `IFI(base)` avec décote,
+`DROITS.AV(capital par bénéficiaire)` (art. 990 I), et `BAREME(montant;seuils;taux)` pour calculer avec un barème
+saisi dans un tableau du document.

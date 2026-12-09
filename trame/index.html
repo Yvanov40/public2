@@ -189,7 +189,7 @@ body.shown .calc[data-n]::before{content:attr(data-n) " ";font-size:11px;font-we
 @keyframes chg{0%{box-shadow:0 0 0 4px var(--hot)}100%{box-shadow:0 0 0 0 transparent}}
 .flash{animation:chg 1.4s ease-out}
 @media(prefers-reduced-motion:reduce){.chg,.flash{animation:none}}
-.tbl{margin:14px 0 22px}
+.tbl{margin:14px 0 22px;display:flow-root}
 .tbar{display:none;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 10px;background:var(--soft);border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:13px;color:var(--mut)}
 .b-table:focus-within .tbar{display:flex}
 .tbar input,.tbar select,.ctl input,.ctl select{font-size:14px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
@@ -335,7 +335,7 @@ body.native .web{display:none}
     <input id="flt" type="search" placeholder="Filtrer" aria-label="Filtrer les variables">
     <div id="vlist"></div>
     <h3>Fonctions</h3>
-    <p class="help" style="padding:0">Calcul : SOMME, PRODUIT, MOYENNE, MIN, MAX, NB, ARRONDI, ARRONDI.SUP, ARRONDI.INF, ENT, ABS, RACINE, PUISSANCE, MOD.<br>Conditions : SI, SIERREUR, ET, OU, NON, SOMME.SI, NB.SI, MOYENNE.SI, RECHERCHEV.<br>Finance : VPM, VA, VC, NPM, TAUX, INTPER, PRINCPER.<br>Dates : AUJOURDHUI, DATE, ANNEE, MOIS, JOUR, DATEDIF, MOIS.DECALER.<br>Texte : CONCAT, TEXTE, MAJUSCULE, MINUSCULE, GAUCHE, DROITE, NBCAR.<br>Les noms anglais (SUM, IF, PMT, VLOOKUP…) marchent aussi. Arguments séparés par <code>;</code>, décimales avec <code>,</code>. <code>$A$2</code> reste fixe quand on recopie vers le bas.</p>
+    <p class="help" style="padding:0">Calcul : SOMME, PRODUIT, MOYENNE, MIN, MAX, NB, ARRONDI, ARRONDI.SUP, ARRONDI.INF, ENT, ABS, RACINE, PUISSANCE, MOD.<br>Conditions : SI, SIERREUR, ET, OU, NON, SOMME.SI, NB.SI, MOYENNE.SI, RECHERCHEV.<br>Finance : VPM, VA, VC, NPM, TAUX, INTPER, PRINCPER.<br>Patrimoine (barèmes 2026) : DROITS.SUCCESSION(part taxable;"enfant"|"frère"|"neveu"|"tiers"|"conjoint"), DROITS.DONATION, USUFRUIT(âge), NUE.PROPRIETE(âge), IFI(base), DROITS.AV(capital par bénéficiaire), BAREME(montant;seuils;taux) avec votre propre barème.<br>Dates : AUJOURDHUI, DATE, ANNEE, MOIS, JOUR, DATEDIF, MOIS.DECALER.<br>Texte : CONCAT, TEXTE, MAJUSCULE, MINUSCULE, GAUCHE, DROITE, NBCAR.<br>Les noms anglais (SUM, IF, PMT, VLOOKUP…) marchent aussi. Arguments séparés par <code>;</code>, décimales avec <code>,</code>. <code>$A$2</code> reste fixe quand on recopie vers le bas.</p>
   </aside>
 </main>
 <div id="pop" hidden role="dialog"></div>
@@ -355,6 +355,9 @@ body.native .web{display:none}
     <p class="mut">Un modèle garde la mise en page, le papier à en-tête, le thème et le contenu du document.</p>
     <div class="act"><button class="pri" id="mnew" type="button">Nouveau document avec ce papier à en-tête</button><button id="msave" type="button">Enregistrer comme modèle</button></div>
     <div id="mlist"></div>
+    <h4 style="margin-top:14px">Exemples</h4>
+    <div class="mrow"><b>Audit civil et fiscal</b><button type="button" data-mb="audit">Nouveau document</button></div>
+    <div class="mrow"><b>Note patrimoniale</b><button type="button" data-mb="note">Nouveau document</button></div>
   </div>
   <h4 class="nat" style="margin-top:18px">Texte du document</h4>
   <h4 class="web" style="margin-top:18px">Sauvegarde</h4>
@@ -527,6 +530,25 @@ var FN={
  'TEXTE':function(a){return texte(a[0],txt(a[1]))}
 };
 FN['CONCATENER']=FN['CONCAT'];
+/* fiscalité patrimoniale (barèmes 2026) */
+(function(){
+ var B={ld:[[0,0.05],[8072,0.10],[12109,0.15],[15932,0.20],[552324,0.30],[902838,0.40],[1805677,0.45]],fs:[[0,0.35],[24430,0.45]],ne:[[0,0.55]],ti:[[0,0.60]],co:[[0,0]]};
+ var IFI_T=[[0,0],[800000,0.005],[1300000,0.007],[2570000,0.01],[5000000,0.0125],[10000000,0.015]];
+ function bar(x,t){var s=0;for(var k=0;k<t.length;k++){var lo=t[k][0],hi=k+1<t.length?t[k+1][0]:Infinity;if(x>lo)s+=(Math.min(x,hi)-lo)*t[k][1]}return s}
+ function lien(v){var s=(v==null||v===''?'':txt(v)).toLowerCase();
+  if(/conjoint|[ée]poux|[ée]pouse|pacs|partenaire/.test(s))return'co';if(/fr[eè]re|s(oe|œ)ur/.test(s))return'fs';if(/neveu|ni[eè]ce/.test(s))return'ne';if(/tiers|autre/.test(s))return'ti';return'ld'}
+ function arr(x){return x instanceof Array?x:[x]}
+ function usu(a){var x=num(a[0]);if(x<0)throw new Err('#NOMBRE','âge négatif');return Math.max(10,90-10*Math.ceil(Math.max(0,x-20)/10-1e-9))/100}
+ function dmtg(a){return bar(Math.max(0,num(a[0])),B[lien(a[1])])}
+ FN['DROITS.SUCCESSION']=dmtg;FN['DROITS.DONATION']=dmtg;
+ FN['USUFRUIT']=usu;FN['NUE.PROPRIETE']=function(a){return 1-usu(a)};FN['NUE.PROPRIÉTÉ']=FN['NUE.PROPRIETE'];
+ FN['IFI']=function(a){var x=Math.max(0,num(a[0]));if(x<1300000)return 0;var d=x<1400000?17500-0.0125*x:0;return Math.max(0,bar(x,IFI_T)-d)};
+ FN['DROITS.AV']=function(a){var t=Math.max(0,num(a[0])-(a.length>1&&a[1]!==''?num(a[1]):152500));return t<=700000?0.2*t:140000+0.3125*(t-700000)};
+ FN['BAREME']=function(a){var x=num(a[0]),s=arr(a[1]),r=arr(a[2]);if(s.length!==r.length)throw new Err('#VALEUR','seuils et taux de longueurs différentes');
+  var t=[];for(var k=0;k<s.length;k++)if(s[k]!==''&&r[k]!=='')t.push([num(s[k]),num(r[k])]);t.sort(function(p,q){return p[0]-q[0]});return bar(x,t)};
+ FN['BARÈME']=FN['BAREME'];
+})();
+
 var AL=__AL__;
 function getName(id){var s=M.n[id.toLowerCase()];
  if(!s){if(/^(vrai|true)$/i.test(id))return true;if(/^(faux|false)$/i.test(id))return false;return new Err('#NOM?',id)}
@@ -672,6 +694,25 @@ const FN={
  'TEXTE':a=>texte(a[0],txt(a[1]))
 };
 FN['CONCATENER']=FN.CONCAT;
+/* fiscalité patrimoniale (barèmes 2026) */
+(function(){
+ var B={ld:[[0,0.05],[8072,0.10],[12109,0.15],[15932,0.20],[552324,0.30],[902838,0.40],[1805677,0.45]],fs:[[0,0.35],[24430,0.45]],ne:[[0,0.55]],ti:[[0,0.60]],co:[[0,0]]};
+ var IFI_T=[[0,0],[800000,0.005],[1300000,0.007],[2570000,0.01],[5000000,0.0125],[10000000,0.015]];
+ function bar(x,t){var s=0;for(var k=0;k<t.length;k++){var lo=t[k][0],hi=k+1<t.length?t[k+1][0]:Infinity;if(x>lo)s+=(Math.min(x,hi)-lo)*t[k][1]}return s}
+ function lien(v){var s=(v==null||v===''?'':txt(v)).toLowerCase();
+  if(/conjoint|[ée]poux|[ée]pouse|pacs|partenaire/.test(s))return'co';if(/fr[eè]re|s(oe|œ)ur/.test(s))return'fs';if(/neveu|ni[eè]ce/.test(s))return'ne';if(/tiers|autre/.test(s))return'ti';return'ld'}
+ function arr(x){return x instanceof Array?x:[x]}
+ function usu(a){var x=num(a[0]);if(x<0)throw new Err('#NOMBRE','âge négatif');return Math.max(10,90-10*Math.ceil(Math.max(0,x-20)/10-1e-9))/100}
+ function dmtg(a){return bar(Math.max(0,num(a[0])),B[lien(a[1])])}
+ FN['DROITS.SUCCESSION']=dmtg;FN['DROITS.DONATION']=dmtg;
+ FN['USUFRUIT']=usu;FN['NUE.PROPRIETE']=function(a){return 1-usu(a)};FN['NUE.PROPRIÉTÉ']=FN['NUE.PROPRIETE'];
+ FN['IFI']=function(a){var x=Math.max(0,num(a[0]));if(x<1300000)return 0;var d=x<1400000?17500-0.0125*x:0;return Math.max(0,bar(x,IFI_T)-d)};
+ FN['DROITS.AV']=function(a){var t=Math.max(0,num(a[0])-(a.length>1&&a[1]!==''?num(a[1]):152500));return t<=700000?0.2*t:140000+0.3125*(t-700000)};
+ FN['BAREME']=function(a){var x=num(a[0]),s=arr(a[1]),r=arr(a[2]);if(s.length!==r.length)throw new Err('#VALEUR','seuils et taux de longueurs différentes');
+  var t=[];for(var k=0;k<s.length;k++)if(s[k]!==''&&r[k]!=='')t.push([num(s[k]),num(r[k])]);t.sort(function(p,q){return p[0]-q[0]});return bar(x,t)};
+ FN['BARÈME']=FN['BAREME'];
+})();
+
 const AL={SUM:'SOMME',PRODUCT:'PRODUIT',AVERAGE:'MOYENNE',COUNT:'NB',ROUND:'ARRONDI',ROUNDUP:'ARRONDI.SUP',ROUNDDOWN:'ARRONDI.INF',INT:'ENT',SQRT:'RACINE',POWER:'PUISSANCE',IF:'SI',IFERROR:'SIERREUR',AND:'ET',OR:'OU',NOT:'NON',SUMIF:'SOMME.SI',COUNTIF:'NB.SI',AVERAGEIF:'MOYENNE.SI',VLOOKUP:'RECHERCHEV',PMT:'VPM',PV:'VA',FV:'VC',NPER:'NPM',RATE:'TAUX',IPMT:'INTPER',PPMT:'PRINCPER',TODAY:'AUJOURDHUI',YEAR:'ANNEE',MONTH:'MOIS',DAY:'JOUR',EDATE:'MOIS.DECALER',UPPER:'MAJUSCULE',LOWER:'MINUSCULE',LEN:'NBCAR',LEFT:'GAUCHE',RIGHT:'DROITE',CONCATENATE:'CONCAT',TEXT:'TEXTE','ANNÉE':'ANNEE'};
 function getName(id){const s=NM.get(id.toLowerCase());
  if(!s){if(/^(vrai|true)$/i.test(id))return true;if(/^(faux|false)$/i.test(id))return false;return new Err('#NOM?',id)}
@@ -743,7 +784,7 @@ const DEF_PAGE={view:'a4',orient:'portrait',m:[18,18,16,18]};
 const DEF_MASK={logo:'',logoH:14,hl:'',hr:'',fl:'',fc:'',fr:'Page {page} sur {pages}',line:true,first:true};
 const DEF_THEME={name:'Moderne',hf:'Space Grotesk',bf:'Inter',fs:16,tc:'#0b0b10',ac:'#1f8f58'};
 const FONTS={'Inter':'s','Space Grotesk':'s','Source Sans 3':'s','Lato':'s','Roboto':'s','Open Sans':'s','Montserrat':'s','Raleway':'s','Work Sans':'s','DM Sans':'s','IBM Plex Sans':'s','Nunito Sans':'s','Merriweather':'f','Lora':'f','Libre Baskerville':'f','EB Garamond':'f','Playfair Display':'f','Cormorant Garamond':'f','Source Serif 4':'f','IBM Plex Serif':'f','DM Serif Display':'f'};
-const THEMES=[{name:'Moderne',hf:'Space Grotesk',bf:'Inter',fs:16,tc:'#0b0b10',ac:'#1f8f58'},{name:'Classique',hf:'Libre Baskerville',bf:'Source Sans 3',fs:16,tc:'#1d3557',ac:'#b08d57'},{name:'Cabinet',hf:'Montserrat',bf:'Source Serif 4',fs:16,tc:'#0f4c5c',ac:'#e36414'},{name:'Sobre',hf:'Inter',bf:'Inter',fs:15,tc:'#111111',ac:'#6b7280'},{name:'Élégant',hf:'Playfair Display',bf:'Lato',fs:16,tc:'#2b2d42',ac:'#8d6a9f'}];
+const THEMES=[{name:'Moderne',hf:'Space Grotesk',bf:'Inter',fs:16,tc:'#0b0b10',ac:'#1f8f58'},{name:'Classique',hf:'Libre Baskerville',bf:'Source Sans 3',fs:16,tc:'#1d3557',ac:'#b08d57'},{name:'Cabinet',hf:'Montserrat',bf:'Source Serif 4',fs:16,tc:'#0f4c5c',ac:'#e36414'},{name:'Sobre',hf:'Inter',bf:'Inter',fs:15,tc:'#111111',ac:'#6b7280'},{name:'Élégant',hf:'Playfair Display',bf:'Lato',fs:16,tc:'#2b2d42',ac:'#8d6a9f'},{name:'Étude',hf:'Libre Baskerville',bf:'Source Sans 3',fs:15,tc:'#11303c',ac:'#a67c2e'}];
 function sample(){
  const proj=[['Année','Capital estimé','Versements cumulés']];
  for(let k=0;k<=10;k++)proj.push([String(2026+k),k?`=B${k+1}*(1+rendement)+versement`:'=Actifs!C4',`=versement*(A${k+2}-$A$2)`]);
@@ -777,6 +818,93 @@ function sample(){
   {id:'d_bn',k:'rect',x:500,y:400,w:460,h:56,fill:'#b08d57',stroke:'',sw:0,fs:18,tc:'#ffffff',b:true,txt:`<p>Nue-propriété ${C('1-taux_usufruit','pct')}</p>`,bind:{x:'40+920*taux_usufruit',w:'920*(1-taux_usufruit)'}},
   {id:'d_info',k:'round',x:40,y:490,w:920,h:80,fill:'#d8f3dc',stroke:'',sw:0,fs:18,tc:'#1a1a1a',txt:`<p>Part taxable par enfant et par parent, après l'abattement de 100 000 € : <b>${C('MAX(0;nue_propriete/enfants/2-100000)','eur','part_taxable')}</b>, ${C('SI(part_taxable=0;"aucun droit de donation à payer";"des droits de donation sont dus")','texte')}.</p>`,bind:{fill:'SI(part_taxable=0;"#d8f3dc";"#ffe8cc")'}}]},
  {type:'text',html:`<h2>Prochaines étapes</h2><p>Ces recommandations seront revues au prochain rendez-vous annuel, avant le ${C('MOIS.DECALER(AUJOURDHUI();12)','date')}, avec l'avis d'imposition et les relevés des contrats.</p>`}]}}
+// modèle « Audit civil et fiscal » : tout est calculé dans le document, sans tableur
+function audit(){
+ const NAVY='#11303c',GOLD='#a67c2e',band={bg:NAVY,fg:'#ffffff'};
+ const T=(h,lay)=>lay?{type:'text',html:h,lay}:{type:'text',html:h};
+ const bar=t=>T(`<h2>${t}</h2>`,band);
+ const BR={type:'break'};
+ const BAR='Barème!A2:A8;Barème!C2:C8';
+ // tableau de succession pour un scénario (deux ordres de décès)
+ const succ=(name,sm,sf,pre)=>[{type:'table',id:uid(),name:name+' : 1er décès',fmt:['texte','eur','eur'],lay:{pos:'left',w:50},rows:[
+  ['1er décès','Monsieur en premier','Madame en premier'],
+  ['Succession du défunt',`=${sm}`,`=${sf}`],
+  ['Droits du conjoint','=B2*SI(option_conjoint="usufruit";USUFRUIT(age_mme);25%)','=C2*SI(option_conjoint="usufruit";USUFRUIT(age_m);25%)'],
+  ['Part des enfants','=B2-B3','=C2-C3'],
+  ['Part par enfant','=B4/enfants','=C4/enfants'],
+  ['Abattement','=abattement_ld','=abattement_ld'],
+  ['Part taxable par enfant','=MAX(0;B5-B6)','=MAX(0;C5-C6)'],
+  ['Droits dus','=BAREME(B7;'+BAR+')*enfants','=BAREME(C7;'+BAR+')*enfants'],
+  ['Assurance-vie (au conjoint, exonérée)','0','0']],
+  names:{'2,1':pre+'_cm','2,2':pre+'_cf','7,1':pre+'_d1m','7,2':pre+'_d1f'}},
+ {type:'table',id:uid(),name:name+' : 2e décès',fmt:['texte','eur','eur'],rows:[
+  ['2e décès','Madame ensuite','Monsieur ensuite'],
+  ['Succession du survivant',`=${sf}+SI(option_conjoint="usufruit";0;${pre}_cm)+av_m`,`=${sm}+SI(option_conjoint="usufruit";0;${pre}_cf)+av_mme`],
+  ['Part par enfant','=B2/enfants','=C2/enfants'],
+  ['Abattement','=abattement_ld','=abattement_ld'],
+  ['Part taxable par enfant','=MAX(0;B3-B4)','=MAX(0;C3-C4)'],
+  ['Droits dus','=BAREME(B5;'+BAR+')*enfants','=BAREME(C5;'+BAR+')*enfants'],
+  ['Assurance-vie (art. 990 I)','=DROITS.AV(av_mme/enfants)*enfants','=DROITS.AV(av_m/enfants)*enfants'],
+  ['Total des droits',`=${pre}_d1m+B6+B7`,`=${pre}_d1f+C6+C7`]],
+  names:{'7,1':pre+'_m','7,2':pre+'_mme'}}];
+ return{name:'Audit civil et fiscal, M. et Mme Durand',page:{view:'a4',orient:'paysage',m:[14,16,14,16]},theme:{name:'Étude',hf:'Libre Baskerville',bf:'Source Sans 3',fs:15,tc:NAVY,ac:GOLD},
+ mask:{logo:'',logoH:12,hl:'',hr:'PROJET DE TRAVAIL',fl:'| P.{page}',fc:'Document non contractuel établi en fonction des dispositions fiscales ou sociales en vigueur à la date des présentes',fr:'',line:true,first:true},
+ blocks:[
+ T(`<h1>Audit civil et fiscal</h1><p>M. et Mme ${V('client','Durand')}, le ${C('AUJOURDHUI()','date')}</p>`,band),
+ T(`<p>Vous nous avez consultés aux fins d'auditer votre patrimoine personnel en matière civile et fiscale.</p><p>Après une première partie consacrée à l'audit de votre patrimoine, nous aborderons les recommandations pour en optimiser la gestion, le rendement et la transmission.</p><p class="note">Exemple fictif. Toutes les valeurs en surbrillance sont des données du dossier : modifiez-les, tout le document se recalcule.</p>`),
+ BR,
+ bar('Généalogie'),
+ T(`<p>Monsieur et Madame ${V('client','Durand')}, vous êtes mariés sous le régime de la ${V('regime','séparation de biens')}. Vous avez ${V('enfants','2')} enfants, dont ${V('enfants_non_communs','0')} non communs au couple.</p><p>Monsieur a ${V('age_m','59')} ans et Madame ${V('age_mme','61')} ans. Donation entre époux : ${V('ddv','non')}.</p>`),
+ {type:'draw',id:uid(),h:300,bg:'',items:[
+  {id:'g_m',k:'round',x:200,y:20,w:260,h:90,fill:'#ffffff',stroke:NAVY,sw:2,fs:20,tc:NAVY,txt:`<p><b>M. ${C('client','texte')}</b></p><p>${C('age_m','brut')} ans</p>`},
+  {id:'g_f',k:'round',x:540,y:20,w:260,h:90,fill:'#ffffff',stroke:NAVY,sw:2,fs:20,tc:NAVY,txt:`<p><b>Mme ${C('client','texte')}</b></p><p>${C('age_mme','brut')} ans</p>`},
+  {id:'g_e',k:'round',x:390,y:190,w:220,h:90,fill:NAVY,stroke:'',sw:0,fs:20,tc:'#ffffff',txt:`<p><b>${C('enfants','brut')} enfants</b></p>`},
+  {id:'g_l1',k:'line',from:'g_m',to:'g_e',x1:0,y1:0,x2:0,y2:0,stroke:NAVY,sw:2,route:'e'},
+  {id:'g_l2',k:'line',from:'g_f',to:'g_e',x1:0,y1:0,x2:0,y2:0,stroke:NAVY,sw:2,route:'e'}]},
+ BR,
+ bar('Patrimoine'),
+ T(`<p>Le patrimoine net du foyer atteint ${C('patrimoine_net','eur')}, dont ${C('av_m+av_mme','eur')} d'assurance-vie. Il vous place parmi ${C('SI(patrimoine_net>2000000;"le 1 % des ménages les plus dotés";SI(patrimoine_net>600000;"les 10 % des ménages les plus dotés";"90 % des ménages"))','texte')} (source : Insee).</p>`),
+ {type:'table',id:uid(),name:'Patrimoine',fmt:['texte','eur','texte','texte'],rows:[['Actif','Valeur','Propriétaire','Nature'],['Résidence principale','620000','Indivis','Immobilier'],['Maison de vacances','550000','Monsieur','Immobilier'],['Fonds de commerce (cession en cours)','100000','Madame','Professionnel'],['PER','90000','Monsieur','Financier'],['Livrets et comptes','60000','Indivis','Liquidités'],['Prêt immobilier','-68000','Indivis','Dette immobilière'],['Total hors assurance-vie','=SOMME(B2:B7)','','']],names:{'7,1':'patrimoine_hors_av'}},
+ {type:'table',id:uid(),name:'Assurance-vie',fmt:['texte','eur','texte'],rows:[['Assuré','Capital','Bénéficiaire'],['Monsieur','400000','Le conjoint, à défaut les enfants'],['Madame','165000','Le conjoint, à défaut les enfants']],names:{'1,1':'av_m','2,1':'av_mme'}},
+ BR,
+ bar('Répartition et masses successorales'),
+ {type:'chart',title:'Répartition du patrimoine',table:'Patrimoine',lab:'A',val:'B',from:2,to:6,share:true,lay:{pos:'left',w:45}},
+ {type:'table',id:uid(),name:'Masses',fmt:['texte','eur','eur'],rows:[['Masse successorale','Monsieur','Madame'],['Biens personnels','=SOMME.SI(Patrimoine!C2:C7;"Monsieur";Patrimoine!B2:B7)','=SOMME.SI(Patrimoine!C2:C7;"Madame";Patrimoine!B2:B7)'],['Moitié des biens indivis ou communs','=(SOMME.SI(Patrimoine!C2:C7;"Indivis";Patrimoine!B2:B7)+SOMME.SI(Patrimoine!C2:C7;"Commun";Patrimoine!B2:B7))/2','=B3'],['Succession (hors assurance-vie)','=B2+B3','=C2+C3'],['Assurance-vie','=av_m','=av_mme'],['Total','=B4+B5','=C4+C5']],names:{'3,1':'succ_m','3,2':'succ_mme'}},
+ T(`<p>Patrimoine net total : ${C('patrimoine_hors_av+av_m+av_mme','eur','patrimoine_net')}.</p>`),
+ BR,
+ bar('Prêt, revenus et capacité d\'emprunt'),
+ T(`<p>Vous pouvez à ce jour théoriquement mobiliser les emprunts suivants, avec un taux d'endettement maximal de ${V('taux_max','35 %')} et des loyers retenus à ${V('ponderation','70 %')} :</p>`),
+ {type:'table',id:uid(),name:'Revenus',fmt:['texte','eur'],lay:{pos:'left',w:50},rows:[['Revenus','Montant annuel'],['Revenus professionnels','428550'],['Revenus locatifs nets','14000'],['Total','=SOMME(B2:B3)']],names:{'1,1':'rev_pro','2,1':'loyers','3,1':'revenus'}},
+ {type:'table',id:uid(),name:'Annuités',fmt:['texte','eur'],rows:[["Annuités d'emprunt",'Montant annuel'],['Résidence principale','28800'],['Emprunts locatifs','68400'],['Total','=SOMME(B2:B3)']],names:{'3,1':'annuites'}},
+ T(`<p>Ratio d'endettement actuel : ${C('annuites/revenus','pct','ratio_actuel')}. Reste à vivre : ${C('revenus-annuites','eur')} par an. Capacité d'engagement annuelle : <b>${C('MAX(0;(rev_pro+ponderation*loyers)*taux_max-annuites)','eur','capacite')}</b>.</p>`),
+ {type:'table',id:uid(),name:'Capacité',fmt:['brut','pct','eur'],lay:{pos:'left',w:50},rows:[['Durée (ans)','Taux actuel','Montant empruntable'],['15','3,20 %','=VA(B2/12;A2*12;-capacite/12)'],['20','3,30 %','=VA(B3/12;A3*12;-capacite/12)'],['25','3,45 %','=VA(B4/12;A4*12;-capacite/12)']],names:{}},
+ {type:'chart',title:'Montant empruntable selon la durée',table:'Capacité',lab:'A',val:'C',from:2,to:4,share:false},
+ BR,
+ bar('IFI'),
+ T(`<p>Base taxable : immobilier ${C('SOMME.SI(Patrimoine!D2:D7;"Immobilier";Patrimoine!B2:B7)','eur','immobilier')}, moins l'abattement de 30 % sur la résidence principale (${C('0,3*Patrimoine!B2','eur','abatt_rp')}) et les dettes immobilières (${C('-SOMME.SI(Patrimoine!D2:D7;"Dette immobilière";Patrimoine!B2:B7)','eur','dettes_immo')}), soit ${C('MAX(0;immobilier-abatt_rp-dettes_immo)','eur','base_ifi')}.</p><p>Selon nos premiers calculs, ${C('SI(IFI(base_ifi)=0;"vous n\'êtes pas redevable de l\'IFI (seuil de 1 300 000 €)";"vous êtes redevable de l\'IFI")','texte')} : impôt estimé ${C('IFI(base_ifi)','eur','ifi')}.</p><p class="note">Ce point est à confirmer par avis de valeur. Sources de prix : immobilier.pappers.fr, app.dvf.etalab.gouv.fr.</p>`),
+ BR,
+ bar('Abattements et barèmes'),
+ T(`<p>Les droits de mutation sont calculés sur la part nette revenant à chaque donataire ou héritier, après un abattement de ${V('abattement_ld','100 000 €')} par parent et par enfant. Le conjoint survivant est toujours exonéré. Les abattements et le barème se renouvellent tous les 15 ans.</p><p class="note">Ce barème est utilisé par tous les calculs du document : le modifier met à jour la succession et l'optimisation.</p>`),
+ {type:'table',id:uid(),name:'Barème',fmt:['eur','eur','pct'],rows:[['De','Jusqu\'à','Taux en ligne directe'],['0','8072','5 %'],['8072','12109','10 %'],['12109','15932','15 %'],['15932','552324','20 %'],['552324','902838','30 %'],['902838','1805677','40 %'],['1805677','','45 %']],names:{}},
+ BR,
+ bar('Droits du conjoint sur la succession'),
+ T(`<p>Le conjoint survivant a des droits sur la succession, soit en usufruit, soit en pleine propriété. Dans votre situation, ${C('SI(ddv="oui";"grâce à la donation entre époux, il peut choisir le quart en pleine propriété, la totalité en usufruit, ou un quart en pleine propriété et trois quarts en usufruit";SI(enfants_non_communs>0;"il ne peut pas opter et a droit uniquement au quart en pleine propriété";"il peut opter pour le quart en pleine propriété ou la totalité en usufruit"))','texte')}.</p><p>Option retenue pour la simulation : ${V('option_conjoint','quart')} (écrire « quart » ou « usufruit »). En usufruit, la valeur retenue dépend de l'âge du survivant : ${C('USUFRUIT(age_mme)','pct')} pour Madame, ${C('USUFRUIT(age_m)','pct')} pour Monsieur.</p>`),
+ {type:'table',id:uid(),name:'Usufruit',fmt:['texte','pct','pct'],rows:[["Âge de l'usufruitier","Usufruit","Nue-propriété"],['Jusqu\'à 20 ans','=USUFRUIT(20)','=1-B2'],['De 21 à 30 ans','=USUFRUIT(30)','=1-B3'],['De 31 à 40 ans','=USUFRUIT(40)','=1-B4'],['De 41 à 50 ans','=USUFRUIT(50)','=1-B5'],['De 51 à 60 ans','=USUFRUIT(60)','=1-B6'],['De 61 à 70 ans','=USUFRUIT(70)','=1-B7'],['De 71 à 80 ans','=USUFRUIT(80)','=1-B8'],['De 81 à 90 ans','=USUFRUIT(90)','=1-B9'],['À partir de 91 ans','=USUFRUIT(91)','=1-B10']],names:{}},
+ BR,
+ bar('Situation actuelle : aucune opération réalisée'),
+ T(`<p><b>Les droits dus sont de ${C('MIN(actuel_m;actuel_mme)','eur','droits_min')} à ${C('MAX(actuel_m;actuel_mme)','eur','droits_max')} selon l'ordre des décès</b> (hors frais de notaire), soit ${C('droits_max/patrimoine_net','pct')} du patrimoine au plus.</p><p>L'assurance-vie du premier défunt est versée au conjoint et intègre sa succession.</p>`),
+ ...succ('Situation actuelle','succ_m','succ_mme','actuel'),
+ BR,
+ bar('Optimisation : donation de la nue-propriété'),
+ T(`<p>Les parents donnent aujourd'hui aux enfants la nue-propriété d'un bien d'une valeur de ${V('valeur_donnee','620 000 €')} (part de chacun : la moitié) et en gardent l'usufruit. Au décès, l'usufruit s'éteint sans droits : le bien sort de la succession.</p>`),
+ {type:'table',id:uid(),name:'Donation',fmt:['texte','eur','eur'],rows:[['Donation (aujourd\'hui)','Monsieur','Madame'],['Valeur donnée','=valeur_donnee/2','=valeur_donnee/2'],['Valeur de la nue-propriété','=B2*NUE.PROPRIETE(age_m)','=C2*NUE.PROPRIETE(age_mme)'],['Part par enfant','=B3/enfants','=C3/enfants'],['Abattement en ligne directe','=abattement_ld','=abattement_ld'],['Part taxable par enfant','=MAX(0;B4-B5)','=MAX(0;C4-C5)'],['Droits de donation','=BAREME(B6;'+BAR+')*enfants','=BAREME(C6;'+BAR+')*enfants']],names:{}},
+ T(`<p>Droits de donation : ${C('Donation!B7+Donation!C7','eur','droits_donation')}. Hypothèse : décès plus de 15 ans après la donation, l'abattement est alors reconstitué.</p>`),
+ BR,
+ bar('Après la donation'),
+ ...succ('Après donation','succ_m-valeur_donnee/2','succ_mme-valeur_donnee/2','apres'),
+ BR,
+ T(`<h2>Économies</h2><p>Minimum : <b>${C('MIN(actuel_m-apres_m;actuel_mme-apres_mme)-droits_donation','eur','eco_min')}</b></p><p>Maximum : <b>${C('MAX(actuel_m-apres_m;actuel_mme-apres_mme)-droits_donation','eur','eco_max')}</b></p>`,{bg:GOLD,fg:'#ffffff'}),
+ T(`<h2>Prochaines étapes</h2><ol><li><b>Compléter le dossier</b> : avis d'imposition, relevés des contrats, titres de propriété.</li><li><b>Avis de valeur</b> des biens immobiliers.</li><li><b>Rendez-vous à l'étude</b> pour la donation, avant le ${C('MOIS.DECALER(AUJOURDHUI();3)','date')}.</li><li><b>Mise à jour des clauses bénéficiaires</b> des contrats d'assurance-vie.</li></ol>`)]}}
 function clean(html){const t=document.createElement('template');t.innerHTML=html;t.content.querySelectorAll('script,iframe,object,embed,style,link,meta,form').forEach(e=>e.remove());t.content.querySelectorAll('*').forEach(e=>{for(const a of[...e.attributes])if(/^on/i.test(a.name)||/^\s*javascript:/i.test(a.value))e.removeAttribute(a.name)});return t.innerHTML}
 const okImg=u=>/^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/.test(u||'');
 const okCol=(c,d)=>/^#[0-9a-f]{6}$/i.test(c||'')?c:d;
@@ -1617,6 +1745,7 @@ function drawModels(){const a=models();$('#mlist').innerHTML=a.length?a.map((m,i
 $('#bsave').addEventListener('click',drawModels);
 $('#mnew').addEventListener('click',()=>{replace(valid({name:'Sans titre',page:plain(doc.page),mask:plain(doc.mask),theme:plain(doc.theme),blocks:[{type:'text',html:'<h1>Titre du document</h1><p><br></p>'}]}));toast('Nouveau document. « Annuler » ramène le précédent.')});
 $('#msave').addEventListener('click',()=>{const a=models(),name=doc.name||'Modèle',k=a.findIndex(m=>m.name===name),m={name,doc:plain(doc)};if(k>=0)a[k]=m;else a.push(m);if(setModels(a)){drawModels();toast(k>=0?'Modèle mis à jour.':'Modèle enregistré.')}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mb]');if(!b)return;const d=valid(b.dataset.mb==='audit'?audit():sample());if(d){replace(d);toast('Exemple ouvert. « Annuler » ramène le document précédent.')}});
 $('#mlist').addEventListener('click',e=>{const u=e.target.closest('[data-mu]'),x=e.target.closest('[data-mx]'),a=models();
  if(u){const d=valid(plain(a[+u.dataset.mu].doc));if(d){replace(d);toast('Document créé depuis le modèle.')}}
  if(x){if(!x.dataset.sure){x.dataset.sure=1;x.textContent='Confirmer la suppression';return}a.splice(+x.dataset.mx,1);setModels(a);drawModels()}});
