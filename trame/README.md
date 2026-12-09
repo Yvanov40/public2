@@ -31,3 +31,12 @@ et où calculs et cellules à formule sont des champs calculés. Le moteur de fo
 est incorporé au PDF : Acrobat Reader, Firefox, Chrome et Edge recalculent quand on modifie un champ.
 Les graphiques restent figés. Sur ordinateur, la page est vectorielle ; sur Android, elle est rendue en image
 haute définition sous les champs. `pdf-lib` (MIT) est inclus dans la page (`#pdflib`) et chargé à la demande.
+
+## Schémas
+
+« + Schéma » ajoute une zone libre façon diapositive : formes (rectangle, ellipse, losange, flèche, chevron, étoile, bulle…),
+zones de texte, images, traits, flèches et connecteurs accrochés aux formes (droits ou coudés).
+On déplace, redimensionne et fait pivoter à la souris ou au doigt, avec magnétisme (grille et repères d'alignement),
+sélection multiple, alignement et répartition, premier plan / arrière-plan, copier-coller et Ctrl+D.
+Le texte des formes accepte variables et calculs. « ƒ Lier aux données » pilote par formule le remplissage, le contour,
+la couleur du texte, la taille, la position, la rotation et l'affichage d'une forme. Coordonnées : largeur 1000 unités.
