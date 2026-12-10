@@ -86,3 +86,15 @@ tableau, graphique ou schéma, chacune avec une grosse poignée ⠿. On glisse u
 sur le bord droit d'une autre tuile pour les mettre côte à côte. Toucher une tuile la choisit ; la barre du bas propose
 ↑ ↓, « + la suivante », « À côté de celle du dessus », « Sortir des colonnes », Style, Dupliquer, Supprimer et Terminé.
 Pendant ce mode, rien n'est modifiable par erreur et le clavier ne s'ouvre pas.
+
+## Diapositives personnalisées
+
+« Présenter » transforme la note en diapositives, sans la ressaisir. Le bouton « Personnaliser » de la barre de présentation règle, en direct :
+
+- le format : 16:9 ou plein écran (en portrait sur téléphone, la diapositive occupe tout l'écran) ;
+- où commence une nouvelle diapositive : à chaque titre, à chaque grand titre ou à chaque saut de page ;
+- le fond (couleur ou image), la couleur du texte, le titre en bandeau, l'en-tête avec logo, le pied de page et le numéro.
+
+Pour un élément précis : Organiser, touchez-le, puis Style ▾ → « En présentation » : « Masquer » (il reste dans la note et le PDF) ou « Commence une diapo ». Les colonnes et les styles des éléments sont repris dans les diapositives.
+
+Sur téléphone, les boutons de l'en-tête sont regroupés dans le menu ☰ (Mise en page, Aperçu A4, Fichier, Présenter).
