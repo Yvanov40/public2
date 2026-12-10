@@ -198,6 +198,29 @@ body.shown .calc[data-n]::before{content:attr(data-n) " ";font-size:11px;font-we
 .cgrip{position:absolute;top:0;bottom:0;right:-19px;width:10px;cursor:col-resize;border-radius:5px;z-index:4}
 .cgrip:hover,.cgrip.on{background:color-mix(in srgb,var(--ac,#1f8f58) 40%,transparent)}
 .udrop.v{width:4px!important;border-radius:2px}
+/* mode Organiser : le document en tuiles, pensé pour le doigt */
+.tb.orgb{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.tb.orgb.on{background:#b9f3cf;color:#0b0b10;border-color:#b9f3cf}
+body.org .tools .tb:not(.orgb),body.org .tools .sep{display:none}
+.org #doc{font-size:14px}
+.org #doc .txt>*,.org #doc .blk:not(.b-text){position:relative;box-sizing:border-box;margin:8px 0!important;padding:10px 12px 10px 54px!important;border:1px solid #dcdcd6;border-radius:12px;background:#fff;max-height:132px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0/.05);cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.org #doc .txt>* *,.org #doc .blk:not(.b-text) *{pointer-events:none}
+.org #doc .ed,.org #doc .dctl,.org #marks{display:none!important}
+.org #doc h1{font-size:22px}.org #doc h2{font-size:18px}.org #doc h3{font-size:16px}
+.org #doc .blk.lp-left,.org #doc .blk.lp-right{float:none;width:auto;margin:0}
+.org #doc .blk.lp-bleed{margin-left:0;margin-right:0}
+.org #doc .crow{grid-template-columns:var(--gc)!important;column-gap:8px;padding:2px 8px;border:1.5px dashed #c4c4bd;border-radius:14px;margin:12px -9px;box-shadow:none!important}
+.org #doc .crow .txt>*,.org #doc .crow .blk:not(.b-text){padding-left:12px!important;padding-top:50px!important}
+.ug{position:absolute;pointer-events:auto;width:40px;height:40px;border:0;border-radius:10px;background:#ececE7;color:#3d3f46;font-size:20px;line-height:1;padding:0;touch-action:none;cursor:grab}
+.ug:active{background:#d9d9d3}
+.org #ubar{left:0!important;right:0;bottom:0;top:auto!important;border-radius:14px 14px 0 0;border-width:1px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:6px;max-width:none}
+.org #ubar button{min-height:44px;padding:0 14px;font-size:15px;white-space:nowrap;flex:none}
+.org #ubar .ubn{white-space:nowrap;padding:0 6px;flex:none}
+.org #ubar .pri{background:var(--ink);color:var(--bg)}
+.org #sheet{padding-bottom:120px}
+.org #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+@media(max-width:600px){.top{gap:6px;padding:8px 10px;flex-wrap:nowrap;overflow-x:auto}.top .tb{padding:7px 10px;font-size:14px;white-space:nowrap}#bpres{display:none}.top input#dname{min-width:0;width:34vw}}
+
 .rghost{position:fixed;z-index:9999;pointer-events:none;background:#0b0b10;color:#fff;font:600 13px/1.2 system-ui,sans-serif;padding:6px 10px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);white-space:nowrap}
 .rcaret{position:fixed;width:2px;background:var(--ac,#1f8f58);z-index:9998;pointer-events:none}
 #doc td.rdrop{outline:2px solid var(--ac,#1f8f58);outline-offset:-2px}
@@ -315,6 +338,7 @@ body.native .web{display:none}
   <button class="tb go" id="bpres" type="button">Présenter</button>
 </header>
 <nav class="tools" aria-label="Outils">
+  <button class="tb orgb" id="borg" type="button" title="Réorganiser les éléments du document en tuiles">Organiser</button>
   <button class="tb" data-k="h2" title="Titre de section">Titre</button>
   <button class="tb" data-k="h3">Sous-titre</button>
   <button class="tb" data-k="p">Texte</button>
@@ -963,7 +987,7 @@ function inner(b){
  if(b.type==='draw')return drawHTML(b);
  return `<figure class="img w-${esc(b.w||'m')}"><img src="${esc(b.src)}" alt="${esc(b.cap)}"><figcaption contenteditable="true">${esc(b.cap)}</figcaption><div class="ictl ed">Taille <button type="button" data-w="s">Petite</button><button type="button" data-w="m">Moyenne</button><button type="button" data-w="l">Pleine largeur</button></div></figure>`}
 function render(){editTd=null;$('#dname').value=doc.name;
- D.innerHTML=rowsHTML();
+ D.innerHTML=rowsHTML();if(ORG)orgApply();
  applyTheme();sizeSheet();quiet=true;recalc();quiet=false}
 
 function buildNames(){NM=new Map();TB=new Map();dups=[];
@@ -1405,10 +1429,10 @@ function relR(el){const r=el.getBoundingClientRect(),s=SH.getBoundingClientRect(
 function unitOf(t){if(!t||!D.contains(t))return null;const tx=t.closest('.txt');if(tx){let n=t;while(n&&n.parentElement!==tx)n=n.parentElement;return n&&n.nodeType===1?n:null}return t.closest('.blk')}
 function drawUOv(drop){if(!UOV)return;const U=flowUnits();let h='';
  if(US){for(let i=US.a;i<=US.b&&i<U.length;i++){const r=relR(U[i].el);h+=`<b class="usel" style="left:${r.x-6}px;top:${r.y-3}px;width:${r.w+12}px;height:${r.h+6}px"></b>`}}
- const hv=uHover&&document.contains(uHover)?uHover:null;if(hv){const r=relR(hv),x=Math.max(2,r.x-30);h+=`<button type="button" id="uh" class="uh" style="left:${x}px;top:${r.y+Math.min(2,r.h/2-12)}px" title="Glisser pour déplacer · cliquer pour sélectionner (Maj : étendre)" aria-label="Déplacer cet élément">⠿</button>`}
+ const hv=uHover&&document.contains(uHover)?uHover:null;if(ORG){U.forEach((u,k)=>{const r=relR(u.el),inRow=!!u.el.closest('.crow');h+=`<button type="button" class="ug" data-k="${k}" style="left:${r.x+6}px;top:${r.y+(inRow?6:Math.max(5,Math.min(r.h/2-20,24)))}px" aria-label="Déplacer">⠿</button>`})}else if(hv&&!COARSE){const r=relR(hv),x=Math.max(2,r.x-30);h+=`<button type="button" id="uh" class="uh" style="left:${x}px;top:${r.y+Math.min(2,r.h/2-12)}px" title="Glisser pour déplacer · cliquer pour sélectionner (Maj : étendre)" aria-label="Déplacer cet élément">⠿</button>`}
  if(drop)h+=drop.v?`<b class="udrop v" style="left:${drop.x-2}px;top:${drop.y}px;height:${drop.h}px"></b>`:`<b class="udrop" style="left:${drop.x}px;top:${drop.y-2}px;width:${drop.w}px"></b>`;
  UOV.innerHTML=h;ubarPos()}
-function ubarPos(){if(!UBAR)return;if(!US){UBAR.hidden=true;return}const U=flowUnits(),u=U[US.a];if(!u){US=null;UBAR.hidden=true;return}
+function ubarPos(){if(!UBAR)return;if(ORG){orgBar();return}if(!US){UBAR.hidden=true;return}const U=flowUnits(),u=U[US.a];if(!u){US=null;UBAR.hidden=true;return}
  const n=US.b-US.a+1,b0=U[US.a].b,whole=U.filter(x=>x.b===b0).length;
  UBAR.innerHTML=`<span class="ubn">${n} élément${n>1?'s':''}</span><button type="button" data-u="lay">Disposition ▾</button>${b0.row?'<button type="button" data-u="uncol" title="Remettre en pleine largeur, sous les colonnes">Sortir des colonnes</button>':''}<button type="button" data-u="up" title="Monter (Alt+Maj+↑)">↑</button><button type="button" data-u="dn" title="Descendre (Alt+Maj+↓)">↓</button>${n<whole||US.a>0&&U[US.a-1].b===b0?'<button type="button" data-u="all">Tout le bloc</button>':''}<button type="button" data-u="dup">Dupliquer</button><button type="button" data-u="del">Supprimer</button><button type="button" data-u="x" aria-label="Terminer">✕</button>`;
  UBAR.hidden=false;const r=u.el.getBoundingClientRect(),w=UBAR.offsetWidth;let y=r.top-UBAR.offsetHeight-10;if(y<64)y=Math.min(innerHeight-UBAR.offsetHeight-8,U[Math.min(US.b,U.length-1)].el.getBoundingClientRect().bottom+10);
@@ -1422,6 +1446,8 @@ function unitOp(k){const U=flowUnits();if(!US)return;const{a,b}=US;
  if(k==='all'){const bl=U[a].b;let i=a,j=b;while(i>0&&U[i-1].b===bl)i--;while(j<U.length-1&&U[j+1].b===bl)j++;setUS(i,j);return}
  if(k==='del'){snap();const it=asItems(U);it.splice(a,b-a+1);doc.blocks=regroup(it);if(!doc.blocks.length)doc.blocks=[{type:'text',html:'<p><br></p>'}];render();save();setUS(null);toast('Supprimé. « Annuler » le rétablit.');return}
  if(k==='dup'){snap();const it=asItems(U),cp=it.slice(a,b+1).map(x=>x.k==='b'?{k:'b',b:dupBlock(x.b)}:{...x,html:x.html.replace(/\sdata-n="[^"]*"/g,'').replace(/(<span class="var"[^>]*?)\sdata-v="[^"]*"/g,'$1')});it.splice(b+1,0,...cp);doc.blocks=regroup(it);render();save();setUS(b+1,b+cp.length);toast('Dupliqué : les noms de variables et de calculs ne sont pas recopiés.');return}
+ if(k==='ext'){if(b<U.length-1)setUS(a,b+1);return}
+ if(k==='beside'){if(a>0)dropAt({mode:'side',k:a-1,side:'R'});return}
  if(k==='uncol'){const it=asItems(U),mv=it.slice(a,b+1),row=itO(mv[0]).row;if(!row)return;snap();mv.forEach(x=>{delete itO(x).row;delete itO(x).col});const rest=[...it.slice(0,a),...it.slice(b+1)];let end=-1;rest.forEach((x,j)=>{if(itO(x).row===row)end=j});rest.splice(end+1,0,...mv);doc.blocks=regroup(rest);render();save();setUS(null);return}
  if(k==='lay')layPop()}
 // où déposer : entre deux éléments (trait horizontal), ou sur le bord gauche ou droit d'un élément pour créer une colonne (trait vertical)
@@ -1429,8 +1455,8 @@ function dropSpec(x,y){const L=flowUnits(),s=SH.getBoundingClientRect();let col=
  for(const row of $$('.crow',D)){const r=row.getBoundingClientRect();if(y<r.top||y>r.bottom)continue;let bd=1e9;for(const c of row.querySelectorAll(':scope>.ccol')){const cr=c.getBoundingClientRect(),d=x<cr.left?cr.left-x:x>cr.right?x-cr.right:0;if(d<bd){bd=d;col=c}}break}
  const cr=(col||D).getBoundingClientRect(),C=[];L.forEach((u,k)=>{if(col?col.contains(u.el):!u.el.closest('.crow'))C.push(k)});
  const inSel=k=>US&&k>=US.a&&k<=US.b,z=Math.min(80,cr.width*.18);
- if(x>=cr.left&&x<=cr.right+60&&(x<cr.left+z||x>cr.right-z)){const k=C.find(k=>{const r=L[k].el.getBoundingClientRect();return y>=r.top-4&&y<=r.bottom+4});
-  if(k!=null&&!inSel(k)){const rw=L[k].el.closest('.crow');if(!rw||rw.querySelectorAll(':scope>.ccol').length<4){const r=L[k].el.getBoundingClientRect(),side=x<cr.left+z?'L':'R';
+ if(x>cr.right-z&&x<=cr.right+60){const k=C.find(k=>{const r=L[k].el.getBoundingClientRect();return y>=r.top-4&&y<=r.bottom+4});
+  if(k!=null&&!inSel(k)){const rw=L[k].el.closest('.crow');if(!rw||rw.querySelectorAll(':scope>.ccol').length<4){const r=L[k].el.getBoundingClientRect(),side='R';
    return{mode:'side',k,side,ind:{v:1,x:(side==='L'?r.left-10:r.right+10)-s.left,y:r.top-s.top,h:r.height}}}}}
  let g=null;for(const k of C){const r=L[k].el.getBoundingClientRect();if(y<r.top+r.height/2){g=k;break}}
  const last=C.length?C[C.length-1]:L.length-1,gi=g!=null?g:last+1,ref=(g!=null?L[g]:L[last])?.el,rr=ref?ref.getBoundingClientRect():cr;
@@ -1457,14 +1483,14 @@ function applyLay(k,v){const U=flowUnits();if(!US)return;const{a,b}=US;snap();co
 POP.addEventListener('mousedown',e=>{if(e.target.closest('[data-lp]'))e.preventDefault()});
 POP.addEventListener('click',e=>{const x=e.target.closest('[data-lp]');if(x)applyLay(x.dataset.lp,x.dataset.v)});
 UBAR.addEventListener('mousedown',e=>e.preventDefault());
-UBAR.addEventListener('click',e=>{const x=e.target.closest('[data-u]');if(x)unitOp(x.dataset.u)});
+UBAR.addEventListener('click',e=>{const x=e.target.closest('[data-u]');if(!x)return;if(x.dataset.u==='done'){setOrg(false);return}unitOp(x.dataset.u)});
 // survol, sélection, glisser-déposer
 let hvRaf=0;
 D.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||uDrag)return;cancelAnimationFrame(hvRaf);hvRaf=requestAnimationFrame(()=>{const u=unitOf(e.target);if(u&&u!==uHover){uHover=u;drawUOv()}})});
 D.addEventListener('pointerdown',e=>{const u=unitOf(e.target);if(u&&u!==uHover){uHover=u;requestAnimationFrame(()=>drawUOv())}},true);
 document.addEventListener('selectionchange',()=>{const s=getSelection();if(!s.rangeCount)return;const u=unitOf(elOf(s.getRangeAt(0).startContainer));if(u&&u!==uHover){uHover=u;drawUOv()}});
 let uDrag=false;
-UOV.addEventListener('pointerdown',e=>{const h=e.target.closest('#uh');if(!h||!uHover)return;e.preventDefault();const U=flowUnits(),i=U.findIndex(u=>u.el===uHover);if(i<0)return;
+UOV.addEventListener('pointerdown',e=>{const h=e.target.closest('#uh,.ug');if(!h||(!h.dataset.k&&!uHover))return;e.preventDefault();const U=flowUnits(),i=h.dataset.k?+h.dataset.k:U.findIndex(u=>u.el===uHover);if(i<0)return;
  const x0=e.clientX,y0=e.clientY,shift=e.shiftKey;let moved=false,spec=null,scT=0;
  const mv=ev=>{if(!moved&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<5)return;if(!moved){moved=true;uDrag=true;if(!US||i<US.a||i>US.b)setUS(i,i);document.body.classList.add('udragging')}
   ev.preventDefault();spec=dropSpec(ev.clientX,ev.clientY);drawUOv(spec?spec.ind:null);
@@ -1478,6 +1504,20 @@ document.addEventListener('pointerdown',e=>{if(US&&!e.target.closest('#ubar,#uov
 addEventListener('resize',()=>drawUOv());
 D.addEventListener('input',()=>{if(US||uHover)requestAnimationFrame(()=>drawUOv())});
 
+
+/* ---------- mode Organiser ---------- */
+var ORG=false;const COARSE=matchMedia('(pointer: coarse)').matches;
+function orgApply(){$$('#doc [contenteditable="true"]').forEach(e=>e.setAttribute('contenteditable','false'))}
+function setOrg(on){ORG=on;document.body.classList.toggle('org',on);const bt=$('#borg');bt.classList.toggle('on',on);bt.textContent=on?'Terminé':'Organiser';
+ closePop();document.activeElement?.blur?.();getSelection().removeAllRanges();US=null;uHover=null;if(on){orgApply();toast('Glissez une tuile par ⠿. Sur le bord d\'une autre tuile, elles se mettent côte à côte.')}else render();drawUOv()}
+function orgBar(){const U=flowUnits();UBAR.style.left='';UBAR.style.top='';UBAR.hidden=false;
+ if(!US||!U[US.a]){UBAR.innerHTML='<span class="ubn">Touchez une tuile pour la choisir, ou glissez-la par ⠿</span><button type="button" class="pri" data-u="done">Terminé</button>';return}
+ const{a,b}=US,n=b-a+1,b0=U[a].b;
+ UBAR.innerHTML=`<span class="ubn">${n} tuile${n>1?'s':''}</span><button type="button" data-u="up" aria-label="Monter">↑</button><button type="button" data-u="dn" aria-label="Descendre">↓</button>${b<U.length-1?'<button type="button" data-u="ext">+ la suivante</button>':''}${a>0?'<button type="button" data-u="beside">À côté de celle du dessus</button>':''}${b0.row?'<button type="button" data-u="uncol">Sortir des colonnes</button>':''}<button type="button" data-u="lay">Style ▾</button><button type="button" data-u="dup">Dupliquer</button><button type="button" data-u="del">Supprimer</button><button type="button" class="pri" data-u="done">Terminé</button>`}
+$('#borg').addEventListener('click',()=>setOrg(!ORG));
+// toucher une tuile : la choisir (ou la libérer)
+document.addEventListener('click',e=>{if(!ORG||!D.contains(e.target))return;e.preventDefault();e.stopPropagation();const u=unitOf(e.target);if(!u)return;const i=flowUnits().findIndex(x=>x.el===u);if(i<0)return;
+ if(US&&US.a===i&&US.b===i)setUS(null);else setUS(i,i)},true);
 /* ---------- colonnes : des blocs côte à côte, créées en glissant un élément sur le bord d'un autre ---------- */
 function normRows(B){const seen=new Set(),out=[];
  for(const b of B){if(!b.row){delete b.col;out.push(b);continue}if(seen.has(b.row))continue;seen.add(b.row);

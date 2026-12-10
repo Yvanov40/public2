@@ -78,3 +78,11 @@ remet la sélection en pleine largeur. Sur la page A4, une rangée de colonnes r
 Un calcul du texte, une cellule de tableau ou un nom du panneau Variables se glisse dans un paragraphe ou dans une
 cellule : il y est inséré comme valeur liée, qui suit l'original. S'il n'avait pas de nom, il en reçoit un
 automatiquement (tiré des mots qui le précèdent, ou de l'intitulé de la ligne et de la colonne), modifiable ensuite.
+
+## Organiser (téléphone et ordinateur)
+
+Le bouton « Organiser », en tête de la barre d'outils, transforme le document en tuiles : une par titre, paragraphe,
+tableau, graphique ou schéma, chacune avec une grosse poignée ⠿. On glisse une tuile par sa poignée pour la déplacer,
+sur le bord droit d'une autre tuile pour les mettre côte à côte. Toucher une tuile la choisit ; la barre du bas propose
+↑ ↓, « + la suivante », « À côté de celle du dessus », « Sortir des colonnes », Style, Dupliquer, Supprimer et Terminé.
+Pendant ce mode, rien n'est modifiable par erreur et le clavier ne s'ouvre pas.
