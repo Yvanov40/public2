@@ -609,6 +609,8 @@ public final class SettingsActivity extends Activity {
 
         // ---------------------------------------------------------- dossiers
         section("Dossiers");
+        toggle("Deux anneaux au plus", "Les icônes du cercle rapetissent pour tout faire tenir sur deux anneaux",
+                store.flag("twoRings", true), on -> store.setFlag("twoRings", on));
         colorChoice("Fond du cercle", ZONE_NAMES, ZONE_COLORS, store.folderBg(), c -> store.setNum(Store.F_BG, c));
         slider("Opacité du cercle", 0, 100, store.folderBgAlpha(), "%d %%", v -> store.setNum(Store.F_BG_ALPHA, v));
         slider("Taille des icônes", 34, 64, store.folderIcon(), "%d dp", v -> store.setNum(Store.F_ICON, v));

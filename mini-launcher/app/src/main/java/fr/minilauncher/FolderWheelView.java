@@ -447,6 +447,19 @@ final class FolderWheelView extends View {
         boolean labels = store.folderLabels();
         float spacing = Math.max(icon + 14 * dp, labels ? 70 * dp : 0);
         float step = icon + (labels ? 38 : 22) * dp;
+        // Deux anneaux au plus : s'il manque de place, les icônes rapetissent jusqu'à tout faire tenir.
+        if (store.flag("twoRings", true) && ringsCap(icon, spacing, step, scale) < n) {
+            float s = icon;
+            while (s > 24 * dp) {
+                s -= dp;
+                float sp = s + (labels ? 22 : 10) * dp, st = s + (labels ? 34 : 18) * dp;
+                if (ringsCap(s, sp, st, scale) >= n) break;
+            }
+            iconFactor *= s / icon;
+            icon = s;
+            spacing = icon + (labels ? 22 : 10) * dp;
+            step = icon + (labels ? 34 : 18) * dp;
+        }
         int placed = 0;
         float r = Math.max(60 * dp, 88 * dp * scale) + (icon - 46 * dp) / 2f;
         for (int guard = 0; placed < n && guard < 10; guard++, r += step) {
@@ -470,6 +483,22 @@ final class FolderWheelView extends View {
             arcs.add(full ? new float[]{r, 0f, 360f} : new float[]{r, first, da * (take - 1)});
             placed += take;
         }
+    }
+
+    /** Nombre d'icônes que contiennent les deux premiers anneaux visibles. */
+    private int ringsCap(float icon, float spacing, float step, float scale) {
+        int cap = 0, rings = 0;
+        float r = Math.max(60 * dp, 88 * dp * scale) + (icon - 46 * dp) / 2f;
+        for (int guard = 0; rings < 2 && guard < 10; guard++, r += step) {
+            float[] arc = visibleArc(r);
+            if (arc == null) continue;
+            double len = Math.toRadians(arc[1]) * r;
+            int c = arc[1] >= 360f ? (int) (len / spacing) : (int) (len / spacing) + 1;
+            if (c <= 0) continue;
+            cap += c;
+            rings++;
+        }
+        return cap;
     }
 
     /**
