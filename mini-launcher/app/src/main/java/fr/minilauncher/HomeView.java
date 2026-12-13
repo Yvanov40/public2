@@ -307,7 +307,10 @@ final class HomeView extends FrameLayout {
         addView(strip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(folderWheel, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         folderWheel.setLiftListener(this::onLift);
-        folderWheel.setSubOpener(this::openFolderAt);
+        folderWheel.setSubOpener((entry, x, y) -> {
+            if (Store.isLetter(entry.component)) openLetterAt(entry.label, x, y);
+            else openFolderAt(entry.label, x, y);
+        });
         strip.setLiftListener(this::onLift);
         ink.setStyle(android.graphics.Paint.Style.STROKE);
         ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
@@ -418,13 +421,15 @@ final class HomeView extends FrameLayout {
         if (ghostApp != null) return ghostTouch(e);
         if (grid.isResizing() || resizeConsume) return resizeTouch(e);
         if (pendingItemDrag) return pendingTouch(e);
-        // Bulle sphère : un appui sur la bulle (ou la sphère ouverte) garde la main jusqu'au lever.
-        if (sphere != null && (sphereForwarding || (action == MotionEvent.ACTION_DOWN
-                && (sphere.isOpen() || sphere.hitBubble(e.getX(), e.getY()))))) {
-            if (action == MotionEvent.ACTION_DOWN) sphereForwarding = true;
-            boolean r = sphere.handleTouch(e);
+        // Bulle alphabet : déplacement en cours, ou appui qui ouvre les lettres en cercle.
+        if (sphere != null && sphereForwarding) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) sphereForwarding = false;
-            return r;
+            return sphere.moveTouch(e);
+        }
+        if (sphere != null && action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
+                && sphere.hitBubble(e.getX(), e.getY())) {
+            openLetters(e);
+            return true;
         }
         // Deux doigts qui glissent ensemble vers le haut ou le bas : luminosité du téléphone.
         if (brightOn || (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2
@@ -440,7 +445,9 @@ final class HomeView extends FrameLayout {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 folderForwarding = false;
                 removeCallbacks(longPress);
+                removeCallbacks(bubbleHold);
             }
+            if (action == MotionEvent.ACTION_MOVE && folderWheel.hasMoved()) removeCallbacks(bubbleHold);
             if (action == MotionEvent.ACTION_MOVE && folderWheel.hasMoved()) removeCallbacks(longPress);
             return r;
         }
@@ -745,6 +752,30 @@ final class HomeView extends FrameLayout {
     }
 
     /** Ouvre un dossier (ou sous-dossier) avec ses réglages, centré en (x, y). */
+    /** Applis d'une lettre de la bulle, autour de la lettre (comme un sous-dossier). */
+    void openLetterAt(String letter, float x, float y) {
+        folderWheel.open(letter, Store.get(getContext()).accent(), sphere.appsOf(letter), x, y, false);
+    }
+
+    /** Bulle alphabet touchée : les lettres en cercle autour d'elle ; le doigt continue dedans. */
+    private void openLetters(MotionEvent e) {
+        List<AppRepository.AppEntry> letters = sphere.letters();
+        if (letters.isEmpty()) return;
+        folderWheel.open("Alphabet", Store.get(getContext()).accent(), letters, sphere.bubbleX(), sphere.bubbleY(), false);
+        folderForwarding = true;
+        folderWheel.handleTouch(e);
+        postDelayed(bubbleHold, 550);
+    }
+
+    /** Bulle maintenue sans bouger : le cercle se referme, la bulle suit le doigt. */
+    private final Runnable bubbleHold = () -> {
+        if (!folderForwarding || folderWheel().hasMoved()) return;
+        folderWheel().close();
+        folderForwarding = false;
+        sphereForwarding = true;
+        sphere.startMove();
+    };
+
     void openFolderAt(String name, float x, float y) {
         folderWheel.setIconFactor(grid.folderIconFactor(name));
         folderWheel.setStyle(grid.folderOpenStyle(name));

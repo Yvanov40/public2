@@ -22,13 +22,13 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   liste : case « Format » du menu) ; lâcher sur l'appli voulue.
 - Menu de l'accueil : verrouiller la disposition (plus rien ne bouge), verrouiller l'écran.
 
-## Bulle sphère
+## Bulle alphabet
 
-Une bulle sur l'accueil (module, Réglages > Modules). Appuyer dessus : une sphère de lettres
-sort de la bulle ; le doigt la fait tourner, la lettre de face montre ses applis (les plus
-utilisées d'abord) ; glisser jusqu'à l'appli et lâcher. Lâchée sur la sphère, elle reste
-ouverte, finit de tourner et se cale sur une lettre. Maintenir la bulle sans bouger : la
-déplacer.
+Une bulle sur l'accueil (module, Réglages > Modules). Appuyer dessus : les lettres s'ouvrent
+en cercle autour d'elle, comme un dossier ; glisser sur une lettre : ses applis s'ouvrent
+autour de la lettre (les plus utilisées au plus près), comme un sous-dossier ; glisser
+jusqu'à l'appli et lâcher. Revenir aux lettres : glisser sur une autre lettre en fond, ou
+revenir au centre. Maintenir la bulle sans bouger : la déplacer.
 
 ## Accueil
 

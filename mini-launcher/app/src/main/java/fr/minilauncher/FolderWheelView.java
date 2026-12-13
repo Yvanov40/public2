@@ -108,7 +108,7 @@ final class FolderWheelView extends View {
 
     /** Ouvre un sous-dossier à la place du dossier affiché (même centre). */
     interface SubOpener {
-        void openSub(String name, float x, float y);
+        void openSub(AppRepository.AppEntry entry, float x, float y);
     }
 
     private SubOpener subOpener;
@@ -171,7 +171,7 @@ final class FolderWheelView extends View {
     /** Ouvre le sous-dossier de la case s, le dossier actuel reste en fond. */
     private void enterSub(Spot s) {
         Level parent = snap();
-        subOpener.openSub(s.app.label, s.x, s.y); // centré sur le sous-dossier
+        subOpener.openSub(s.app, s.x, s.y); // centré sur le sous-dossier (ou la lettre)
         parents.push(parent);
         outgoing = null;
         leftCenter = false;
@@ -212,7 +212,7 @@ final class FolderWheelView extends View {
         apply(parents.peek());
         int h = spotAt(x, y);
         // La case du sous-dossier ouvert ne compte pas : le doigt vient de là.
-        if (h >= 0 && Store.isSub(spots.get(h).app.component) && spots.get(h).app.label.equals(cur.folder)) h = -1;
+        if (h >= 0 && Store.isNested(spots.get(h).app.component) && spots.get(h).app.label.equals(cur.folder)) h = -1;
         apply(cur);
         return h;
     }
@@ -224,7 +224,7 @@ final class FolderWheelView extends View {
     };
 
     private static boolean isSub(Spot s) {
-        return s != null && Store.isSub(s.app.component);
+        return s != null && Store.isNested(s.app.component);
     }
 
     /** Glisser et rester un instant sur un sous-dossier l'ouvre, le doigt continue dedans. */
@@ -249,6 +249,7 @@ final class FolderWheelView extends View {
         tracking = false;
         haptic(HapticFeedbackConstants.LONG_PRESS);
         AppRepository.AppEntry app = spots.get(hover).app;
+        if (Store.isLetter(app.component)) return; // une lettre n'a pas de menu
         if (Store.isSub(app.component) && !(realFolder && liftListener != null)) {
             listener.onFolderAppMenu(app, folder); // menu du sous-dossier
             return;
@@ -579,7 +580,10 @@ final class FolderWheelView extends View {
                     hover = h;
                     if (h >= 0) haptic(HapticFeedbackConstants.CLOCK_TICK);
                     removeCallbacks(subDwell);
-                    if (h >= 0 && isSub(spots.get(h))) postDelayed(subDwell, 450);
+                    // Une lettre s'ouvre presque tout de suite ; un sous-dossier après un instant.
+                    if (h >= 0 && isSub(spots.get(h))) {
+                        postDelayed(subDwell, Store.isLetter(spots.get(h).app.component) ? 220 : 450);
+                    }
                     invalidate();
                 }
                 // Un doigt qui glisse ne soulève jamais d'appli : seul l'appui long commencé
@@ -765,7 +769,7 @@ final class FolderWheelView extends View {
                 float tx = x + hh + 12 * dp;
                 CharSequence nm = TextUtils.ellipsize(s.app.label, rowText, s.r - tx - 10 * dp, TextUtils.TruncateAt.END);
                 canvas.drawText(nm, 0, nm.length(), tx, y + 5 * dp, rowText);
-            } else if (labels || style == GRID) {
+            } else if ((labels || style == GRID) && !Store.isLetter(s.app.component)) {
                 small.setAlpha((int) (255 * k * a));
                 float w = style == GRID ? (s.r - s.l - 6 * dp) : 64 * dp;
                 CharSequence nm = TextUtils.ellipsize(s.app.label, small, w, TextUtils.TruncateAt.END);

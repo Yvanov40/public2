@@ -67,6 +67,22 @@ final class Store {
         return key(subComponent(folder));
     }
 
+    /** Lettre de la bulle alphabet, rangée dans le cercle comme un sous-dossier. */
+    static final String LETTER_PKG = "fr.minilauncher.lettre";
+
+    static ComponentName letterComponent(String letter) {
+        return new ComponentName(LETTER_PKG, letter);
+    }
+
+    static boolean isLetter(ComponentName cn) {
+        return cn != null && LETTER_PKG.equals(cn.getPackageName());
+    }
+
+    /** Sous-dossier ou lettre : un élément du cercle qui en ouvre un autre. */
+    static boolean isNested(ComponentName cn) {
+        return isSub(cn) || isLetter(cn);
+    }
+
     static boolean isSub(ComponentName cn) {
         return cn != null && SUB_PKG.equals(cn.getPackageName());
     }
