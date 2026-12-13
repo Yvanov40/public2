@@ -77,6 +77,14 @@ final class HomeView extends FrameLayout {
     private float brightMid, brightStart, brightPos;
     private int brightMax;
     private long brightShownAt;
+    private SphereView sphere;
+    private boolean sphereForwarding;
+
+    void setSphere(SphereView s) {
+        sphere = s;
+        addView(s, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
     private boolean pendingSwipe;                  // geste en cours, interprété au lever du doigt
     private final List<float[]> trail = new ArrayList<>();
     private final android.graphics.Paint ink = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -384,6 +392,7 @@ final class HomeView extends FrameLayout {
         grid.setSafe(insets);
         strip.setSafe(insets);
         folderWheel.setSafe(insets);
+        if (sphere != null) sphere.setSafe(insets);
         return super.onApplyWindowInsets(in);
     }
 
@@ -409,6 +418,14 @@ final class HomeView extends FrameLayout {
         if (ghostApp != null) return ghostTouch(e);
         if (grid.isResizing() || resizeConsume) return resizeTouch(e);
         if (pendingItemDrag) return pendingTouch(e);
+        // Bulle sphère : un appui sur la bulle (ou la sphère ouverte) garde la main jusqu'au lever.
+        if (sphere != null && (sphereForwarding || (action == MotionEvent.ACTION_DOWN
+                && (sphere.isOpen() || sphere.hitBubble(e.getX(), e.getY()))))) {
+            if (action == MotionEvent.ACTION_DOWN) sphereForwarding = true;
+            boolean r = sphere.handleTouch(e);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) sphereForwarding = false;
+            return r;
+        }
         // Deux doigts qui glissent ensemble vers le haut ou le bas : luminosité du téléphone.
         if (brightOn || (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2
                 && !folderWheel.isOpen() && !draggingItem && !stripForwarding && !toChildren

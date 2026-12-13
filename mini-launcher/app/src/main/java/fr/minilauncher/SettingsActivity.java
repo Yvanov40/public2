@@ -413,8 +413,12 @@ public final class SettingsActivity extends Activity {
                 store.alphaLearn(), on -> store.setFlag(Store.ALPHA_LEARN, on));
         toggle("Alphabet sur les bords", "L'index A–Z des deux côtés de l'écran", store.alphaOn(),
                 on -> store.setFlag(Store.ALPHA_ON, on));
+        toggle("Bulle sphère", "Une bulle sur l'accueil : l'alphabet en sphère qu'on fait tourner",
+                store.flag("sphereOn", true), on -> store.setFlag("sphereOn", on));
         note("Lettres dessinées coupées : les glissés partent tout de suite, sans attendre le lever "
-                + "du doigt. Appui long dans le vide : menu de l'accueil.");
+                + "du doigt. Appui long dans le vide : menu de l'accueil. Bulle sphère : appuyer sur la "
+                + "bulle, faire tourner la sphère du doigt, glisser jusqu'à l'appli et lâcher ; maintenir "
+                + "la bulle sans bouger pour la déplacer.");
         section("Autres");
         toggle("Pastilles de notification", "Réglages dans la tuile Pastilles", store.badges(),
                 on -> store.setFlag(Store.BADGES, on));

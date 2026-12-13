@@ -37,6 +37,7 @@ public final class HomeActivity extends Activity
     private AlphaStripView strip;
     private FolderWheelView folderWheel;
     private HomeView home;
+    private SphereView sphere;
     private AppRepository repository;
     private AppWidgetHost widgetHost;
     private AppWidgetManager widgetManager;
@@ -88,6 +89,8 @@ public final class HomeActivity extends Activity
         folderWheel = new FolderWheelView(this);
         folderWheel.setListener(this);
         home = new HomeView(this, grid, strip, folderWheel, this);
+        sphere = new SphereView(this);
+        home.setSphere(sphere);
         home.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -409,6 +412,7 @@ public final class HomeActivity extends Activity
         } catch (RuntimeException ignored) {
         }
         Store.get(this).pruneFolders();
+        sphere.invalidate(); // bulle affichée ou masquée selon les réglages
         applyClockSettings();
         applyAppearance();
         KeepAliveService.sync(this);
