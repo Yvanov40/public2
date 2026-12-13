@@ -122,7 +122,7 @@ final class FolderWheelView extends View {
         String folder;
         int color, style;
         float cx, cy, iconFactor;
-        boolean showName, realFolder, panelUp;
+        boolean showName, realFolder, panelUp, compact;
         final List<Spot> spots = new ArrayList<>();
         final List<float[]> arcs = new ArrayList<>();
         final RectF panel = new RectF();
@@ -145,6 +145,7 @@ final class FolderWheelView extends View {
         l.showName = showName;
         l.realFolder = realFolder;
         l.panelUp = panelUp;
+        l.compact = compact;
         l.spots.addAll(spots);
         l.arcs.addAll(arcs);
         l.panel.set(panel);
@@ -161,6 +162,7 @@ final class FolderWheelView extends View {
         showName = l.showName;
         realFolder = l.realFolder;
         panelUp = l.panelUp;
+        compact = l.compact;
         spots.clear();
         spots.addAll(l.spots);
         arcs.clear();
@@ -320,6 +322,7 @@ final class FolderWheelView extends View {
             style = CIRCLE;
             showName = true;
         }
+        compact = false;
         if (!open) {
             parents.clear();
             outgoing = null;
@@ -339,6 +342,65 @@ final class FolderWheelView extends View {
     }
 
     /** Applis liées d'une appli : même affichage qu'un dossier, dans le style choisi. */
+    /** Lettres de la bulle : petites pastilles serrées, sur deux anneaux au plus. */
+    private boolean compact;
+
+    void openCompact(String title, int color, List<AppRepository.AppEntry> apps, float x, float y) {
+        open(title, color, apps, x, y, false);
+        compact = true;
+        layout(apps);
+        invalidate();
+    }
+
+    /**
+     * Cherche la plus grande taille de pastille qui fait tenir toutes les lettres sur deux
+     * anneaux (en éventail près d'un bord), puis les place : l'anneau intérieur d'abord.
+     */
+    private void layoutCompact(List<AppRepository.AppEntry> apps) {
+        int n = apps.size();
+        float base = store.folderIcon() * dp;
+        float icon = 22 * dp;
+        for (float s = 40 * dp; s >= 22 * dp; s -= 1 * dp) {
+            int cap = 0;
+            for (int ring = 0; ring < 2; ring++) {
+                float r = 26 * dp + 10 * dp + s / 2f + ring * (s + 8 * dp);
+                float[] arc = visibleArc(r);
+                if (arc == null) continue;
+                double len = Math.toRadians(arc[1]) * r;
+                cap += arc[1] >= 360f ? (int) (len / (s + 5 * dp)) : (int) (len / (s + 5 * dp)) + 1;
+            }
+            if (cap >= n) {
+                icon = s;
+                break;
+            }
+        }
+        iconFactor = icon / Math.max(1f, base);
+        int placed = 0;
+        for (int ring = 0; ring < 6 && placed < n; ring++) {
+            float r = 26 * dp + 10 * dp + icon / 2f + ring * (icon + 8 * dp);
+            float[] arc = visibleArc(r);
+            if (arc == null) continue;
+            double len = Math.toRadians(arc[1]) * r;
+            boolean full = arc[1] >= 360f;
+            int cap = full ? (int) (len / (icon + 5 * dp)) : (int) (len / (icon + 5 * dp)) + 1;
+            // Deux anneaux : le premier plein, le second prend le reste.
+            int take = Math.min(n - placed, Math.max(0, cap));
+            if (take <= 0) continue;
+            float da = full ? 360f / take : (take > 1 ? arc[1] / (take - 1) : 0f);
+            float first = full ? -90f : (take > 1 ? arc[0] : arc[0] + arc[1] / 2f);
+            for (int i = 0; i < take; i++) {
+                double a = Math.toRadians(first + i * da);
+                Spot s = new Spot();
+                s.x = cx + (float) (r * Math.cos(a));
+                s.y = cy + (float) (r * Math.sin(a));
+                s.app = apps.get(placed + i);
+                spots.add(s);
+            }
+            arcs.add(full ? new float[]{r, 0f, 360f} : new float[]{r, first, da * (take - 1)});
+            placed += take;
+        }
+    }
+
     void openLinked(String title, int color, List<AppRepository.AppEntry> apps, float x, float y, int s) {
         open(title, color, apps, x, y, false);
         setStyle(s);
@@ -374,6 +436,10 @@ final class FolderWheelView extends View {
         if (n == 0) return;
         if (style != CIRCLE) {
             layoutPanel(apps);
+            return;
+        }
+        if (compact) {
+            layoutCompact(apps);
             return;
         }
         float scale = store.folderRadius() / 100f;
@@ -696,7 +762,7 @@ final class FolderWheelView extends View {
         float iconPx = iconPxBase();
         band.setColor(0xFF000000 | store.folderBg());
         band.setAlpha((int) (255 * store.folderBgAlpha() / 100f * ease * a));
-        band.setStrokeWidth(iconPx + (labels ? 34 : 16) * dp);
+        band.setStrokeWidth(iconPx + (compact ? 8 : labels ? 34 : 16) * dp);
         if (style != CIRCLE && !spots.isEmpty()) {
             fill.setColor(0xFF000000 | store.folderBg());
             fill.setAlpha((int) (255 * store.folderBgAlpha() / 100f * ease * a));
@@ -802,8 +868,9 @@ final class FolderWheelView extends View {
         text.setColor(Color.WHITE);
         text.setAlpha(255);
         // Grille et liste montrent déjà les noms ; nom du dossier seulement s'il est affiché.
-        boolean hoverName = hover >= 0 && (style == CIRCLE || style == COLUMN);
-        String title = hoverName ? spots.get(hover).app.label : showName ? folder : null;
+        // Lettres de la bulle : pas d'étiquette, elle cacherait l'anneau intérieur.
+        boolean hoverName = hover >= 0 && (style == CIRCLE || style == COLUMN) && !compact;
+        String title = hoverName ? spots.get(hover).app.label : showName && !compact ? folder : null;
         if (title == null) return;
         CharSequence s = TextUtils.ellipsize(title, text, 220 * dp, TextUtils.TruncateAt.END);
         float tw = text.measureText(s, 0, s.length());

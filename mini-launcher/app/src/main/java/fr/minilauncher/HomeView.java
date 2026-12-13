@@ -761,7 +761,7 @@ final class HomeView extends FrameLayout {
     private void openLetters(MotionEvent e) {
         List<AppRepository.AppEntry> letters = sphere.letters();
         if (letters.isEmpty()) return;
-        folderWheel.open("Alphabet", Store.get(getContext()).accent(), letters, sphere.bubbleX(), sphere.bubbleY(), false);
+        folderWheel.openCompact("Alphabet", Store.get(getContext()).accent(), letters, sphere.bubbleX(), sphere.bubbleY());
         folderForwarding = true;
         folderWheel.handleTouch(e);
         postDelayed(bubbleHold, 550);
