@@ -33,8 +33,13 @@ object PlayerHolder {
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setUserAgent(DownloaderImpl.USER_AGENT)
+        // Beaucoup de MP3 de podcast n'ont pas d'index : sans ce réglage, le lecteur ne connaît ni la durée
+        // ni le moyen d'avancer dans le fichier, et l'épisode repart toujours du début.
+        val extractors = androidx.media3.extractor.DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setConstantBitrateSeekingAlwaysEnabled(true)
         val sources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-            androidx.media3.datasource.DefaultDataSource.Factory(app, http)
+            androidx.media3.datasource.DefaultDataSource.Factory(app, http), extractors
         )
         // Chaîne audio avec l'amplification de Wire (avant la vitesse et le saut des silences)
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(app) {
@@ -267,8 +272,9 @@ object PlayerHolder {
         if (id.startsWith("music:")) { if (Music.active) Store.setMusicPos(p.currentPosition); return }
         if (p.isCurrentMediaItemLive) return
         val dur = p.duration
-        if (dur == C.TIME_UNSET || dur <= 0) return
         val pos = p.currentPosition
+        // Durée inconnue : on retient quand même où on en est
+        if (dur == C.TIME_UNSET || dur <= 0) { if (pos > 5_000) Store.setPosition(id, pos); return }
         val end = if (dur > 120_000) dur - 30_000 else dur - 2_000
         when {
             pos >= end -> Store.setPosition(id, -1)

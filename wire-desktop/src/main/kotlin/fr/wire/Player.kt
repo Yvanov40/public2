@@ -369,7 +369,9 @@ object Player {
         if (c.kind != Kind.VIDEO && c.kind != Kind.EPISODE && c.kind != Kind.FILE) return
         val t = mp.status().time()
         val l = mp.status().length()
-        if (l <= 0 || t <= 0) return
+        if (t <= 0) return
+        // Durée inconnue : on retient quand même où on en est
+        if (l <= 0) { if (t > 5_000) Store.setPosition(c.id, t); return }
         val end = if (l > 120_000) l - 30_000 else l - 2_000
         when {
             t >= end -> Store.setPosition(c.id, -1)

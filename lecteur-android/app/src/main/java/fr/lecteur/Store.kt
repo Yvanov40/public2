@@ -20,6 +20,7 @@ object Store {
         positions = null
         played = null
         times = null
+        tails = null
     }
 
     class Download(
@@ -172,9 +173,37 @@ object Store {
         prefs.edit().putString("played", JSONArray(set.toList()).toString()).apply()
     }
 
+    /**
+     * Fin d'adresse d'un épisode (« dossier/fichier.mp3 », sans paramètres) : certains podcasts changent
+     * l'adresse de leurs épisodes (mesure d'audience ajoutée, paramètres de suivi…). On retrouve ainsi
+     * la position et le « déjà écouté » enregistrés sous l'ancienne adresse.
+     */
+    private fun podTail(id: String): String? {
+        if (!id.startsWith("pod:")) return null
+        val segs = id.removePrefix("pod:").substringBefore('#').substringBefore('?').split('/').filter { it.isNotEmpty() }
+        if (segs.size < 3) return null
+        return segs.takeLast(2).joinToString("/").lowercase().takeIf { it.length >= 16 }
+    }
+
+    private var tails: HashMap<String, String>? = null
+
+    private fun tailIndex(): HashMap<String, String> = tails ?: HashMap<String, String>().also { h ->
+        positionsMap().keys.forEach { k -> podTail(k)?.let { h[it] = k } }
+        playedSet().forEach { k -> podTail(k)?.let { h[it] = k } }
+        tails = h
+    }
+
+    /** L'identifiant sous lequel la position de [id] est enregistrée (lui-même, ou son ancienne adresse). */
+    private fun stored(id: String): String {
+        if (id in playedSet() || positionsMap().containsKey(id)) return id
+        return podTail(id)?.let { tailIndex()[it] } ?: id
+    }
+
     /** Où en était la lecture (ms) ; 0 = jamais commencé ; -1 = vu / écouté jusqu'au bout. */
-    @Synchronized fun position(id: String): Long =
-        if (id in playedSet()) -1 else positionsMap()[id] ?: 0
+    @Synchronized fun position(id: String): Long {
+        val k = stored(id)
+        return if (k in playedSet()) -1 else positionsMap()[k] ?: 0
+    }
 
     @Synchronized fun setPosition(id: String, ms: Long) = setPositions(listOf(id), ms)
 
@@ -184,17 +213,22 @@ object Store {
         val m = positionsMap()
         val tm = timesMap()
         val now = System.currentTimeMillis()
+        val before = set.size
         ids.forEach { id ->
+            // Ancienne adresse du même épisode : remplacée par la nouvelle
+            stored(id).takeIf { it != id }?.let { m.remove(it); set.remove(it); tm.remove(it) }
             m.remove(id)
             set.remove(id)
             tm.remove(id)
             if (ms < 0) set += id else if (ms != 0L) m[id] = ms // les plus récents à la fin
             if (ms != 0L) tm[id] = now
         }
-        // Limite la taille : on garde les 600 dernières positions
-        while (m.size > 600) m.remove(m.keys.first())
+        // Limite la taille : on garde les 2000 dernières positions
+        while (m.size > 2000) m.remove(m.keys.first())
+        tails = null
         savePositions(m)
-        savePlayed(set)
+        // La liste des écoutés est longue : réécrite seulement si elle a changé
+        if (ms < 0 || set.size != before) savePlayed(set)
         saveTimes(tm)
     }
 
@@ -445,7 +479,7 @@ object Store {
 
     /** Seuls les liens YouTube et les épisodes se partagent (pas les fichiers du téléphone). */
     /** Quand la position de [id] a été enregistrée (0 = inconnu). */
-    @Synchronized fun positionAt(id: String): Long = timesMap()[id] ?: 0L
+    @Synchronized fun positionAt(id: String): Long = timesMap()[stored(id)] ?: 0L
 
     private fun syncable(id: String) = id.startsWith("http") || id.startsWith("pod:")
 
@@ -620,7 +654,8 @@ object Store {
                 }
             }
             if (changed > 0) {
-                while (m.size > 600) m.remove(m.keys.first())
+                while (m.size > 2000) m.remove(m.keys.first())
+                tails = null
                 savePositions(m)
                 savePlayed(set)
                 n += changed

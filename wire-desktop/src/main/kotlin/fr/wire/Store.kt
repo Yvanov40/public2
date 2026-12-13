@@ -47,6 +47,7 @@ object Store {
         flush()
         change()
         root = load()
+        tails = null
     }
 
     @Synchronized fun flush() {
@@ -251,15 +252,34 @@ object Store {
 
     // ——— Positions de lecture (ms) ; -1 = écouté / vu jusqu'au bout ———
     private fun pos(): JSONObject = root.optJSONObject("positions") ?: JSONObject().also { root.put("positions", it) }
-    @Synchronized fun position(id: String): Long = pos().optLong(id, 0)
+    /** Fin d'adresse d'un épisode : retrouve sa position si le podcast a changé l'adresse (suivi d'audience…). */
+    private fun podTail(id: String): String? {
+        if (!id.startsWith("pod:")) return null
+        val segs = id.removePrefix("pod:").substringBefore('#').substringBefore('?').split('/').filter { it.isNotEmpty() }
+        if (segs.size < 3) return null
+        return segs.takeLast(2).joinToString("/").lowercase().takeIf { it.length >= 16 }
+    }
+    private var tails: HashMap<String, String>? = null
+    private fun stored(id: String): String {
+        val p = pos()
+        if (p.has(id)) return id
+        val t = podTail(id) ?: return id
+        val h = tails ?: HashMap<String, String>().also { h -> p.keys().forEach { k -> podTail(k)?.let { h[it] = k } }; tails = h }
+        return h[t] ?: id
+    }
+    @Synchronized fun position(id: String): Long = pos().optLong(stored(id), 0)
     @Synchronized fun setPosition(id: String, ms: Long) {
         val p = pos()
+        stored(id).takeIf { it != id }?.let { p.remove(it); posTime().remove(it) }
+        tails = null
         if (ms == 0L) p.remove(id) else p.put(id, ms)
         val t = posTime()
         // Moment de la mise à jour (aussi pour « vu / écouté ») : la plus récente gagne à la synchronisation
         if (ms != 0L) t.put(id, System.currentTimeMillis()) else t.remove(id)
         // Taille limitée : les positions en cours d'abord, puis les écoutés
-        if (p.length() > 6000) p.keys().asSequence().toList().take(p.length() - 5000).forEach { p.remove(it); t.remove(it) }
+        if (p.length() > 6000) p.keys().asSequence().toList()
+            .sortedWith(compareBy<String>({ p.optLong(it) > 0 }, { t.optLong(it) })) // écoutés les plus anciens d'abord
+            .take(p.length() - 5000).forEach { p.remove(it); t.remove(it) }
         save()
     }
     @Synchronized fun setPositions(ids: Collection<String>, ms: Long) { ids.forEach { setPosition(it, ms) } }
@@ -424,6 +444,7 @@ object Store {
                     n++
                 }
             }
+            tails = null
         }
         save()
         return n
