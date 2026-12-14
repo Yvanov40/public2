@@ -4184,8 +4184,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun playEpisodes(list: List<Episode>, index: Int) {
-        list.getOrNull(index)?.let { Store.addRecentEpisode(it) }
+    private fun playEpisodes(all: List<Episode>, at: Int) {
+        val first = all.getOrNull(at) ?: return
+        Store.addRecentEpisode(first)
+        // À la fin d'un épisode on enchaîne sur le suivant du même podcast (le plus récent après lui),
+        // jamais sur un plus ancien ni sur un épisode déjà écouté : les listes sont rangées du plus
+        // récent au plus ancien, et « le suivant à l'écran » était un vieil épisode.
+        val newestFirst = all.size > 1 && all.zipWithNext().count { (a, b) -> a.date >= b.date } * 2 > all.size - 1
+        val rest = if (newestFirst) all.filter { it.feedUrl == first.feedUrl && it.date > first.date }.sortedBy { it.date }
+            else all.drop(at + 1)
+        val list = listOf(first) + rest.filter { it.audioUrl != first.audioUrl && Store.position(Pod.mediaId(it)) >= 0 }
+            .distinctBy { it.audioUrl }.take(30)
+        val index = 0
+        list.forEach { Playback.episodes[Pod.mediaId(it)] = it }
         val items = list.map { e ->
             MediaItem.Builder()
                 .setUri(e.audioUrl)

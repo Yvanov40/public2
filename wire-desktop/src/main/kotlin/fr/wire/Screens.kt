@@ -129,9 +129,20 @@ private fun videoMenu(v: Vid) = itemMenu(PlayItem.of(v), listOfNotNull(
     ContextMenuItem("Reprendre depuis le début") { Store.setPosition(v.url, 0) }
 ))
 
-private fun playEpisodes(list: List<Episode>, i: Int) {
-    list.getOrNull(i)?.let { Store.addRecentEpisode(it) }
-    Player.play(list.map(PlayItem::of), i)
+/**
+ * Lance un épisode puis enchaîne sur les suivants du même podcast (plus récents que lui),
+ * jamais sur un plus ancien ni sur un épisode déjà écouté.
+ */
+private fun playEpisodes(all: List<Episode>, at: Int) {
+    val first = all.getOrNull(at) ?: return
+    Store.addRecentEpisode(first)
+    val newestFirst = all.size > 1 && all.zipWithNext().count { (a, b) -> a.date >= b.date } * 2 > all.size - 1
+    val rest = if (newestFirst) all.filter { it.feedUrl == first.feedUrl && it.date > first.date }.sortedBy { it.date }
+        else all.drop(at + 1)
+    val list = listOf(first) + rest.filter { it.audioUrl != first.audioUrl && Store.position(it.id) >= 0 }
+        .distinctBy { it.audioUrl }.take(30)
+    list.forEach { Player.episodes[it.id] = it }
+    Player.play(list.map(PlayItem::of), 0)
 }
 
 // ——— Accueil ———

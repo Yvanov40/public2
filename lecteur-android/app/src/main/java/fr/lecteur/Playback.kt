@@ -308,6 +308,9 @@ object Playback {
 
     val queue = mutableListOf<QItem>()
 
+    /** Épisodes mis dans le lecteur : quand l'un d'eux démarre, il devient le dernier écouté (pour « Reprendre »). */
+    val episodes = HashMap<String, Episode>()
+
     fun addNext(q: QItem) {
         queue.add(0, q)
         changed()
@@ -415,7 +418,8 @@ object Playback {
         if (p.mediaItemCount > 0) return false
         val m = Store.musicSession()
         val v = Store.watched().firstOrNull()
-        val e = Store.recentEpisodes().firstOrNull()
+        // Le dernier épisode écouté ; s'il a été fini, on ne relance pas un ancien à sa place
+        val e = Store.recentEpisodes().firstOrNull()?.takeIf { Store.position(Pod.mediaId(it)) >= 0 }
         val musicAt = m?.at ?: -1
         val vidAt = v?.let { Store.positionAt(it.url) } ?: -1
         val epAt = e?.let { Store.positionAt(Pod.mediaId(it)) } ?: -1

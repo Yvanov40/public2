@@ -133,6 +133,8 @@ object PlayerHolder {
                 handler.postDelayed(speedApply, 500)
                 Music.onTransition()
                 if (lastId?.startsWith("music:") == true) return
+                // Épisode suivant d'une liste : c'est lui qu'on reprendra (écouteurs, « Reprendre »)
+                lastId?.let { Playback.episodes[it] }?.let { e -> handler.post { Store.addRecentEpisode(e) } }
                 // Élément suivant d'une liste : reprise là où on s'était arrêté
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                     val pos = lastId?.let { Store.position(it) } ?: 0

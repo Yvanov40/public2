@@ -240,8 +240,12 @@ object Player {
 
     private class Resolved(val mrl: String, val options: List<String>, val video: Boolean)
 
+    /** Épisodes mis en lecture : celui qui démarre devient le dernier écouté (pour « Reprendre »). */
+    val episodes = HashMap<String, Episode>()
+
     private fun start(item: PlayItem, relay: Boolean = false) {
         job?.cancel()
+        if (!relay && item.kind == Kind.EPISODE) episodes[item.id]?.let { Store.addRecentEpisode(it) }
         current = item
         loading = true
         message = null
