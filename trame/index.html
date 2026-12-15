@@ -289,8 +289,8 @@ body:not(.native) .nat-only{display:none!important}
 #itv .ip{width:100%;max-width:720px;height:4px;border-radius:2px;background:var(--line)}#itv .ip i{display:block;height:100%;border-radius:2px;background:var(--acc);transition:width .2s}
 #itv .iq{width:100%;max-width:720px;margin-top:9vh}
 #itv .iq label,#itv .qin{display:block;font:600 clamp(22px,4vw,34px)/1.25 'Space Grotesk',Inter,sans-serif;margin-bottom:18px}
-#itv .qin{width:100%;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel);color:inherit}
-#itv .iw{display:flex;gap:8px}#itv .iw input{flex:1;min-width:0;font-size:clamp(20px,3.4vw,28px);padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:inherit}
+#itv .qin{width:100%;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--soft);color:inherit}
+#itv .iw{display:flex;gap:8px}#itv .iw input{flex:1;min-width:0;font-size:clamp(20px,3.4vw,28px);padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--soft);color:inherit}
 #itv .iw input:focus{outline:none;border-color:var(--acc)}
 #itv .iv{min-height:24px;margin-top:8px;color:var(--mut);font-size:16px}
 #itv .lnk{border:0;background:none;color:var(--mut);padding:6px 0;font-size:13px;cursor:pointer;text-decoration:underline}
@@ -299,12 +299,19 @@ body:not(.native) .nat-only{display:none!important}
 #itv .ir>div:not(.lbl){display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line)}
 /* vérification, versions, aide fiscale */
 .chk{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto;min-width:min(380px,86vw)}
-.chk button{display:flex;gap:8px;text-align:left;border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:8px;padding:7px 9px;cursor:pointer;font-size:13px}
+.chk button{display:flex;gap:8px;text-align:left;border:1px solid var(--line);background:var(--soft);color:inherit;border-radius:8px;padding:7px 9px;cursor:pointer;font-size:13px}
 .chk button small{display:block;color:var(--mut);font-size:11px}.chk .l2{border-color:#e9a6a3}.chk .l1{border-color:#e7cf8a}
 .vlist{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto;min-width:min(420px,88vw)}
 .vi{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:5px 0;font-size:13px}.vi>span{flex:1}.vi small{display:block;color:var(--mut)}
 .fhl{max-height:56vh;overflow:auto;max-width:min(460px,90vw);display:flex;flex-direction:column;gap:9px}
 .fhl code{font-size:12.5px;font-weight:600}.fhl p{margin:2px 0;font-size:13px;color:var(--mut)}.fhl small{font-size:12px}
+.fpv{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0;background:#fff;color:#1a1a1a}
+#csh{position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--bg);color:var(--ink);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.18);border-radius:16px 16px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+#csh .ct{display:flex;align-items:center;gap:10px;margin-bottom:10px}#csh .ct>span{flex:1;min-width:0}#csh .ct b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#csh .ct small{color:var(--mut);font-size:12px}
+#csh .cw{display:flex;gap:8px}#csh .cw input{flex:1;min-width:0;font-size:20px;padding:10px 12px;border-radius:10px;border:2px solid var(--acc);background:var(--bg);color:inherit}
+#csh .cw .btn{min-width:46px;font-size:18px}#csh .cr{min-height:20px;margin:6px 2px;font-size:14px;color:var(--mut)}
+#csh .cb{display:flex;gap:6px;overflow-x:auto}#csh .cb .btn{white-space:nowrap}
+body.csheet .ctxbar{display:none}
 .rb.rec,.btn.rec{background:#c5221f!important;color:#fff!important}
 </style>
 </head>
@@ -950,7 +957,7 @@ function startMove(e,info){const p0=toL(e),sx=e.clientX,sy=e.clientY,os=SEL.map(
  ev=>{guides([]);if(moved){change();return}if(info)clickObj(ev,info)})}
 function clickObj(ev,{id,was,target}){const o=obj(id);if(!o)return;const ref=target.closest&&target.closest('.ref');
  if(o.t==='box'&&!isLine(o)){if(ref&&EDIT!==id){openChip(ref);return}if(EDIT!==id&&(was||(o.sh==='none'&&ev.pointerType!=='touch')))enterEdit(id,ev.clientX,ev.clientY);return}
- if(o.t==='table'){const td=target.closest&&target.closest('td');if(!td)return;const r=+td.dataset.r,c=+td.dataset.c;if(CELL&&CELL.id===id&&CELL.r===r&&CELL.c===c&&was)cellEdit();else setCell(id,r,c);return}
+ if(o.t==='table'){const td=target.closest&&target.closest('td');if(!td)return;const r=+td.dataset.r,c=+td.dataset.c;if(ev.pointerType==='touch'||isPhone()){setCell(id,r,c);cellSheet();return}if(CELL&&CELL.id===id&&CELL.r===r&&CELL.c===c&&was)cellEdit();else setCell(id,r,c);return}
  if(o.t==='chart'&&was)chartEditor(o);if(o.t==='cmp'&&was)cmpEditor(o)}
 function startResize(e,h){const o=obj(SEL[0]);if(!o)return;const r0=rectOf(o),p0=toL(e),tg=targets(new Set([o.id])),th=7/Z;if(EDIT&&EDIT!==o.id)exitEdit();
  drag(e,ev=>{const p=toL(ev),g=[];
@@ -988,7 +995,7 @@ stage.addEventListener('dblclick',e=>{clearTimeout(placeT);closePop();let oe=e.t
  if(!oe){if(e.target.closest('#ov .fr,.hd'))return;addText(toL(e));return}
  const o=obj(oe.dataset.id);if(!o)return;
  if(o.t==='box'&&!isLine(o)){if(EDIT!==o.id)enterEdit(o.id,e.clientX,e.clientY)}
- else if(o.t==='table'){const td=e.target.closest('td');if(td){setCell(o.id,+td.dataset.r,+td.dataset.c);cellEdit()}}
+ else if(o.t==='table'){if(CSH)return;const td=e.target.closest('td');if(td){setCell(o.id,+td.dataset.r,+td.dataset.c);cellEdit()}}
  else if(o.t==='chart')chartEditor(o);else if(o.t==='cmp')cmpEditor(o);else if(o.t==='img'){REPL=o.id;$('#fimg').click()}});
 stage.addEventListener('contextmenu',e=>{const oe=e.target.closest('.o');if(!oe||!ACT.contains(oe)||EDIT||CEDIT)return;e.preventDefault();const id=oe.dataset.id;if(!SEL.includes(id))select([id]);objMenu(e.clientX,e.clientY)});
 
@@ -1065,7 +1072,7 @@ function renderThumbs(){clearTimeout(thT);if(!doc||EXPORTING)return;buildModel()
  doc.slides.forEach((s,i)=>{const th=document.createElement('div');th.className='th'+(i===cur&&!MASTER?' cur':'');th.dataset.i=i;th.draggable=true;
   th.innerHTML=`<span class="n">${i+1}</span><div class="f" title="Diapositive ${i+1}"><button class="m" type="button" data-a="smenu" aria-label="Options de la diapositive">⋯</button></div>`;$('.f',th).prepend(slideEl(i));T.append(th)});
  T.insertAdjacentHTML('beforeend','<button class="addsl" type="button" data-a="addsl">+ Diapositive</button>');thumbScale();T.scrollTop=st;T.scrollLeft=sl}
-function go(i,keepSel){if(EDIT)exitEdit();if(CEDIT)commitCell();ZABS=null;AUTOZ=false;const was=MASTER;MASTER=false;cur=clamp(i,0,doc.slides.length-1);if(!keepSel){SEL=[];CELL=null}render();
+function go(i,keepSel){if(CSH)closeSheet();if(EDIT)exitEdit();if(CEDIT)commitCell();ZABS=null;AUTOZ=false;const was=MASTER;MASTER=false;cur=clamp(i,0,doc.slides.length-1);if(!keepSel){SEL=[];CELL=null}render();
  if(was)renderThumbs();else $$('#thumbs .th').forEach(t=>t.classList.toggle('cur',+t.dataset.i===cur));$(`#thumbs .th[data-i="${cur}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'})}
 function setMaster(on){if(EDIT)exitEdit();if(CEDIT)commitCell();MASTER=on;SEL=[];CELL=null;render();renderThumbs();if(on)toast('Masque : ce que vous posez ici apparaît sur toutes les diapositives.')}
 const cloneObj=o=>{const c=JSON.parse(JSON.stringify(o));c.id=uid();if(c.t==='table')c.name=nextTableName();return c};
@@ -1655,6 +1662,50 @@ function fiscHelp(){buildModel();const L=[['DROITS(montant; lien; [type]; [abatt
  POP.onclick=e=>{if(e.target.closest('[data-ok]'))closePop()}}
 
 $('#icmp').onclick=()=>insCmp();
+
+/* ================= polices de toute la présentation ; saisie des cellules au téléphone ================= */
+function fontsPop(){const T=doc.theme,H0=T.hf||'Space Grotesk',B0=T.ff||'Inter';FONTS.forEach(loadFont);
+ const opts=s=>FONTS.map(f=>`<option value="${esc(f)}"${f===s?' selected':''} style="font-family:${fstack(f)}">${esc(f)}</option>`).join('');
+ openPop(`<h3>Polices de toute la présentation</h3><div class="row"><label>Titres</label><select id="fph">${opts(H0)}</select></div><div class="row"><label>Texte</label><select id="fpt">${opts(B0)}</select></div>
+ <div class="fpv" id="fpv"></div><div class="lbl">Taille de tout le texte</div><div class="seg"><button type="button" data-z="-1">A− Plus petit</button><button type="button" data-z="1">A+ Plus grand</button></div>
+ <div class="hint">Change toutes les diapositives, le masque, les tableaux et les nouveaux objets en une fois ; les polices choisies objet par objet sont remplacées. Ctrl+Z pour revenir.</div>
+ <div class="acts"><button class="btn pri" type="button" id="fpok">Appliquer</button></div>`,innerWidth/2-190,70);
+ const h=$('#fph',POP),t=$('#fpt',POP),pv=$('#fpv',POP);
+ const prev=()=>{loadFont(h.value);loadFont(t.value);pv.innerHTML=`<div style="font:700 22px ${fstack(h.value)}">Bilan patrimonial</div><div style="font:15px/1.4 ${fstack(t.value)}">Vos revenus s’élèvent à 85 500 € par an.</div>`};
+ h.onchange=t.onchange=prev;prev();
+ POP.onclick=e=>{const z=e.target.closest('[data-z]');if(z){scaleText(+z.dataset.z>0?1.1:1/1.1);return}if(e.target.id==='fpok'){applyFonts(h.value,t.value);closePop()}}}
+function applyFonts(hf,ff){flushEd();const T=doc.theme,oldH=T.hf||'Space Grotesk';
+ const strip=s=>String(s||'').replace(/font-family\s*:[^;"]*;?/gi,'').replace(/\sface="[^"]*"/gi,'').replace(/\sstyle="\s*"/gi,'');
+ for(const o of allObjs()){if(o.ff&&(o.ff===oldH||o.ff===T.hf||o.ff===hf&&hf!==ff))o.ff=hf;else delete o.ff;if(o.html)o.html=strip(o.html)}
+ T.hf=hf;T.ff=ff;loadFont(hf);loadFont(ff);render();renderThumbs();change();toast(`Polices appliquées partout : ${hf} pour les titres, ${ff} pour le texte.`)}
+function scaleText(k){flushEd();for(const o of allObjs()){if(o.fs)o.fs=Math.max(6,Math.round(o.fs*k));if(o.html)o.html=o.html.replace(/font-size\s*:\s*(\d+(?:\.\d+)?)px/gi,(m,n)=>`font-size:${Math.max(6,Math.round(n*k))}px`)}
+ render();renderThumbs();change();toast(k>1?'Tout le texte est un peu plus grand.':'Tout le texte est un peu plus petit.')}
+
+/* ---------- au téléphone : toucher une cellule ouvre une grande zone de saisie ---------- */
+let CSH=null;
+function cellSheet(){if(!CELL)return;if(CEDIT)commitCell(true);const o=obj(CELL.id);if(!o)return;let S=$('#csh');if(!S){S=document.createElement('div');S.id='csh';S.setAttribute('role','dialog');document.body.append(S)}
+ CSH={id:o.id};document.body.classList.add('csheet');let tm=0;
+ const res=()=>{const r=$('#cshr',S);if(!r||!CELL)return;const raw=String(o.rows[CELL.r]?.[CELL.c]??'');if(isF(raw)){buildModel();const i=cellInfo(o,CELL.r,CELL.c);r.innerHTML=i.err?'<b style="color:#c5221f">'+esc(i.s)+'</b>':'= <b>'+esc(i.s)+'</b>'}else r.textContent=''};
+ const draw=()=>{const{r,c}=CELL,raw=String(o.rows[r]?.[c]??''),rowL=c>0?String(o.rows[r]?.[0]??'').trim():'',colH=r>0?String(o.rows[0]?.[c]??'').trim():'',num=raw.trim()?typeof parseLit(raw)==='number':(cellFm(o,r,c)||c>0&&r>0);
+  S.innerHTML=`<div class="ct"><span><b>${esc([rowL,colH].filter(Boolean).join(' · ')||'Cellule')}</b><small>${esc(o.name)}!${colL(c)}${r+1}${r===0?' · en-tête':''}</small></span><button class="btn pri" type="button" data-a="x">OK</button></div>
+  <div class="cw"><button class="btn" type="button" data-a="p" aria-label="Case précédente">◀</button><input id="cshin" value="${esc(raw)}" autocomplete="off" spellcheck="false"${num&&!isF(raw)?' inputmode="decimal"':''} enterkeyhint="next" placeholder="valeur ou =formule"><button class="btn" type="button" data-a="n" aria-label="Case suivante">▶</button></div>
+  <div class="cr" id="cshr"></div><div class="cb"><button class="btn" type="button" data-a="up">↑ Au-dessus</button><button class="btn" type="button" data-a="dn">↓ En dessous</button><button class="btn" type="button" data-a="row">+ Ligne</button><button class="btn" type="button" data-a="var">𝑥 Nommer</button></div>`;
+  markCell();const i=$('#cshin',S);i.focus({preventScroll:true});i.select();res();requestAnimationFrame(()=>{const td=tdOf(CELL);if(!td)return;const tr=td.getBoundingClientRect(),w=wrapEl.getBoundingClientRect(),sh=S.getBoundingClientRect();
+   const vis=Math.min(w.bottom,sh.top)-w.top;wrapEl.scrollTop+=tr.top-w.top-Math.max(8,(vis-tr.height)/2);const tb=elOf(o.id)?.getBoundingClientRect();wrapEl.scrollLeft+=tb&&tb.width<=w.width-12?tb.left-w.left-6:tr.left-w.left-Math.max(6,(w.width-tr.width)/2)})};
+ const go2=(r,c)=>{clearTimeout(tm);recalc();CELL={id:o.id,r,c};draw()};
+ const step=d=>{const nc=o.rows[0].length,N=o.rows.length*nc;let k=CELL.r*nc+CELL.c;for(let n=0;n<N;n++){k+=d;if(k<nc||k>=N)break;const r=Math.floor(k/nc),c=k%nc;if(!isF(String(o.rows[r][c]??''))&&!(c===0&&String(o.rows[r][c]??'').trim())){go2(r,c);return}}toast(d>0?'C’était la dernière case à remplir.':'C’était la première case.')};
+ S.oninput=e=>{if(e.target.id!=='cshin')return;const v=e.target.value,k=CELL.r+','+CELL.c;if(CELL.r>0&&!o.fm?.[k]&&typeof parseLit(v)==='number'&&!guessFm(v)){let g=guessFm(o.rows[CELL.r][CELL.c]);for(let r=1;!g&&r<o.rows.length;r++){const x=String(o.rows[r][CELL.c]??'');if(!isF(x))g=guessFm(x)}if(g){o.fm=o.fm||{};o.fm[k]=g}}o.rows[CELL.r][CELL.c]=v;change();acShow(e.target);clearTimeout(tm);tm=setTimeout(()=>{recalc();markCell();res()},180)};
+ S.onkeydown=e=>{if(e.target.id!=='cshin')return;if(acKey(e))return;if(e.key==='Enter'){e.preventDefault();step(e.shiftKey?-1:1)}else if(e.key==='Escape'){e.preventDefault();closeSheet()}};
+ S.onmousedown=e=>{if(e.target.closest('button'))e.preventDefault()};
+ S.onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;const{r,c}=CELL;
+  if(a==='x')closeSheet();else if(a==='n')step(1);else if(a==='p')step(-1);
+  else if(a==='up'){if(r>0)go2(r-1,c)}else if(a==='dn'){if(r<o.rows.length-1)go2(r+1,c);else{tblOp(o,'r+');draw()}}
+  else if(a==='row'){tblOp(o,'r+');CELL.c=Math.min(1,o.rows[0].length-1);draw()}
+  else if(a==='var'){closeSheet();setCell(o.id,r,c);$('#ivar').click()}};
+ focusZoom(o.id);draw()}
+function closeSheet(){const S=$('#csh');if(S)S.parentNode.removeChild(S);if(!CSH)return;CSH=null;document.body.classList.remove('csheet');acHide();recalc();unZoom();change();renderCtx()}
+stage.addEventListener('pointerdown',e=>{if(CSH&&!e.target.closest?.(`.o[data-id="${CSH.id}"]`))closeSheet()},true);
+stage.addEventListener('mousedown',e=>{if(CSH)e.preventDefault()});
 /* ---------- barre contextuelle (mise en forme de ce qui est sélectionné) ---------- */
 function rb(html,title,fn,cls=''){const b=document.createElement('button');b.type='button';b.className='rb '+cls;b.innerHTML=html;if(title)b.title=title;b.onclick=fn;return b}
 const SEP=()=>{const s=document.createElement('span');s.className='sep';return s};
@@ -1690,6 +1741,7 @@ function renderCtx(){const C=$('#ctx');if(!C)return;C.innerHTML='';const add=(..
   if(MASTER)add(rb('✓ Terminer le masque','Revenir aux diapositives',()=>setMaster(false),'on'));
   else add(rb('Masque','Afficher le masque (fond, logo, pied de page) sur cette diapo',()=>slideAct('nom',cur),s.noM?'':'on'),rb('▣ Modifier le masque','Le masque apparaît derrière toutes les diapositives',()=>setMaster(true)));
   add(SEP(),sel(FONTS.map(f=>[f,f]),doc.theme.ff,v=>{doc.theme.ff=v;loadFont(v);render();renderThumbs();change()},'Police du document',130));
+  add(SEP(),rb('Aa Polices','Polices et taille du texte de toute la présentation, en une fois',()=>fontsPop()));
   if(!MASTER)add(SEP(),rb('+ Diapositive','Nouvelle diapositive après celle-ci',()=>addSlide('contenu')),rb('⧉','Dupliquer la diapositive',()=>slideAct('dup',cur)));return}
  const boxes=os.filter(o=>o.t==='box'&&!isLine(o)),lines=os.filter(o=>o.t==='box'&&isLine(o)),tbs=os.filter(o=>o.t==='table'),chs=os.filter(o=>o.t==='chart'),imgs=os.filter(o=>o.t==='img'),texty=[...boxes,...tbs,...chs];
  if(texty.length){const f0=texty[0];
@@ -1899,7 +1951,7 @@ function androidBridge(){const A=window.TrameAndroid,P=new Map();let n=0;
  const call=(m,...a)=>new Promise((res,rej)=>{const id=++n;P.set(id,{res,rej});try{A[m](id,...a)}catch(e){P.delete(id);rej(e)}});
  return{info:()=>Promise.resolve(JSON.parse(A.info())),checkUpdate:()=>call('checkUpdate'),applyWeb:()=>call('applyWeb'),installApp:()=>call('installApp'),saveFile:(f,t)=>call('saveFile',f,t),printPdf:typeof A.printPdf==='function'?(f,l)=>call('printPdf',f,l):undefined,saveBin:typeof A.saveBin==='function'?(f,b,m)=>call('saveBin',f,b,m):undefined,openFile:()=>call('openFile'),copy:t=>{A.copy(t);return Promise.resolve(true)}}}
 const NATIVE=window.TrameApp||(window.TrameAndroid?androidBridge():null);
-window.trameBack=()=>{if(!$('#show').hidden){endShow();return true}if(!POP.hidden){closePop();return true}if($('#vars').classList.contains('open')){$('#vars').classList.remove('open');return true}if(EDIT){exitEdit();return true}if(SEL.length){select([]);return true}if(MASTER){setMaster(false);return true}return false};
+window.trameBack=()=>{if(!$('#show').hidden){endShow();return true}if(CSH){closeSheet();return true}if(!POP.hidden){closePop();return true}if($('#vars').classList.contains('open')){$('#vars').classList.remove('open');return true}if(EDIT){exitEdit();return true}if(SEL.length){select([]);return true}if(MASTER){setMaster(false);return true}return false};
 window.trameOpenText=t=>openText(t);
 let UPD=null,natInfo='';
 if(NATIVE){document.body.classList.add('native');const B=$('#bupd');
@@ -1914,15 +1966,16 @@ if(NATIVE){document.body.classList.add('native');const B=$('#bupd');
 /* ---------- menu ---------- */
 try{const t=localStorage.getItem('trame-theme');if(t&&!UI.theme&&!localStorage.getItem('trame-ui')){UI.theme=t;applyUI()}}catch{}
 function appearance(){const P=()=>Object.entries(PALS).map(([k,p])=>`<button type="button" data-p="${k}" class="${k===UI.pal?'on':''}"><i style="background:${p.a}"></i><i style="background:${p.l}"></i>${p.t}</button>`).join(''),S=(a,cur,list)=>list.map(([k,t])=>`<button type="button" data-${a}="${k}" class="${cur===k?'on':''}">${t}</button>`).join('');
- const draw=()=>{POP.innerHTML=`<h3>Apparence de Trame</h3><div class="lbl">Couleur de l’appli et des variables</div><div class="grid apg">${P()}</div><div class="lbl">Thème</div><div class="seg">${S('t',UI.theme,[['','Automatique'],['light','Clair'],['dark','Sombre']])}</div><div class="lbl">Taille des boutons et du texte</div><div class="seg">${S('s',UI.size,[['','Normale'],['l','Grande']])}</div>
+ const draw=()=>{POP.innerHTML=`<h3>Apparence de Trame</h3><div class="lbl">Couleur de l’appli et des variables</div><div class="grid apg">${P()}</div><div class="lbl">Thème</div><div class="seg">${S('t',UI.theme,[['','Automatique'],['light','Clair'],['dark','Sombre']])}</div><div class="lbl">Taille des boutons et du texte</div><div class="seg">${S('s',UI.size,[['','Normale'],['l','Grande']])}</div><div class="lbl">Polices de la présentation (titres / texte)</div><button class="btn" type="button" data-fp="1" style="width:100%;justify-content:flex-start">Aa ${esc(doc.theme.hf||'Space Grotesk')} / ${esc(doc.theme.ff||'Inter')} : changer partout…</button>
  <div class="acts" style="justify-content:space-between"><button class="btn" type="button" data-rc="1"${(doc.theme.pal||'menthe')===UI.pal?' disabled':''}>Recolorer la présentation</button><button class="btn pri" type="button" data-ok="1">OK</button></div><div class="hint" style="padding:8px 0 0">La couleur s’applique à l’appli, aux pastilles des variables et aux nouveaux objets. ${(doc.theme.pal||'menthe')===UI.pal?'La présentation ouverte utilise déjà ces couleurs.':`« Recolorer la présentation » remplace aussi le ${esc(PALS[doc.theme.pal||'menthe'].t.toLowerCase())} par le ${esc(TH().t.toLowerCase())} dans les diapositives (Ctrl+Z pour revenir).`}</div>`};
  openPop('<div></div>',innerWidth/2-180,70);draw();POP.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.p!=null){UI.pal=d.p;applyUI();draw();renderCtx()}else if(d.t!=null){UI.theme=d.t;applyUI();draw()}else if(d.s!=null){UI.size=d.s;applyUI();draw();setTimeout(()=>{fit();thumbScale()},50)}
-  else if(d.rc){recolorDoc(doc,doc.theme.pal||'menthe',UI.pal);render();renderThumbs();change();draw();toast('Présentation recolorée. Ctrl+Z pour revenir.')}else if(d.ok)closePop()}}
+  else if(d.rc){recolorDoc(doc,doc.theme.pal||'menthe',UI.pal);render();renderThumbs();change();draw();toast('Présentation recolorée. Ctrl+Z pour revenir.')}else if(d.fp)fontsPop();else if(d.ok)closePop()}}
 $('#bmenu').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();const it=[['＋','Nouvelle présentation vierge',()=>{replaceDoc(blankDoc());toast('Nouvelle présentation. Ctrl+Z ramène la précédente.')}],['★','Exemple : bilan patrimonial',()=>replaceDoc(exampleDoc())],'-',['📂','Ouvrir un fichier .trame…',openTrame],['💾','Enregistrer le fichier .trame',saveTrame]];
  let old=null;try{old=localStorage.getItem(LS_OLD)}catch{}if(old)it.push(['↺','Reprendre le document de l’ancienne version',()=>{let d=null;try{d=convertOld(JSON.parse(old))}catch(e){console.error(e)}if(d){replaceDoc(d);toast('Document de l’ancienne version importé en diapositives.')}else toast('Import impossible.')}]);
  if(!NATIVE)it.push(['⟲','Ancienne version de Trame (document continu)',()=>{flushAll();location.href='ancien.html'}]);
  it.push('-',['🗣','Entretien : saisir les valeurs une à une',interview],['✓','Vérifier la présentation',checkDoc],['🕘','Historique des versions…',versionsPop],['€','Fonctions fiscales',fiscHelp]);
+ it.splice(it.length-1,0,['Aa','Polices de toute la présentation…',fontsPop]);
  it.push('-',['◐','Apparence : couleur, thème, taille…',appearance],['?','Aide et raccourcis',help]);
  if(NATIVE)it.push('-',[' ',natInfo||'Trame',()=>{}],['↻','Vérifier les mises à jour',()=>window.trameCheck(true)]);
  menu(Math.max(8,r.right-280),r.bottom+6,it)};

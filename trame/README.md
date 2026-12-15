@@ -41,6 +41,8 @@ Les variables, références et formules se recalculent partout dès qu'une valeu
 - **Vérifier la présentation** (menu ☰) : erreurs de calcul, références cassées, valeurs manquantes, zones vides.
 - **Historique des versions** (menu ☰) : une version toutes les 5 minutes de travail et avant chaque ouverture d'un autre document, gardée sur l'appareil (IndexedDB).
 - **Dictée** : bouton 🎤 pendant l'écriture et dans l'entretien, si le navigateur le permet (pas dans l'appli Android).
+- **Polices de toute la présentation** (menu ☰, Apparence, ou « Aa Polices » quand rien n'est sélectionné) : une police pour les titres et une pour le texte, appliquées partout en une fois, et la taille de tout le texte (A− / A+).
+- **Tableaux au téléphone** : toucher une cellule ouvre une grande zone de saisie en bas de l'écran. ◀ ▶ et Entrée passent à la case suivante à remplir (les calculs sont sautés) ; on peut aussi aller au-dessus ou en dessous, ajouter une ligne ou nommer la cellule. Un montant tapé sans « € » prend le format de sa colonne.
 - **Raccourcis** : Ctrl+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+D, Suppr, flèches (Maj : ×10), F5 pour présenter, Échap.
 
 ## Exports
