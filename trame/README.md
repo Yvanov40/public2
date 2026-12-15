@@ -98,3 +98,11 @@ Pendant ce mode, rien n'est modifiable par erreur et le clavier ne s'ouvre pas.
 Pour un élément précis : Organiser, touchez-le, puis Style ▾ → « En présentation » : « Masquer » (il reste dans la note et le PDF) ou « Commence une diapo ». Les colonnes et les styles des éléments sont repris dans les diapositives.
 
 Sur téléphone, les boutons de l'en-tête sont regroupés dans le menu ☰ (Mise en page, Aperçu A4, Fichier, Présenter).
+
+## Word, PowerPoint et Excel réunis
+
+- **Formules Excel** : près de 90 fonctions de plus, en français ou en anglais. Finance (VAN, TRI, TRI.PAIEMENTS, VAN.PAIEMENTS, TRI.MODIFIE, CUMUL.INTER, CUMUL.PRINCPER, TAUX.EFFECTIF, TAUX.NOMINAL, PDUREE, AMORLIN, DDB, CAPITAL.RESTANT…), conditions (SI.CONDITIONS, SI.MULTIPLE, SOMME.SI.ENS, NB.SI.ENS, MAX.SI.ENS, OUX, SI.NON.DISPO, CHOISIR…), recherche (RECHERCHEX, INDEX, EQUIV, RECHERCHEH), statistiques, texte et dates (FIN.MOIS, FRACTION.ANNEE, NB.JOURS.OUVRES…). Elles fonctionnent aussi dans le PDF formulaire.
+- **Comme Word** : « + Sommaire » (avec numéros de page), titres numérotés (Mise en page), « Note » de bas de page, « Commenter » un passage.
+- **Comme PowerPoint** : Style ▾ → « Libre : glisser n'importe où ». L'élément se place à la poignée ✥, se règle en largeur par le bord droit, devant ou derrière le texte, et reste attaché à son paragraphe.
+- **Scénarios** (panneau Variables) : plusieurs jeux de valeurs pour les mêmes variables, bascule en un clic, tableau comparatif insérable.
+- **Exporter** (Sauvegarde / Fichier) : Word (.docx) et PowerPoint (.pptx) avec valeurs figées ; Excel (.xlsx) avec variables, tableaux et formules traduites ; PDF formulaire, désormais aussi depuis le web, où les variables restent modifiables et le document se recalcule dans Acrobat Reader.
