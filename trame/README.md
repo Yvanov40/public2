@@ -106,3 +106,15 @@ Sur téléphone, les boutons de l'en-tête sont regroupés dans le menu ☰ (Mis
 - **Comme PowerPoint** : Style ▾ → « Libre : glisser n'importe où ». L'élément se place à la poignée ✥, se règle en largeur par le bord droit, devant ou derrière le texte, et reste attaché à son paragraphe.
 - **Scénarios** (panneau Variables) : plusieurs jeux de valeurs pour les mêmes variables, bascule en un clic, tableau comparatif insérable.
 - **Exporter** (Sauvegarde / Fichier) : Word (.docx) et PowerPoint (.pptx) avec valeurs figées ; Excel (.xlsx) avec variables, tableaux et formules traduites ; PDF formulaire, désormais aussi depuis le web, où les variables restent modifiables et le document se recalcule dans Acrobat Reader.
+
+## Diapositives à texte continu
+
+L'habillage de PowerPoint, la fluidité de Word :
+
+- **Mise en page → Format de page → Diapositive 16:9**. L'éditeur montre de vraies diapositives, et le texte coule de l'une à l'autre comme dans Word : on écrit, on insère un tableau au milieu, la suite se décale toute seule. En format A4, l'éditeur montre de même de vraies pages.
+- **Habillage** : « Choisir une image de fond » pose une image sous chaque page. Pour reprendre un masque PowerPoint : videz une diapositive du masque, enregistrez-la en PNG, puis choisissez-la ici (une image au format 16:9 bascule la note en diapositives). S'y ajoutent la couleur de fond, le logo centré en haut, l'en-tête, le pied de page et le numéro.
+- **Par-dessus le texte** : « + Encart » pose une zone de texte libre, à déplacer et élargir. Images, schémas et graphiques passent aussi en « Libre » (Style ▾). Tout nouvel élément s'insère à l'endroit du curseur.
+- **Variables** : inchangées, dans le texte, les encarts, les schémas et l'en-tête.
+- **Sorties** : Présenter affiche les diapositives telles quelles ; l'export PowerPoint crée une diapositive par page, avec le fond, en zones de texte, tableaux et formes modifiables ; l'export Word garde le format et le fond ; le PDF formulaire garde le format et les champs.
+
+L'exemple « Audit civil et fiscal » est livré dans ce format.
