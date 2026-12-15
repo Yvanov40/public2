@@ -606,12 +606,12 @@
                 android:textStyle="bold" />
 
             <ImageButton
-                android:id="@+id/miniVideo"
+                android:id="@+id/miniBoost"
                 android:layout_width="44dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/show_video"
-                android:src="@drawable/ic_video"
+                android:contentDescription="Volume de Wire"
+                android:src="@drawable/ic_volume"
                 app:tint="?attr/colorOnSecondaryContainer" />
 
             <ImageButton

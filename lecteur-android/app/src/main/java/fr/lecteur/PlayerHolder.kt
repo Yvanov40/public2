@@ -60,6 +60,14 @@ object PlayerHolder {
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
+        // Sous-titres désactivés par défaut : aucun n'est choisi tout seul (langue du téléphone, piste
+        // « par défaut »…) ; on les active à la main depuis le bouton des sous-titres de la vidéo.
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguages()
+            .setPreferredTextRoleFlags(0)
+            .setSelectUndeterminedTextLanguage(false)
+            .setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT or C.SELECTION_FLAG_FORCED or C.SELECTION_FLAG_AUTOSELECT)
+            .build()
         // La vitesse choisie est retenue d'une vidéo à l'autre et entre les lancements
         p.playbackParameters = PlaybackParameters(prefs.getFloat("speed", 1f))
         // Canal audio du lecteur : nécessaire pour l'amplification (il ne change presque jamais ensuite)

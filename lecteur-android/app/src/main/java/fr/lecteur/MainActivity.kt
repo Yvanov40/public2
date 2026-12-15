@@ -453,7 +453,7 @@ class MainActivity : AppCompatActivity() {
             // Musique ou audio : écran « en cours de lecture » ; vidéo : on réaffiche l'image
             openFromMini()
         }
-        findViewById<ImageButton>(R.id.miniVideo).setOnClickListener { setVideoMode(true) }
+        findViewById<ImageButton>(R.id.miniBoost).setOnClickListener { VolumeBoost.show(this) { updateChips() } }
         findViewById<ImageButton>(R.id.miniClose).setOnClickListener { stopPlayback() }
         miniPlay.setOnClickListener {
             if (player.isPlaying) player.pause() else {
@@ -7268,7 +7268,7 @@ class MainActivity : AppCompatActivity() {
             miniTitle.setTextColor(fg)
             miniSub.setTextColor((fg and 0x00FFFFFF) or (0xB8 shl 24))
             val tint = android.content.res.ColorStateList.valueOf(fg)
-            listOf(R.id.miniVideo, R.id.miniClose).forEach { findViewById<ImageButton>(it).imageTintList = tint }
+            listOf(R.id.miniBoost, R.id.miniClose).forEach { findViewById<ImageButton>(it).imageTintList = tint }
             miniPlay.imageTintList = tint
             findViewById<LinearProgressIndicator>(R.id.miniProgress).apply {
                 setIndicatorColor(fg)
