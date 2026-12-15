@@ -26,6 +26,12 @@ Les variables, références et formules se recalculent partout dès qu'une valeu
   - Les cellules acceptent des formules : `=B2*12`, `=revenus/12`, `=SOMME(Tableau1!B2:B5)`.
   - Le panneau Variables liste toutes les variables : on y modifie une valeur ou une formule, et tout se met à jour. On peut aussi renommer : les formules et les références suivent.
 - **Formules** : syntaxe française (`;` entre arguments, virgule décimale), environ 140 fonctions (SOMME, SI, RECHERCHEV, VPM, BARÈME…), avec complétion des noms.
+- **Zoom** : boutons − / Ajuster / + en bas à droite, Ctrl+molette, ou pincer à deux doigts.
+- **Téléphone**
+  - « ＋ Insérer » regroupe les ajouts, et la barre de mise en forme est en bas de l'écran.
+  - Un premier toucher sélectionne un objet, un second permet d'écrire, avec un zoom automatique sur la zone.
+  - Les fenêtres s'ouvrent en bas de l'écran.
+- **Apparence** (menu ☰) : couleur de l'appli et des variables (8 teintes), thème clair, sombre ou automatique, taille normale ou grande. Ce réglage est enregistré sur l'appareil. « Recolorer la présentation » applique la teinte aux diapositives.
 - **Raccourcis** : Ctrl+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+D, Suppr, flèches (Maj : ×10), F5 pour présenter, Échap.
 
 ## Exports
