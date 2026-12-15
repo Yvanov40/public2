@@ -25,20 +25,31 @@ Les variables, références et formules se recalculent partout dès qu'une valeu
   - « = Calcul » insère un résultat de formule, qu'on peut nommer pour en faire une variable.
   - Les cellules acceptent des formules : `=B2*12`, `=revenus/12`, `=SOMME(Tableau1!B2:B5)`.
   - Le panneau Variables liste toutes les variables : on y modifie une valeur ou une formule, et tout se met à jour. On peut aussi renommer : les formules et les références suivent.
-- **Formules** : syntaxe française (`;` entre arguments, virgule décimale), environ 140 fonctions (SOMME, SI, RECHERCHEV, VPM, BARÈME…), avec complétion des noms.
+- **Formules** : syntaxe française (`;` entre arguments, virgule décimale), environ 150 fonctions (SOMME, SI, RECHERCHEV, VPM, BARÈME…), avec complétion des noms.
 - **Zoom** : boutons − / Ajuster / + en bas à droite, Ctrl+molette, ou pincer à deux doigts.
 - **Téléphone**
   - « ＋ Insérer » regroupe les ajouts, et la barre de mise en forme est en bas de l'écran.
   - Un premier toucher sélectionne un objet, un second permet d'écrire, avec un zoom automatique sur la zone.
   - Les fenêtres s'ouvrent en bas de l'écran.
 - **Apparence** (menu ☰) : couleur de l'appli et des variables (8 teintes), thème clair, sombre ou automatique, taille normale ou grande. Ce réglage est enregistré sur l'appareil. « Recolorer la présentation » applique la teinte aux diapositives.
+- **Dossiers clients** (bouton 👤) : une même présentation pour plusieurs clients. Chaque dossier garde ses propres valeurs : variables saisies et cellules non calculées des tableaux. Les textes, formules et la mise en page sont communs. On peut importer une liste Excel (.xlsx) ou CSV : la première ligne donne les noms des variables, puis une ligne par client ; une colonne `dossier` donne le nom du dossier, et une colonne `Tableau1!B2` vise une cellule. On peut exporter tous les dossiers d'un coup dans un .zip.
+- **Comparaison de scénarios** (ruban « Scénarios ») : un tableau ou des colonnes qui recalculent des résultats en changeant quelques hypothèses, avec une colonne d'écart.
+- **Afficher seulement si…** : une condition (formule) sur un objet ou une diapositive. Ce qui est masqué reste visible en transparence dans l'éditeur, et disparaît en présentation, à l'impression et dans les exports.
+- **Schéma « Famille »** : arbre personne, conjoint, enfants, avec la part de chacun en calcul.
+- **Fonctions fiscales** (barèmes 2026) : `DROITS`, `ABATTEMENT`, `DROITS.SUCCESSION`, `USUFRUIT`, `NUE.PROPRIETE`, `USUFRUIT.TEMPORAIRE`, `IMPOT.REVENU` (avec plafonnement du quotient familial, sans décote), `TMI`, `IFI`, `DROITS.AV`, `BAREME`. Liste dans le menu ☰.
+- **Entretien** : les valeurs à saisir défilent une par une, en grand, avec les résultats en direct. On peut reformuler chaque question.
+- **Vérifier la présentation** (menu ☰) : erreurs de calcul, références cassées, valeurs manquantes, zones vides.
+- **Historique des versions** (menu ☰) : une version toutes les 5 minutes de travail et avant chaque ouverture d'un autre document, gardée sur l'appareil (IndexedDB).
+- **Dictée** : bouton 🎤 pendant l'écriture et dans l'entretien, si le navigateur le permet (pas dans l'appli Android).
 - **Raccourcis** : Ctrl+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+D, Suppr, flèches (Maj : ×10), F5 pour présenter, Échap.
 
 ## Exports
 
 - **PowerPoint (.pptx)** : un vrai fichier modifiable. Textes, formes, traits, tableaux et images sont natifs ; les graphiques sont exportés en image. Les valeurs sont figées au moment de l'export.
+- **Page interactive (.html)** : un seul fichier qui s'ouvre dans n'importe quel navigateur (ordinateur, téléphone). On y change les valeurs et tout se recalcule ; on ne peut pas modifier la mise en page. Les autres dossiers clients n'y figurent pas. C'est le format à envoyer au client.
+- **Imprimer ou PDF simple** : un PDF figé, lisible partout.
 - **PDF à variables modifiables** : chaque diapositive est une page. Les variables saisies et les cellules à saisir deviennent des champs ; les calculs deviennent des champs calculés.
-  - Le moteur de formules (`#pdfrt`, en ES5) est incorporé au PDF. Acrobat Reader recalcule quand on modifie un champ.
+  - Le moteur de formules (`#pdfrt`, en ES5) est incorporé au PDF. Adobe Acrobat Reader et Firefox recalculent quand on modifie un champ. Aperçu (Mac), Chrome et les lecteurs des téléphones n'exécutent pas les calculs d'un PDF : pour eux, utiliser la page interactive.
   - `pdf-lib` (MIT) est inclus dans la page (`#pdflib`) et chargé à la demande.
 - **Fichier .trame** : le document complet, à rouvrir dans Trame. Le menu ☰ permet aussi de reprendre un document de l'ancienne version, converti en diapositives.
 
