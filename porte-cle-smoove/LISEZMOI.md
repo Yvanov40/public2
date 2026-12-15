@@ -1,18 +1,19 @@
-# Coque porte-clés pour bloc Somfy Smoove
+# Coque porte-clés pour bloc Somfy Smoove Origin io
 
-- `coque-smoove.stl` : fichier prêt à imprimer
-- `coque-smoove.scad` : fichier source modifiable (OpenSCAD, gratuit)
-- `apercu.png` : aperçu
+## Version rigide (recommandée si le TPU n'est pas proposé)
+- `coque-smoove-rigide.stl` : fichier à envoyer pour l'impression
+- `coque-smoove-rigide.scad` : fichier source modifiable (OpenSCAD, gratuit)
+- Matière : **PETG** ou **ASA** (procédé FDM), ou **PA12** (procédé MJF)
+- Le bloc se glisse par le haut, comme une carte dans un étui. Le dos est fermé et protège le circuit.
+  Deux petites bosses à l'entrée empêchent le bloc de glisser.
+- Suspendue par l'anneau, l'ouverture est en haut et le bloc repose au fond.
 
-## Avant d'imprimer
-Mesurez votre bloc (largeur, hauteur, épaisseur). Si les cotes diffèrent de 50 × 50 × 10 mm,
-modifiez les 3 premières lignes du fichier `.scad` dans OpenSCAD, puis exportez un nouveau STL (F6, puis F7).
+## Version souple
+- `coque-smoove-souple-TPU.stl` / `.scad` : à imprimer en TPU 95A
 
-## Impression
-- Matière : **TPU 95A** (souple, au toucher proche du silicone)
-- Dos à plat sur le plateau, sans supports
-- Remplissage 100 %, 3 parois
-
-## Montage
-Déformez légèrement la coque pour glisser le bloc dedans. Le rebord avant le retient.
-Les touches ▲ / my / ▼ et le voyant restent dégagés, et le trou au dos donne accès au bouton PROG.
+## Cotes
+Prévues pour un bloc de 50 × 50 × 10 mm, avec un jeu de 0,3 mm de chaque côté.
+Le décroché à l'arrière du bloc (5,5 mm de pleine largeur, puis 4,5 mm en retrait de 2 mm) n'est pas épousé :
+la coque reste ainsi compatible même si ce décroché varie un peu.
+Si le bloc force trop ou flotte, modifiez `jeu` dans le fichier .scad et exportez un nouveau STL.
+Pour la PROG ou le changement de pile, il suffit de sortir le bloc.
