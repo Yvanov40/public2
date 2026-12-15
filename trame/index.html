@@ -68,6 +68,19 @@ button,input,select,textarea{font:inherit;color:inherit}
 #doc .blk.lp-free .txt>p:only-child:has(>br:only-child)::before{content:'Tapez votre texte';color:#9a9a94;position:absolute;pointer-events:none}
 #pop.plpop{width:auto!important;padding:6px}.plm{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.plm span{font-size:12px;color:#777;margin:0 4px}.plm button{padding:6px 10px;font-size:13px}
 .blk.lp-free>.txt:focus{outline:none}#doc .blk.lp-free:not(.boxed){outline:1px dashed #c9c9c2;outline-offset:2px}#doc .blk.lp-free:not(.boxed):not(:focus-within):not(:hover){outline-color:transparent}
+#obj{position:absolute;z-index:30;pointer-events:none;outline:1.5px solid var(--ac);outline-offset:3px;border-radius:2px}
+#obj .oe{position:absolute;pointer-events:auto;cursor:move}
+#obj .obar{position:absolute;left:-4px;top:-44px;display:flex;gap:4px;pointer-events:auto;white-space:nowrap}#obj.low .obar{top:auto;bottom:-46px}
+#obj .obar button{font:600 12.5px/1 system-ui,sans-serif;padding:8px 11px;border-radius:8px;background:#1a1a1a;color:#fff;border:0;box-shadow:0 2px 8px rgb(0 0 0/.25);cursor:pointer}
+#obj .obar .omv{background:var(--ac);cursor:move;touch-action:none;padding:8px 14px}
+#obj .oh{position:absolute;width:14px;height:14px;background:#fff;border:2px solid var(--ac);border-radius:3px;pointer-events:auto;box-sizing:border-box;touch-action:none}
+#obj .oh-tl{left:-11px;top:-11px;cursor:nwse-resize}#obj .oh-br{right:-11px;bottom:-11px;cursor:nwse-resize}#obj .oh-tr{right:-11px;top:-11px;cursor:nesw-resize}#obj .oh-bl{left:-11px;bottom:-11px;cursor:nesw-resize}
+#obj .oh-l{left:-11px;top:50%;margin-top:-7px;cursor:ew-resize}#obj .oh-r{right:-11px;top:50%;margin-top:-7px;cursor:ew-resize}
+#guides{position:absolute;inset:0;pointer-events:none;z-index:31}#guides .gv{position:absolute;top:0;bottom:0;border-left:1px dashed #e0457b}#guides .gh{position:absolute;left:0;right:0;border-top:1px dashed #e0457b}
+body.odragging,body.odragging *{user-select:none!important;cursor:move!important}
+#doc .blk.lp-free>.fgrip,#doc .blk.lp-free>.fres{display:none!important}
+#doc .blk.b-image:hover,#doc .blk.b-chart:hover{cursor:move}#doc .blk.lp-free:hover{outline:1px solid #c9c9c2;outline-offset:3px}
+@media(max-width:600px){#obj,#guides{display:none!important}}
 #frames{position:absolute;left:0;top:0;width:100%;height:0;z-index:-1;pointer-events:none}
 #sheet.framed{background:transparent!important;box-shadow:none!important;isolation:isolate}
 #sheet.framed #doc table{border-collapse:separate;border-spacing:0}
@@ -1359,7 +1372,7 @@ function inner(b){
  return `<figure class="img w-${esc(b.w||'m')}"><img src="${esc(b.src)}" alt="${esc(b.cap)}"><figcaption contenteditable="true">${esc(b.cap)}</figcaption><div class="ictl ed">Taille <button type="button" data-w="s">Petite</button><button type="button" data-w="m">Moyenne</button><button type="button" data-w="l">Pleine largeur</button></div></figure>`}
 function render(){editTd=null;$('#dname').value=doc.name;
  D.innerHTML=rowsHTML();if(ORG)orgApply();
- applyTheme();sizeSheet();quiet=true;recalc();quiet=false}
+ applyTheme();sizeSheet();quiet=true;recalc();quiet=false;queueMicrotask(()=>{try{oRe()}catch{}})}
 
 function buildNames(){NM=new Map();TB=new Map();dups=[];
  const add=(n,s)=>{const k=n.toLowerCase();if(NM.has(k)){dups.push(n);return}NM.set(k,{...s,name:n})};
@@ -1460,6 +1473,7 @@ function placeSplit(P){// le nouvel élément s'ancre après le dernier élémen
  return i+1}
 function anchorAt(y){let best=null;for(const u of flowUnits()){if(u.b.type==='break'||(u.b.lay&&u.b.lay.pos==='free'))continue;const el=u.el.closest('.crow')||u.el;if(el.getBoundingClientRect().top<=y)best=el;else break}return best}
 function blankAt(e,dbl){const t=e.target;if(!t||!t.closest)return false;if(ORG||!PV.hidden||matchMedia('(max-width:600px)').matches)return false;
+ if(Date.now()-oDT<500||t.closest('#obj,#guides'))return false;
  if(t.closest('.lp-free,.ed,button,input,textarea,select,a,table,.b-draw,.b-chart,.b-image,.b-toc,#mhead,.fn,.var,.calc,.mvar,img,svg,#uov,#ubar'))return false;
  if(!dbl&&!getSelection().isCollapsed)return false;
  const u=t.closest('.txt')?unitOf(t):null;if(u){const g=document.createRange();g.selectNodeContents(u);for(const r of g.getClientRects())if(e.clientX>=r.left-8&&e.clientX<=r.right+8&&e.clientY>=r.top-3&&e.clientY<=r.bottom+3)return false}
@@ -1998,6 +2012,69 @@ D.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('.cgrip')
  const td=e.target.closest('td[data-r]');if(td&&e.pointerType==='mouse'&&td!==editTd&&+td.dataset.r>0){const b=blockOf(td),r=+td.dataset.r,c=+td.dataset.c;if(!(b.rows[r][c]||'').trim())return;
   e.preventDefault();rStart(e,{cell:{b,r,c},td},rLabel(b.names[r+','+c]||`${b.name}!${i2L(c)}${r+1}`,td.textContent),()=>td.focus())}});
 $('#vlist').addEventListener('pointerdown',e=>{const g=e.target.closest('.vn[data-go]');if(!g||e.button!==0)return;rStart(e,{name:g.dataset.go},rLabel(g.dataset.go,$('span',g)?.textContent))});
+/* ---------- objets à la PowerPoint : cadre de sélection, déplacer partout, poignées de taille, repères magnétiques, clavier ---------- */
+const OBJ=document.createElement('div');OBJ.id='obj';OBJ.hidden=true;
+OBJ.innerHTML='<i class="oe" data-h="m" style="left:-7px;right:-7px;top:-7px;height:10px"></i><i class="oe" data-h="m" style="left:-7px;right:-7px;bottom:-7px;height:10px"></i><i class="oe" data-h="m" style="top:-7px;bottom:-7px;left:-7px;width:10px"></i><i class="oe" data-h="m" style="top:-7px;bottom:-7px;right:-7px;width:10px"></i>'
+ +'<div class="obar"><button type="button" class="omv" data-h="m" title="Glisser pour déplacer (ou flèches du clavier)">✥ Déplacer</button><button type="button" data-oa="lay" title="Disposition, couleurs, devant ou derrière">Style</button><button type="button" data-oa="dup" title="Dupliquer (Ctrl+D)">Dupliquer</button><button type="button" data-oa="del" title="Supprimer (Suppr)">×</button></div>'
+ +['tl','tr','bl','br','l','r'].map(h=>`<i class="oh oh-${h}" data-h="${h}"></i>`).join('');
+SH.appendChild(OBJ);const GD=document.createElement('div');GD.id='guides';SH.appendChild(GD);
+let OS=null,OSi=-1,oDT=0;
+const oBlk=sec=>sec&&doc.blocks[+sec.dataset.i];
+const oIs=sec=>{const b=oBlk(sec);return !!b&&!sec.closest('.crow')?((b.lay&&b.lay.pos==='free')||['table','chart','image','draw','toc'].includes(b.type)):!!b&&['chart','image','draw'].includes(b.type)};
+const oOn=()=>!ORG&&$('#pv').hidden&&!matchMedia('(max-width:600px)').matches;
+function oSel(sec){OS=sec;OSi=sec?+sec.dataset.i:-1;oDraw()}
+function oDraw(){if(!OS||!OS.isConnected||!oOn()){OBJ.hidden=true;return}const r=relR(OS);OBJ.hidden=false;Object.assign(OBJ.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});
+ OBJ.classList.toggle('free',!!oBlk(OS)?.lay&&oBlk(OS).lay.pos==='free');OBJ.classList.toggle('low',r.y<40)}
+function oRe(){if(OSi<0){OBJ.hidden=true;return}const s=$(`.blk[data-i="${OSi}"]`,D);if(s&&oIs(s)){OS=s;oDraw()}else{OS=null;OSi=-1;OBJ.hidden=true}}
+const oRO=new ResizeObserver(()=>{if(OS)oDraw()});const oWatch=()=>{oRO.disconnect();if(OS)oRO.observe(OS)};
+// sélection : clic sur un objet (image, graphique, tableau, schéma, encart…)
+D.addEventListener('pointerdown',e=>{if(e.button>0||!oOn())return;const sec=e.target.closest('.blk');
+ if(!sec||!oIs(sec)){if(OS&&!OBJ.contains(e.target)){oSel(null)}return}
+ if(sec!==OS){oSel(sec);oWatch()}
+ const b=oBlk(sec);// image et graphique : on les attrape directement
+ if((b.type==='image'||b.type==='chart')&&!e.target.closest('input,select,button,.ed,figcaption,[contenteditable]')){const ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur();oDrag(e,'m',true)}},true);
+document.addEventListener('pointerdown',e=>{if(OS&&!e.target.closest('#doc,#obj,#pop,.tools,#ubar'))oSel(null)});
+OBJ.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-h]');if(!h||e.button>0)return;if(document.activeElement&&OS?.contains(document.activeElement))document.activeElement.blur();oDrag(e,h.dataset.h,false)});
+OBJ.addEventListener('click',e=>{const a=e.target.closest('[data-oa]');if(!a||!OS)return;const i=+OS.dataset.i;
+ if(a.dataset.oa==='del'){snap();doc.blocks.splice(i,1);oSel(null);render();save();return}
+ if(a.dataset.oa==='dup'){oDup();return}
+ if(a.dataset.oa==='lay'){const U=flowUnits(),k=U.findIndex(u=>u.sec===OS);if(k>=0){setUS(k,k);layPop()}}});
+function oDup(){if(!OS)return;const i=+OS.dataset.i,b=JSON.parse(JSON.stringify(doc.blocks[i]));if(b.type==='table'){b.id=uid();b.name=uniqTable(b.name.replace(/\d+$/,''))}if(b.type==='draw'){b.id=uid();(b.items||[]).forEach(t=>t.id=uid())}
+ snap();if(!b.lay||b.lay.pos!=='free'){const r=OS.getBoundingClientRect(),W=D.clientWidth||1;b.lay={...(b.lay||{}),pos:'free',w:Math.max(10,Math.min(100,Math.round(r.width/W*100))),x:0,y:0}}
+ b.lay.x=Math.min(100-b.lay.w,(+b.lay.x||0)+3);b.lay.y=(+b.lay.y||0)+6;delete b.row;delete b.col;doc.blocks.splice(i+1,0,b);OSi=i+1;render();save();oRe();oWatch();toast('Copie posée juste à côté.')}
+// convertit un élément du flux en objet libre, sans qu'il bouge à l'écran
+function oFree(){const i=+OS.dataset.i,b=doc.blocks[i];if(b.lay&&b.lay.pos==='free')return;const r=OS.getBoundingClientRect(),R0=D.getBoundingClientRect(),W=D.clientWidth||1;
+ b.lay={...(b.lay||{}),pos:'free',w:Math.max(10,Math.min(100,Math.round(r.width/W*1000)/10)),x:Math.round((r.left-R0.left)/W*1000)/10,y:0};delete b.row;delete b.col;if(!oFree.told){oFree.told=1;setTimeout(()=>toast('Élément libre : il se pose par-dessus le texte. Style → « Pleine largeur » le remet dans le texte.'),400)}
+ render();OS=$(`.blk[data-i="${i}"]`,D);const r2=OS.getBoundingClientRect();b.lay.y=Math.round((r.top-r2.top)/MM*10)/10;OS.style.setProperty('--fy',b.lay.y);oWatch()}
+// repères magnétiques : bords et milieux de la page, des autres objets, haut et bas de la zone de texte
+function oTargets(){const X=[],Y=[],R0=D.getBoundingClientRect();X.push(R0.left,R0.right,(R0.left+R0.right)/2);
+ $$('.blk.lp-free',D).forEach(s=>{if(s===OS)return;const r=s.getBoundingClientRect();X.push(r.left,r.right,(r.left+r.right)/2);Y.push(r.top,r.bottom,(r.top+r.bottom)/2)});
+ $$('#frames .frm .pbody').forEach(p=>{const r=p.getBoundingClientRect();if(r.bottom<-200||r.top>innerHeight+200)return;Y.push(r.top,r.bottom,(r.top+r.bottom)/2)});return{X,Y}}
+function oSnap(vals,T,th=6){let best=null;for(const v of vals)for(const t of T){const d=t-v;if(Math.abs(d)<=th&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,t}}return best}
+function oGuides(gx,gy){const s=SH.getBoundingClientRect();GD.innerHTML=(gx!=null?`<i class="gv" style="left:${gx-s.left}px"></i>`:'')+(gy!=null?`<i class="gh" style="top:${gy-s.top}px"></i>`:'')}
+function oDrag(e,h,body){if(!OS)return;const x0=e.clientX,y0=e.clientY;let st=false,l,fx,fy,w0,W,k,T;e.preventDefault();e.stopPropagation();
+ const begin=()=>{snap();oFree();const b=oBlk(OS);l=b.lay;fx=+l.x||0;fy=+l.y||0;w0=+l.w||40;W=D.clientWidth||1;k=D.offsetWidth/(D.getBoundingClientRect().width||1)||1;T=oTargets();OS.classList.add('fdrag');document.body.classList.add('odragging')};
+ const apply=()=>{OS.style.setProperty('--fx',l.x+'%');OS.style.setProperty('--fy',l.y);OS.style.setProperty('--lw',l.w+'%');oDraw()};
+ const mv=ev=>{const dxs=ev.clientX-x0,dys=ev.clientY-y0;if(!st){if(Math.hypot(dxs,dys)<4)return;st=true;begin()}ev.preventDefault();
+  const dx=dxs*k,dy=dys*k,free=ev.altKey;let gx=null,gy=null;
+  if(h==='m'){l.x=fx+dx/W*100;l.y=fy+dy/MM;apply();if(!free){const r=OS.getBoundingClientRect();
+    const sx=oSnap([r.left,r.right,(r.left+r.right)/2],T.X);if(sx){l.x+=sx.d*k/W*100;gx=sx.t}
+    const sy=oSnap([r.top,r.bottom,(r.top+r.bottom)/2],T.Y);if(sy){l.y+=sy.d*k/MM;gy=sy.t}apply()}}
+  else{const left=h==='l'||h==='tl'||h==='bl';let nw=left?w0-dx/W*100:w0+dx/W*100;nw=Math.max(8,Math.min(100,nw));l.w=nw;if(left)l.x=fx+(w0-nw);apply();
+   if(!free){const r=OS.getBoundingClientRect(),s=oSnap([left?r.left:r.right],T.X);if(s){const d=s.d*k/W*100;if(left){l.x+=d;l.w-=d}else l.w+=d;gx=s.t;apply()}}}
+  oGuides(gx,gy);const ed=ev.clientY<80?-12:ev.clientY>innerHeight-40?12:0;if(ed)scrollBy(0,ed)};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);GD.innerHTML='';document.body.classList.remove('odragging');
+  if(!st)return;oDT=Date.now();OS.classList.remove('fdrag');const b=oBlk(OS);l.x=Math.round(l.x*10)/10;l.y=Math.round(l.y*10)/10;l.w=Math.round(l.w*10)/10;b.lay=okLay(l);apply();save();marksSoon()};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+// clavier : flèches = 1 mm (Maj : 5 mm), Suppr, Ctrl+D, Échap
+document.addEventListener('keydown',e=>{if(!OS||!OS.isConnected||!oOn())return;const ae=document.activeElement;if(ae&&(ae.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))||!POP.hidden)return;
+ const st=e.shiftKey?5:1,mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(mv){e.preventDefault();if(!e.repeat)snap();oFree();const l=oBlk(OS).lay,W=D.clientWidth||1;l.x=Math.round(((+l.x||0)+mv[0]*st*MM/W*100)*10)/10;l.y=Math.round(((+l.y||0)+mv[1]*st)*10)/10;
+  const b=oBlk(OS);b.lay=okLay(l);OS.style.setProperty('--fx',b.lay.x+'%');OS.style.setProperty('--fy',b.lay.y);oDraw();save();marksSoon();return}
+ if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();snap();doc.blocks.splice(+OS.dataset.i,1);oSel(null);render();save();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){e.preventDefault();oDup();return}
+ if(e.key==='Escape')oSel(null)});
+
 /* ---------- structure : titres numérotés, sommaire, notes, commentaires, placement libre, scénarios ---------- */
 function headList(root){return $$('h1,h2,h3',root).filter(h=>!h.closest('.toc,.draw,.smh,.dctl'))}
 function struct(){
@@ -2311,7 +2388,7 @@ function marks(){const S=$('#sheet'),M=$('#marks');if(!S.classList.contains('pap
  plan();fixup();let n=draw();if(notes()){unpush();plan();fixup();n=draw();notes()}
  S.style.minHeight=(n*(H+G)-G)+'px';nPages=n;
  const sT=S.getBoundingClientRect().top;fillToc(D,headList(D).map(h=>Math.floor((h.getBoundingClientRect().top-sT)/(H+G))+1));
- if(scrollY!==sy||scrollX!==sx)scrollTo(sx,sy);if(dk.scrollTop!==dt)dk.scrollTop=dt;renderMask()}
+ if(scrollY!==sy||scrollX!==sx)scrollTo(sx,sy);if(dk.scrollTop!==dt)dk.scrollTop=dt;renderMask();try{oRe()}catch{}}
 const deskRO=new ResizeObserver(()=>{sizeSheet();marksSoon()});deskRO.observe($('#desk'));
 
 /* aperçu et PDF */
