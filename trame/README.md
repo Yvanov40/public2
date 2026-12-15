@@ -43,6 +43,7 @@ Les variables, références et formules se recalculent partout dès qu'une valeu
 - **Dictée** : bouton 🎤 pendant l'écriture et dans l'entretien, si le navigateur le permet (pas dans l'appli Android).
 - **Polices de toute la présentation** (menu ☰, Apparence, ou « Aa Polices » quand rien n'est sélectionné) : une police pour les titres et une pour le texte, appliquées partout en une fois, et la taille de tout le texte (A− / A+).
 - **Tableaux au téléphone** : toucher une cellule ouvre une grande zone de saisie en bas de l'écran. ◀ ▶ et Entrée passent à la case suivante à remplir (les calculs sont sautés) ; on peut aussi aller au-dessus ou en dessous, ajouter une ligne ou nommer la cellule. Un montant tapé sans « € » prend le format de sa colonne.
+- **Alignements** : texte à gauche, centré, à droite ou justifié ; dans un tableau, alignement par colonne ou du tableau entier (recliquer : automatique) ; objets alignés entre eux ou sur la diapositive (« ⊟ Aligner »), répartis, mis à la même largeur ou hauteur, groupe centré sur la diapositive.
 - **Raccourcis** : Ctrl+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+D, Suppr, flèches (Maj : ×10), F5 pour présenter, Échap.
 
 ## Exports
