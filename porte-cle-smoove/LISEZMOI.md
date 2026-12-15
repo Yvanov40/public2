@@ -13,7 +13,7 @@
 
 ## Cotes
 Prévues pour un bloc de 50 × 50 × 10 mm, avec un jeu de 0,3 mm de chaque côté.
-Le décroché à l'arrière du bloc (5,5 mm de pleine largeur, puis 4,5 mm en retrait de 2 mm) n'est pas épousé :
-la coque reste ainsi compatible même si ce décroché varie un peu.
+La version souple épouse le renfoncement du dos (5,5 mm en pleine largeur, puis 4,5 mm en retrait de 2 mm) : il ne reste pas de vide.
+La version rigide ne le suit pas, pour rester compatible même si ce renfoncement varie un peu.
 Si le bloc force trop ou flotte, modifiez `jeu` dans le fichier .scad et exportez un nouveau STL.
 Pour la PROG ou le changement de pile, il suffit de sortir le bloc.

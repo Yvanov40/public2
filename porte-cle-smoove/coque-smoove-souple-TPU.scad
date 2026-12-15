@@ -12,6 +12,13 @@ fond     = 1.6;    // épaisseur du dos
 rebord   = 2.5;    // largeur du rebord avant qui retient le bloc
 rayon    = 4.0;    // arrondi des coins du bloc
 
+// Renfoncement au dos du bloc : 5,5 mm en pleine largeur à l'avant,
+// puis 4,5 mm en retrait de 2 mm de chaque côté à l'arrière.
+// La coque remplit ce renfoncement : il ne reste pas de vide sous les doigts.
+avant_ep  = 5.5;   // épaisseur de la partie en pleine largeur
+retrait   = 2.0;   // retrait de chaque côté de la partie arrière
+rayon_dos = 2.0;   // arrondi des coins de la partie arrière
+
 anneau_d   = 8.0;  // trou pour l'anneau porte-clés
 anneau_ep  = 4.0;  // épaisseur de l'oreille
 trou_prog  = true; // trou au dos pour atteindre le bouton PROG
@@ -35,8 +42,10 @@ difference() {
       translate([0, Ho/2 + anneau_d/2 + 2, 0]) cylinder(d = anneau_d + 6, h = anneau_ep);
     }
   }
-  // logement du bloc
-  translate([0, 0, fond]) carre_arrondi(L, H, E, rayon);
+  // logement du bloc : partie arrière en retrait, puis partie avant en pleine largeur
+  translate([0, 0, fond - 0.01])
+    carre_arrondi(L - 2*retrait, H - 2*retrait, E - avant_ep + 0.02, rayon_dos);
+  translate([0, 0, fond + bloc_ep - avant_ep]) carre_arrondi(L, H, avant_ep + jeu, rayon);
   // ouverture avant (laisse ▲ / my / ▼ et le voyant accessibles)
   translate([0, 0, fond]) carre_arrondi(L - 2*rebord, H - 2*rebord, Eo, max(rayon - rebord, 1));
   // trou anneau
