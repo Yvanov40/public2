@@ -122,6 +122,10 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   couleur des lettres, toujours visible, largeur de la zone tactile.
 - Lisibilité : icônes de la barre d'état et texte de l'accueil (horloge, noms) automatiques
   selon la clarté du fond d'écran, ou forcés clair/foncé ; voile sombre en haut.
+- Animations : cercles qui s'ouvrent en tourbillon avec un ressort, anneau qui se dessine,
+  onde depuis le centre, effet loupe sous le doigt (comme un dock), fermeture en repli ;
+  retour sur l'accueil en vague ; applis de l'alphabet qui glissent depuis le bord ; bulle
+  qui rebondit au toucher. Réglage « Animations : aucune » pour tout couper.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

@@ -726,6 +726,28 @@ final class HomeGrid extends FrameLayout {
     }
 
     /** Redessine les icônes (pastilles de notification). */
+    /**
+     * Retour sur l'accueil : les icônes et widgets reviennent en vague, du haut vers le bas,
+     * en glissant légèrement et avec un petit rebond.
+     */
+    void animateIn() {
+        float f = store.speedFactor();
+        if (f == 0f) return;
+        android.view.animation.Interpolator spring = new android.view.animation.OvershootInterpolator(1.6f);
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            View v = e.getKey();
+            Store.HomeItem it = e.getValue();
+            if (v == dragView) continue;
+            long delay = (long) ((it.row * 34 + it.col * 14) * f);
+            v.animate().cancel();
+            v.setScaleX(0.86f);
+            v.setScaleY(0.86f);
+            v.setTranslationY(26 * dp);
+            v.animate().scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(delay)
+                    .setDuration((long) (380 * f)).setInterpolator(spring).start();
+        }
+    }
+
     private View pressedView;
 
     /** Retour tactile : l'icône touchée se resserre légèrement, puis reprend sa taille. */

@@ -36,6 +36,13 @@ final class SphereView extends View {
     private final RectF oval = new RectF();
     private final Rect safe = new Rect();
     private boolean moving;
+    private long popAt;
+
+    /** Appui sur la bulle : elle s'enfonce puis rebondit. */
+    void pop() {
+        popAt = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
     /** Applis de chaque lettre, préparées à l'ouverture. */
     private final Map<String, List<AppRepository.AppEntry>> byLetter = new HashMap<>();
 
@@ -196,6 +203,12 @@ final class SphereView extends View {
     protected void onDraw(Canvas c) {
         if (!enabled()) return;
         float x = bubbleX(), y = bubbleY(), r = radius() * (moving ? 1.15f : 1f);
+        long since = android.os.SystemClock.uptimeMillis() - popAt;
+        if (since < 360 && store.speedFactor() != 0f) {
+            float t = since / 360f;
+            r *= 1f - 0.16f * (float) Math.sin(t * Math.PI * 1.5f) * (1f - t);
+            postInvalidateOnAnimation();
+        }
         int accent = store.accent();
         fill.setColor(0x33000000);
         c.drawCircle(x, y + 2 * dp, r + 2 * dp, fill);

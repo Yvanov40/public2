@@ -37,6 +37,7 @@ public final class HomeActivity extends Activity
     private AlphaStripView strip;
     private FolderWheelView folderWheel;
     private HomeView home;
+    private boolean returning;
     private SphereView sphere;
     private AppRepository repository;
     private AppWidgetHost widgetHost;
@@ -413,6 +414,20 @@ public final class HomeActivity extends Activity
         }
         Store.get(this).pruneFolders();
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
+        if (returning) {
+            returning = false;
+            // Après la mise en place de la grille : l'accueil revient en vague, l'horloge glisse.
+            home.post(() -> {
+                grid.animateIn();
+                float f = Store.get(this).speedFactor();
+                if (f != 0f) {
+                    clockBox.setAlpha(0f);
+                    clockBox.setTranslationY(-14 * getResources().getDisplayMetrics().density);
+                    clockBox.animate().alpha(1f).translationY(0f).setDuration((long) (360 * f))
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+                }
+            });
+        }
         applyClockSettings();
         applyAppearance();
         KeepAliveService.sync(this);
@@ -425,6 +440,7 @@ public final class HomeActivity extends Activity
     @Override
     protected void onStop() {
         super.onStop();
+        returning = true; // au prochain retour sur l'accueil : la vague d'entrée
         try {
             widgetHost.stopListening();
         } catch (RuntimeException ignored) {

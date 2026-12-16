@@ -606,7 +606,7 @@ final class AlphaStripView extends View {
     private void drawPanel(Canvas canvas) {
         if (current < 0) return;
         Entry e = entries.get(current);
-        float t = Math.min(1f, (SystemClock.uptimeMillis() - animStart) / Math.max(1f, 160f * store.speedFactor()));
+        float t = Math.min(1f, (SystemClock.uptimeMillis() - animStart) / Math.max(1f, 260f * store.speedFactor()));
         if (store.speedFactor() == 0f) t = 1f;
 
         // La bulle de la lettre, comme dans les Contacts.
@@ -650,6 +650,10 @@ final class AlphaStripView extends View {
             Cell c = cells.get(i);
             float k = Math.max(0f, Math.min(1f, t * 1.5f - 0.5f * i / Math.max(1, cells.size())));
             if (k <= 0f) continue;
+            // Les icônes glissent depuis l'alphabet, l'une après l'autre, avec un petit rebond.
+            float kk = 1f - (1f - k) * (1f - k);
+            float cx0 = c.x + (side == LEFT ? -1 : 1) * (1f - kk) * 34 * dp
+                    + (k < 1f ? (side == LEFT ? 1 : -1) * 4 * dp * (float) Math.sin(k * Math.PI) : 0f);
             int alpha = (int) (255 * k);
             float iy = c.y - 8 * dp;
             boolean h = i == hoverCell;
@@ -663,9 +667,9 @@ final class AlphaStripView extends View {
             if (c.glow > 0.01f) {
                 fill.setColor(accent);
                 fill.setAlpha((int) (45 * c.glow));
-                canvas.drawCircle(c.x, iy, hh + 14 * dp * c.glow, fill);
+                canvas.drawCircle(cx0, iy, hh + 14 * dp * c.glow, fill);
                 fill.setAlpha((int) (115 * c.glow));
-                canvas.drawCircle(c.x, iy, hh + 7 * dp, fill);
+                canvas.drawCircle(cx0, iy, hh + 7 * dp, fill);
             }
             if (h) {
                 // rien de plus : le halo suffit
@@ -673,23 +677,23 @@ final class AlphaStripView extends View {
                 // Anneau : c'est elle qui s'ouvre si on lâche le doigt sur la lettre.
                 ring.setColor(accent);
                 ring.setAlpha(alpha);
-                canvas.drawCircle(c.x, iy, hh + 6 * dp, ring);
+                canvas.drawCircle(cx0, iy, hh + 6 * dp, ring);
             }
             Drawable icon = c.app.icon;
             if (icon != null) {
-                icon.setBounds((int) (c.x - hh), (int) (iy - hh), (int) (c.x + hh), (int) (iy + hh));
+                icon.setBounds((int) (cx0 - hh), (int) (iy - hh), (int) (cx0 + hh), (int) (iy + hh));
                 icon.setAlpha(alpha);
                 icon.draw(canvas);
                 icon.setAlpha(255);
             } else {
                 fill.setColor(0x33FFFFFF);
-                canvas.drawCircle(c.x, iy, hh, fill);
+                canvas.drawCircle(cx0, iy, hh, fill);
             }
-            Badges.draw(getContext(), canvas, c.x, iy, hh, Badges.count(getContext(), c.app));
+            Badges.draw(getContext(), canvas, cx0, iy, hh, Badges.count(getContext(), c.app));
 
             label.setAlpha(alpha);
             CharSequence name = TextUtils.ellipsize(c.app.label, label, 70 * dp, TextUtils.TruncateAt.END);
-            canvas.drawText(name, 0, name.length(), c.x, c.y + 32 * dp, label);
+            canvas.drawText(name, 0, name.length(), cx0, c.y + 32 * dp, label);
         }
         if (t < 1f || moving) postInvalidateOnAnimation();
     }

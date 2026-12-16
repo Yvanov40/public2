@@ -59,6 +59,7 @@ final class FolderWheelView extends View {
         float x, y;
         float l, t, r, b; // case touchable (styles en panneau)
         float glow;       // 0…1 : survol, animé
+        float mag;        // 0…1 : effet loupe, animé
         AppRepository.AppEntry app;
     }
 
@@ -130,6 +131,8 @@ final class FolderWheelView extends View {
 
     private final java.util.ArrayDeque<Level> parents = new java.util.ArrayDeque<>();
     private Level outgoing;          // sous-dossier qu'on vient de quitter (s'efface)
+    private Level closing;           // cercle qui se referme (animation)
+    private long closingAt;
     private long outgoingAt, dimAt;
     private boolean leftCenter;      // le doigt a quitté le centre du sous-dossier
     private boolean pendingCenter;
@@ -415,6 +418,11 @@ final class FolderWheelView extends View {
         parents.clear();
         outgoing = null;
         boolean was = open;
+        // Fermeture : le cercle se replie en tourbillon vers son centre et s'efface.
+        if (was && store.speedFactor() != 0f && !spots.isEmpty()) {
+            closing = snap();
+            closingAt = SystemClock.uptimeMillis();
+        }
         open = false;
         sticky = false;
         tracking = false;
@@ -684,6 +692,7 @@ final class FolderWheelView extends View {
                 // Un doigt qui glisse ne soulève jamais d'appli : seul l'appui long commencé
                 // directement sur l'appli (cercle resté ouvert) le fait. Au lâcher, l'appli s'ouvre.
                 if (Math.hypot(x - holdX, y - holdY) > 12 * dp) removeCallbacks(longPress);
+                invalidate(); // l'effet loupe suit le doigt
                 return true;
 
             case MotionEvent.ACTION_UP:
@@ -734,11 +743,16 @@ final class FolderWheelView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!open) return;
+        if (!open) {
+            drawClosing(canvas);
+            return;
+        }
+        closing = null;
         float f = store.speedFactor();
         long now = SystemClock.uptimeMillis();
-        float t = f == 0f ? 1f : Math.min(1f, (now - openedAt) / (220f * f));
-        float ease = 1f - (1f - t) * (1f - t);
+        float t = f == 0f ? 1f : Math.min(1f, (now - openedAt) / (340f * f));
+        // Courbe « ressort » : part vite, dépasse un peu, se pose.
+        float ease = t >= 1f ? 1f : (float) (1 - Math.pow(1 - t, 3));
         float td = f == 0f ? 1f : Math.min(1f, (now - dimAt) / (200f * f));
         // Assombrissement en halo : un peu plus clair autour du dossier, plus dense au loin.
         float dim = store.dimPercent() / 100f * (1f - (1f - td) * (1f - td));
@@ -781,9 +795,44 @@ final class FolderWheelView extends View {
             apply(cur);
             hover = hv;
         }
+        // Onde qui part du centre à l'ouverture.
+        if (t < 1f && parents.isEmpty()) {
+            float wr = (float) Math.hypot(getWidth(), getHeight()) * 0.5f * ease;
+            edge.setColor(store.accent());
+            edge.setAlpha((int) (90 * (1f - t)));
+            edge.setStrokeWidth(3 * dp * (1f - t) + dp);
+            canvas.drawCircle(cx, cy, wr, edge);
+            edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
+        }
         drawLevel(canvas, ease, outgoing != null ? 0.28f + 0.72f * back : 1f, true);
         if (animating || glowMoving) postInvalidateOnAnimation();
     }
+
+    /** Le cercle qui vient de se fermer : il se replie en tourbillon et le voile s'en va. */
+    private void drawClosing(Canvas canvas) {
+        if (closing == null) return;
+        float f = store.speedFactor();
+        float t = Math.min(1f, (SystemClock.uptimeMillis() - closingAt) / (200f * Math.max(0.1f, f)));
+        if (t >= 1f) {
+            closing = null;
+            return;
+        }
+        float e = 1f - t * t; // reste visible au début, part vite à la fin
+        float dim = store.dimPercent() / 100f * e;
+        canvas.drawColor(Color.argb((int) (255 * dim), 0, 0, 0));
+        Level cur = snap();
+        int hv = hover;
+        hover = -1;
+        apply(closing);
+        closingSpin = (1f - e) * 0.6f;
+        drawLevel(canvas, 0.35f + 0.65f * e, e, false);
+        closingSpin = 0f;
+        apply(cur);
+        hover = hv;
+        postInvalidateOnAnimation();
+    }
+
+    private float closingSpin; // rotation (radians) du repli
 
     /** Dessine le niveau courant : déploiement {@code ease}, opacité {@code a}. */
     private void drawLevel(Canvas canvas, float ease, float a, boolean full) {
@@ -805,7 +854,11 @@ final class FolderWheelView extends View {
             float r = arc[0] * (0.5f + 0.5f * ease);
             float hw = band.getStrokeWidth() / 2f;
             edge.setColor(Color.WHITE);
-            if (arc[2] >= 360f) {
+            if (arc[2] >= 360f && ease < 1f) {
+                // L'anneau se dessine en tournant depuis le haut.
+                oval.set(cx - r, cy - r, cx + r, cy + r);
+                canvas.drawArc(oval, -90f + closingSpin * 57.3f, 360f * ease, false, band);
+            } else if (arc[2] >= 360f) {
                 canvas.drawCircle(cx, cy, r, band);
                 edge.setAlpha((int) (46 * ease * a));
                 canvas.drawCircle(cx, cy, r + hw, edge);
@@ -828,7 +881,12 @@ final class FolderWheelView extends View {
             float k = Math.max(0f, Math.min(1f, ease * 1.4f - 0.4f * i / Math.max(1, spots.size())));
             if (k <= 0f) continue;
             float ks = Math.min(1.06f, k * spring / Math.max(0.0001f, ease));
-            float x = cx + (s.x - cx) * (0.5f + 0.5f * ks), y = cy + (s.y - cy) * (0.5f + 0.5f * ks);
+            // Entrée en tourbillon : chaque icône arrive en tournant autour du centre.
+            float dx0 = s.x - cx, dy0 = s.y - cy;
+            float swirl = (1f - Math.min(1f, ks)) * -0.55f + closingSpin;
+            float cs = (float) Math.cos(swirl), sn = (float) Math.sin(swirl);
+            float rr = 0.35f + 0.65f * ks;
+            float x = cx + (dx0 * cs - dy0 * sn) * rr, y = cy + (dx0 * sn + dy0 * cs) * rr;
             // Survol progressif : l'icône grossit et son halo apparaît en douceur.
             float target = full && i == hover ? 1f : 0f;
             if (Math.abs(target - s.glow) > 0.01f) {
@@ -836,7 +894,18 @@ final class FolderWheelView extends View {
                 glowMoving = true;
             } else s.glow = target;
             float gl = full ? s.glow : 0f;
-            float hh = half * (1f + 0.2f * gl) * (0.6f + 0.4f * k);
+            // Effet loupe : les icônes proches du doigt grossissent, comme un dock.
+            float mag = 0f;
+            if (full && tracking && style == CIRCLE) {
+                float d = (float) Math.hypot(lastX - s.x, lastY - s.y);
+                float reach = Math.max(70 * dp, iconPx * 1.9f);
+                if (d < reach) mag = (1f - d / reach) * (1f - d / reach);
+            }
+            if (Math.abs(mag - s.mag) > 0.01f) {
+                s.mag += (mag - s.mag) * 0.35f;
+                glowMoving = true;
+            } else s.mag = mag;
+            float hh = half * (1f + 0.12f * gl + 0.22f * s.mag) * (0.6f + 0.4f * k);
             if (gl > 0.01f) {
                 fill.setColor(store.accent());
                 if (style == LIST || style == GRID) {
