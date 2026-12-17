@@ -429,3 +429,16 @@ body.lecture .feuille { padding-bottom: var(--sys-bas, 0px); }
 .niveaux-surl .niv.actif { opacity: 1; outline-color: var(--texte, #222); }
 .carte.dossier.systeme .t::after { content: " ✎"; opacity: .6; }
 .aide-appr { grid-column: 1 / -1; font-size: .88rem; line-height: 1.45; color: var(--doux); background: var(--carte, rgba(128,128,128,.08)); border-radius: 12px; padding: 10px 14px; margin-bottom: 4px; }
+
+/* dictionnaire */
+.niv-def { background: #fff; display: flex; align-items: center; gap: 6px; }
+.niv-def svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.b-surl.seul .niv-def { padding: 10px 18px; }
+.b-surl .niv[hidden] { display: none; }
+.dico-corps { font-family: inherit; }
+.dico-mot { margin: 4px 0 6px; font-size: 1.3rem; }
+.dico-cat { margin: 12px 0 4px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent, #b5543a); }
+.dico-defs { margin: 0; padding-left: 1.4em; }
+.dico-defs li { margin: 0 0 .45em; }
+.dico-attente { color: var(--doux); }
+.dico-formes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }

@@ -1352,7 +1352,131 @@ const lecteur = window.lecteur = (() => {
 
   function majBoutonSurl() {
     const b = $('#b-surl');
-    b.hidden = !(surlignable() && selectionActive() && app.ecran === 'lecteur');
+    const sel = selectionActive();
+    const surl = surlignable();
+    const mot = sel ? motCherche(sel.toString()) : '';
+    $$('#b-surl [data-v]').forEach(x => { x.hidden = !surl; });
+    $('#b-def').hidden = !mot;
+    b.classList.toggle('seul', !surl);
+    b.hidden = !(sel && app.ecran === 'lecteur' && (surl || mot));
+  }
+
+  // ================================================================ dictionnaire (Wiktionnaire, en ligne)
+
+  /** Mot ou courte expression à chercher (au plus 4 mots), sinon ''. */
+  function motCherche(t) {
+    t = String(t || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    if (!t || t.length > 50 || t.split(' ').length > 4) return '';
+    // « l'arbre », « qu'il » : on cherche le mot après l'apostrophe
+    const m = t.match(/^(?:[ldjmnst]|qu|jusqu|lorsqu|puisqu|quoiqu)['’](\p{L}.*)$/iu);
+    return (m ? m[1] : t).replace(/’/g, "'");
+  }
+
+  const cacheDico = new Map();
+  const IGNORER_DICO = /^(Étymologie|Prononciation|Références|Voir aussi|Traductions|Anagrammes|Notes?)\b/i;
+
+  /** Extrait les définitions françaises d'une page du Wiktionnaire (HTML rendu par l'API). */
+  function definitions(html) {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    const res = [];
+    let fr = false, cat = '';
+    for (const el of d.querySelectorAll('h2, h3, h4, h5, ol')) {
+      const tag = el.tagName.toLowerCase();
+      if (tag !== 'ol') {
+        const c = el.cloneNode(true);
+        c.querySelectorAll('.mw-editsection').forEach(x => x.remove());
+        const titre = c.textContent.replace(/\s+/g, ' ').trim();
+        if (tag === 'h2') { fr = /^Français\b/.test(titre); cat = ''; }
+        else if (fr) cat = titre.replace(/\s*\d+$/, '');
+        continue;
+      }
+      if (!fr || !cat || IGNORER_DICO.test(cat) || el.classList.contains('references')) continue;
+      if (el.parentElement && el.parentElement.closest('li, table')) continue;
+      const defs = [], formes = [];
+      for (const li of el.children) {
+        if (li.tagName.toLowerCase() !== 'li') continue;
+        const c = li.cloneNode(true);
+        c.querySelectorAll('ul, ol, dl, sup, style, .reference, .mw-editsection').forEach(x => x.remove());
+        const t = c.textContent.replace(/\s+/g, ' ').trim();
+        if (!t) continue;
+        defs.push(t);
+        // forme fléchie (« … de manger ») : on garde le mot de base
+        if (/^Forme/i.test(cat)) {
+          const liens = [...c.querySelectorAll('a[title]')].map(a => a.getAttribute('title')).filter(x => x && !x.includes(':'));
+          if (liens.length && !formes.includes(liens[liens.length - 1])) formes.push(liens[liens.length - 1]);
+        }
+        if (defs.length >= 8) break;
+      }
+      if (!defs.length) continue;
+      const deja = res.find(r => r.cat === cat);
+      if (deja) { deja.defs.push(...defs); formes.forEach(f => { if (!deja.formes.includes(f)) deja.formes.push(f); }); }
+      else res.push({ cat, defs, formes });
+    }
+    return res;
+  }
+
+  async function pageWiktionnaire(mot) {
+    const u = 'https://fr.wiktionary.org/w/api.php?action=parse&prop=text&format=json&formatversion=2&redirects=1&origin=*&page=' + encodeURIComponent(mot);
+    const r = await fetch(u);
+    if (r.status === 429) { const e = new Error('limite'); e.limite = true; throw e; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (j.error) return null;
+    return { titre: (j.parse && j.parse.title) || mot, html: (j.parse && j.parse.text) || '' };
+  }
+
+  async function chercherDefinition(mot) {
+    if (cacheDico.has(mot)) return cacheDico.get(mot);
+    const essais = [mot];
+    if (mot !== mot.toLowerCase()) essais.push(mot.toLowerCase());
+    let res = null;
+    for (const m of essais) {
+      const p = await pageWiktionnaire(m);
+      if (!p) continue;
+      const defs = definitions(p.html);
+      if (defs.length) { res = { titre: p.titre, defs }; break; }
+    }
+    cacheDico.set(mot, res);
+    return res;
+  }
+
+  async function afficherDefinition(mot) {
+    const corps = $('#dico-corps');
+    const lienWiki = 'https://fr.wiktionary.org/wiki/' + encodeURIComponent(mot.replace(/ /g, '_'));
+    $('#dico-wiki').onclick = () => { if (A) A.lien(lienWiki); else window.open(lienWiki); };
+    corps.innerHTML = `<h3 class="dico-mot">${esc(mot)}</h3><p class="dico-attente">Recherche dans le Wiktionnaire…</p>`;
+    if (!$('#dico').classList.contains('ouvert')) app.ouvrirFeuille($('#dico'));
+    let r;
+    try {
+      r = await chercherDefinition(mot);
+    } catch (e) {
+      corps.innerHTML = `<h3 class="dico-mot">${esc(mot)}</h3><p class="dico-attente">${e.limite ? 'Le Wiktionnaire est très sollicité : réessayez dans un instant.'
+        : 'Pas de connexion à Internet : les définitions viennent du Wiktionnaire, en ligne.'}</p>`;
+      return;
+    }
+    if (!r) {
+      corps.innerHTML = `<h3 class="dico-mot">${esc(mot)}</h3><p class="dico-attente">Aucune définition trouvée pour ce mot.</p>`;
+      return;
+    }
+    let h = `<h3 class="dico-mot">${esc(r.titre)}</h3>`;
+    const formes = [];
+    for (const c of r.defs) {
+      h += `<div class="dico-cat">${esc(c.cat)}</div><ol class="dico-defs">${c.defs.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`;
+      c.formes.forEach(f => { if (!formes.includes(f) && f !== r.titre) formes.push(f); });
+    }
+    if (formes.length) h += `<div class="dico-formes">${formes.map(f => `<button class="bouton" data-mot="${esc(f)}">Voir « ${esc(f)} »</button>`).join('')}</div>`;
+    corps.innerHTML = h;
+    corps.scrollTop = 0;
+    corps.querySelectorAll('[data-mot]').forEach(b => { b.onclick = () => afficherDefinition(b.dataset.mot); });
+  }
+
+  function definirSelection() {
+    const sel = selectionActive();
+    if (!sel) return;
+    const mot = motCherche(sel.toString());
+    sel.removeAllRanges();
+    $('#b-surl').hidden = true;
+    if (mot) afficherDefinition(mot);
   }
 
   function surligner(niveau) {
@@ -1580,6 +1704,7 @@ const lecteur = window.lecteur = (() => {
     // pointerdown : agir avant que le toucher n'efface la sélection
     $('#b-surl').addEventListener('pointerdown', e => {
       e.preventDefault();
+      if (e.target.closest('#b-def')) { definirSelection(); return; }
       const b = e.target.closest('[data-v]');
       if (b) surligner(b.dataset.v);
     });
@@ -1612,7 +1737,7 @@ const lecteur = window.lecteur = (() => {
   brancher();
 
   return {
-    ouvrir, fermer, tourner, sauver, menus, heure, fermerImage, appliquerTheme,
+    ouvrir, fermer, tourner, sauver, menus, heure, fermerImage, appliquerTheme, definitions, motCherche,
     lumiere: appliquerLumiere,
     definirLumiere: (lum, chaud) => { R.luminosite = lum < 0 ? -1 : lum; R.chaud = chaud; sauverReglages(); },
     lumiereAuto: () => {
