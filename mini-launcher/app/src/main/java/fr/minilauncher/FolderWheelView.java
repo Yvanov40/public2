@@ -290,6 +290,13 @@ final class FolderWheelView extends View {
         moved = true;
     };
 
+    /** Taille (px) de l'icône du dossier d'où part le cercle (0 : pas de morphing). */
+    private float morphFrom;
+
+    void setMorphFrom(float iconPx) {
+        morphFrom = iconPx;
+    }
+
     float centerX() {
         return cx;
     }
@@ -474,6 +481,7 @@ final class FolderWheelView extends View {
     }
 
     void close() {
+        morphFrom = 0;
         removeCallbacks(longPress);
         removeCallbacks(subDwell);
         removeCallbacks(shortcutDwell);
@@ -1105,6 +1113,8 @@ final class FolderWheelView extends View {
         for (int i = 0; i < spots.size(); i++) {
             Spot s = spots.get(i);
             float k = Math.max(0f, Math.min(1f, ease * 1.4f - 0.4f * i / Math.max(1, spots.size())));
+            boolean morphing = morphFrom > 0 && i < 4 && full && parents.isEmpty() && ease < 1f;
+            if (morphing) k = 1f; // visibles dès le départ : elles sortent du dossier
             if (k <= 0f) continue;
             float ks = Math.min(1.06f, k * spring / Math.max(0.0001f, ease));
             // Entrée en tourbillon : chaque icône arrive en tournant autour du centre.
@@ -1113,6 +1123,16 @@ final class FolderWheelView extends View {
             float cs = (float) Math.cos(swirl), sn = (float) Math.sin(swirl);
             float rr = 0.35f + 0.65f * ks;
             float x = cx + (dx0 * cs - dy0 * sn) * rr, y = cy + (dx0 * sn + dy0 * cs) * rr;
+            // Morphing : les 4 premières applis partent de leur place dans l'icône du dossier.
+            float morph = 0f;
+            if (morphing) {
+                float q = morphFrom * 0.23f;
+                float sx0 = cx + (i % 2 == 0 ? -q : q), sy0 = cy + (i < 2 ? -q : q);
+                float mt = (float) (1 - Math.pow(1 - Math.min(1f, ease * 1.05f), 3));
+                x = sx0 + (s.x - sx0) * mt;
+                y = sy0 + (s.y - sy0) * mt;
+                morph = 1f - mt;
+            }
             // Cercle resté ouvert : les icônes flottent doucement, chacune à son rythme.
             if (full && sticky && !tracking && ease >= 1f && store.speedFactor() != 0f) {
                 double ph = SystemClock.uptimeMillis() / 900.0 + i * 1.7;
@@ -1139,6 +1159,11 @@ final class FolderWheelView extends View {
                 glowMoving = true;
             } else s.mag = mag;
             float hh = half * (1f + 0.12f * gl + 0.22f * s.mag) * (0.6f + 0.4f * k);
+            if (morph > 0f) {
+                // Taille de départ : la mini-icône du dossier, puis la taille du cercle.
+                float mini = morphFrom * 0.21f;
+                hh = mini + (half - mini) * (1f - morph);
+            }
             // Récentes : plus l'appli est ancienne, plus elle est petite et pâle.
             float age = "Récentes".equals(folder) && !realFolder && spots.size() > 1 ? i / (float) (spots.size() - 1) : 0f;
             hh *= 1f - 0.22f * age;

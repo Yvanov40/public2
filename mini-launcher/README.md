@@ -213,6 +213,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   utilisées d'abord, au plus près du doigt.
 - Effet de profondeur : le fond d'écran glisse aussi, à l'opposé des icônes (si le fond est
   plus grand que l'écran).
+- Morphing : à l'ouverture d'un dossier de l'accueil (icône en grille), ses 4 premières
+  applis partent de leur place miniature dans l'icône et grandissent jusqu'au cercle.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

@@ -856,6 +856,14 @@ final class HomeGrid extends FrameLayout {
         return null;
     }
 
+    /** Taille à l'écran de l'icône d'un dossier (pour le morphing vers le cercle), 0 si grand dossier. */
+    float folderIconPx(Store.HomeItem it) {
+        if (it == null || it.w > 1 || it.h > 1) return 0f;
+        Store.Group g = Store.find(store.groups(), it.folder);
+        if (g == null || g.style != 0) return 0f; // seulement l'icône en grille de 4
+        return store.iconSize() * dp;
+    }
+
     /** Le cercle sort du dossier : son icône s'efface en rétrécissant. */
     void unfold(Store.HomeItem it) {
         refold();

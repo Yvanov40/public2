@@ -643,6 +643,7 @@ final class HomeView extends FrameLayout {
                         folderWheel.setStyle(grid.folderOpenStyle(touchedItem.folder));
                         folderWheel.setShowName(grid.folderShowName(touchedItem.folder));
                         grid.unfold(touchedItem);
+                        folderWheel.setMorphFrom(grid.folderIconPx(touchedItem));
                         folderWheel.open(touchedItem.folder, grid.folderColor(touchedItem.folder),
                                 grid.folderApps(touchedItem.folder), c[0] + gl(), c[1] + gt());
                         folderForwarding = true;
@@ -746,6 +747,7 @@ final class HomeView extends FrameLayout {
                         folderWheel.setStyle(grid.folderOpenStyle(touchedItem.folder));
                         folderWheel.setShowName(grid.folderShowName(touchedItem.folder));
                         grid.unfold(touchedItem);
+                        folderWheel.setMorphFrom(grid.folderIconPx(touchedItem));
                         folderWheel.open(touchedItem.folder, grid.folderColor(touchedItem.folder),
                                         grid.folderApps(touchedItem.folder), c[0] + gl(), c[1] + gt());
                                 MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN,
