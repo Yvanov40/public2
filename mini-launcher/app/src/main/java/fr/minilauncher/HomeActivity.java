@@ -119,6 +119,7 @@ public final class HomeActivity extends Activity
     @Override
     public void onEmptyTouch(float x, float y) {
         aurora.poke(x, y);
+        grid.flashAt(x, y);
     }
 
     @Override
@@ -590,6 +591,7 @@ public final class HomeActivity extends Activity
             // Après la mise en place de la grille : l'accueil revient en vague, l'horloge glisse.
             home.post(() -> {
                 grid.animateIn();
+                grid.postDelayed(grid::sweep, 180); // un éclat balaie les icônes
                 // Onde d'arrivée depuis le bas de l'écran, avec la vague des icônes.
                 startWave(home.getWidth() / 2f, home.getHeight() * 1.02f, 900);
                 sphere.pop();
@@ -653,8 +655,14 @@ public final class HomeActivity extends Activity
     @Override
     protected void onResume() {
         super.onResume();
-        if (depth == null) depth = new Depth(this, new View[]{grid}, new View[]{clockBox});
-        if (Store.get(this).flag("depth", true) && Store.get(this).speedFactor() != 0f) depth.start();
+        if (depth == null) {
+            depth = new Depth(this, new View[]{grid}, new View[]{clockBox});
+            depth.tilt = (x, y) -> grid.setGlint(x, y);
+        }
+        Store st = Store.get(this);
+        grid.reloadGlint();
+        depth.move = st.flag("depth", true);
+        if ((depth.move || grid.glintMode() != 0) && st.speedFactor() != 0f) depth.start();
     }
 
     @Override

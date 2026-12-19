@@ -6,6 +6,14 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Reflets
+
+- Les icônes, noms et widgets reçoivent un reflet qui glisse quand on incline le téléphone (il naît
+  avec le mouvement et s'éteint quand on ne bouge plus). Brillant ou holographique (arc-en-ciel),
+  ou aucun : Réglages > Apparence > « Reflets sur les icônes ».
+- Au retour sur l'accueil, un éclat de lumière balaie les icônes en diagonale.
+- Toucher le vide : un anneau de lumière part du doigt et allume les icônes qu'il traverse.
+
 ## Animation de charge
 
 - En branchant le chargeur, un liquide lumineux monte du bas de l'accueil jusqu'au niveau de la

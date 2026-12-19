@@ -22,11 +22,19 @@ final class Depth implements SensorEventListener {
     private float baseP = Float.NaN, baseR, curX, curY;
     private float lift; // décalage vers le bas en plus (accueil à portée de pouce)
     private boolean running;
+    /** Les plans bougent-ils (effet de profondeur) ? Sinon seul le reflet suit l'inclinaison. */
+    boolean move = true;
+    /** Reçoit l'inclinaison lissée (−1..1), pour les reflets. */
+    interface Tilt {
+        void onTilt(float x, float y);
+    }
+
+    Tilt tilt;
 
     /** Décalage vertical ajouté aux plans proches (accueil abaissé). */
     void setLift(float y) {
         lift = y;
-        if (!running) for (View v : near) v.setTranslationY(y);
+        if (!running || !move) for (View v : near) v.setTranslationY(y);
     }
 
     boolean running() {
@@ -57,6 +65,8 @@ final class Depth implements SensorEventListener {
         if (sm != null) sm.unregisterListener(this);
         running = false;
         baseP = Float.NaN;
+        curX = curY = 0;
+        if (tilt != null) tilt.onTilt(0, 0);
         if (token != null && token.getWindowToken() != null) {
             try {
                 wm.setWallpaperOffsets(token.getWindowToken(), 0.5f, 0.5f);
@@ -82,6 +92,8 @@ final class Depth implements SensorEventListener {
         float tx = clamp((roll - baseR) / 0.35f), ty = clamp((pitch - baseP) / 0.35f);
         curX += (tx - curX) * 0.2f;
         curY += (ty - curY) * 0.2f;
+        if (tilt != null) tilt.onTilt(curX, curY);
+        if (!move) return;
         for (View v : near) {
             v.setTranslationX(-curX * px);
             v.setTranslationY(curY * px + lift);

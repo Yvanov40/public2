@@ -1289,9 +1289,126 @@ final class HomeGrid extends FrameLayout {
         return null;
     }
 
+    // ------------------------------------------------------------ reflets
+
+    /** Reflets : 0 aucun, 1 brillant, 2 holographique. */
+    private int glintMode = -1;
+    private float glintX, glintY, glintShown;
+    private long sweepStart = -1;
+    private final Paint glintPaint = new Paint();
+    private static final long SWEEP = 1100, FLASH = 650;
+    private long flashStart = -1;
+    private float flashX, flashY;
+
+    /** Toucher le vide : les icônes autour du doigt s'éclairent un instant (coordonnées parent). */
+    void flashAt(float x, float y) {
+        if (glintMode() == 0 || Store.get(getContext()).speedFactor() == 0f) return;
+        flashX = x - getLeft() - getTranslationX();
+        flashY = y - getTop() - getTranslationY();
+        flashStart = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    int glintMode() {
+        if (glintMode < 0) glintMode = Store.get(getContext()).num("glint", 1);
+        return glintMode;
+    }
+
+    void reloadGlint() {
+        glintMode = -1;
+        invalidate();
+    }
+
+    /** Inclinaison du téléphone (−1..1, relative à la tenue) : le reflet glisse sur les icônes. */
+    void setGlint(float x, float y) {
+        if (glintMode() == 0) return;
+        float shown = Math.min(1f, (float) Math.hypot(x, y) * 2.2f);
+        if (Math.abs(x - glintX) < 0.004f && Math.abs(y - glintY) < 0.004f
+                && Math.abs(shown - glintShown) < 0.01f) return;
+        glintX = x;
+        glintY = y;
+        glintShown = shown;
+        invalidate();
+    }
+
+    /** Un éclat de lumière balaie l'accueil en diagonale (retour sur l'accueil). */
+    void sweep() {
+        if (glintMode() == 0 || Store.get(getContext()).speedFactor() == 0f) return;
+        sweepStart = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    private void drawGlint(Canvas c, float pos, float strength) {
+        int w = getWidth(), h = getHeight();
+        float diag = (float) Math.hypot(w, h);
+        // Axe du reflet : diagonale haut-gauche → bas-droite ; la bande est perpendiculaire.
+        float ux = w / diag, uy = h / diag;
+        float cx = pos * w, cy = pos * h, band = diag * 0.22f;
+        int[] colors;
+        float[] stops;
+        int a = (int) (255 * strength);
+        if (glintMode() == 2) {
+            colors = new int[]{0, Color.argb(a * 60 / 255, 80, 220, 255), Color.argb(a * 75 / 255, 255, 90, 220),
+                    Color.argb(a * 110 / 255, 255, 255, 255), Color.argb(a * 70 / 255, 255, 230, 90),
+                    Color.argb(a * 55 / 255, 120, 255, 170), 0};
+            stops = new float[]{0f, 0.2f, 0.38f, 0.5f, 0.62f, 0.8f, 1f};
+        } else {
+            colors = new int[]{0, Color.argb(a * 40 / 255, 255, 255, 255), Color.argb(a * 120 / 255, 255, 255, 255),
+                    Color.argb(a * 40 / 255, 255, 255, 255), 0};
+            stops = new float[]{0f, 0.3f, 0.5f, 0.7f, 1f};
+        }
+        glintPaint.setShader(new android.graphics.LinearGradient(cx - ux * band, cy - uy * band,
+                cx + ux * band, cy + uy * band, colors, stops, android.graphics.Shader.TileMode.CLAMP));
+        glintPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
+        c.drawRect(0, 0, w, h, glintPaint);
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
-        super.dispatchDraw(canvas);
+        float sweepPos = -1f;
+        if (sweepStart >= 0) {
+            long t = android.os.SystemClock.uptimeMillis() - sweepStart;
+            if (t > SWEEP) sweepStart = -1;
+            else {
+                float k = t / (float) SWEEP;
+                sweepPos = -0.35f + 1.7f * (1f - (1f - k) * (1f - k));
+            }
+        }
+        boolean calm = dragView == null && !editing && resizeItem == null && !externalDrag && glintMode() != 0;
+        float flash = -1f;
+        if (flashStart >= 0) {
+            long t = android.os.SystemClock.uptimeMillis() - flashStart;
+            if (t > FLASH) flashStart = -1;
+            else flash = t / (float) FLASH;
+        }
+        if (calm && (sweepPos > -1f || glintShown > 0.02f || flash >= 0f)) {
+            // Le reflet ne se pose que sur ce qui est dessiné (icônes, noms, widgets).
+            int sc = canvas.saveLayer(0, 0, getWidth(), getHeight(), null);
+            super.dispatchDraw(canvas);
+            if (glintShown > 0.02f) {
+                drawGlint(canvas, 0.5f + glintX * 0.75f + glintY * 0.55f, glintShown);
+            }
+            if (sweepPos > -1f) {
+                drawGlint(canvas, sweepPos, 0.9f);
+                postInvalidateOnAnimation();
+            }
+            if (flash >= 0f) {
+                // Un anneau de lumière part du doigt et allume les icônes qu'il traverse.
+                float dp = getResources().getDisplayMetrics().density;
+                float rad = 40 * dp + flash * 260 * dp;
+                int a = (int) (150 * (1f - flash) * (1f - flash));
+                int tint = glintMode() == 2 ? Color.rgb(200, 170, 255) : Color.WHITE;
+                glintPaint.setShader(new android.graphics.RadialGradient(flashX, flashY, rad,
+                        new int[]{(tint & 0xFFFFFF) | (a / 3 << 24), (tint & 0xFFFFFF) | (a << 24), 0},
+                        new float[]{0f, 0.82f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                glintPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
+                canvas.drawCircle(flashX, flashY, rad, glintPaint);
+                postInvalidateOnAnimation();
+            }
+            canvas.restoreToCount(sc);
+        } else {
+            super.dispatchDraw(canvas);
+        }
         drawBadges(canvas);
         if (resizeItem != null) drawResize(canvas);
         if (dragView == null && !externalDrag && resizeItem == null) return;

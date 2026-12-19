@@ -777,6 +777,10 @@ public final class SettingsActivity extends Activity {
                 store.flag("depthOfField", true), on -> store.setFlag("depthOfField", on));
         toggle("Effet de profondeur", "Incliner le téléphone : les icônes flottent au-dessus du fond",
                 store.flag("depth", true), on -> store.setFlag("depth", on));
+        choice("Reflets sur les icônes", new String[]{"Aucun", "Brillant", "Holographique"},
+                store.num("glint", 1), i -> store.setNum("glint", i));
+        note("Le reflet glisse sur les icônes quand on incline le téléphone, et un éclat les balaie "
+                + "au retour sur l'accueil.");
         toggle("Flou derrière les panneaux", "Menus et recherche façon verre dépoli (Android 12+, "
                 + "si le téléphone l'autorise)", store.blur(), on -> store.setFlag("blur", on));
     }
