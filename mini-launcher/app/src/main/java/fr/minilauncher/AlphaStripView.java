@@ -542,8 +542,12 @@ final class AlphaStripView extends View {
         int sx = (int) c.x + loc[0], sy = (int) (c.y - 8 * dp) + loc[1];
         if (android.os.Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM);
         listener.onStripLaunch(c.app, new Rect(sx - half, sy - half, sx + half, sy + half));
+        Cell launched = c;
         close();
+        leavingLaunched = launched; // elle grossit vers l'utilisateur au lieu de repartir
     }
+
+    private Cell leavingLaunched;
 
     // ------------------------------------------------------------ dessin
 
@@ -578,14 +582,16 @@ final class AlphaStripView extends View {
         float t = (SystemClock.uptimeMillis() - leavingAt) / (170f * Math.max(0.1f, store.speedFactor()));
         if (t >= 1f) {
             leaving.clear();
+            leavingLaunched = null;
             return;
         }
         float e = 1f - t;
         canvas.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * 0.8f * e * e), 0, 0, 0));
         float half = 23 * dp;
         for (Cell c : leaving) {
-            float x = c.x + (leavingSide == LEFT ? -1 : 1) * t * 46 * dp;
-            float hh = half * (1f - 0.35f * t);
+            boolean picked = c == leavingLaunched;
+            float x = picked ? c.x : c.x + (leavingSide == LEFT ? -1 : 1) * t * 46 * dp;
+            float hh = half * (picked ? 1f + 0.7f * t : 1f - 0.35f * t);
             Drawable icon = c.app.icon;
             if (icon == null) continue;
             icon.setBounds((int) (x - hh), (int) (c.y - 8 * dp - hh), (int) (x + hh), (int) (c.y - 8 * dp + hh));

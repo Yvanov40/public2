@@ -38,6 +38,7 @@ public final class NightLight extends Activity {
         immersive();
         glow = new Glow(this);
         setContentView(glow);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.BLACK));
         if (store.flag("nightPin", false)) {
             try {
                 startLockTask(); // épinglage : Android demande une confirmation la première fois
@@ -67,27 +68,48 @@ public final class NightLight extends Activity {
         if (glow != null) glow.showHint();
     }
 
-    private boolean quitting;
+    private boolean quitting, released;
+    private long quitAt;
 
-    /** Extinction : la lumière s'en va en fondu vers le noir, puis la veilleuse se ferme. */
+    /**
+     * Extinction sans éblouissement : la lumière descend jusqu'au noir (l'écran reste noir,
+     * l'accueil n'apparaît pas derrière), puis la luminosité du téléphone reprend la main
+     * pendant que l'écran est encore noir, et seulement ensuite la veilleuse se ferme.
+     */
     void quit() {
         if (quitting) return;
         quitting = true;
-        View v = getWindow().getDecorView();
-        v.animate().alpha(0f).setDuration(700).withEndAction(() -> {
+        quitAt = SystemClock.uptimeMillis();
+        if (glow != null) glow.invalidate();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            // Écran tout noir : on rend la luminosité au téléphone, le saut éventuel est invisible.
+            released = true;
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            getWindow().setAttributes(lp);
+        }, 750);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
             try {
                 stopLockTask();
             } catch (RuntimeException ignored) {
             }
             finish();
-            overridePendingTransition(0, android.R.anim.fade_out);
-        }).start();
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        }, 1350);
+    }
+
+    /** Part de lumière restante pendant l'extinction (1 → 0 en 0,7 s). */
+    float exitFactor(long now) {
+        if (!quitting) return 1f;
+        float t = Math.min(1f, (now - quitAt) / 700f);
+        return (1f - t) * (1f - t);
     }
 
     /** Luminosité de l'écran (0…1), très basse possible pour la nuit. */
     private float lastBright = -1f;
 
     void brightness(float level) {
+        if (released) return; // la luminosité est rendue au téléphone
         if (Math.abs(level - lastBright) < 0.001f) return; // ne change que si besoin
         lastBright = level;
         WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -187,7 +209,8 @@ public final class NightLight extends Activity {
             float lv = level / 100f;
             // Allumage en fondu depuis le noir (1,5 s).
             float wake = Math.min(1f, (now - openedAt) / 1500f);
-            float k = lv * lv * fade(now) * wake * wake;
+            float ex = exitFactor(now) * wake; // extinction et allumage : vraiment noir aux bouts
+            float k = lv * lv * fade(now) * wake * wake * exitFactor(now);
             float breath = 0.95f + 0.05f * (float) Math.sin(now / 2600.0);
             // Changement de couleur en fondu.
             float ct = Math.min(1f, (now - colorAt) / 600f);
@@ -209,10 +232,10 @@ public final class NightLight extends Activity {
             }
             // Halo au milieu ; il occupe le centre de l'écran et laisse les bords dans le noir.
             float radius = Math.min(w, h) * 0.62f * (1f + (flame - 1f) * 0.12f * candleMix);
-            int core = mix(Color.BLACK, base, Math.min(1f, (0.05f + 0.95f * k) * breath));
+            int core = mix(Color.BLACK, base, Math.min(1f, (0.05f * ex + 0.95f * k) * breath));
             paint.setShader(new RadialGradient(w / 2f + wobbleX * candleMix, h / 2f + wobbleY * candleMix, radius,
-                    new int[]{core, mix(Color.BLACK, base, (0.05f + 0.95f * k) * 0.55f),
-                            mix(Color.BLACK, base, (0.05f + 0.95f * k) * 0.18f), Color.BLACK},
+                    new int[]{core, mix(Color.BLACK, base, (0.05f * ex + 0.95f * k) * 0.55f),
+                            mix(Color.BLACK, base, (0.05f * ex + 0.95f * k) * 0.18f), Color.BLACK},
                     new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, paint);
             paint.setShader(null);

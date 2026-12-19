@@ -79,7 +79,8 @@ Lumière douce pour les enfants : un halo au centre qui se fond dans le noir ver
 écran toujours allumé (menu de l'accueil, geste, ou Réglages > Accueil). Rien ne s'affiche :
 glisser ↕ intensité, ↔ couleur, pincer/écarter minuterie (confirmée par vibrations, extinction
 en fondu), tourner deux doigts vers la droite : effet bougie (vers la gauche : l'enlever).
-Maintenir le doigt 2 s pour quitter ; épinglage de l'écran en option.
+Maintenir le doigt 2 s pour quitter (extinction vers le noir, sans éblouissement) ;
+épinglage de l'écran en option.
 
 ## Gestes
 
