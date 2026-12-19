@@ -291,7 +291,8 @@ final class FolderWheelView extends View {
     };
 
     /** Taille (px) de l'icône du dossier d'où part le cercle (0 : pas de morphing). */
-    private float morphFrom;
+    private float morphFrom, closingMorph;
+    private boolean morphBack; // fermeture : le morphing joue à l'envers
 
     void setMorphFrom(float iconPx) {
         morphFrom = iconPx;
@@ -481,6 +482,7 @@ final class FolderWheelView extends View {
     }
 
     void close() {
+        closingMorph = parents.isEmpty() ? morphFrom : 0f; // le retour dans l'icône du dossier
         morphFrom = 0;
         removeCallbacks(longPress);
         removeCallbacks(subDwell);
@@ -956,6 +958,7 @@ final class FolderWheelView extends View {
         if (t >= 1f) {
             closing = null;
             burst = -1;
+            closingMorph = 0f;
             return;
         }
         float e = 1f - t * t; // reste visible au début, part vite à la fin
@@ -969,6 +972,13 @@ final class FolderWheelView extends View {
             burstE = e;
             drawLevel(canvas, 1f, e, false);
             burstE = 1f;
+        } else if (closingMorph > 0f) {
+            // Retour : les 4 premières rentrent à leur place dans l'icône du dossier.
+            morphFrom = closingMorph;
+            morphBack = true;
+            drawLevel(canvas, e, Math.min(1f, e * 1.6f), false);
+            morphBack = false;
+            morphFrom = 0f;
         } else {
             closingSpin = (1f - e) * 0.6f;
             drawLevel(canvas, 0.35f + 0.65f * e, e, false);
@@ -1113,7 +1123,7 @@ final class FolderWheelView extends View {
         for (int i = 0; i < spots.size(); i++) {
             Spot s = spots.get(i);
             float k = Math.max(0f, Math.min(1f, ease * 1.4f - 0.4f * i / Math.max(1, spots.size())));
-            boolean morphing = morphFrom > 0 && i < 4 && full && parents.isEmpty() && ease < 1f;
+            boolean morphing = morphFrom > 0 && i < 4 && (full || morphBack) && parents.isEmpty() && ease < 1f;
             if (morphing) k = 1f; // visibles dès le départ : elles sortent du dossier
             if (k <= 0f) continue;
             float ks = Math.min(1.06f, k * spring / Math.max(0.0001f, ease));
