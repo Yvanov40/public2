@@ -747,6 +747,11 @@ public final class SettingsActivity extends Activity {
         choice("Animations", new String[]{"Aucune", "Normales", "Rapides", "Lentes"}, store.speed(),
                 i -> store.setNum(Store.SPEED, i));
         toggle("Vibrations", null, store.haptic(), on -> store.setFlag(Store.HAPTIC, on));
+        toggle("Vibrations fines", "Micro-tics, montée, clic net, choc sourd (Android 11+, selon le téléphone)",
+                store.flag("richHaptics", true), on -> {
+                    store.setFlag("richHaptics", on);
+                    Haptics.reset();
+                });
         choice("Ouverture des applis", new String[]{"Agrandissement depuis l'icône", "Révélation depuis l'icône"},
                 store.launchAnim(), i -> store.setNum("launchAnim", i));
         toggle("Aurore", "Lueurs colorées qui ondulent lentement derrière les icônes",

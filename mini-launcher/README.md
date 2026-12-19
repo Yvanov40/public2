@@ -220,6 +220,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   à la fermeture (sans lancer d'appli), elles y rentrent.
 - Alphabet des bords, mosaïque, arc du pouce : mêmes effets que les cercles sous le doigt
   (onde de survol, anneau en orbite ; aimant dans l'alphabet).
+- Vibrations fines (Android 11+, si le moteur du téléphone le permet) : micro-tic au survol,
+  montée à l'ouverture d'un cercle, clic net au lancement, choc sourd à l'appui long.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

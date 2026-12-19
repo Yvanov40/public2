@@ -284,7 +284,7 @@ final class AlphaStripView extends View {
     }
 
     private void haptic(int type) {
-        if (haptics) performHapticFeedback(type);
+        if (haptics) Haptics.play(this, type);
     }
 
     // ------------------------------------------------------------ géométrie

@@ -360,7 +360,7 @@ final class MosaicView extends View {
     }
 
     private void haptic(int type) {
-        if (store.haptic()) performHapticFeedback(type);
+        Haptics.play(this, type);
     }
 
     private boolean resizing;

@@ -370,7 +370,7 @@ final class ArcView extends View {
     }
 
     private void haptic(int type) {
-        if (store.haptic()) performHapticFeedback(type);
+        Haptics.play(this, type);
     }
 
     // ------------------------------------------------------------ dessin

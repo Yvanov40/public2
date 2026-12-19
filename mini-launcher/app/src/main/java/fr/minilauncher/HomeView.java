@@ -125,7 +125,7 @@ final class HomeView extends FrameLayout {
         if (decided || touchedItem != null) return;
         decided = true;
         releasePress();
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
         host().onHomeLongPress();
     };
 
@@ -250,7 +250,7 @@ final class HomeView extends FrameLayout {
         }
         decided = true;
         releasePress();
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
         if (touchedItem != null) {
             if (toChildren) {
                 MotionEvent cancel = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(),
@@ -486,7 +486,7 @@ final class HomeView extends FrameLayout {
                     return true;
                 }
                 if (dragModule instanceof SphereView) ((SphereView) dragModule).startMove();
-                else performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                else Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
                 return true;
             case MotionEvent.ACTION_MOVE:
             case MotionEvent.ACTION_UP:
@@ -509,7 +509,7 @@ final class HomeView extends FrameLayout {
         if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return true;
         Store.HomeItem del = grid.removeBadgeAt(x - gl(), y - gt());
         if (del != null) {
-            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            Haptics.play(this, HapticFeedbackConstants.VIRTUAL_KEY);
             grid.removeItem(del);
             return true;
         }
@@ -993,12 +993,12 @@ final class HomeView extends FrameLayout {
                 brightMax = Brightness.max(getContext());
                 brightStart = Brightness.get(getContext());
                 brightPos = brightStart;
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
             }
             // Vers le haut : plus clair ; vers le bas : plus sombre.
             float p = Math.max(0f, Math.min(1f, brightStart - (mid - brightMid) / (getHeight() * 0.55f)));
             if (Math.abs(p - brightPos) > 0.004f) {
-                if ((p == 0f || p == 1f) && p != brightPos) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                if ((p == 0f || p == 1f) && p != brightPos) Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
                 brightPos = p;
                 Brightness.set(getContext(), p, brightMax);
             }

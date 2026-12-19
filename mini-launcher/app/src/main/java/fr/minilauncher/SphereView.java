@@ -111,7 +111,7 @@ final class SphereView extends View {
     /** Bulle maintenue : elle suit le doigt jusqu'au lâcher. */
     void startMove() {
         moving = true;
-        if (store.haptic()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
         invalidate();
     }
 

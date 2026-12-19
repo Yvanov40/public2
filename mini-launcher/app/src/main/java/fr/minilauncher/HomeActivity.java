@@ -828,9 +828,7 @@ public final class HomeActivity extends Activity
         }
         grid.hop(app);
         if (reach) home.postDelayed(() -> setReach(false), 400);
-        if (Build.VERSION.SDK_INT >= 30 && Store.get(this).haptic()) {
-            home.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
-        }
+        if (Build.VERSION.SDK_INT >= 30) Haptics.play(home, android.view.HapticFeedbackConstants.CONFIRM);
         Launcher.launch(this, app, bounds, home);
     }
 
