@@ -87,7 +87,8 @@ class NowPlayingActivity : AppCompatActivity() {
             halo?.energy = energy
             // Le fond bouge lentement : une image sur deux suffit (économie de batterie)
             if (++frameN % 2 == 0) ambient.step()
-            if (!showLyrics) {
+            // (pas pendant que la pochette glisse sous le doigt)
+            if (!showLyrics && !sliding && coverCard.translationX == 0f) {
                 val sc = 1f + 0.03f * energy
                 coverCard.scaleX = sc; coverCard.scaleY = sc
                 if (android.os.Build.VERSION.SDK_INT >= 28) coverCard.translationZ = 14f * resources.displayMetrics.density * energy
@@ -284,6 +285,8 @@ class NowPlayingActivity : AppCompatActivity() {
     private var pullY0 = 0f
     private var pullX0 = 0f
     private var pulling = false
+    private var sliding = false
+    private var slideFromCover = false
     private var pullBlocked = false
     private var pullVt: android.view.VelocityTracker? = null
     private var madeTranslucent = false
@@ -342,6 +345,7 @@ class NowPlayingActivity : AppCompatActivity() {
                 // Pas depuis la barre de progression, ni quand les paroles ne sont pas tout en haut
                 val lyr = findViewById<View>(R.id.lyricsScroll)
                 pullBlocked = inView(R.id.seek, ev) || (lyr != null && lyr.isShown && lyr.canScrollVertically(-1))
+                slideFromCover = inView(R.id.coverCard, ev)
                 pullVt?.recycle(); pullVt = android.view.VelocityTracker.obtain()
             }
         }
@@ -364,6 +368,53 @@ class NowPlayingActivity : AppCompatActivity() {
             }
             root.clipToOutline = true
             pullY0 = ev.rawY - 1f
+        }
+        // Gauche / droite sur la pochette : elle suit le doigt, lâchée assez loin → titre suivant / précédent
+        if (!pulling && !sliding && !pullBlocked && ev.actionMasked == MotionEvent.ACTION_MOVE && ring?.isDragging != true &&
+            Math.abs(dx) > 14 * d && Math.abs(dx) > Math.abs(dy) * 1.5f && slideFromCover) {
+            sliding = true
+            val c = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(c); c.recycle()
+            pullX0 = ev.rawX - dx
+        }
+        if (sliding) {
+            val w = coverCard.width.coerceAtLeast(1).toFloat()
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val t = dx * (1f - 0.2f * (Math.abs(dx) / w).coerceAtMost(1f))
+                    val p = (Math.abs(t) / w).coerceAtMost(1f)
+                    coverCard.translationX = t
+                    coverCard.alpha = 1f - 0.5f * p
+                    ring?.alpha = 1f - p * 2f
+                    val sc = 1f - 0.08f * p
+                    coverCard.scaleX = sc; coverCard.scaleY = sc
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    pullVt?.computeCurrentVelocity(1000)
+                    val vx = pullVt?.xVelocity ?: 0f
+                    pullVt?.recycle(); pullVt = null
+                    sliding = false
+                    val go = ev.actionMasked == MotionEvent.ACTION_UP &&
+                        (Math.abs(dx) > w * 0.28f || (Math.abs(vx) > 900 * d && vx * dx > 0 && Math.abs(dx) > 30 * d))
+                    if (go) {
+                        val dir = if (dx < 0) -1f else 1f
+                        coverCard.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                        coverCard.animate().translationX(dir * w * 1.1f).alpha(0f).scaleX(0.85f).scaleY(0.85f).setDuration(160)
+                            .setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                                if (dir < 0) Playback.skipNext() else Playback.skipPrevious()
+                                coverCard.translationX = -dir * w * 0.6f
+                                coverCard.animate().translationX(0f).alpha(1f).scaleX(1f).scaleY(1f).setDuration(360)
+                                    .setInterpolator(android.view.animation.OvershootInterpolator(1.3f)).start()
+                                ring?.animate()?.alpha(1f)?.setDuration(300)?.setStartDelay(200)?.start()
+                            }.start()
+                    } else {
+                        coverCard.animate().translationX(0f).alpha(1f).scaleX(1f).scaleY(1f).setDuration(380)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
+                        ring?.animate()?.alpha(1f)?.setDuration(200)?.start()
+                    }
+                }
+            }
+            return true
         }
         if (pulling) {
             when (ev.actionMasked) {

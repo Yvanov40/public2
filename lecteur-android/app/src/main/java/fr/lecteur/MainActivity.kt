@@ -1148,6 +1148,9 @@ class MainActivity : AppCompatActivity() {
             v == SUBS -> subsRows(rows)
             v == OFFLINE -> offlineRows(rows)
         }
+        // Résultats de recherche : les mots cherchés ressortent en gras dans les titres
+        adapters[phys].highlight = if ((pp != null && pp.page == phys) || (cp != null && cp.page == phys)) null
+            else if (v == ALL || v == HOME) searchQuery else null
         adapters[phys].submit(applyBlocks(phys, rows))
         revealBlock(phys)
         val sig = pageSignature(phys)

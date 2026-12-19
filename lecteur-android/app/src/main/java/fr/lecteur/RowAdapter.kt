@@ -342,6 +342,33 @@ class RowAdapter(
     }
 
     /** Titre d'épisode : la pastille « non écouté » prend la couleur de l'appli. */
+    /** Mots de la recherche en cours, mis en gras dans les titres des résultats. */
+    var highlight: String? = null
+
+    private fun fold(c: Char): Char {
+        val n = java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFD)
+        return (n.firstOrNull() ?: c).lowercaseChar()
+    }
+
+    /** Le titre avec les mots cherchés en gras (sans tenir compte des accents ni des majuscules). */
+    private fun hl(text: String): CharSequence {
+        val q = highlight?.trim().orEmpty()
+        if (q.isEmpty() || text.isEmpty()) return text
+        val folded = String(CharArray(text.length) { fold(text[it]) })
+        val words = q.split(Regex("\\s+")).map { w -> String(CharArray(w.length) { fold(w[it]) }) }.filter { it.length >= 2 }
+        if (words.isEmpty()) return text
+        var out: android.text.SpannableString? = null
+        for (w in words) {
+            var i = folded.indexOf(w)
+            while (i >= 0) {
+                if (out == null) out = android.text.SpannableString(text)
+                out.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), i, i + w.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                i = folded.indexOf(w, i + w.length)
+            }
+        }
+        return out ?: text
+    }
+
     private fun dotted(v: View, text: String): CharSequence {
         if (!text.startsWith("● ")) return text
         return android.text.SpannableString(text).apply {
@@ -675,7 +702,7 @@ class RowAdapter(
                     title.textSize = 14.5f * scale
                     sub.textSize = 12f * scale
                 }
-                v.findViewById<TextView>(R.id.title).text = if (row.fresh) dotted(v, "● " + row.v.title) else row.v.title
+                v.findViewById<TextView>(R.id.title).text = if (row.fresh) dotted(v, "● " + row.v.title) else hl(row.v.title)
                 v.findViewById<TextView>(R.id.sub).text = row.v.meta ?: row.v.uploader
                 val dur = v.findViewById<TextView>(R.id.duration)
                 val ds = Yt.formatDuration(row.v.duration)
@@ -840,7 +867,7 @@ class RowAdapter(
             }
             is Row.Track -> {
                 val title = v.findViewById<TextView>(R.id.title)
-                title.text = row.title
+                title.text = hl(row.title)
                 title.setTextColor(
                     MaterialColors.getColor(
                         v, if (row.playing) com.google.android.material.R.attr.colorPrimary
