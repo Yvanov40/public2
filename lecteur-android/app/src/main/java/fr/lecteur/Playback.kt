@@ -321,6 +321,11 @@ object Playback {
         changed()
     }
 
+    fun moveToTop(i: Int) {
+        if (i in queue.indices && i > 0) queue.add(0, queue.removeAt(i))
+        changed()
+    }
+
     fun removeFromQueue(i: Int) {
         if (i in queue.indices) queue.removeAt(i)
         changed()

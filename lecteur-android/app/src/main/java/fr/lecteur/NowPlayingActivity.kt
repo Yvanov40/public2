@@ -1050,15 +1050,23 @@ class NowPlayingActivity : AppCompatActivity() {
     private fun showQueue() {
         val d = resources.displayMetrics.density
         fun dp(x: Float) = (x * d).toInt()
-        class Item(val title: String, val sub: String?, val thumb: String?, val dur: Long, val go: (() -> Unit)?)
+        class Item(val title: String, val sub: String?, val thumb: String?, val dur: Long, val go: (() -> Unit)?,
+                   val remove: (() -> Unit)? = null, val toNext: (() -> Unit)? = null)
         val current: Item?
         val items: List<Item>
         if (Music.active) {
             current = Music.tracks.getOrNull(Music.index)?.let { Item(it.title, it.artist, it.thumb, it.duration, null) }
-            items = Music.upcoming().take(80).map { (i, t) -> Item(t.title, t.artist, t.thumb, t.duration) { Music.jumpTo(i) } }
+            items = Music.upcoming().take(80).map { (_, t) ->
+                Item(t.title, t.artist, t.thumb, t.duration, { Music.indexOfTrack(t).takeIf { it >= 0 }?.let { Music.jumpTo(it) } },
+                    remove = { Music.removeUpcoming(t) }, toNext = { Music.moveNext(t) })
+            }
         } else {
             current = null
-            items = Playback.queue.map { Item(it.title, it.artist, it.thumb, 0, null) }
+            items = Playback.queue.toList().map { q ->
+                Item(q.title, q.artist, q.thumb, 0, null,
+                    remove = { Playback.queue.indexOf(q).takeIf { it >= 0 }?.let { Playback.removeFromQueue(it) } },
+                    toNext = { Playback.queue.indexOf(q).takeIf { it >= 0 }?.let { Playback.moveToTop(it) } })
+            }
         }
         if (items.isEmpty()) {
             Toast.makeText(this, if (Music.active) "Rien après ce titre" else "La file d'attente est vide", Toast.LENGTH_SHORT).show()
@@ -1151,7 +1159,7 @@ class NowPlayingActivity : AppCompatActivity() {
             })
         }
         items.forEachIndexed { i, it ->
-            val v = row(it, false, i + 1)
+            val v = swipeable(row(it, false, i + 1), it.remove, it.toNext, box)
             box.addView(v)
             if (Settings.moving && i < 12) {
                 v.alpha = 0f; v.translationY = dp(10f).toFloat()
@@ -1169,6 +1177,101 @@ class NowPlayingActivity : AppCompatActivity() {
             }
         }
         dlg.show()
+    }
+
+    /**
+     * Ligne de la file qu'on fait glisser : vers la gauche « Retirer », vers la droite « Ensuite ».
+     * La ligne suit le doigt ; lâchée assez loin, elle part et la liste se resserre.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun swipeable(row: View, remove: (() -> Unit)?, toNext: (() -> Unit)?, box: LinearLayout): View {
+        if (remove == null && toNext == null) return row
+        val d = resources.displayMetrics.density
+        val wrap = FrameLayout(this)
+        fun label(text: String, start: Boolean, color: Int) = TextView(this).apply {
+            this.text = text
+            setTextColor(color); textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER_VERTICAL or if (start) android.view.Gravity.START else android.view.Gravity.END
+            setPadding((22 * d).toInt(), 0, (22 * d).toInt(), 0)
+            alpha = 0f
+        }
+        val left = label("▶  Ensuite", true, 0xFF8FE3A8.toInt())
+        val right = label("Retirer  ✕", false, 0xFFFF8A80.toInt())
+        wrap.addView(left, FrameLayout.LayoutParams(-1, -1))
+        wrap.addView(right, FrameLayout.LayoutParams(-1, -1))
+        wrap.addView(row)
+        row.isClickable = true // pour recevoir tout le geste, même sans action au toucher
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop * 1.3f
+        var x0 = 0f; var y0 = 0f; var on = false
+        row.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; on = false }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - x0; val dy = e.rawY - y0
+                    if (!on && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.4f &&
+                        ((dx < 0 && remove != null) || (dx > 0 && toNext != null))) {
+                        on = true
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                        v.onTouchEvent(c); c.recycle()
+                        x0 = e.rawX - dx
+                    }
+                    if (on) {
+                        var t = e.rawX - x0
+                        if (t < 0 && remove == null) t = 0f
+                        if (t > 0 && toNext == null) t = 0f
+                        v.translationX = t
+                        val p = (Math.abs(t) / (v.width * 0.35f)).coerceAtMost(1f)
+                        left.alpha = if (t > 0) p else 0f
+                        right.alpha = if (t < 0) p else 0f
+                        v.alpha = 1f - 0.4f * p
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (on) {
+                    on = false
+                    val t = v.translationX
+                    val go = e.actionMasked == MotionEvent.ACTION_UP && Math.abs(t) > v.width * 0.35f
+                    if (go && t < 0) {
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                        v.animate().translationX(-v.width.toFloat()).alpha(0f).setDuration(160).withEndAction {
+                            remove?.invoke()
+                            // La liste se resserre
+                            val h = wrap.height
+                            val a = android.animation.ValueAnimator.ofInt(h, 0)
+                            a.duration = 220
+                            a.addUpdateListener { wrap.layoutParams = wrap.layoutParams.apply { height = it.animatedValue as Int } }
+                            a.addListener(object : android.animation.AnimatorListenerAdapter() {
+                                override fun onAnimationEnd(x: android.animation.Animator) { box.removeView(wrap) }
+                            })
+                            a.start()
+                        }.start()
+                    } else if (go && t > 0) {
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                        toNext?.invoke()
+                        // Elle remonte juste sous « Ensuite »
+                        v.animate().translationX(0f).alpha(1f).setDuration(220).withEndAction {
+                            val at = box.indexOfChild(wrap)
+                            val first = (0 until box.childCount).firstOrNull { box.getChildAt(it) is FrameLayout } ?: at
+                            if (at > first) {
+                                box.removeView(wrap); box.addView(wrap, first)
+                                wrap.alpha = 0f; wrap.translationY = -12 * d
+                                wrap.animate().alpha(1f).translationY(0f).setDuration(260).start()
+                            }
+                        }.start()
+                        left.animate().alpha(0f).setDuration(200).start()
+                    } else {
+                        v.animate().translationX(0f).alpha(1f).setDuration(320)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
+                        left.animate().alpha(0f).setDuration(200).start()
+                        right.animate().alpha(0f).setDuration(200).start()
+                    }
+                    return@setOnTouchListener true
+                }
+            }
+            on
+        }
+        return wrap
     }
 
     private fun sleepDialog() {

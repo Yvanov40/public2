@@ -726,5 +726,28 @@ object Music {
         }
     }
 
+    /** Retire un titre à venir de la liste en cours. */
+    fun removeUpcoming(t: Track) {
+        val i = tracks.indexOf(t)
+        if (i <= index) return
+        tracks = tracks.toMutableList().apply { removeAt(i) }
+        original = original.toMutableList().apply { remove(t) }
+        resyncAfterCurrent()
+        prefetchNext()
+        Playback.notifyChanged()
+    }
+
+    /** Fait passer un titre à venir juste après celui en cours. */
+    fun moveNext(t: Track) {
+        val i = tracks.indexOf(t)
+        if (i <= index + 1) return
+        tracks = tracks.toMutableList().apply { removeAt(i); add(index + 1, t) }
+        resyncAfterCurrent()
+        prefetchNext()
+        Playback.notifyChanged()
+    }
+
+    fun indexOfTrack(t: Track) = tracks.indexOf(t)
+
     fun upcoming(): List<Pair<Int, Track>> = tracks.withIndex().drop(index + 1).map { it.index to it.value }
 }
