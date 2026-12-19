@@ -112,6 +112,10 @@ Maintenir le doigt 2 s pour quitter (extinction vers le noir, sans éblouissemen
 
 ## Gestes
 
+Accueil à portée de pouce (action de geste) : toute la grille descend vers le bas de
+l'écran pour atteindre les icônes du haut d'une main ; elle remonte au prochain toucher dans
+le vide, au lancement d'une appli, ou en refaisant le geste.
+
 Deux doigts glissés ensemble vers le haut ou le bas sur l'accueil : luminosité du téléphone
 (jauge discrète à droite ; droit « Modifier les paramètres système »).
 

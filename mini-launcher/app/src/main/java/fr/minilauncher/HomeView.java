@@ -57,6 +57,10 @@ final class HomeView extends FrameLayout {
         /** La bulle contacts a besoin de l'autorisation « Contacts ». */
         default void onNeedContacts() {
         }
+
+        /** Toucher simple dans le vide de l'accueil. */
+        default void onEmptyTap() {
+        }
     }
 
     private static final long LONG_PRESS_MS = 500;
@@ -176,7 +180,7 @@ final class HomeView extends FrameLayout {
                 grid.setExternalDrag(false);
                 invalidate();
                 // On vise avec l'icône, dessinée au-dessus du doigt.
-                host.onFolderAppDrop(app, null, x - grid.getLeft(), y - 46 * dp - grid.getTop(), true);
+                host.onFolderAppDrop(app, null, x - gl(), y - 46 * dp - gt(), true);
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
@@ -214,7 +218,7 @@ final class HomeView extends FrameLayout {
                 // Lâché sur place : le menu, déjà ouvert, reste. Sinon, dépôt (si l'accueil
                 // n'est pas verrouillé) ; on vise avec l'icône, dessinée au-dessus du doigt.
                 if (moved && !Store.get(getContext()).homeLocked()) {
-                    host.onFolderAppDrop(app, folder, x - grid.getLeft(), y - 46 * dp - grid.getTop(), true);
+                    host.onFolderAppDrop(app, folder, x - gl(), y - 46 * dp - gt(), true);
                 }
                 return true;
             }
@@ -266,7 +270,7 @@ final class HomeView extends FrameLayout {
     private boolean resizeConsume;
 
     private boolean resizeTouch(MotionEvent e) {
-        float x = e.getX() - grid.getLeft(), y = e.getY() - grid.getTop();
+        float x = e.getX() - gl(), y = e.getY() - gt();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 resizeHandle = grid.handleAt(x, y);
@@ -397,6 +401,15 @@ final class HomeView extends FrameLayout {
                 (int) (android.graphics.Color.red(a) + (android.graphics.Color.red(b) - android.graphics.Color.red(a)) * t),
                 (int) (android.graphics.Color.green(a) + (android.graphics.Color.green(b) - android.graphics.Color.green(a)) * t),
                 (int) (android.graphics.Color.blue(a) + (android.graphics.Color.blue(b) - android.graphics.Color.blue(a)) * t));
+    }
+
+    /** Position de la grille à l'écran, déplacements compris (profondeur, accueil abaissé). */
+    private float gl() {
+        return grid.getLeft() + grid.getTranslationX();
+    }
+
+    private float gt() {
+        return grid.getTop() + grid.getTranslationY();
     }
 
     private HomeGrid grid() {
@@ -547,7 +560,7 @@ final class HomeView extends FrameLayout {
                 downTime = e.getDownTime();
                 decided = false;
                 draggingItem = false;
-                touchedItem = grid.itemAt(x - grid.getLeft(), y - grid.getTop());
+                touchedItem = grid.itemAt(x - gl(), y - gt());
                 toChildren = touchedItem != null && touchedItem.widget;
                 boolean inBand = x < bandWidth() || x > getWidth() - bandWidth();
 
@@ -560,7 +573,7 @@ final class HomeView extends FrameLayout {
                         folderWheel.setShowName(grid.folderShowName(touchedItem.folder));
                         grid.unfold(touchedItem);
                         folderWheel.open(touchedItem.folder, grid.folderColor(touchedItem.folder),
-                                grid.folderApps(touchedItem.folder), c[0] + grid.getLeft(), c[1] + grid.getTop());
+                                grid.folderApps(touchedItem.folder), c[0] + gl(), c[1] + gt());
                         folderForwarding = true;
                         folderWheel.handleTouch(e);
                         postDelayed(longPress, LONG_PRESS_MS);
@@ -651,7 +664,7 @@ final class HomeView extends FrameLayout {
                     } else if (touchedItem != null && touchedItem.folder != null) {
                         // Dossier à icônes directes : la mini-icône touchée s'ouvre ; ailleurs (ou
                         // sur « +n »), le cercle du dossier s'ouvre et reste affiché.
-                        AppRepository.AppEntry app = grid.folderAppAt(touchedItem, downX - grid.getLeft(), downY - grid.getTop());
+                        AppRepository.AppEntry app = grid.folderAppAt(touchedItem, downX - gl(), downY - gt());
                         if (app != null) {
                             host.onLaunchHomeApp(app, grid.screenBoundsOf(touchedItem));
                         } else {
@@ -662,9 +675,9 @@ final class HomeView extends FrameLayout {
                         folderWheel.setShowName(grid.folderShowName(touchedItem.folder));
                         grid.unfold(touchedItem);
                         folderWheel.open(touchedItem.folder, grid.folderColor(touchedItem.folder),
-                                        grid.folderApps(touchedItem.folder), c[0] + grid.getLeft(), c[1] + grid.getTop());
+                                        grid.folderApps(touchedItem.folder), c[0] + gl(), c[1] + gt());
                                 MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN,
-                                        c[0] + grid.getLeft(), c[1] + grid.getTop(), 0);
+                                        c[0] + gl(), c[1] + gt(), 0);
                                 folderWheel.handleTouch(down);
                                 down.setAction(MotionEvent.ACTION_UP);
                                 folderWheel.handleTouch(down); // simple toucher : le cercle reste ouvert
@@ -684,6 +697,7 @@ final class HomeView extends FrameLayout {
                             lastTapTime = now;
                             lastTapX = x;
                             lastTapY = y;
+                            host.onEmptyTap();
                         }
                     }
                 }
@@ -991,7 +1005,7 @@ final class HomeView extends FrameLayout {
         float[] c = grid.centerOf(touchedItem);
         if (linked.isEmpty() || c == null) return false;
         Store store = Store.get(getContext());
-        folderWheel.openLinked(app.label, store.accent(), linked, c[0] + grid.getLeft(), c[1] + grid.getTop(),
+        folderWheel.openLinked(app.label, store.accent(), linked, c[0] + gl(), c[1] + gt(),
                 store.linkedStyle(key));
         folderForwarding = true;
         MotionEvent down = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(),
@@ -1033,7 +1047,7 @@ final class HomeView extends FrameLayout {
                 return true;
             case MotionEvent.ACTION_UP:
                 draggingItem = false;
-                grid.endDrag(x - grid.getLeft(), y - grid.getTop());
+                grid.endDrag(x - gl(), y - gt());
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 draggingItem = false;

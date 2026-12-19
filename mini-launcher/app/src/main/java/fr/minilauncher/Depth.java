@@ -20,6 +20,18 @@ final class Depth implements SensorEventListener {
     private final float px;
     private final float[] rot = new float[9], ori = new float[3];
     private float baseP = Float.NaN, baseR, curX, curY;
+    private float lift; // décalage vers le bas en plus (accueil à portée de pouce)
+    private boolean running;
+
+    /** Décalage vertical ajouté aux plans proches (accueil abaissé). */
+    void setLift(float y) {
+        lift = y;
+        if (!running) for (View v : near) v.setTranslationY(y);
+    }
+
+    boolean running() {
+        return running;
+    }
 
     Depth(Context c, View[] near, View[] far) {
         sm = c.getSystemService(SensorManager.class);
@@ -32,13 +44,14 @@ final class Depth implements SensorEventListener {
         if (sm == null) return;
         Sensor s = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
         if (s == null) s = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME);
+        if (s != null) running = sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME);
     }
 
     void stop() {
         if (sm != null) sm.unregisterListener(this);
+        running = false;
         baseP = Float.NaN;
-        for (View v : near) v.animate().translationX(0).translationY(0).setDuration(200).start();
+        for (View v : near) v.animate().translationX(0).translationY(lift).setDuration(200).start();
         for (View v : far) v.animate().translationX(0).translationY(0).setDuration(200).start();
     }
 
@@ -59,7 +72,7 @@ final class Depth implements SensorEventListener {
         curY += (ty - curY) * 0.2f;
         for (View v : near) {
             v.setTranslationX(-curX * px);
-            v.setTranslationY(curY * px);
+            v.setTranslationY(curY * px + lift);
         }
         for (View v : far) {
             v.setTranslationX(-curX * px * 0.45f);

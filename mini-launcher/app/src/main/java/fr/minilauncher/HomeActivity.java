@@ -44,6 +44,42 @@ public final class HomeActivity extends Activity
     private ArcView arc;
     private SphereView people;
 
+    private boolean reach;
+    private float reachY;
+
+    /**
+     * Accueil à portée de pouce : toute la grille descend vers le bas de l'écran (les icônes
+     * du haut deviennent atteignables) ; elle remonte au prochain toucher dans le vide, au
+     * lancement d'une appli, ou en refaisant le geste.
+     */
+    void toggleReach() {
+        setReach(!reach);
+    }
+
+    private void setReach(boolean on) {
+        if (on == reach) return;
+        reach = on;
+        float dp = getResources().getDisplayMetrics().density;
+        float target = on ? Math.max(0f, home.getHeight() * 0.36f) : 0f;
+        float f = Math.max(0.01f, Store.get(this).speedFactor());
+        android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(reachY, target);
+        va.setDuration((long) (320 * f));
+        va.setInterpolator(new android.view.animation.OvershootInterpolator(on ? 1.1f : 0.6f));
+        va.addUpdateListener(an -> {
+            reachY = (float) an.getAnimatedValue();
+            if (depth != null && depth.running()) depth.setLift(reachY);
+            else grid.setTranslationY(reachY);
+            clockBox.setAlpha(1f - Math.min(1f, reachY / (120 * dp))); // l'horloge s'efface pour laisser place
+        });
+        va.start();
+        if (Store.get(this).haptic()) home.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    @Override
+    public void onEmptyTap() {
+        if (reach) setReach(false);
+    }
+
     @Override
     public void onNeedContacts() {
         Toast.makeText(this, "Autorise l'accès aux contacts pour la bulle contacts", Toast.LENGTH_LONG).show();
@@ -571,6 +607,7 @@ public final class HomeActivity extends Activity
     }
 
     private void closeOverlays() {
+        if (reach) setReach(false);
         if (arc != null) arc.dismiss();
         home.cancelPlacement();
         grid.endResize();
@@ -717,6 +754,7 @@ public final class HomeActivity extends Activity
             home.ripple(bounds.exactCenterX() - loc[0], bounds.exactCenterY() - loc[1]);
         }
         grid.hop(app);
+        if (reach) home.postDelayed(() -> setReach(false), 400);
         if (Build.VERSION.SDK_INT >= 30 && Store.get(this).haptic()) {
             home.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
         }
