@@ -228,6 +228,10 @@ final class MosaicView extends View {
             fill.setAlpha(110);
             c.drawCircle(x, y, half + 6 * dp, fill);
             drawIcon(c, apps.get(hover).icon, x, y, half, 255);
+            if (store.speedFactor() != 0f) {
+                HomeView.hoverFx(c, dp, x, y, half, accent, (now - hoverAt) / 300f, true);
+                postInvalidateOnAnimation();
+            }
         }
 
         // Bulle au-dessus du pouce : l'appli visée en grand et son nom.

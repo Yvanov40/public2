@@ -216,8 +216,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
 - Morphing : à l'ouverture d'un dossier de l'accueil (icône en grille), ses 4 premières
   applis partent de leur place miniature dans l'icône et grandissent jusqu'au cercle ;
   à la fermeture (sans lancer d'appli), elles y rentrent.
-- Alphabet des bords : mêmes effets que les cercles sous le doigt (onde de survol, aimant,
-  anneau en orbite).
+- Alphabet des bords, mosaïque, arc du pouce : mêmes effets que les cercles sous le doigt
+  (onde de survol, anneau en orbite ; aimant dans l'alphabet).
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

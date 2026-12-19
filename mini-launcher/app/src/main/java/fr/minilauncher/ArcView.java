@@ -451,6 +451,10 @@ final class ArcView extends View {
                 fill.setColor(accent);
                 fill.setAlpha((int) (110 * near * e));
                 c.drawCircle(x, y, half + 6 * dp, fill);
+                if (open && f != 0f && idx == lastMarker) {
+                    HomeView.hoverFx(c, dp, x, y, half, accent, (now - tickAt) / 300f, near > 0.8f);
+                    postInvalidateOnAnimation();
+                }
             }
             drawIcon(c, all.get(idx).icon, x, y, half, (int) (255 * fade * e));
         }
@@ -475,6 +479,10 @@ final class ArcView extends View {
                 fill.setColor(accent);
                 fill.setAlpha(120);
                 c.drawCircle(x, y, half + 6 * dp, fill);
+                if (f != 0f) {
+                    HomeView.hoverFx(c, dp, x, y, half, accent, (now - tickAt) / 300f, true);
+                    postInvalidateOnAnimation();
+                }
             }
             drawIcon(c, favs.get(i).icon, x, y, half, (int) (255 * k));
         }
