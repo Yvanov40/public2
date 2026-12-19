@@ -69,6 +69,22 @@ public final class NightLight extends Activity {
     }
 
     private boolean quitting, released;
+    /** Moment où la veilleuse a quitté l'écran (l'accueil revient alors en fondu depuis le noir). */
+    static volatile long leftAt = -1;
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Quelle que soit la sortie (maintien, minuterie, bouton Accueil…), l'accueil reprendra
+        // depuis un écran noir et s'éclairera lentement : pas d'éblouissement.
+        leftAt = SystemClock.uptimeMillis();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        leftAt = -1;
+    }
     private long quitAt;
 
     /**
@@ -93,8 +109,9 @@ public final class NightLight extends Activity {
                 stopLockTask();
             } catch (RuntimeException ignored) {
             }
+            leftAt = SystemClock.uptimeMillis();
             finish();
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+            overridePendingTransition(0, 0); // l'accueil apparaît noir, puis s'éclaire lentement
         }, 1350);
     }
 

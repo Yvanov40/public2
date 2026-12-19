@@ -41,6 +41,22 @@ public final class HomeActivity extends Activity
     private Aurora aurora;
     private ChargeFx chargeFx;
     private Sky sky;
+    /** Voile noir du retour de la veilleuse : l'accueil s'éclaire lentement depuis le noir. */
+    private View wakeVeil;
+
+    private void wakeFromNight() {
+        long left = NightLight.leftAt;
+        if (left < 0 || android.os.SystemClock.uptimeMillis() - left > 5000) return;
+        NightLight.leftAt = -1;
+        wakeVeil.animate().cancel();
+        wakeVeil.bringToFront();
+        wakeVeil.setVisibility(View.VISIBLE);
+        wakeVeil.setAlpha(1f);
+        // Lent au début (les yeux sont habitués au noir), puis plus franc.
+        wakeVeil.animate().alpha(0f).setStartDelay(450).setDuration(2800)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator(1.8f))
+                .withEndAction(() -> wakeVeil.setVisibility(View.GONE)).start();
+    }
     private Season season;
     private final MusicBeat music = new MusicBeat();
 
@@ -348,6 +364,11 @@ public final class HomeActivity extends Activity
         // La grille commence juste sous l'horloge.
         clockBox.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateGridTop());
         setContentView(home);
+        wakeVeil = new View(this);
+        wakeVeil.setBackgroundColor(Color.BLACK);
+        wakeVeil.setVisibility(View.GONE);
+        home.addView(wakeVeil, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         chargeFx = new ChargeFx(this);
         home.addView(chargeFx, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -701,6 +722,7 @@ public final class HomeActivity extends Activity
     @Override
     protected void onStart() {
         super.onStart();
+        wakeFromNight();
         try {
             widgetHost.startListening();
         } catch (RuntimeException ignored) {
