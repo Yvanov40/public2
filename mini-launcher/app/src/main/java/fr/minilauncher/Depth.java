@@ -33,7 +33,13 @@ final class Depth implements SensorEventListener {
         return running;
     }
 
+    private final android.app.WallpaperManager wm;
+    private View token; // vue de l'accueil, pour décaler le fond d'écran
+    private float lastWx = 0.5f, lastWy = 0.5f;
+
     Depth(Context c, View[] near, View[] far) {
+        wm = android.app.WallpaperManager.getInstance(c);
+        token = near.length > 0 ? near[0] : null;
         sm = c.getSystemService(SensorManager.class);
         this.near = near;
         this.far = far;
@@ -51,6 +57,12 @@ final class Depth implements SensorEventListener {
         if (sm != null) sm.unregisterListener(this);
         running = false;
         baseP = Float.NaN;
+        if (token != null && token.getWindowToken() != null) {
+            try {
+                wm.setWallpaperOffsets(token.getWindowToken(), 0.5f, 0.5f);
+            } catch (RuntimeException ignored) {
+            }
+        }
         for (View v : near) v.animate().translationX(0).translationY(lift).setDuration(200).start();
         for (View v : far) v.animate().translationX(0).translationY(0).setDuration(200).start();
     }
@@ -77,6 +89,17 @@ final class Depth implements SensorEventListener {
         for (View v : far) {
             v.setTranslationX(-curX * px * 0.45f);
             v.setTranslationY(curY * px * 0.45f);
+        }
+        // Le fond d'écran part dans l'autre sens (s'il est plus grand que l'écran) : vrai relief.
+        float wx = 0.5f + curX * 0.04f, wy = 0.5f - curY * 0.04f;
+        if (token != null && token.getWindowToken() != null
+                && (Math.abs(wx - lastWx) > 0.0015f || Math.abs(wy - lastWy) > 0.0015f)) {
+            lastWx = wx;
+            lastWy = wy;
+            try {
+                wm.setWallpaperOffsets(token.getWindowToken(), wx, wy);
+            } catch (RuntimeException ignored) {
+            }
         }
     }
 

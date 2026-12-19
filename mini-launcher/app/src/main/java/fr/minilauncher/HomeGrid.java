@@ -246,6 +246,18 @@ final class HomeGrid extends FrameLayout {
             }
             if (e != null) out.add(e);
         }
+        if (g.byUsage && out.size() > 1) {
+            // Ordre automatique : les plus utilisées d'abord (au plus près du doigt) ; à égalité,
+            // l'ordre choisi à la main.
+            Map<String, Integer> use = new HashMap<>();
+            for (Map.Entry<String, Integer> u : store.usage()) use.put(u.getKey(), u.getValue());
+            List<AppRepository.AppEntry> manual = new java.util.ArrayList<>(out);
+            out.sort((a, b) -> {
+                int c = Integer.compare(use.getOrDefault(Store.key(b.component), 0),
+                        use.getOrDefault(Store.key(a.component), 0));
+                return c != 0 ? c : Integer.compare(manual.indexOf(a), manual.indexOf(b));
+            });
+        }
         return out;
     }
 

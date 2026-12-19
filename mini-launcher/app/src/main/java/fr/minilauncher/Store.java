@@ -29,6 +29,7 @@ final class Store {
         boolean direct; // icônes directes : toucher une mini-icône ouvre son appli
         int openStyle; // 0 cercle, 1 colonne, 2 grille, 3 liste
         boolean showName = true;
+        boolean byUsage; // ordre automatique : les plus utilisées d'abord
         int iconSize = 2; // taille des icônes dans le dossier : 0 très petites … 4 très grandes
         final List<String> apps = new ArrayList<>();
 
@@ -450,6 +451,7 @@ final class Store {
                 g.iconSize = o.optInt("iconSize", 2);
                 g.openStyle = o.optInt("openStyle", 0);
                 g.showName = o.optBoolean("showName", true);
+                g.byUsage = o.optBoolean("byUsage", false);
                 JSONArray apps = o.getJSONArray("apps");
                 for (int j = 0; j < apps.length(); j++) g.apps.add(apps.getString(j));
                 out.add(g);
@@ -472,6 +474,7 @@ final class Store {
                 o.put("iconSize", g.iconSize);
                 o.put("openStyle", g.openStyle);
                 o.put("showName", g.showName);
+                o.put("byUsage", g.byUsage);
                 o.put("apps", new JSONArray(g.apps));
                 a.put(o);
             }
@@ -638,6 +641,14 @@ final class Store {
         Group g = find(gs, name);
         if (g == null) return;
         g.openStyle = style;
+        setGroups(gs);
+    }
+
+    void setFolderByUsage(String name, boolean on) {
+        List<Group> gs = groups();
+        Group g = find(gs, name);
+        if (g == null) return;
+        g.byUsage = on;
         setGroups(gs);
     }
 

@@ -209,6 +209,10 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   L'aurore s'allume là où on touche le vide, et devient plus discrète et plus chaude la nuit
   (22 h – 6 h). Onde d'arrivée depuis le bas au retour sur l'accueil. Icônes « gelée » qui
   s'écrasent sous le doigt et rebondissent.
+- Dossiers : « Ordre des applis » (Personnaliser) choisi à la main, ou automatique — les plus
+  utilisées d'abord, au plus près du doigt.
+- Effet de profondeur : le fond d'écran glisse aussi, à l'opposé des icônes (si le fond est
+  plus grand que l'écran).
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.
