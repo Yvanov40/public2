@@ -674,6 +674,9 @@ public final class HomeActivity extends Activity
             home.ripple(bounds.exactCenterX() - loc[0], bounds.exactCenterY() - loc[1]);
         }
         grid.hop(app);
+        if (Build.VERSION.SDK_INT >= 30 && Store.get(this).haptic()) {
+            home.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+        }
         Launcher.launch(this, app, bounds, home);
     }
 

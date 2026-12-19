@@ -337,6 +337,7 @@ final class FolderWheelView extends View {
             closing = null;
             burst = -1;
             if (listener != null) listener.onFolderOpened();
+            haptic(HapticFeedbackConstants.VIRTUAL_KEY); // le cercle s'ouvre : une touche légère
             dimAt = SystemClock.uptimeMillis();
         }
         this.realFolder = realFolder;
@@ -746,6 +747,7 @@ final class FolderWheelView extends View {
         getLocationOnScreen(loc);
         int half = (int) (24 * dp);
         int sx = (int) s.x + loc[0], sy = (int) s.y + loc[1];
+        if (android.os.Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM);
         listener.onFolderLaunch(s.app, new Rect(sx - half, sy - half, sx + half, sy + half));
         int idx = spots.indexOf(s);
         close();

@@ -540,6 +540,7 @@ final class AlphaStripView extends View {
         getLocationOnScreen(loc);
         int half = (int) (24 * dp);
         int sx = (int) c.x + loc[0], sy = (int) (c.y - 8 * dp) + loc[1];
+        if (android.os.Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM);
         listener.onStripLaunch(c.app, new Rect(sx - half, sy - half, sx + half, sy + half));
         close();
     }

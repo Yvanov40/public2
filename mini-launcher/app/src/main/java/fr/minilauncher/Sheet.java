@@ -378,8 +378,86 @@ final class Sheet {
         return b;
     }
 
+    /**
+     * Le panneau se tire vers son bord pour le fermer : il suit le doigt (avec une résistance
+     * élastique dans l'autre sens) ; lâché assez loin ou d'un geste vif, il se ferme, sinon il
+     * revient en place avec un ressort.
+     */
+    private final class DragRoot extends FrameLayout {
+        private float downY, lastY;
+        private long lastT;
+        private float vel;
+        private boolean dragging;
+        private final float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+
+        DragRoot() {
+            super(activity);
+        }
+
+        private float dir() {
+            return top ? -1f : 1f; // sens de fermeture
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+            if (center) return false;
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downY = lastY = e.getRawY();
+                    lastT = e.getEventTime();
+                    dragging = false;
+                    break;
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    float d = (e.getRawY() - downY) * dir();
+                    boolean atEdge = top ? !scroll.canScrollVertically(1) : !scroll.canScrollVertically(-1);
+                    if (d > slop * 1.5f && atEdge) {
+                        dragging = true;
+                        return true;
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
+            return false;
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (!dragging) return false;
+            float y = e.getRawY();
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    float dt = Math.max(1, e.getEventTime() - lastT);
+                    vel = (y - lastY) / dt * dir();
+                    lastY = y;
+                    lastT = e.getEventTime();
+                    float d = (y - downY) * dir();
+                    // Vers l'intérieur : il résiste (élastique).
+                    float off = d >= 0 ? d : -(float) Math.sqrt(-d) * 3f;
+                    panel.setTranslationY(off * dir());
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL: {
+                    dragging = false;
+                    float d = panel.getTranslationY() * dir();
+                    if (d > panel.getHeight() * 0.28f || vel > 1.1f) {
+                        dialog.dismiss(); // repart vers le bord depuis là où il est
+                    } else {
+                        panel.animate().translationY(0f).setDuration(320)
+                                .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
+                    }
+                    return true;
+                }
+                default:
+                    return true;
+            }
+        }
+    }
+
     void show() {
-        FrameLayout root = new FrameLayout(activity);
+        FrameLayout root = new DragRoot();
         int screenW = activity.getResources().getDisplayMetrics().widthPixels;
         int cardW = Math.min(screenW - px(32), px(420));
         FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(
