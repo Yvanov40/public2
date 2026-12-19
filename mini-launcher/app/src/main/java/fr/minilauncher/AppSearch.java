@@ -103,6 +103,13 @@ final class AppSearch {
                 none.setGravity(android.view.Gravity.CENTER);
                 none.setPadding(s.px(22), s.px(10), s.px(22), s.px(10));
                 s.content.addView(none);
+                // Rien trouvé : le message secoue la tête.
+                if (store.speedFactor() != 0f) {
+                    android.animation.ObjectAnimator no = android.animation.ObjectAnimator.ofFloat(none,
+                            View.TRANSLATION_X, 0f, -s.px(10), s.px(9), -s.px(6), s.px(4), -s.px(2), 0f);
+                    no.setDuration(420);
+                    no.start();
+                }
                 android.widget.TextView web = s.text("Chercher sur le web   ↵", 15, s.accent);
                 web.setGravity(android.view.Gravity.CENTER);
                 web.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));

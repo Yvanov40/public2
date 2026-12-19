@@ -67,12 +67,21 @@ public final class NightLight extends Activity {
         if (glow != null) glow.showHint();
     }
 
+    private boolean quitting;
+
+    /** Extinction : la lumière s'en va en fondu vers le noir, puis la veilleuse se ferme. */
     void quit() {
-        try {
-            stopLockTask();
-        } catch (RuntimeException ignored) {
-        }
-        finish();
+        if (quitting) return;
+        quitting = true;
+        View v = getWindow().getDecorView();
+        v.animate().alpha(0f).setDuration(700).withEndAction(() -> {
+            try {
+                stopLockTask();
+            } catch (RuntimeException ignored) {
+            }
+            finish();
+            overridePendingTransition(0, android.R.anim.fade_out);
+        }).start();
     }
 
     /** Luminosité de l'écran (0…1), très basse possible pour la nuit. */

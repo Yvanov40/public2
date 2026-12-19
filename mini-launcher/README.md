@@ -146,7 +146,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   Travelling vers les sous-dossiers ; carte de l'alphabet qui sort de la lettre ; tuiles des
   menus qui éclosent une à une.
   Icône qui bondit au lancement ; globe de la bulle qui tourne ; date qui suit l'heure au
-  retour ; veilleuse qui s'allume en fondu.
+  retour ; veilleuse qui s'allume et s'éteint en fondu ; onde qui jaillit de l'icône survolée ;
+  « Aucune appli » qui secoue la tête ; bulle qui rebondit quand on la pose.
   « Animations : aucune » coupe tout.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,

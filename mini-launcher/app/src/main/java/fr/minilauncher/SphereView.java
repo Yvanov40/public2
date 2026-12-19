@@ -102,6 +102,7 @@ final class SphereView extends View {
             store.setNum("sphereBy", (int) (e.getY() / getHeight() * 1000));
         } else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             moving = false;
+            pop(); // posée : elle rebondit
         }
         invalidate();
         return true;

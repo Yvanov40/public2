@@ -64,6 +64,7 @@ final class FolderWheelView extends View {
         float l, t, r, b; // case touchable (styles en panneau)
         float glow;       // 0…1 : survol, animé
         float mag;        // 0…1 : effet loupe, animé
+        long pingAt;      // moment où le doigt est arrivé dessus (onde)
         AppRepository.AppEntry app;
     }
 
@@ -688,7 +689,10 @@ final class FolderWheelView extends View {
                 }
                 if (h != hover) {
                     hover = h;
-                    if (h >= 0) haptic(HapticFeedbackConstants.CLOCK_TICK);
+                    if (h >= 0) {
+                        haptic(HapticFeedbackConstants.CLOCK_TICK);
+                        spots.get(h).pingAt = SystemClock.uptimeMillis(); // l'onde de survol part
+                    }
                     removeCallbacks(subDwell);
                     // Une lettre s'ouvre presque tout de suite ; un sous-dossier après un instant.
                     if (h >= 0 && isSub(spots.get(h))) {
@@ -987,6 +991,18 @@ final class FolderWheelView extends View {
                     x += ddx / d * push;
                     y += ddy / d * push;
                 }
+            }
+            // Onde de survol : un anneau jaillit de l'icône quand le doigt arrive dessus.
+            if (full && s.pingAt > 0 && store.speedFactor() != 0f) {
+                float pt = (SystemClock.uptimeMillis() - s.pingAt) / 300f;
+                if (pt < 1f) {
+                    edge.setColor(store.accent());
+                    edge.setAlpha((int) (200 * (1f - pt) * a));
+                    edge.setStrokeWidth(2.5f * dp * (1f - pt) + 0.5f * dp);
+                    canvas.drawCircle(x, y, hh + (6 + 22 * pt) * dp, edge);
+                    edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
+                    glowMoving = true;
+                } else s.pingAt = 0;
             }
             if (burst >= 0 && closing != null && !full) {
                 float out = 1f - burstE;
