@@ -337,6 +337,9 @@ class NowPlayingActivity : AppCompatActivity() {
         // Anneau de progression autour de la pochette, qu'on fait glisser pour avancer
         ring = CoverRing(this, coverCard).also { r ->
             frame.addView(r, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            // Au-dessus de l'ombre de la pochette (sinon la carte surélevée le recouvre)
+            r.translationZ = 40 * resources.displayMetrics.density
+            r.outlineProvider = null
             r.onDrag = { p ->
                 val d = if (Caster.isCasting) Caster.duration() else player.duration
                 dragging = p != null
