@@ -641,6 +641,7 @@ class MainActivity : AppCompatActivity() {
                 h.list.layoutManager = glm
                 adapters[position].onSectionLong = { a, k, t, adj -> sectionMenu(a, k, t, adj) }
                 attachPinch(h.list)
+                Motion.pressSpring(h.list)
                 h.list.addOnScrollListener(headerScroll)
                 h.list.addItemDecoration(Sections(adapters[position]))
                 rowSwipe(adapters[position]).attachToRecyclerView(h.list)
@@ -1730,7 +1731,16 @@ class MainActivity : AppCompatActivity() {
             is Row.ChannelHeader -> head.c.name
             else -> null
         }
-        if (name == null) { top.alpha = 1f; return }
+        if (name == null) {
+            top.alpha = 1f
+            // Le grand titre se resserre un peu quand on fait défiler, et reprend sa taille en haut
+            val p = if (Settings.moving) (rv.computeVerticalScrollOffset() / (110 * resources.displayMetrics.density)).coerceIn(0f, 1f) else 0f
+            top.pivotX = 0f; top.pivotY = top.height / 2f
+            val sc = 1f - 0.16f * p
+            top.scaleX = sc; top.scaleY = sc
+            return
+        }
+        top.scaleX = 1f; top.scaleY = 1f
         val v = rv.layoutManager?.findViewByPosition(0)
         val h = v?.height ?: 0
         val progress = if (v == null || h == 0) 1f else (-v.top / (h * 0.75f)).coerceIn(0f, 1f)
@@ -2104,6 +2114,7 @@ class MainActivity : AppCompatActivity() {
         val box = findViewById<LinearLayout>(R.id.bubbles)
         if (key == bubbleKey && box.childCount > 0) return
         bubbleKey = key
+        val before = Motion.widths(box)
         box.removeAllViews()
         // Loupe : bouton rond plus gros, à part à droite (le retour passe par le geste du système)
         val btnCorner = (if (Settings.style == "sharp" || Settings.style == "magazine") 0f else 28f) * resources.displayMetrics.density
@@ -2123,6 +2134,7 @@ class MainActivity : AppCompatActivity() {
         if (phys == 0) {
             filterIcons.forEach { (k, label, icon) ->
                 val b = iconBubble(label, icon, homeFilter == k && !settingsOpen, onLong = null) { tapBubble(k) }
+                b.tag = k
                 box.addView(b)
                 counts[k]?.takeIf { it > 0 }?.let { n -> b.post { countBadge(b, n) } }
             }
@@ -2137,6 +2149,8 @@ class MainActivity : AppCompatActivity() {
                 if (Settings.haptics) box.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
             }
             lastBubble = homeFilter
+            // Les bulles glissent de leur ancienne largeur à la nouvelle (l'ancienne se resserre, la nouvelle s'étire)
+            Motion.morph(box, before)
         } else {
             // Liste des fichiers : les bulles ramènent à l'accueil sur le bon type
             filterIcons.forEach { (k, label, icon) ->
@@ -7305,6 +7319,8 @@ class MainActivity : AppCompatActivity() {
                     .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
                 miniTitle.translationX = 24 * resources.displayMetrics.density; miniTitle.alpha = 0f
                 miniTitle.animate().translationX(0f).alpha(1f).setDuration(300).start()
+                // Et un reflet traverse le mini-lecteur
+                miniPlayer.postDelayed({ Motion.shine(miniPlayer) }, 180)
             }
         }
         tintMini(art)

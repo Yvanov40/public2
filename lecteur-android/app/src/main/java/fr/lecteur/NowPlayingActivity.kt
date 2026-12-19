@@ -84,6 +84,7 @@ class NowPlayingActivity : AppCompatActivity() {
             val norm = ((raw - 0.02f) / 0.22f).coerceIn(0f, 1f)
             energy += (norm - energy) * (if (norm > energy) 0.20f else 0.06f)
             ambient.energy = energy
+            halo?.energy = energy
             // Le fond bouge lentement : une image sur deux suffit (économie de batterie)
             if (++frameN % 2 == 0) ambient.step()
             if (!showLyrics) {
@@ -198,6 +199,7 @@ class NowPlayingActivity : AppCompatActivity() {
 
     // ——— Style de l'écran : pochette, vinyle (disque qui tourne), épuré ———
 
+    private var halo: Motion.Halo? = null
     private var spin: android.animation.ObjectAnimator? = null
     private var hole: View? = null
 
@@ -294,6 +296,15 @@ class NowPlayingActivity : AppCompatActivity() {
         pos = findViewById(R.id.pos)
         dur = findViewById(R.id.dur)
         play = findViewById(R.id.play)
+        // Ondes autour du bouton lecture, dessinées derrière la rangée des commandes
+        findViewById<View>(R.id.playCard).let { pc ->
+            halo = Motion.Halo(pc)
+            (pc.parent as? android.view.ViewGroup)?.let { row ->
+                row.background = halo
+                row.clipChildren = false
+                (row.parent as? android.view.ViewGroup)?.clipChildren = false
+            }
+        }
         shuffle = findViewById(R.id.shuffle)
         repeat = findViewById(R.id.repeat)
         lyricsScroll = findViewById(R.id.lyricsScroll)
@@ -515,6 +526,7 @@ class NowPlayingActivity : AppCompatActivity() {
         else player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
         Fx.swapIcon(play, if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         updateSpin(playing)
+        halo?.setPlaying(playing && Settings.moving)
         seek.playing = playing
         seek.wavy = Settings.moving
         ambient.still = !Settings.moving
@@ -560,6 +572,7 @@ class NowPlayingActivity : AppCompatActivity() {
                     pal.getDominantColor(base)
                 )
                 queueTint = base
+                halo?.color = blend(blobs[0], Color.WHITE, 0.35f)
                 ambient.set(if (Settings.npBlur) bmp else null, base, bottom, blobs)
                 if (root.background !== ambient) root.background = ambient
                 // Halo coloré sous la pochette (Android 9 et plus)
