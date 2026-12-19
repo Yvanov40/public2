@@ -20,6 +20,14 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   coulent lentement dans les chiffres et la date) ou holographique (les reflets arc-en-ciel glissent
   dans les chiffres quand on incline le téléphone).
 
+## Relief 3D et secousse
+
+- Icônes en relief 3D : quand on incline le téléphone, chaque icône pivote un peu sur elle-même,
+  comme une tuile posée sur l'écran (les widgets pivotent moins), puis revient à plat au repos.
+- Secouer le téléphone sur l'accueil : les icônes sautent et rebondissent en gelée, en cascade,
+  avec un éclat de lumière et une vibration.
+- Les deux se règlent dans Réglages > Apparence.
+
 ## Reflets
 
 - Les icônes, noms et widgets reçoivent un reflet qui glisse quand on incline le téléphone (il naît

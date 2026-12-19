@@ -781,6 +781,10 @@ public final class SettingsActivity extends Activity {
                 store.flag("depthOfField", true), on -> store.setFlag("depthOfField", on));
         toggle("Effet de profondeur", "Incliner le téléphone : les icônes flottent au-dessus du fond",
                 store.flag("depth", true), on -> store.setFlag("depth", on));
+        toggle("Icônes en relief 3D", "Incliner le téléphone : chaque icône pivote comme une tuile",
+                store.flag("icons3d", true), on -> store.setFlag("icons3d", on));
+        toggle("Secouer pour faire rebondir", "Une secousse du téléphone fait sauter les icônes en gelée",
+                store.flag("shakeFx", true), on -> store.setFlag("shakeFx", on));
         choice("Reflets sur les icônes", new String[]{"Aucun", "Brillant", "Holographique"},
                 store.num("glint", 1), i -> store.setNum("glint", i));
         note("Le reflet glisse sur les icônes quand on incline le téléphone, et un éclat les balaie "

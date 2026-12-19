@@ -41,6 +41,51 @@ public final class HomeActivity extends Activity
     private Aurora aurora;
     private ChargeFx chargeFx;
     private Sky sky;
+    /** Secousse du téléphone (accéléromètre) : les icônes rebondissent. */
+    private final Shaker shaker = new Shaker();
+
+    private final class Shaker implements android.hardware.SensorEventListener {
+        private long firstAt, lastShake;
+        private int hits;
+        private boolean on;
+
+        void start() {
+            if (on || !Store.get(HomeActivity.this).flag("shakeFx", true)) return;
+            android.hardware.SensorManager sm = getSystemService(android.hardware.SensorManager.class);
+            android.hardware.Sensor s = sm == null ? null : sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+            if (s != null) on = sm.registerListener(this, s, android.hardware.SensorManager.SENSOR_DELAY_UI);
+        }
+
+        void stop() {
+            if (!on) return;
+            android.hardware.SensorManager sm = getSystemService(android.hardware.SensorManager.class);
+            if (sm != null) sm.unregisterListener(this);
+            on = false;
+        }
+
+        @Override
+        public void onSensorChanged(android.hardware.SensorEvent e) {
+            float g = (float) Math.sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]);
+            if (Math.abs(g - 9.81f) < 11f) return; // il faut une vraie secousse
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - firstAt > 600) {
+                firstAt = now;
+                hits = 0;
+            }
+            if (++hits >= 3 && now - lastShake > 1500) {
+                lastShake = now;
+                hits = 0;
+                if (!hasWindowFocus()) return;
+                grid.shake();
+                aurora.poke(home.getWidth() / 2f, home.getHeight() / 2f);
+                Haptics.play(home, android.view.HapticFeedbackConstants.LONG_PRESS);
+            }
+        }
+
+        @Override
+        public void onAccuracyChanged(android.hardware.Sensor s, int a) {
+        }
+    }
     private long chargePendingAt;
     /** Chargeur branché : l'animation tout de suite si l'accueil est visible, sinon au retour. */
     private final android.content.BroadcastReceiver powerReceiver = new android.content.BroadcastReceiver() {
@@ -648,6 +693,7 @@ public final class HomeActivity extends Activity
         super.onPause();
         closeOverlays();
         if (depth != null) depth.stop();
+        shaker.stop();
     }
 
     @Override
@@ -668,6 +714,7 @@ public final class HomeActivity extends Activity
             depth = new Depth(this, new View[]{grid}, new View[]{clockBox});
             depth.tilt = (x, y) -> {
                 grid.setGlint(x, y);
+                grid.tilt3d(x, y);
                 FolderWheelView.setTilt(x, y);
                 if (sky != null) sky.tilt(x, y);
                 if (ink != null) ink.tilt(x, y);
@@ -676,7 +723,8 @@ public final class HomeActivity extends Activity
         Store st = Store.get(this);
         grid.reloadGlint();
         depth.move = st.flag("depth", true);
-        boolean holo = st.num("clockInk", 0) == 4 || Sky.enabled(this);
+        boolean holo = st.num("clockInk", 0) == 4 || Sky.enabled(this) || st.flag("icons3d", true);
+        shaker.start();
         if ((depth.move || grid.glintMode() != 0 || holo) && st.speedFactor() != 0f) depth.start();
     }
 

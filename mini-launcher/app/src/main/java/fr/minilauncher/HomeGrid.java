@@ -1331,6 +1331,52 @@ final class HomeGrid extends FrameLayout {
         invalidate();
     }
 
+    private float tilt3dX, tilt3dY;
+
+    /**
+     * Relief 3D : chaque icône pivote un peu sur elle-même avec l'inclinaison, comme une tuile
+     * posée sur l'écran (les widgets, plus grands, pivotent moins). Revient à plat au repos.
+     */
+    void tilt3d(float x, float y) {
+        if (!Store.get(getContext()).flag("icons3d", true)) x = y = 0;
+        if (Math.abs(x - tilt3dX) < 0.003f && Math.abs(y - tilt3dY) < 0.003f) return;
+        tilt3dX = x;
+        tilt3dY = y;
+        if (dragView != null || editing || resizeItem != null) return;
+        float cam = 12000 * getResources().getDisplayMetrics().density;
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            Store.HomeItem it = viewItems.get(v);
+            if (it == null) continue;
+            float k = 14f / Math.max(1, Math.max(it.w, it.h));
+            v.setCameraDistance(cam);
+            v.setRotationY(x * k);
+            v.setRotationX(-y * k);
+        }
+    }
+
+    /** Secouer le téléphone : les icônes sautent et rebondissent en gelée, en cascade. */
+    void shake() {
+        if (dragView != null || editing || Store.get(getContext()).speedFactor() == 0f) return;
+        float dp = getResources().getDisplayMetrics().density;
+        java.util.Random r = new java.util.Random();
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            if (viewItems.get(v) == null) continue;
+            v.animate().cancel();
+            v.setRotation((r.nextFloat() - 0.5f) * 26f);
+            v.setTranslationY(-(6 + r.nextFloat() * 16) * dp);
+            v.setTranslationX((r.nextFloat() - 0.5f) * 14 * dp);
+            float s = 1.06f + r.nextFloat() * 0.1f;
+            v.setScaleX(s);
+            v.setScaleY(2.1f - s); // écrasée d'un côté, étirée de l'autre : effet gelée
+            v.animate().rotation(0).translationX(0).translationY(0).scaleX(1f).scaleY(1f)
+                    .setStartDelay((long) (r.nextFloat() * 120)).setDuration(700)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(3.5f)).start();
+        }
+        sweep();
+    }
+
     /** Un éclat de lumière balaie l'accueil en diagonale (retour sur l'accueil). */
     void sweep() {
         if (glintMode() == 0 || Store.get(getContext()).speedFactor() == 0f) return;
