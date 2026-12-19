@@ -450,7 +450,7 @@ final class HomeGrid extends FrameLayout {
                 drawText(c, g.name.isEmpty() ? "?" : g.name.substring(0, 1).toUpperCase(), cx, cy, half * 0.95f);
                 return;
             }
-            paint.setColor(0xFF1B1D26);
+            paint.setColor(tileTint(g.color)); // fond teinté de la couleur du dossier
             paint.setAlpha(Math.max(tileAlpha, 120)); // reste visible sur le fond du cercle
             c.drawRoundRect(r, corner, corner, paint);
             if (border) {
@@ -956,6 +956,13 @@ final class HomeGrid extends FrameLayout {
         }
     }
 
+    /** Fond des icônes de dossier : sombre, avec une touche de la couleur du dossier. */
+    static int tileTint(int c) {
+        float t = 0.2f;
+        return Color.rgb((int) (0x1B + (Color.red(c) - 0x1B) * t), (int) (0x1D + (Color.green(c) - 0x1D) * t),
+                (int) (0x26 + (Color.blue(c) - 0x26) * t));
+    }
+
     private View unfolded, lifted;
 
     private View viewOf(Store.HomeItem it) {
@@ -1416,7 +1423,7 @@ final class HomeGrid extends FrameLayout {
                 canvas.drawText(s, cx, iy + tb.height() / 2f - tb.bottom, big);
             } else {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0xFF1B1D26);
+                paint.setColor(tileTint(g.color)); // fond teinté de la couleur du dossier
                 paint.setAlpha(tileAlpha);
                 canvas.drawRoundRect(r, corner, corner, paint);
                 if (border) {
@@ -1476,7 +1483,7 @@ final class HomeGrid extends FrameLayout {
             android.graphics.RectF box = new android.graphics.RectF(pad, pad, getWidth() - pad, getHeight() - pad - labelH);
             float corner = g.shape == 1 ? Math.min(box.width(), box.height()) / 2f : 18 * dp;
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFF1B1D26);
+            paint.setColor(tileTint(g.color)); // fond teinté de la couleur du dossier
             paint.setAlpha(tileAlpha);
             canvas.drawRoundRect(box, corner, corner, paint);
             if (border) {

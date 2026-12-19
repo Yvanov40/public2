@@ -43,6 +43,25 @@ public final class HomeActivity extends Activity
     private SphereView sphere;
     private MosaicView mosaic;
     private ArcView arc;
+    private SearchPill pill;
+
+    @Override
+    public void onSearchPill(boolean voice) {
+        if (!voice) {
+            AppSearch.show(this, repository.cached());
+            return;
+        }
+        try {
+            startActivity(new Intent(android.speech.RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException e2) {
+                Toast.makeText(this, "Pas de recherche vocale sur ce téléphone", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
     private SphereView people;
 
     private boolean reach;
@@ -149,6 +168,8 @@ public final class HomeActivity extends Activity
         mosaic = new MosaicView(this);
         mosaic.setFocus(() -> focusHome(true), () -> focusHome(false));
         home.setMosaic(mosaic);
+        pill = new SearchPill(this);
+        home.setPill(pill);
         arc = new ArcView(this);
         arc.setFocus(() -> focusHome(true), () -> focusHome(false));
         home.setArc(arc);
@@ -536,6 +557,7 @@ public final class HomeActivity extends Activity
         aurora.invalidate(); // l'aurore reprend son mouvement
         mosaic.invalidate();
         arc.invalidate();
+        pill.invalidate();
         people.invalidate();
         if (returning) {
             returning = false;
@@ -976,6 +998,7 @@ public final class HomeActivity extends Activity
         focusHome(false);
         mosaic.recede(false);
         arc.recede(false);
+        pill.recede(false);
         people.recede(false);
         sphere.recede(false);
     }
@@ -985,6 +1008,7 @@ public final class HomeActivity extends Activity
         focusHome(true);
         mosaic.recede(true);
         arc.recede(true);
+        pill.recede(true);
         people.recede(true);
         sphere.recede(true);
     }
@@ -1017,6 +1041,7 @@ public final class HomeActivity extends Activity
         focusHome(false);
         mosaic.recede(false);
         arc.recede(false);
+        pill.recede(false);
         people.recede(false);
         sphere.recede(false);
     }
@@ -1026,6 +1051,7 @@ public final class HomeActivity extends Activity
         focusHome(true);
         mosaic.recede(true);
         arc.recede(true);
+        pill.recede(true);
         people.recede(true);
         sphere.recede(true);
     }

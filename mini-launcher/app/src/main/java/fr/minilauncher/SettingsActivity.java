@@ -413,6 +413,8 @@ public final class SettingsActivity extends Activity {
                 store.alphaLearn(), on -> store.setFlag(Store.ALPHA_LEARN, on));
         toggle("Alphabet sur les bords", "L'index A–Z des deux côtés de l'écran", store.alphaOn(),
                 on -> store.setFlag(Store.ALPHA_ON, on));
+        toggle("Barre de recherche", "En bas de l'accueil : toucher = recherche, appui long = voix",
+                store.flag("pillOn", true), on -> store.setFlag("pillOn", on));
         toggle("Bulle contacts", "Tes contacts favoris en cercle : Appeler, SMS, WhatsApp d'un glissé",
                 store.flag("peopleOn", true), on -> store.setFlag("peopleOn", on));
         toggle("Arc du pouce", "Dans le coin bas : favoris en arc et molette de toutes les applis",

@@ -65,6 +65,10 @@ final class HomeView extends FrameLayout {
         /** Doigt posé dans le vide de l'accueil (l'aurore y répond). */
         default void onEmptyTouch(float x, float y) {
         }
+
+        /** Barre de recherche touchée (voice : appui long, recherche vocale). */
+        default void onSearchPill(boolean voice) {
+        }
     }
 
     private static final long LONG_PRESS_MS = 500;
@@ -89,6 +93,19 @@ final class HomeView extends FrameLayout {
     private float brightMid, brightStart, brightPos;
     private int brightMax;
     private long brightShownAt;
+    private SearchPill pill;
+    private boolean pillForwarding, hasPillHold = true;
+    private final Runnable pillHold = () -> {
+        hasPillHold = false; // l'appui long a déjà agi : le lâcher ne fait rien
+        Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
+        host().onSearchPill(true);
+    };
+
+    void setPill(SearchPill p) {
+        pill = p;
+        addView(p, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
     private ArcView arc;
     private boolean arcForwarding;
 
@@ -595,6 +612,7 @@ final class HomeView extends FrameLayout {
         if (mosaic != null) mosaic.setSafe(insets);
         if (people != null) people.setSafe(insets);
         if (arc != null) arc.setSafe(insets);
+        if (pill != null) pill.setSafe(insets);
         return super.onApplyWindowInsets(in);
     }
 
@@ -622,6 +640,23 @@ final class HomeView extends FrameLayout {
         if (pendingItemDrag) return pendingTouch(e);
         if (arranging) return arrangeTouch(e);
         if (grid.isEditing() && !draggingItem) return editTouch(e);
+        // Barre de recherche : toucher = recherche au clavier, appui long = recherche vocale.
+        if (pill != null && (pillForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
+                && pill.hit(e.getX(), e.getY())))) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                pillForwarding = true;
+                pill.press(true);
+                postDelayed(pillHold, 450);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                pillForwarding = false;
+                pill.press(false);
+                boolean wasHeld = !hasPillHold;
+                removeCallbacks(pillHold);
+                if (action == MotionEvent.ACTION_UP && !wasHeld) host.onSearchPill(false);
+                hasPillHold = true;
+            }
+            return true;
+        }
         // Arc du pouce : appui dans le coin, tout le geste lui revient jusqu'au lever du doigt.
         if (arc != null && (arcForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
                 && (arc.isOpen() || arc.hit(e.getX(), e.getY()))))) {
