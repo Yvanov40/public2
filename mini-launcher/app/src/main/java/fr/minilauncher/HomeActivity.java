@@ -78,6 +78,7 @@ public final class HomeActivity extends Activity
                 hits = 0;
                 if (!hasWindowFocus()) return;
                 grid.shake();
+                season.clearSnow();
                 aurora.poke(home.getWidth() / 2f, home.getHeight() / 2f);
                 Haptics.play(home, android.view.HapticFeedbackConstants.LONG_PRESS);
             }
@@ -269,6 +270,7 @@ public final class HomeActivity extends Activity
                 FrameLayout.LayoutParams.MATCH_PARENT));
         // Effets de saison : juste au-dessus de l'aurore, sous les icônes.
         season = new Season(this);
+        season.grid = grid;
         home.addView(season, home.indexOfChild(aurora) + 1, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 27) {

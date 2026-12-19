@@ -33,6 +33,10 @@ final class Season extends View {
     private int kind = -1;
     private long last;
     private float wind;
+    /** Neige posée : la grille (haut des icônes) et la congère du bas de l'écran. */
+    HomeGrid grid;
+    private final float[] drift = new float[40];
+    private final Path driftPath = new Path();
 
     Season(Context c) {
         super(c);
@@ -74,8 +78,16 @@ final class Season extends View {
         }
     }
 
+    /** Secousse : la congère du bas s'effondre. */
+    void clearSnow() {
+        java.util.Arrays.fill(drift, 0f);
+        invalidate();
+    }
+
     private void reset(int k) {
         kind = k;
+        clearSnow();
+        if (grid != null && k != SNOW) grid.meltSnow();
         int n = k == SNOW ? 80 : k == LEAVES ? 16 : k == PETALS ? 26 : k == FIREFLIES ? 28 : 0;
         parts = new float[n][8];
         for (float[] p : parts) spawn(p, true);
@@ -130,7 +142,24 @@ final class Season extends View {
                 case SNOW: {
                     float sway = (float) Math.sin(sec * 1.3f + p[5]) * 14 * dp;
                     p[0] += (p[2] + windPx * (p[4] / (3 * dp)) + sway) * dt;
+                    float y0 = p[1];
                     p[1] += p[3] * dt;
+                    // Les flocons proches (les gros) se posent sur les icônes et en bas de l'écran.
+                    if (p[4] > 2 * dp) {
+                        if (grid != null && grid.landSnow(p[0], y0, p[1])) {
+                            spawn(p, false);
+                            break;
+                        }
+                        int col = (int) (p[0] / Math.max(1, w) * drift.length);
+                        if (col >= 0 && col < drift.length && p[1] >= h - drift[col]) {
+                            for (int d = -2; d <= 2; d++) {
+                                int i = col + d;
+                                if (i >= 0 && i < drift.length) drift[i] = Math.min(28 * dp, drift[i] + (0.5f - Math.abs(d) * 0.18f) * dp);
+                            }
+                            spawn(p, false);
+                            break;
+                        }
+                    }
                     paint.setShader(null);
                     paint.setColor(Color.WHITE);
                     paint.setAlpha((int) (120 + 110 * Math.min(1f, p[4] / (3 * dp))));
@@ -182,7 +211,30 @@ final class Season extends View {
             }
         }
         paint.setShader(null);
+        if (kind == SNOW) drawDrift(c, w, h);
         postInvalidateOnAnimation();
+    }
+
+    /** Congère du bas : un bourrelet de neige lissé, légèrement bleuté dessous. */
+    private void drawDrift(Canvas c, int w, int h) {
+        float max = 0;
+        for (float d : drift) max = Math.max(max, d);
+        if (max < 1.5f * dp) return;
+        driftPath.reset();
+        driftPath.moveTo(0, h);
+        float step = w / (float) (drift.length - 1);
+        driftPath.lineTo(0, h - drift[0]);
+        for (int i = 1; i < drift.length; i++) {
+            float x0 = (i - 1) * step, x1 = i * step;
+            driftPath.quadTo(x0, h - drift[i - 1], (x0 + x1) / 2, h - (drift[i - 1] + drift[i]) / 2);
+        }
+        driftPath.lineTo(w, h - drift[drift.length - 1]);
+        driftPath.lineTo(w, h);
+        driftPath.close();
+        paint.setShader(new android.graphics.LinearGradient(0, h - max, 0, h, 0xF2FFFFFF, 0xFFD8E6F5,
+                Shader.TileMode.CLAMP));
+        c.drawPath(driftPath, paint);
+        paint.setShader(null);
     }
 
     @Override

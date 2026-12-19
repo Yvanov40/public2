@@ -12,6 +12,9 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   l'été, feuilles mortes qui tourbillonnent en automne. On peut aussi en imposer un, ou aucun
   (Réglages > Apparence > « Effets de saison »).
 - Le vent suit l'inclinaison du téléphone ; toucher le vide souffle les flocons autour du doigt.
+- La neige tient : les flocons se posent sur le haut des icônes (la couche grossit peu à peu) et
+  forment une congère en bas de l'écran. Toucher une icône fait tomber sa neige ; secouer le
+  téléphone fait tout dégringoler.
 
 ## Ciel vivant
 

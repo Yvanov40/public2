@@ -1029,6 +1029,7 @@ final class HomeGrid extends FrameLayout {
         for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
             if (e.getValue() == it) {
                 pressedView = e.getKey();
+                if (snowCaps.containsKey(pressedView)) dropSnow(pressedView); // la neige tombe sous le doigt
                 // Gelée : l'icône s'écrase sous le doigt (plus large que haute).
                 pressedView.animate().scaleX(0.95f).scaleY(0.84f).setDuration(90).start();
                 return;
@@ -1333,6 +1334,117 @@ final class HomeGrid extends FrameLayout {
 
     private float tilt3dX, tilt3dY;
 
+    // ------------------------------------------------------------ neige sur les icônes
+
+    private final Map<View, Float> snowCaps = new HashMap<>();
+    private final java.util.List<float[]> snowChunks = new java.util.ArrayList<>(); // x, y, vx, vy, r
+    private final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private long chunksAt;
+
+    /** Haut de l'icône d'une case 1×1 (repère de la grille), ou NaN si pas d'icône à cet endroit. */
+    private float iconTop(View v, Store.HomeItem it) {
+        if (it.widget || it.w > 1 || it.h > 1) return Float.NaN;
+        float half = store.iconSize() * dp / 2f;
+        float block = 2 * half + (store.labels() ? 22 * dp + labelExtra(store, getResources().getDisplayMetrics().scaledDensity) : 0);
+        return v.getTop() + Math.max(4 * dp, (v.getHeight() - block) / 2f);
+    }
+
+    /**
+     * Un flocon passe de y0 à y1 en x (repère du parent) : s'il touche le haut d'une icône, il s'y
+     * pose et la couche de neige grossit un peu. Renvoie true si le flocon s'est posé.
+     */
+    boolean landSnow(float x, float y0, float y1) {
+        if (dragView != null || editing) return false;
+        float ox = getLeft() + getTranslationX(), oy = getTop() + getTranslationY();
+        x -= ox;
+        y0 -= oy;
+        y1 -= oy;
+        float half = store.iconSize() * dp / 2f;
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            View v = e.getKey();
+            float cx = v.getLeft() + v.getWidth() / 2f;
+            if (Math.abs(x - cx) > half * 0.9f) continue;
+            float top = iconTop(v, e.getValue());
+            if (Float.isNaN(top)) continue;
+            Float cap = snowCaps.get(v);
+            float c = cap == null ? 0f : cap;
+            float surface = top - c;
+            if (y0 <= surface && y1 >= surface) {
+                snowCaps.put(v, Math.min(7 * dp, c + 0.05f * dp));
+                invalidate();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Fait tomber la neige d'une icône (null : de toutes), en petits morceaux. */
+    void dropSnow(View only) {
+        java.util.Random r = new java.util.Random();
+        float half = store.iconSize() * dp / 2f;
+        for (Map.Entry<View, Float> e : new java.util.ArrayList<>(snowCaps.entrySet())) {
+            View v = e.getKey();
+            if (only != null && v != only) continue;
+            Store.HomeItem it = viewItems.get(v);
+            float c = e.getValue();
+            snowCaps.remove(v);
+            if (it == null || c < dp) continue;
+            float top = iconTop(v, it), cx = v.getLeft() + v.getWidth() / 2f;
+            int n = (int) (4 + c / dp * 2);
+            for (int i = 0; i < n; i++) {
+                snowChunks.add(new float[]{cx + (r.nextFloat() * 2 - 1) * half * 0.8f, top - r.nextFloat() * c,
+                        (r.nextFloat() * 2 - 1) * 60 * dp, -r.nextFloat() * 120 * dp, (1.2f + r.nextFloat() * 2.2f) * dp});
+            }
+        }
+        chunksAt = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    void meltSnow() {
+        if (snowCaps.isEmpty()) return;
+        snowCaps.clear();
+        invalidate();
+    }
+
+    private void drawSnow(Canvas c) {
+        if (snowCaps.isEmpty() && snowChunks.isEmpty()) return;
+        float half = store.iconSize() * dp / 2f;
+        snowPaint.setColor(0xFFF7FBFF);
+        snowPaint.setShadowLayer(2 * dp, 0, dp, 0x40306090);
+        if (dragView == null && !editing) {
+            for (Map.Entry<View, Float> e : snowCaps.entrySet()) {
+                View v = e.getKey();
+                Store.HomeItem it = viewItems.get(v);
+                float cap = e.getValue();
+                if (it == null || cap < 0.6f * dp || v.getAlpha() < 0.5f) continue;
+                float top = iconTop(v, it) + v.getTranslationY(), cx = v.getLeft() + v.getWidth() / 2f + v.getTranslationX();
+                float w = half * 0.92f;
+                // Une couche bombée qui déborde un peu, avec deux petites bosses.
+                c.drawRoundRect(cx - w, top - cap, cx + w, top + Math.min(cap, 3 * dp), cap, cap, snowPaint);
+                c.drawCircle(cx - w * 0.35f, top - cap * 0.75f, cap * 0.7f, snowPaint);
+                c.drawCircle(cx + w * 0.3f, top - cap * 0.6f, cap * 0.55f, snowPaint);
+            }
+        }
+        if (!snowChunks.isEmpty()) {
+            long now = android.os.SystemClock.uptimeMillis();
+            float dt = Math.min(0.05f, (now - chunksAt) / 1000f);
+            chunksAt = now;
+            for (int i = snowChunks.size() - 1; i >= 0; i--) {
+                float[] p = snowChunks.get(i);
+                p[3] += 900 * dp * dt;
+                p[0] += p[2] * dt;
+                p[1] += p[3] * dt;
+                if (p[1] > getHeight() + 10 * dp) {
+                    snowChunks.remove(i);
+                    continue;
+                }
+                c.drawCircle(p[0], p[1], p[4], snowPaint);
+            }
+            postInvalidateOnAnimation();
+        }
+        snowPaint.clearShadowLayer();
+    }
+
     /**
      * Relief 3D : chaque icône pivote un peu sur elle-même avec l'inclinaison, comme une tuile
      * posée sur l'écran (les widgets, plus grands, pivotent moins). Revient à plat au repos.
@@ -1374,6 +1486,7 @@ final class HomeGrid extends FrameLayout {
                     .setStartDelay((long) (r.nextFloat() * 120)).setDuration(700)
                     .setInterpolator(new android.view.animation.OvershootInterpolator(3.5f)).start();
         }
+        dropSnow(null); // la neige posée sur les icônes dégringole
         sweep();
     }
 
@@ -1459,6 +1572,7 @@ final class HomeGrid extends FrameLayout {
         } else {
             super.dispatchDraw(canvas);
         }
+        drawSnow(canvas);
         drawBadges(canvas);
         if (resizeItem != null) drawResize(canvas);
         if (dragView == null && !externalDrag && resizeItem == null) return;
