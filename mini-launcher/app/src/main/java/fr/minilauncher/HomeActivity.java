@@ -40,6 +40,7 @@ public final class HomeActivity extends Activity
     private boolean returning;
     private Aurora aurora;
     private ChargeFx chargeFx;
+    private Sky sky;
     private long chargePendingAt;
     /** Chargeur branché : l'animation tout de suite si l'accueil est visible, sinon au retour. */
     private final android.content.BroadcastReceiver powerReceiver = new android.content.BroadcastReceiver() {
@@ -215,6 +216,9 @@ public final class HomeActivity extends Activity
                 (int) (260 * getResources().getDisplayMetrics().density), Gravity.BOTTOM));
         wallDim = new View(this);
         home.addView(wallDim, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        sky = new Sky(this);
+        home.addView(sky, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 27) {
             colorsListener = (colors, which) -> applyAppearance();
@@ -585,6 +589,7 @@ public final class HomeActivity extends Activity
         Store.get(this).pruneFolders();
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
         aurora.invalidate(); // l'aurore reprend son mouvement
+        sky.invalidate(); // le ciel se remet à l'heure
         mosaic.invalidate();
         arc.invalidate();
         pill.invalidate();
@@ -664,13 +669,14 @@ public final class HomeActivity extends Activity
             depth.tilt = (x, y) -> {
                 grid.setGlint(x, y);
                 FolderWheelView.setTilt(x, y);
+                if (sky != null) sky.tilt(x, y);
                 if (ink != null) ink.tilt(x, y);
             };
         }
         Store st = Store.get(this);
         grid.reloadGlint();
         depth.move = st.flag("depth", true);
-        boolean holo = st.num("clockInk", 0) == 4;
+        boolean holo = st.num("clockInk", 0) == 4 || Sky.enabled(this);
         if ((depth.move || grid.glintMode() != 0 || holo) && st.speedFactor() != 0f) depth.start();
     }
 

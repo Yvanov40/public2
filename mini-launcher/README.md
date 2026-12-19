@@ -6,6 +6,14 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Ciel vivant
+
+- Réglages > Apparence > « Ciel vivant » (désactivé par défaut) : le fond d'écran est remplacé par
+  un ciel qui suit l'heure réelle. Aube rosée, ciel bleu, couchant orangé, nuit bleu nuit.
+- Le soleil fait sa course en arc (plus orangé près de l'horizon), la lune en croissant la nuit.
+- La nuit, les étoiles scintillent et une étoile filante passe de temps en temps.
+- Le ciel glisse légèrement quand on incline le téléphone (relief).
+
 ## Encre de l'horloge
 
 - Réglages > Horloge > « Encre » : unie, couleur d'accent, dégradé, aurore animée (les couleurs

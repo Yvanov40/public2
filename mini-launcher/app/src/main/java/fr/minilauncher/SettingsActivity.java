@@ -770,6 +770,9 @@ public final class SettingsActivity extends Activity {
                 store.flag("aurora", true), on -> store.setFlag("aurora", on));
         slider("Intensité de l'aurore", 10, 100, store.num("auroraLevel", 45), "%d %%",
                 v -> store.setNum("auroraLevel", v));
+        toggle("Ciel vivant", "Remplace le fond d'écran par un ciel qui suit l'heure : aube, jour, "
+                + "couchant, nuit étoilée avec la lune et des étoiles filantes", Sky.enabled(this),
+                on -> store.setFlag("sky", on));
         toggle("Animation de charge", "Un liquide lumineux monte jusqu'au niveau de la batterie quand "
                 + "on branche le chargeur", store.flag("chargeFx", true), on -> store.setFlag("chargeFx", on));
         toggle("Onde de choc", "Un cercle qui s'ouvre fait onduler l'accueil derrière (Android 13+)",
