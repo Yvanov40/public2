@@ -200,6 +200,7 @@ class NowPlayingActivity : AppCompatActivity() {
     // ——— Style de l'écran : pochette, vinyle (disque qui tourne), épuré ———
 
     private var halo: Motion.Halo? = null
+    private var ring: CoverRing? = null
     private var spin: android.animation.ObjectAnimator? = null
     private var hole: View? = null
 
@@ -331,6 +332,25 @@ class NowPlayingActivity : AppCompatActivity() {
                 coverCard.layoutParams = lp
                 v.post { applyCoverStyle(size) }
             }
+        }
+
+        // Anneau de progression autour de la pochette, qu'on fait glisser pour avancer
+        ring = CoverRing(this, coverCard).also { r ->
+            frame.addView(r, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            r.onDrag = { p ->
+                val d = if (Caster.isCasting) Caster.duration() else player.duration
+                dragging = p != null
+                if (p != null && d > 0) { pos.text = fmt((d * p).toLong()); seek.progress = (p * 1000).toInt() }
+            }
+            r.onSeek = { p ->
+                val d = if (Caster.isCasting) Caster.duration() else player.duration
+                if (d > 0) { val to = (d * p).toLong(); if (Caster.isCasting) Caster.seekTo(to) else player.seekTo(to) }
+            }
+        }
+        // Appui long sur lecture : minuteur de mise en veille
+        findViewById<View>(R.id.playCard).setOnLongClickListener { v ->
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            sleepDialog(); true
         }
 
         findViewById<View>(R.id.close).setOnClickListener { finish() }
@@ -573,6 +593,11 @@ class NowPlayingActivity : AppCompatActivity() {
                 )
                 queueTint = base
                 halo?.color = blend(blobs[0], Color.WHITE, 0.35f)
+                // Barre de lecture et anneau aux couleurs de la pochette
+                val accent = pal?.let { p -> p.getLightVibrantColor(p.getVibrantColor(p.getLightMutedColor(Color.WHITE))) } ?: Color.WHITE
+                val acc = blend(accent, Color.WHITE, 0.15f)
+                seek.setColor(acc)
+                ring?.color = acc
                 ambient.set(if (Settings.npBlur) bmp else null, base, bottom, blobs)
                 if (root.background !== ambient) root.background = ambient
                 // Halo coloré sous la pochette (Android 9 et plus)
@@ -592,6 +617,7 @@ class NowPlayingActivity : AppCompatActivity() {
         val key = (t?.title ?: "") + "|" + (t?.artist ?: "")
         if (showLyrics && key != lyricsFor) loadLyrics(key, t)
         coverCard.isVisible = !showLyrics
+        ring?.isVisible = !showLyrics
         lyricsScroll.isVisible = showLyrics
         lyricsBtn.alpha = if (showLyrics) 1f else 0.7f
         // Chapitres (podcasts, vidéos) : bouton dédié, et le chapitre en cours en haut de l'écran
@@ -619,6 +645,7 @@ class NowPlayingActivity : AppCompatActivity() {
                 seek.progress = (p * 1000 / d).toInt()
                 pos.text = fmt(p)
             }
+            ring?.progress = p.toFloat() / d
             dur.text = fmt(d)
         }
         // Ligne de paroles en cours

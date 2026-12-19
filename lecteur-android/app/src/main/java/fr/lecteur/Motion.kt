@@ -215,3 +215,149 @@ object Motion {
         }
     }
 }
+
+/**
+ * Anneau de progression autour de la pochette (disque ou carré arrondi) :
+ * la lecture avance le long du bord, et on peut glisser le doigt sur l'anneau pour se déplacer.
+ * Les touchers ailleurs passent à la pochette dessous (gestes suivant / précédent, double appui…).
+ */
+class CoverRing(ctx: android.content.Context, private val cover: View) : View(ctx) {
+    var color = 0xFFFFFFFF.toInt()
+        set(v) { field = v; invalidate() }
+    /** 0..1 */
+    var progress = 0f
+        set(v) { if (!dragging) { field = v.coerceIn(0f, 1f); invalidate() } }
+    /** Appelé au relâché, avec la nouvelle position (0..1). */
+    var onSeek: ((Float) -> Unit)? = null
+    /** Pendant le glissé (pour afficher le temps). */
+    var onDrag: ((Float?) -> Unit)? = null
+
+    private val d = resources.displayMetrics.density
+    private val track = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    private val arc = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    private val knob = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val path = android.graphics.Path()
+    private val part = android.graphics.Path()
+    private val pm = android.graphics.PathMeasure()
+    private val pt = FloatArray(2)
+    private var len = 0f
+    private var dragging = false
+    private var dragP = 0f
+    private var grow = 0f
+
+    /** Le contour suit la pochette : écart à l'extérieur, et rayon d'angle (moitié de la taille = disque). */
+    private fun rebuild() {
+        val w = cover.width.toFloat()
+        val h = cover.height.toFloat()
+        if (w <= 0f) { len = 0f; return }
+        val round = (cover as? com.google.android.material.card.MaterialCardView)?.radius ?: 0f
+        val disc = round >= w / 2f - 1f
+        val cx = cover.left + w / 2f - left
+        val cy = cover.top + h / 2f - top
+        // Place libre autour de la pochette : l'anneau passe dehors s'il y a la place, sinon sur le bord
+        val avail = minOf(cx - w / 2f, width - cx - w / 2f, cy - h / 2f, height - cy - h / 2f)
+        val gap = if (avail < 8 * d) -3 * d else minOf(9 * d, avail - 7 * d)
+        val hw = w / 2f + gap
+        val hh = h / 2f + gap
+        val r = if (disc) hw else (round + gap).coerceAtLeast(6 * d)
+        path.reset()
+        // Départ en haut au milieu, dans le sens des aiguilles d'une montre
+        path.moveTo(cx, cy - hh)
+        path.lineTo(cx + hw - r, cy - hh)
+        path.arcTo(cx + hw - 2 * r, cy - hh, cx + hw, cy - hh + 2 * r, -90f, 90f, false)
+        path.lineTo(cx + hw, cy + hh - r)
+        path.arcTo(cx + hw - 2 * r, cy + hh - 2 * r, cx + hw, cy + hh, 0f, 90f, false)
+        path.lineTo(cx - hw + r, cy + hh)
+        path.arcTo(cx - hw, cy + hh - 2 * r, cx - hw + 2 * r, cy + hh, 90f, 90f, false)
+        path.lineTo(cx - hw, cy - hh + r)
+        path.arcTo(cx - hw, cy - hh, cx - hw + 2 * r, cy - hh + 2 * r, 180f, 90f, false)
+        path.close()
+        pm.setPath(path, true)
+        len = pm.length
+    }
+
+    override fun onDraw(c: Canvas) {
+        if (!cover.isShown || cover.alpha < 0.5f) return
+        rebuild()
+        if (len <= 0f) return
+        val p = if (dragging) dragP else progress
+        val w = (3f + 2.5f * grow) * d
+        track.strokeWidth = w
+        track.color = 0x2EFFFFFF
+        c.drawPath(path, track)
+        part.reset()
+        pm.getSegment(0f, len * p, part, true)
+        arc.strokeWidth = w
+        arc.color = color
+        c.drawPath(part, arc)
+        pm.getPosTan(len * p, pt, null)
+        knob.color = color
+        c.drawCircle(pt[0], pt[1], (4.5f + 4f * grow) * d, knob)
+        knob.color = 0x33000000
+        c.drawCircle(pt[0], pt[1], (1.6f + 1.4f * grow) * d, knob)
+    }
+
+    /** Position (0..1) du point du contour le plus proche du doigt, et distance au contour. */
+    private fun nearest(x: Float, y: Float): Pair<Float, Float> {
+        var best = 0f
+        var bestD = Float.MAX_VALUE
+        val n = 240
+        for (i in 0..n) {
+            pm.getPosTan(len * i / n, pt, null)
+            val dd = (pt[0] - x) * (pt[0] - x) + (pt[1] - y) * (pt[1] - y)
+            if (dd < bestD) { bestD = dd; best = i / n.toFloat() }
+        }
+        return best to kotlin.math.sqrt(bestD)
+    }
+
+    private fun setGrow(to: Float) {
+        android.animation.ValueAnimator.ofFloat(grow, to).apply {
+            duration = 180
+            addUpdateListener { grow = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (len <= 0f || onSeek == null || !cover.isShown) return false
+                val (p, dist) = nearest(e.x, e.y)
+                // Seulement sur l'anneau, et près de la position actuelle ou franchement sur le bord
+                if (dist > 22 * d) return false
+                dragging = true
+                dragP = p
+                parent?.requestDisallowInterceptTouchEvent(true)
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                setGrow(1f)
+                onDrag?.invoke(dragP)
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> if (dragging) {
+                var p = nearest(e.x, e.y).first
+                // Pas de saut de la fin au début (ou l'inverse) en passant par le haut
+                if (dragP > 0.85f && p < 0.15f) p = 1f
+                if (dragP < 0.15f && p > 0.85f) p = 0f
+                if ((p * 20).toInt() != (dragP * 20).toInt()) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                dragP = p
+                onDrag?.invoke(dragP)
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                dragging = false
+                if (e.actionMasked == MotionEvent.ACTION_UP) { progress = dragP; onSeek?.invoke(dragP) }
+                onDrag?.invoke(null)
+                setGrow(0f)
+                return true
+            }
+        }
+        return dragging
+    }
+}

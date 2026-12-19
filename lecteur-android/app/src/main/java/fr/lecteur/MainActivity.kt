@@ -18,6 +18,9 @@ import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import android.graphics.Typeface
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -409,6 +412,7 @@ class MainActivity : AppCompatActivity() {
                 if (settingsOpen) settingsOpen = false
                 if (sel != null) { sel = null; updateSelBar() }
                 if (position == 1) rescanLocal() else ensureLoads()
+                showTopPill(false)
                 renderAll()
             }
         })
@@ -461,6 +465,12 @@ class MainActivity : AppCompatActivity() {
                 player.play()
             }
         }
+        // Appui long sur lecture : minuteur de mise en veille
+        miniPlay.setOnLongClickListener { v ->
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            sleepMenu(); true
+        }
+        setupTopPill()
 
         // Bulle loupe : ouvre la recherche flottante ; toucher en dehors la referme
         findViewById<View>(R.id.searchBubble).setOnClickListener { toggleSearch() }
@@ -1714,6 +1724,7 @@ class MainActivity : AppCompatActivity() {
     private val headerScroll = object : RecyclerView.OnScrollListener() {
         override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
             parallax(rv)
+            topPillScroll(rv, dy)
             if (dy > 0) maybeMoreChannel(rv)
         }
     }
@@ -6070,6 +6081,83 @@ class MainActivity : AppCompatActivity() {
         fsButtons.forEach { it.isVisible = fullscreen }
     }
 
+    // Pastille « Haut de la liste » : apparaît quand on remonte après être descendu loin
+    private var topPill: TextView? = null
+    private var topPillOn = false
+    private var topPillUp = 0
+
+    private fun setupTopPill() {
+        val d = resources.displayMetrics.density
+        val shell = findViewById<FrameLayout>(R.id.shell)
+        val bg = com.google.android.material.color.MaterialColors.getColor(shell, com.google.android.material.R.attr.colorPrimary)
+        val fg = com.google.android.material.color.MaterialColors.getColor(shell, com.google.android.material.R.attr.colorOnPrimary)
+        val pill = TextView(this).apply {
+            text = "Haut de la liste"
+            textSize = 13.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(fg)
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            val icon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_arrow_up)?.mutate()
+            icon?.setTint(fg)
+            icon?.setBounds(0, 0, (16 * d).toInt(), (16 * d).toInt())
+            setCompoundDrawables(icon, null, null, null)
+            compoundDrawablePadding = (6 * d).toInt()
+            setPadding((14 * d).toInt(), (9 * d).toInt(), (16 * d).toInt(), (9 * d).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 100 * d; setColor(bg) }
+            elevation = 8 * d
+            alpha = 0f
+            visibility = View.GONE
+            contentDescription = "Revenir en haut de la liste"
+            setOnClickListener {
+                val rv = lists[pager.currentItem] ?: return@setOnClickListener
+                performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                rv.stopScroll()
+                val first = (rv.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.findFirstVisibleItemPosition() ?: 0
+                if (first > 14) rv.scrollToPosition(10)
+                rv.smoothScrollToPosition(0)
+                showTopPill(false)
+            }
+        }
+        shell.addView(pill, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+        ))
+        topPill = pill
+    }
+
+    private fun topPillScroll(rv: RecyclerView, dy: Int) {
+        if (rv !== lists[pager.currentItem]) return
+        val off = rv.computeVerticalScrollOffset()
+        if (dy < 0) topPillUp -= dy else if (dy > 0) topPillUp = 0
+        when {
+            off < rv.height * 0.8f -> showTopPill(false)
+            dy > 4 -> showTopPill(false)
+            off > rv.height * 2.5f && topPillUp > 60 * resources.displayMetrics.density -> showTopPill(true)
+        }
+    }
+
+    private fun showTopPill(on: Boolean) {
+        val pill = topPill ?: return
+        if (on == topPillOn) return
+        topPillOn = on
+        val d = resources.displayMetrics.density
+        pill.animate().cancel()
+        if (on) {
+            // Juste sous l'en-tête, au-dessus de la liste
+            val loc = IntArray(2); val sh = IntArray(2)
+            pager.getLocationInWindow(loc); findViewById<View>(R.id.shell).getLocationInWindow(sh)
+            val y = (loc[1] - sh[1]) + 10 * d
+            pill.visibility = View.VISIBLE
+            pill.translationY = y - 16 * d
+            pill.scaleX = 0.85f; pill.scaleY = 0.85f
+            pill.animate().alpha(1f).translationY(y).scaleX(1f).scaleY(1f).setDuration(if (Settings.moving) 300 else 0)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.6f)).start()
+        } else {
+            pill.animate().alpha(0f).translationY(pill.translationY - 12 * d).scaleX(0.9f).scaleY(0.9f)
+                .setDuration(if (Settings.moving) 180 else 0).withEndAction { pill.visibility = View.GONE }.start()
+        }
+    }
+
     private fun sleepMenu() {
         val opts = mutableListOf<Opt>()
         listOf(10, 15, 30, 45, 60, 90).forEach { m ->
@@ -6855,23 +6943,72 @@ class MainActivity : AppCompatActivity() {
         // Mini-lecteur : vers le haut → vidéo (ou écran « en cours » pour l'audio)
         val miniDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                // Gauche / droite sur le bandeau : titre suivant / précédent
-                val h = horizontal(e1, e2, vx)
-                if (h != 0) {
-                    val d = resources.displayMetrics.density
-                    miniPlayer.animate().translationX(-h * 40 * d).alpha(0.4f).setDuration(110).withEndAction {
-                        miniPlayer.translationX = h * 40 * d
-                        miniPlayer.animate().translationX(0f).alpha(1f).setDuration(170).start()
-                    }.start()
-                    if (h > 0) Playback.skipNext() else Playback.skipPrevious()
-                    return true
-                }
                 if (vertical(e1, e2, vy) != -1) return false
                 openFromMini()
                 return true
             }
         })
+        // Gauche / droite : le bandeau suit le doigt ; lâché assez loin (ou d'un geste vif) → titre suivant / précédent
+        val slop = ViewConfiguration.get(this).scaledTouchSlop * 1.4f
+        var downX = 0f
+        var downY = 0f
+        var swiping = false
+        var vt: android.view.VelocityTracker? = null
         miniPlayer.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX; downY = e.rawY; swiping = false
+                    v.animate().cancel()
+                    vt?.recycle(); vt = android.view.VelocityTracker.obtain()
+                }
+            }
+            MotionEvent.obtain(e).let { m -> m.setLocation(e.rawX, e.rawY); vt?.addMovement(m); m.recycle() }
+            val dx = e.rawX - downX
+            val dy = e.rawY - downY
+            if (!swiping && e.actionMasked == MotionEvent.ACTION_MOVE && abs(dx) > slop && abs(dx) > abs(dy) * 1.3f) {
+                swiping = true
+                v.parent?.requestDisallowInterceptTouchEvent(true)
+                val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                v.onTouchEvent(c); c.recycle()
+            }
+            if (swiping) {
+                val w = v.width.coerceAtLeast(1).toFloat()
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> {
+                        // Résistance douce : le bandeau suit, de moins en moins vite
+                        val tx = dx * (1f - 0.25f * (abs(dx) / w).coerceAtMost(1f))
+                        v.translationX = tx
+                        v.rotation = tx / w * 3f
+                        v.alpha = 1f - 0.55f * (abs(tx) / w).coerceAtMost(1f)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        vt?.computeCurrentVelocity(1000)
+                        val vel = vt?.xVelocity ?: 0f
+                        vt?.recycle(); vt = null
+                        swiping = false
+                        val d = resources.displayMetrics.density
+                        val go = e.actionMasked == MotionEvent.ACTION_UP &&
+                            (abs(dx) > w * 0.3f || (abs(vel) > 900 * d && vel * dx > 0 && abs(dx) > 24 * d))
+                        if (go) {
+                            val dir = if (dx < 0) -1f else 1f
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                            v.animate().translationX(dir * w).rotation(dir * 4f).alpha(0f).setDuration(150)
+                                .setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                                    if (dir < 0) Playback.skipNext() else Playback.skipPrevious()
+                                    v.translationX = -dir * w * 0.45f
+                                    v.rotation = -dir * 2f
+                                    v.animate().translationX(0f).rotation(0f).alpha(1f).setDuration(320)
+                                        .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
+                                }.start()
+                        } else {
+                            v.animate().translationX(0f).rotation(0f).alpha(1f).setDuration(380)
+                                .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+                        }
+                    }
+                }
+                return@setOnTouchListener true
+            }
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { vt?.recycle(); vt = null }
             if (miniDetector.onTouchEvent(e)) {
                 // Le geste a servi : pas de « clic » en plus
                 val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
