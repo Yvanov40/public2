@@ -932,6 +932,15 @@ final class FolderWheelView extends View {
                 glowMoving = true;
             } else s.mag = mag;
             float hh = half * (1f + 0.12f * gl + 0.22f * s.mag) * (0.6f + 0.4f * k);
+            // Les voisines s'écartent du doigt pour laisser de la place à l'icône agrandie.
+            if (s.mag > 0.01f && full) {
+                float ddx = x - lastX, ddy = y - lastY, d = (float) Math.hypot(ddx, ddy);
+                if (d > 1f) {
+                    float push = 16 * dp * s.mag * (1f - s.mag) * 2.2f;
+                    x += ddx / d * push;
+                    y += ddy / d * push;
+                }
+            }
             if (burst >= 0 && closing != null && !full) {
                 float out = 1f - burstE;
                 if (i == burst) {

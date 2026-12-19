@@ -323,6 +323,7 @@ final class HomeView extends FrameLayout {
     @Override
     protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
+        drawRipple(canvas);
         drawBrightness(canvas);
         if (ghostApp != null && ghostMoved && ghostApp.icon != null && !Store.get(getContext()).homeLocked()) {
             // L'appli soulevée, un peu au-dessus du doigt pour rester visible.
@@ -650,6 +651,41 @@ final class HomeView extends FrameLayout {
         } else if (Math.abs(dx) > 1.3f * Math.abs(dy)) {
             host.onGesture(dx < 0 ? "gLeft" : "gRight");
         }
+    }
+
+    // ------------------------------------------------------------ onde au lancement
+
+    private float rippleX, rippleY;
+    private long rippleAt = -1;
+
+    /** Une onde part de l'icône touchée au moment où l'appli s'ouvre. */
+    void ripple(float x, float y) {
+        if (Store.get(getContext()).speedFactor() == 0f) return;
+        rippleX = x;
+        rippleY = y;
+        rippleAt = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    private void drawRipple(android.graphics.Canvas c) {
+        if (rippleAt < 0) return;
+        float t = (android.os.SystemClock.uptimeMillis() - rippleAt) / 420f;
+        if (t >= 1f) {
+            rippleAt = -1;
+            return;
+        }
+        float e = 1f - (1f - t) * (1f - t) * (1f - t);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        int accent = Store.get(getContext()).accent();
+        p.setStyle(android.graphics.Paint.Style.FILL);
+        p.setColor(accent);
+        p.setAlpha((int) (70 * (1f - t)));
+        c.drawCircle(rippleX, rippleY, 30 * dp + 90 * dp * e, p);
+        p.setStyle(android.graphics.Paint.Style.STROKE);
+        p.setStrokeWidth(2.5f * dp * (1f - t) + 0.5f * dp);
+        p.setAlpha((int) (200 * (1f - t)));
+        c.drawCircle(rippleX, rippleY, 30 * dp + 140 * dp * e, p);
+        postInvalidateOnAnimation();
     }
 
     // ------------------------------------------------------------ luminosité à deux doigts

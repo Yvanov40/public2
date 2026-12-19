@@ -630,6 +630,11 @@ public final class HomeActivity extends Activity
             home.openFolderSticky(app.label, bounds.exactCenterX() - loc[0], bounds.exactCenterY() - loc[1]);
             return;
         }
+        if (bounds != null) {
+            int[] loc = new int[2];
+            home.getLocationOnScreen(loc);
+            home.ripple(bounds.exactCenterX() - loc[0], bounds.exactCenterY() - loc[1]);
+        }
         Launcher.launch(this, app, bounds, home);
     }
 

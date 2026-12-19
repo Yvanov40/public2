@@ -626,6 +626,8 @@ final class HomeGrid extends FrameLayout {
                 dragItem = it;
                 dragStartX = x;
                 dragStartY = y;
+                lastDragX = x;
+                tilt = 0f;
                 dragView.bringToFront();
                 dragView.animate().scaleX(1.08f).scaleY(1.08f).alpha(0.85f).setDuration(120).start();
                 invalidateIcons(); // dossiers invisibles : leur contour apparaît
@@ -634,10 +636,17 @@ final class HomeGrid extends FrameLayout {
         }
     }
 
+    private float lastDragX, tilt;
+
     void moveDrag(float x, float y) {
         if (dragView == null) return;
         dragView.setTranslationX(x - dragStartX);
         dragView.setTranslationY(y - dragStartY);
+        // L'élément penche dans le sens du mouvement, comme tenu du bout des doigts.
+        float vx = x - lastDragX;
+        lastDragX = x;
+        tilt += (Math.max(-14f, Math.min(14f, vx * 0.9f)) - tilt) * 0.25f;
+        if (store.speedFactor() != 0f) dragView.setRotation(tilt);
     }
 
     /**
@@ -704,6 +713,7 @@ final class HomeGrid extends FrameLayout {
 
     private void resetDragView() {
         dragView.animate().cancel();
+        dragView.setRotation(0f);
         dragView.setScaleX(1f);
         dragView.setScaleY(1f);
         dragView.setAlpha(1f);

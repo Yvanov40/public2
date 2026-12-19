@@ -158,7 +158,30 @@ final class Sheet {
         Store st = Store.get(a);
         applyTheme(st);
         accent = st.accent();
-        dialog = new Dialog(a);
+        dialog = new Dialog(a) {
+            private boolean leaving;
+
+            /** Fermeture : le panneau repart vers son bord (ou rétrécit au centre), puis disparaît. */
+            @Override
+            public void dismiss() {
+                float f = Store.get(activity).speedFactor();
+                if (leaving || f == 0f || !isShowing() || panel.getHeight() == 0) {
+                    super.dismiss();
+                    return;
+                }
+                leaving = true;
+                android.view.ViewPropertyAnimator an = panel.animate().setDuration((long) (190 * f))
+                        .setInterpolator(new android.view.animation.AccelerateInterpolator(1.6f));
+                if (Sheet.this.center) an.alpha(0f).scaleX(0.92f).scaleY(0.92f);
+                else an.translationY(Sheet.this.top ? -panel.getHeight() : panel.getHeight());
+                an.withEndAction(() -> {
+                    try {
+                        super.dismiss();
+                    } catch (RuntimeException ignored) {
+                    }
+                }).start();
+            }
+        };
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         panel = new LinearLayout(a);
