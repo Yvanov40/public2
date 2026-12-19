@@ -319,6 +319,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val said = res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (res.resultCode != RESULT_OK || said.isNullOrBlank()) return@registerForActivityResult
+        query.setText(said)
+        query.setSelection(said.length)
+        submit()
+    }
+
+    private fun voiceSearch() {
+        val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault().toLanguageTag())
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Un titre, un artiste, une vidéo, un podcast…")
+        try { voiceLauncher.launch(i) } catch (_: Exception) { snack("Pas de reconnaissance vocale sur ce téléphone") }
+    }
+
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private val storagePerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val p = pendingDownload
@@ -394,8 +410,12 @@ class MainActivity : AppCompatActivity() {
         query.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEARCH) { submit(); true } else false
         }
+        // Recherche vocale : le micro tant que le champ est vide
+        val mic = findViewById<ImageButton>(R.id.micBtn)
+        mic.setOnClickListener { voiceSearch() }
         query.doAfterTextChanged {
             clearBtn.isVisible = !it.isNullOrEmpty()
+            mic.isVisible = it.isNullOrEmpty()
             if (searchOpen) scheduleLive(it?.toString().orEmpty())
         }
         clearBtn.setOnClickListener { if (searchOpen) query.setText("") else clearSearch() }
@@ -5972,6 +5992,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateChips() {
         findViewById<Chip>(R.id.chipSleep).text = Playback.sleepLabel()?.let { "Minuteur · $it" } ?: getString(R.string.sleep)
+        // Compte à rebours autour du bouton lecture du mini-lecteur
+        SleepRing.sync(miniPlay, miniPlay.imageTintList?.defaultColor ?: MaterialColors.getColor(miniPlay, com.google.android.material.R.attr.colorOnSurface))
         val n = Playback.queue.size
         findViewById<Chip>(R.id.chipQueue).text = if (n > 0) "File · $n" else getString(R.string.queue)
         val info = Playback.currentInfo()

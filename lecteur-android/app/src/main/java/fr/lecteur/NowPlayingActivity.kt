@@ -744,6 +744,7 @@ class NowPlayingActivity : AppCompatActivity() {
         repeat.setImageResource(if (Music.repeat == Music.Repeat.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
         findViewById<TextView>(R.id.context).text = if (Caster.isCasting) "Diffusion sur ${Caster.deviceName ?: "l'enceinte"}" else if (Music.active && Music.radio) "Radio · sans fin" else if (Music.active) "Musique · ${Music.index + 1} / ${Music.tracks.size}" else "Lecture en cours"
         timerBtn.text = Playback.sleepLabel() ?: "Minuteur"
+        SleepRing.sync(findViewById(R.id.playCard), 0xFF1A1A1A.toInt())
 
         // Pochette et couleurs
         val art = m.artworkUri?.toString()

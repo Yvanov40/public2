@@ -359,6 +359,15 @@
                 android:textAppearance="?attr/textAppearanceBodyLarge" />
 
             <ImageButton
+                android:id="@+id/micBtn"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Recherche vocale"
+                android:src="@drawable/ic_mic" />
+
+            <ImageButton
                 android:id="@+id/clearBtn"
                 android:layout_width="48dp"
                 android:layout_height="48dp"

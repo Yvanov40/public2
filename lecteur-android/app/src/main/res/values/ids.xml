@@ -2,5 +2,6 @@
 <resources>
     <!-- Étiquettes des petites animations (Fx) -->
     <item name="fx_icon" type="id" />
+    <item name="sleep_ring" type="id" />
     <item name="fx_count" type="id" />
 </resources>

@@ -474,6 +474,9 @@ object Playback {
         private set
     var sleepEndOfItem = false
         private set
+    /** Durée totale du minuteur en cours (pour l'anneau de compte à rebours). */
+    var sleepTotal = 0L
+        private set
     private val sleeper = Runnable {
         PlayerHolder.peek()?.pause()
         sleepAt = 0
@@ -483,6 +486,7 @@ object Playback {
     fun setSleep(minutes: Int) {
         cancelSleep()
         sleepAt = System.currentTimeMillis() + minutes * 60_000L
+        sleepTotal = minutes * 60_000L
         handler.postDelayed(sleeper, minutes * 60_000L)
         changed()
     }

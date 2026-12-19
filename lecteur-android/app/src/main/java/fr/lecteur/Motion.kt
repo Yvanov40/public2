@@ -363,3 +363,57 @@ class CoverRing(ctx: android.content.Context, private val cover: View) : View(ct
         return dragging
     }
 }
+
+/**
+ * Compte à rebours du minuteur autour d'un bouton lecture : un arc qui se vide doucement,
+ * posé dans la surcouche du bouton (rien à changer dans la mise en page).
+ */
+class SleepRing(private val host: View) : Drawable() {
+    var color = 0xFFFFFFFF.toInt()
+    private val d = host.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2.4f * d; strokeCap = Paint.Cap.ROUND
+    }
+    private val tick = Runnable { invalidateSelf() }
+
+    override fun draw(c: Canvas) {
+        val at = Playback.sleepAt
+        val total = Playback.sleepTotal
+        if (at <= 0 || total <= 0) return
+        val left = (at - System.currentTimeMillis()).coerceAtLeast(0)
+        val f = (left.toFloat() / total).coerceIn(0f, 1f)
+        val b = bounds
+        val r = minOf(b.width(), b.height()) / 2f - 2.5f * d
+        val cx = b.exactCenterX(); val cy = b.exactCenterY()
+        p.color = color; p.alpha = 50
+        c.drawCircle(cx, cy, r, p)
+        p.alpha = 255
+        c.drawArc(cx - r, cy - r, cx + r, cy + r, -90f, 360f * f, false, p)
+        host.removeCallbacks(tick)
+        host.postDelayed(tick, 1000)
+    }
+
+    override fun setAlpha(alpha: Int) { p.alpha = alpha }
+    override fun setColorFilter(cf: ColorFilter?) { p.colorFilter = cf }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+
+    companion object {
+        /** Ajoute ou retire l'anneau selon qu'un minuteur tourne. */
+        fun sync(v: View, color: Int) {
+            val cur = v.getTag(R.id.sleep_ring) as? SleepRing
+            val on = Playback.sleepAt > 0 && Playback.sleepTotal > 0
+            if (on && cur == null) {
+                val r = SleepRing(v)
+                r.color = color
+                r.setBounds(0, 0, v.width, v.height)
+                v.overlay.add(r)
+                v.setTag(R.id.sleep_ring, r)
+                v.addOnLayoutChangeListener { _, l, t, rr, bb, _, _, _, _ -> r.setBounds(0, 0, rr - l, bb - t) }
+            } else if (!on && cur != null) {
+                v.overlay.remove(cur)
+                v.setTag(R.id.sleep_ring, null)
+            } else cur?.let { it.color = color; it.invalidateSelf() }
+        }
+    }
+}
