@@ -224,7 +224,14 @@ final class SphereView extends View {
         line.setAlpha(200);
         float g = r * 0.5f;
         c.drawCircle(x, y, g, line);
-        oval.set(x - g * 0.45f, y - g, x + g * 0.45f, y + g);
+        // Le méridien tourne : un tour complet de globe après chaque rebond.
+        float spin = 0.45f;
+        long ss = android.os.SystemClock.uptimeMillis() - popAt;
+        if (ss < 1100 && store.speedFactor() != 0f) {
+            spin = 0.45f * (float) Math.cos(ss / 1100.0 * Math.PI * 2);
+            postInvalidateOnAnimation();
+        }
+        oval.set(x - g * Math.abs(spin), y - g, x + g * Math.abs(spin), y + g);
         c.drawOval(oval, line);
         c.drawLine(x - g, y, x + g, y, line);
         text.setTextSize(9 * dp);

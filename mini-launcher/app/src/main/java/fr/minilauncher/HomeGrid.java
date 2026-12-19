@@ -821,6 +821,22 @@ final class HomeGrid extends FrameLayout {
         }
     }
 
+    /** Lancement depuis l'accueil : l'icône bondit, comme dans un dock. */
+    void hop(AppRepository.AppEntry app) {
+        if (store.speedFactor() == 0f || app == null) return;
+        String key = Store.key(app.component);
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            Store.HomeItem it = e.getValue();
+            if (it.widget || it.folder != null || !key.equals(it.key)) continue;
+            View v = e.getKey();
+            android.animation.ObjectAnimator up = android.animation.ObjectAnimator.ofFloat(v, View.TRANSLATION_Y,
+                    0f, -16 * dp, 0f, -5 * dp, 0f);
+            up.setDuration(520);
+            up.start();
+            return;
+        }
+    }
+
     private View unfolded, lifted;
 
     private View viewOf(Store.HomeItem it) {

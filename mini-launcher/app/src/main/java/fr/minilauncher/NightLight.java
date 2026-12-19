@@ -124,6 +124,7 @@ public final class NightLight extends Activity {
         private int level = Math.max(1, Math.min(100, store.num("nightLevel", 12)));   // %
         private int timer = Math.max(0, Math.min(TIMERS.length - 1, store.num("nightTimer", 0)));
         private long started = SystemClock.uptimeMillis();
+        private final long openedAt = SystemClock.uptimeMillis();
         private float downX, downY, downLevel, pinchStart, angleStart, spreadStart;
         /** Deux doigts : 0 pas encore décidé, 1 pincer (minuterie), 2 tourner (bougie). */
         private int twoMode;
@@ -175,7 +176,9 @@ public final class NightLight extends Activity {
             c.drawColor(Color.BLACK);
             // Courbe douce : le bas de l'échelle descend presque jusqu'au noir.
             float lv = level / 100f;
-            float k = lv * lv * fade(now);
+            // Allumage en fondu depuis le noir (1,5 s).
+            float wake = Math.min(1f, (now - openedAt) / 1500f);
+            float k = lv * lv * fade(now) * wake * wake;
             float breath = 0.95f + 0.05f * (float) Math.sin(now / 2600.0);
             // Changement de couleur en fondu.
             float ct = Math.min(1f, (now - colorAt) / 600f);

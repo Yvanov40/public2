@@ -459,6 +459,11 @@ public final class HomeActivity extends Activity
                     clockBox.setTranslationY(-14 * getResources().getDisplayMetrics().density);
                     clockBox.animate().alpha(1f).translationY(0f).setDuration((long) (360 * f))
                             .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+                    // La date arrive juste après l'heure.
+                    clockDate.setAlpha(0f);
+                    clockDate.setTranslationX(-12 * getResources().getDisplayMetrics().density);
+                    clockDate.animate().alpha(1f).translationX(0f).setStartDelay((long) (140 * f))
+                            .setDuration((long) (320 * f)).start();
                 }
             });
         }
@@ -668,6 +673,7 @@ public final class HomeActivity extends Activity
             home.getLocationOnScreen(loc);
             home.ripple(bounds.exactCenterX() - loc[0], bounds.exactCenterY() - loc[1]);
         }
+        grid.hop(app);
         Launcher.launch(this, app, bounds, home);
     }
 

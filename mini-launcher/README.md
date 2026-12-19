@@ -145,6 +145,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   cercle resté ouvert ; récentes plus petites et pâles avec l'âge ; horloge qui rebondit.
   Travelling vers les sous-dossiers ; carte de l'alphabet qui sort de la lettre ; tuiles des
   menus qui éclosent une à une.
+  Icône qui bondit au lancement ; globe de la bulle qui tourne ; date qui suit l'heure au
+  retour ; veilleuse qui s'allume en fondu.
   « Animations : aucune » coupe tout.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
