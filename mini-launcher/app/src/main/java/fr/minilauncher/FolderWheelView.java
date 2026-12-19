@@ -288,7 +288,8 @@ final class FolderWheelView extends View {
         tracking = false;
         haptic(HapticFeedbackConstants.LONG_PRESS);
         AppRepository.AppEntry app = spots.get(hover).app;
-        if (Store.isLetter(app.component) || Store.isShortcut(app.component)) return; // pas de menu
+        if (Store.isLetter(app.component) || Store.isShortcut(app.component)
+                || Contacts.isContact(app.component) || Contacts.isAction(app.component)) return; // pas de menu
         if (Store.isSub(app.component) && !(realFolder && liftListener != null)) {
             listener.onFolderAppMenu(app, folder); // menu du sous-dossier
             return;

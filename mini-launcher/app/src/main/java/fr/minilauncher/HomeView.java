@@ -53,6 +53,10 @@ final class HomeView extends FrameLayout {
 
         /** Appui long sur une appli de l'alphabet ou d'un dossier : son menu, tout de suite. */
         void onLiftMenu(AppRepository.AppEntry app, String folder);
+
+        /** La bulle contacts a besoin de l'autorisation « Contacts ». */
+        default void onNeedContacts() {
+        }
     }
 
     private static final long LONG_PRESS_MS = 500;
@@ -327,7 +331,10 @@ final class HomeView extends FrameLayout {
         addView(folderWheel, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         folderWheel.setLiftListener(this::onLift);
         folderWheel.setSubOpener((entry, x, y) -> {
-            if (Store.isLetter(entry.component)) openLetterAt(entry.label, x, y);
+            if (Contacts.isContact(entry.component)) {
+                folderWheel.open(entry.label, Store.get(getContext()).accent(),
+                        Contacts.actions(getContext(), entry), x, y, false);
+            } else if (Store.isLetter(entry.component)) openLetterAt(entry.label, x, y);
             else openFolderAt(entry.label, x, y);
         });
         strip.setLiftListener(this::onLift);
@@ -447,6 +454,7 @@ final class HomeView extends FrameLayout {
         folderWheel.setSafe(insets);
         if (sphere != null) sphere.setSafe(insets);
         if (mosaic != null) mosaic.setSafe(insets);
+        if (people != null) people.setSafe(insets);
         if (arc != null) arc.setSafe(insets);
         return super.onApplyWindowInsets(in);
     }
@@ -489,14 +497,19 @@ final class HomeView extends FrameLayout {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mosaicForwarding = false;
             return r;
         }
-        // Bulle alphabet : déplacement en cours, ou appui qui ouvre les lettres en cercle.
+        // Bulles : déplacement en cours, ou appui qui ouvre leur cercle.
         if (sphere != null && sphereForwarding) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) sphereForwarding = false;
-            return sphere.moveTouch(e);
+            return heldBubble.moveTouch(e);
         }
         if (sphere != null && action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
                 && sphere.hitBubble(e.getX(), e.getY())) {
             openLetters(e);
+            return true;
+        }
+        if (people != null && action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
+                && people.hitBubble(e.getX(), e.getY())) {
+            openPeople(e);
             return true;
         }
         // Deux doigts qui glissent ensemble vers le haut ou le bas : luminosité du téléphone.
@@ -899,6 +912,7 @@ final class HomeView extends FrameLayout {
 
     /** Bulle alphabet touchée : les lettres en cercle autour d'elle ; le doigt continue dedans. */
     private void openLetters(MotionEvent e) {
+        heldBubble = sphere;
         List<AppRepository.AppEntry> letters = sphere.letters();
         if (letters.isEmpty()) return;
         sphere.pop();
@@ -909,13 +923,41 @@ final class HomeView extends FrameLayout {
     }
 
     /** Bulle maintenue sans bouger : le cercle se referme, la bulle suit le doigt. */
+    private SphereView people, heldBubble;
+
     private final Runnable bubbleHold = () -> {
-        if (!folderForwarding || folderWheel().hasMoved()) return;
+        SphereView held = this.heldBubble;
+        if (!folderForwarding || folderWheel().hasMoved() || held == null) return;
         folderWheel().close();
         folderForwarding = false;
         sphereForwarding = true;
-        sphere.startMove();
+        held.startMove();
     };
+
+    void setPeople(SphereView p) {
+        people = p;
+        addView(p, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
+    /** Bulle contacts touchée : les contacts favoris en cercle ; le doigt continue dedans. */
+    private void openPeople(MotionEvent e) {
+        heldBubble = people;
+        if (!Contacts.allowed(getContext())) {
+            host.onNeedContacts();
+            return;
+        }
+        List<AppRepository.AppEntry> list = Contacts.favorites(getContext());
+        if (list.isEmpty()) {
+            android.widget.Toast.makeText(getContext(), "Mets des contacts en favoris (étoile) dans l'appli "
+                    + "Contacts : ils apparaîtront ici", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        people.pop();
+        folderWheel.open("Favoris", Store.get(getContext()).accent(), list, people.bubbleX(), people.bubbleY(), false);
+        folderForwarding = true;
+        folderWheel.handleTouch(e);
+        postDelayed(bubbleHold, 550);
+    }
 
     void openFolderAt(String name, float x, float y) {
         folderWheel.setIconFactor(grid.folderIconFactor(name));

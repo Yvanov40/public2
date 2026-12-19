@@ -42,6 +42,13 @@ public final class HomeActivity extends Activity
     private SphereView sphere;
     private MosaicView mosaic;
     private ArcView arc;
+    private SphereView people;
+
+    @Override
+    public void onNeedContacts() {
+        Toast.makeText(this, "Autorise l'accès aux contacts pour la bulle contacts", Toast.LENGTH_LONG).show();
+        requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS}, 88);
+    }
     private AppRepository repository;
     private AppWidgetHost widgetHost;
     private AppWidgetManager widgetManager;
@@ -102,6 +109,8 @@ public final class HomeActivity extends Activity
         arc = new ArcView(this);
         arc.setFocus(() -> focusHome(true), () -> focusHome(false));
         home.setArc(arc);
+        people = new SphereView(this, true);
+        home.setPeople(people);
         home.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -458,6 +467,7 @@ public final class HomeActivity extends Activity
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
         mosaic.invalidate();
         arc.invalidate();
+        people.invalidate();
         if (returning) {
             returning = false;
             // Après la mise en place de la grille : l'accueil revient en vague, l'horloge glisse.
@@ -835,6 +845,7 @@ public final class HomeActivity extends Activity
         focusHome(false);
         mosaic.recede(false);
         arc.recede(false);
+        people.recede(false);
         sphere.recede(false);
     }
 
@@ -843,6 +854,7 @@ public final class HomeActivity extends Activity
         focusHome(true);
         mosaic.recede(true);
         arc.recede(true);
+        people.recede(true);
         sphere.recede(true);
     }
 
@@ -851,6 +863,10 @@ public final class HomeActivity extends Activity
     @Override
     public void onFolderLaunch(AppRepository.AppEntry app, Rect bounds) {
         if (Store.isSub(app.component)) return;
+        if (Contacts.isAction(app.component)) {
+            Contacts.run(this, app.component); // Appeler, SMS ou WhatsApp
+            return;
+        }
         Launcher.launch(this, app, bounds, home);
     }
 
@@ -870,6 +886,7 @@ public final class HomeActivity extends Activity
         focusHome(false);
         mosaic.recede(false);
         arc.recede(false);
+        people.recede(false);
         sphere.recede(false);
     }
 
@@ -878,6 +895,7 @@ public final class HomeActivity extends Activity
         focusHome(true);
         mosaic.recede(true);
         arc.recede(true);
+        people.recede(true);
         sphere.recede(true);
     }
 

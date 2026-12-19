@@ -22,6 +22,14 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   liste : case « Format » du menu) ; lâcher sur l'appli voulue.
 - Menu de l'accueil : verrouiller la disposition (plus rien ne bouge), verrouiller l'écran.
 
+## Bulle contacts
+
+Une bulle sur l'accueil (module). Appuyer : les contacts favoris (étoile dans l'appli
+Contacts) s'ouvrent en cercle, avec leur photo. Rester un instant sur un contact (ou lâcher
+dessus) : ses actions s'ouvrent autour de lui — Appeler (le composeur, l'appel ne part pas
+tout seul), SMS, WhatsApp ; glisser sur l'action et lâcher. Maintenir la bulle sans bouger :
+la déplacer. Autorisation « Contacts » demandée au premier usage.
+
 ## Arc du pouce
 
 Dans le coin bas de l'écran (à droite ou à gauche, module). Appuyer : deux arcs se déploient

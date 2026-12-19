@@ -46,8 +46,20 @@ final class SphereView extends View {
     /** Applis de chaque lettre, préparées à l'ouverture. */
     private final Map<String, List<AppRepository.AppEntry>> byLetter = new HashMap<>();
 
+    /** Bulle contacts (même bulle, autre contenu) : ses propres réglages et son dessin. */
+    private final boolean people;
+    private final String kOn, kX, kY;
+
     SphereView(Context c) {
+        this(c, false);
+    }
+
+    SphereView(Context c, boolean people) {
         super(c);
+        this.people = people;
+        kOn = people ? "peopleOn" : "sphereOn";
+        kX = people ? "peopleBx" : "sphereBx";
+        kY = people ? "peopleBy" : "sphereBy";
         dp = getResources().getDisplayMetrics().density;
         store = Store.get(c);
         text.setTextAlign(Paint.Align.CENTER);
@@ -60,7 +72,7 @@ final class SphereView extends View {
     }
 
     boolean enabled() {
-        return store.flag("sphereOn", true);
+        return store.flag(kOn, true);
     }
 
     boolean isMoving() {
@@ -75,13 +87,13 @@ final class SphereView extends View {
 
     float bubbleX() {
         float m = radius() + 8 * dp;
-        float f = store.num("sphereBx", 820) / 1000f;
+        float f = store.num(kX, people ? 500 : 820) / 1000f;
         return Math.max(m, Math.min(getWidth() - m, f * getWidth()));
     }
 
     float bubbleY() {
         float m = radius() + 8 * dp;
-        float f = store.num("sphereBy", 780) / 1000f;
+        float f = store.num(kY, people ? 690 : 780) / 1000f;
         return Math.max(safe.top + m, Math.min(getHeight() - safe.bottom - m, f * getHeight()));
     }
 
@@ -105,8 +117,8 @@ final class SphereView extends View {
 
     boolean moveTouch(MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
-            store.setNum("sphereBx", (int) (e.getX() / getWidth() * 1000));
-            store.setNum("sphereBy", (int) (e.getY() / getHeight() * 1000));
+            store.setNum(kX, (int) (e.getX() / getWidth() * 1000));
+            store.setNum(kY, (int) (e.getY() / getHeight() * 1000));
         } else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             moving = false;
             pop(); // posée : elle rebondit
@@ -231,6 +243,23 @@ final class SphereView extends View {
         line.setColor(Color.WHITE);
         line.setAlpha(200);
         float g = r * 0.5f;
+        if (people) {
+            // Silhouette : une tête et des épaules, avec un petit cœur d'accent.
+            c.drawCircle(x, y - g * 0.38f, g * 0.38f, line);
+            oval.set(x - g * 0.78f, y + g * 0.12f, x + g * 0.78f, y + g * 1.3f);
+            c.drawArc(oval, 180f, 180f, false, line);
+            fill.setColor(accent);
+            float hx = x + g * 0.78f, hy = y - g * 0.72f, hr = g * 0.2f;
+            c.drawCircle(hx - hr * 0.55f, hy, hr * 0.6f, fill);
+            c.drawCircle(hx + hr * 0.55f, hy, hr * 0.6f, fill);
+            android.graphics.Path heart = new android.graphics.Path();
+            heart.moveTo(hx - hr * 1.1f, hy + hr * 0.1f);
+            heart.lineTo(hx, hy + hr * 1.3f);
+            heart.lineTo(hx + hr * 1.1f, hy + hr * 0.1f);
+            heart.close();
+            c.drawPath(heart, fill);
+            return;
+        }
         c.drawCircle(x, y, g, line);
         // Le méridien tourne : un tour complet de globe après chaque rebond.
         float spin = 0.45f;

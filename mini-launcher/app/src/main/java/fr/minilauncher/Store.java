@@ -87,7 +87,7 @@ final class Store {
 
     /** Sous-dossier ou lettre : un élément du cercle qui en ouvre un autre. */
     static boolean isNested(ComponentName cn) {
-        return isSub(cn) || isLetter(cn);
+        return isSub(cn) || isLetter(cn) || Contacts.isContact(cn);
     }
 
     static boolean isSub(ComponentName cn) {
