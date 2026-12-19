@@ -135,6 +135,7 @@ public final class HomeActivity extends Activity
     private View wallDim, bottomScrim; // assombrissement du fond, voile dégradé en bas
     private android.app.WallpaperManager.OnColorsChangedListener colorsListener;
     private TextClock clockTime, clockDate;
+    private ClockInk ink;
 
     private int pendingWidgetId = -1;
     private AppWidgetProviderInfo pendingInfo;
@@ -292,6 +293,8 @@ public final class HomeActivity extends Activity
         clockTime.setShadowLayer(6 * dp, 0, dp, shadow);
         clockDate.setTextColor(color);
         clockDate.setShadowLayer(6 * dp, 0, dp, shadow);
+        if (ink == null) ink = new ClockInk(clockTime, clockDate);
+        ink.apply(Store.get(this).num("clockInk", 0));
         scrim.setVisibility(withScrim ? View.VISIBLE : View.GONE);
         Store.updateAutoAccent(this);
         Store look = Store.get(this);
@@ -622,6 +625,7 @@ public final class HomeActivity extends Activity
     protected void onStop() {
         super.onStop();
         returning = true; // au prochain retour sur l'accueil : la vague d'entrée
+        if (ink != null) ink.stop(); // l'aurore des chiffres s'arrête hors de l'accueil
         try {
             widgetHost.stopListening();
         } catch (RuntimeException ignored) {
@@ -657,12 +661,16 @@ public final class HomeActivity extends Activity
         super.onResume();
         if (depth == null) {
             depth = new Depth(this, new View[]{grid}, new View[]{clockBox});
-            depth.tilt = (x, y) -> grid.setGlint(x, y);
+            depth.tilt = (x, y) -> {
+                grid.setGlint(x, y);
+                if (ink != null) ink.tilt(x, y);
+            };
         }
         Store st = Store.get(this);
         grid.reloadGlint();
         depth.move = st.flag("depth", true);
-        if ((depth.move || grid.glintMode() != 0) && st.speedFactor() != 0f) depth.start();
+        boolean holo = st.num("clockInk", 0) == 4;
+        if ((depth.move || grid.glintMode() != 0 || holo) && st.speedFactor() != 0f) depth.start();
     }
 
     @Override

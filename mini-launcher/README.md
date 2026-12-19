@@ -6,6 +6,12 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Encre de l'horloge
+
+- Réglages > Horloge > « Encre » : unie, couleur d'accent, dégradé, aurore animée (les couleurs
+  coulent lentement dans les chiffres et la date) ou holographique (les reflets arc-en-ciel glissent
+  dans les chiffres quand on incline le téléphone).
+
 ## Reflets
 
 - Les icônes, noms et widgets reçoivent un reflet qui glisse quand on incline le téléphone (il naît

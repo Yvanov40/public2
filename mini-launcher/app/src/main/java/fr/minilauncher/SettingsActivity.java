@@ -474,6 +474,7 @@ public final class SettingsActivity extends Activity {
         section("Horloge");
         toggle("Afficher l'horloge", null, store.clock(), on -> store.setFlag(Store.CLOCK, on));
         choice("Style", CLOCK_STYLES, store.clockStyle(), i -> store.setNum("clockStyle", i));
+        choice("Encre", ClockInk.NAMES, store.num("clockInk", 0), i -> store.setNum("clockInk", i));
         clockAppRow();
         slider("Taille", 30, 110, store.clockSize(), "%d", v -> store.setNum(Store.CLOCK_SIZE, v));
         choice("Position", new String[]{"À gauche", "Au centre", "À droite"}, store.clockAlign(),
