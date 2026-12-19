@@ -97,8 +97,9 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
 
 ## Accessoires
 
-- **Lampe torche réglable** (Android 13+, si le téléphone le permet) : une capsule de verre qu'on
-  remplit de lumière en glissant (tout en bas = éteinte), avec rayons et bouton d'allumage. L'action
+- **Lampe torche réglable** (Android 13+, si le téléphone le permet) : une molette qu'on fait
+  tourner (deux tours pour aller de 0 à 100 %, donc un réglage fin), un cran par %, et « − » / « + »
+  pour ajuster à l'unité (maintenir : en continu). Bouton d'allumage au milieu. L'action
   « Lampe torche » allume à la dernière intensité et montre le réglage quelques secondes ; allumée,
   elle s'éteint directement. Aussi dans le menu de l'accueil (tuile « Lampe »).
 

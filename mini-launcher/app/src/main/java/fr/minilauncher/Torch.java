@@ -79,7 +79,7 @@ final class Torch {
     }
 
     private static int savedLevel(Context c) {
-        int pct = Store.get(c).num("torchLevel", 60);
+        int pct = Math.max(1, Store.get(c).num("torchLevel", 60));
         return Math.max(1, Math.round(max * pct / 100f));
     }
 
@@ -138,19 +138,35 @@ final class Torch {
         }, 3200);
     }
 
+    /**
+     * Molette : on fait tourner un grand cercle (deux tours pour aller de 0 à 100 %, donc un geste
+     * hésitant ne change presque rien), et « − » / « + » ajustent à l'unité (maintenir : en continu).
+     */
     private static final class Panel extends View {
+        private static final float DEG_PER_PCT = 7.2f; // 2 tours = 100 %
         private final Dialog dialog;
         private final float dp;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF cap = new RectF(), btn = new RectF();
-        private final Path beam = new Path();
-        private float shown; // niveau affiché (0..1), suit le réel avec douceur
-        private float levelPct;
-        private int lastStep = -1;
-        private long lastTick, enterAt;
+        private final RectF oval = new RectF();
+        private float cx, cy, ring;
+        private float minusX, plusX, btnY, powerY;
+        private int pct;          // 0 = éteinte
+        private float shownPct;   // affiché, suit pct en douceur
+        private float accum;      // rotation accumulée non encore convertie en %
+        private float lastAng;
+        private long enterAt, lastTick;
         boolean touched;
         private boolean dragging, leaving;
+        private int repeatDir;
+        private final Runnable repeat = new Runnable() {
+            @Override
+            public void run() {
+                if (repeatDir == 0) return;
+                step(repeatDir);
+                postDelayed(this, 70);
+            }
+        };
 
         Panel(Context c, Dialog d) {
             super(c);
@@ -158,8 +174,8 @@ final class Torch {
             dp = getResources().getDisplayMetrics().density;
             text.setColor(Color.WHITE);
             text.setTextAlign(Paint.Align.CENTER);
-            levelPct = on ? Store.get(c).num("torchLevel", 60) / 100f : 0f;
-            shown = 0f;
+            pct = on ? Store.get(c).num("torchLevel", 60) : 0;
+            shownPct = pct;
         }
 
         void enter() {
@@ -172,124 +188,177 @@ final class Torch {
         void leave() {
             if (leaving) return;
             leaving = true;
+            repeatDir = 0;
             animate().alpha(0f).setDuration(200).withEndAction(dialog::dismiss).start();
         }
 
         private void layout() {
             int w = getWidth(), h = getHeight();
-            float cw = 116 * dp, ch = Math.min(380 * dp, h * 0.48f);
-            float cy = h * 0.5f;
-            cap.set(w / 2f - cw / 2, cy - ch / 2, w / 2f + cw / 2, cy + ch / 2);
-            float b = 64 * dp;
-            btn.set(w / 2f - b / 2, cap.bottom + 70 * dp, w / 2f + b / 2, cap.bottom + 70 * dp + b);
+            cx = w / 2f;
+            cy = h * 0.44f;
+            ring = Math.min(w * 0.36f, h * 0.24f);
+            btnY = cy + ring + 70 * dp;
+            minusX = cx - ring * 0.95f;
+            plusX = cx + ring * 0.95f;
+            powerY = btnY;
+        }
+
+        /** Applique un pourcentage (0 = éteinte) à la lampe, avec un cran sous le doigt. */
+        private void setPct(int p) {
+            p = Math.max(0, Math.min(100, p));
+            if (p == pct) return;
+            int before = pct;
+            pct = p;
+            Context c = getContext();
+            if (p == 0) set(c, false, 0);
+            else set(c, true, Math.max(1, Math.round(max * p / 100f)));
+            if (p > 0) Store.get(c).setNum("torchLevel", p);
+            long now = SystemClock.uptimeMillis();
+            boolean edge = p == 0 || p == 100 || p % 10 == 0;
+            if (now - lastTick > 25 || edge) {
+                lastTick = now;
+                if (edge && before != p) Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
+                else performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            }
+            invalidate();
+        }
+
+        private void step(int dir) {
+            setPct(pct + dir);
         }
 
         @Override
         protected void onDraw(Canvas c) {
             layout();
             int w = getWidth(), h = getHeight();
-            float target = on ? levelPct : 0f;
-            shown += (target - shown) * 0.22f;
-            boolean moving = Math.abs(target - shown) > 0.002f;
+            shownPct += (pct - shownPct) * 0.3f;
+            boolean moving = Math.abs(pct - shownPct) > 0.05f;
+            float lvl = shownPct / 100f;
             float pop = Math.min(1f, (SystemClock.uptimeMillis() - enterAt) / 380f);
             float scale = 0.9f + 0.1f * (1f - (1f - pop) * (1f - pop) * (1f - pop));
 
-            // Fond : voile sombre, plus clair derrière la capsule quand la lampe éclaire.
-            paint.setShader(new RadialGradient(w / 2f, cap.centerY(), Math.max(w, h) * 0.7f,
-                    new int[]{Color.argb((int) (90 + 40 * (1 - shown)), 10, 8, 4), 0xE6000000},
-                    null, Shader.TileMode.CLAMP));
+            // Fond sombre, réchauffé par la lumière.
+            paint.setShader(new RadialGradient(cx, cy, Math.max(w, h) * 0.75f,
+                    new int[]{Color.argb((int) (110 + 30 * (1 - lvl)), 12, 9, 4), 0xEB000000}, null, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
-
             c.save();
-            c.scale(scale, scale, w / 2f, cap.centerY());
-            // Rayons au-dessus de la capsule, de plus en plus intenses.
-            if (shown > 0.01f) {
-                for (int i = -3; i <= 3; i++) {
-                    float ang = (float) Math.toRadians(-90 + i * 13);
-                    float len = (140 + 120 * shown) * dp;
-                    float bx = w / 2f + i * 9 * dp, by = cap.top + 8 * dp;
-                    float ex = bx + (float) Math.cos(ang) * len, ey = by + (float) Math.sin(ang) * len;
-                    float spread = (10 + 16 * shown) * dp;
-                    float nx = (float) -Math.sin(ang) * spread, ny = (float) Math.cos(ang) * spread;
-                    beam.reset();
-                    beam.moveTo(bx - nx * 0.15f, by - ny * 0.15f);
-                    beam.lineTo(ex - nx, ey - ny);
-                    beam.lineTo(ex + nx, ey + ny);
-                    beam.lineTo(bx + nx * 0.15f, by + ny * 0.15f);
-                    beam.close();
-                    paint.setShader(new LinearGradient(bx, by, ex, ey,
-                            Color.argb((int) (120 * shown * (1 - Math.abs(i) * 0.18f)), 255, 236, 190), 0,
-                            Shader.TileMode.CLAMP));
-                    c.drawPath(beam, paint);
-                }
-                paint.setShader(new RadialGradient(w / 2f, cap.centerY(), cap.height() * 0.9f,
-                        Color.argb((int) (150 * shown), 255, 214, 140), 0, Shader.TileMode.CLAMP));
-                c.drawCircle(w / 2f, cap.centerY(), cap.height() * 0.9f, paint);
+            c.scale(scale, scale, cx, cy);
+            if (lvl > 0.005f) {
+                paint.setShader(new RadialGradient(cx, cy, ring * 1.9f,
+                        Color.argb((int) (40 + 150 * lvl), 255, 214, 140), 0, Shader.TileMode.CLAMP));
+                c.drawCircle(cx, cy, ring * 1.9f, paint);
                 paint.setShader(null);
             }
 
-            // Capsule de verre.
-            float r = cap.width() / 2f;
-            paint.setShader(new LinearGradient(cap.left, 0, cap.right, 0,
-                    new int[]{0xCC2C2F38, 0xCC1A1C22, 0xCC2A2D35}, null, Shader.TileMode.CLAMP));
-            c.drawRoundRect(cap, r, r, paint);
-            paint.setShader(null);
-            // Lumière qui remplit la capsule depuis le bas.
-            if (shown > 0.005f) {
-                c.save();
-                Path clip = new Path();
-                clip.addRoundRect(cap, r, r, Path.Direction.CW);
-                c.clipPath(clip);
-                float top = cap.bottom - cap.height() * shown;
-                paint.setShader(new LinearGradient(0, top, 0, cap.bottom, 0xFFFFFBEF, 0xFFFFC768, Shader.TileMode.CLAMP));
-                c.drawRect(cap.left, top, cap.right, cap.bottom, paint);
-                paint.setShader(null);
-                paint.setColor(0x99FFFFFF);
-                c.drawRect(cap.left, top, cap.right, top + 2 * dp, paint);
-                c.restore();
+            // Graduations : 100 crans autour (un par %), plus longs tous les 10.
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            for (int i = 0; i < 100; i++) {
+                double a = Math.toRadians(-90 + i * 3.6);
+                boolean lit = i < Math.round(shownPct);
+                float r0 = ring + 14 * dp, r1 = ring + (i % 10 == 0 ? 30 : 22) * dp;
+                paint.setStrokeWidth((i % 10 == 0 ? 2.6f : 1.6f) * dp);
+                paint.setColor(lit ? 0xFFFFD27A : 0x40FFFFFF);
+                c.drawLine(cx + (float) Math.cos(a) * r0, cy + (float) Math.sin(a) * r0,
+                        cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, paint);
             }
-            // Reflet et liseré.
-            paint.setColor(0x22FFFFFF);
-            c.drawRoundRect(cap.left + 10 * dp, cap.top + 8 * dp, cap.left + 26 * dp, cap.bottom - 8 * dp, 8 * dp, 8 * dp, paint);
+            // Arc de lumière (niveau sur un tour).
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.4f * dp);
-            paint.setColor(on ? 0xAAFFE2A8 : 0x44FFFFFF);
-            c.drawRoundRect(cap, r, r, paint);
+            paint.setStrokeWidth(6 * dp);
+            oval.set(cx - ring - 6 * dp, cy - ring - 6 * dp, cx + ring + 6 * dp, cy + ring + 6 * dp);
+            paint.setColor(0x26FFFFFF);
+            c.drawOval(oval, paint);
+            if (lvl > 0) {
+                paint.setShader(new android.graphics.SweepGradient(cx, cy,
+                        new int[]{0xFFFFC768, 0xFFFFFBEF, 0xFFFFC768}, null));
+                c.save();
+                c.rotate(-90, cx, cy);
+                c.drawArc(oval, 0, 360f * lvl, false, paint);
+                c.restore();
+                paint.setShader(null);
+            }
             paint.setStyle(Paint.Style.FILL);
-            // Petite ampoule dessinée au milieu.
-            float bx = w / 2f, by = cap.top + 36 * dp;
-            paint.setColor(shown > 0.5f ? 0xFF5A4520 : 0xCCFFFFFF);
-            c.drawCircle(bx, by, 7 * dp, paint);
-            c.drawRect(bx - 4 * dp, by + 6 * dp, bx + 4 * dp, by + 12 * dp, paint);
+
+            // Molette : disque de verre qui tourne (2 tours pour 0 → 100 %), avec stries.
+            float rot = shownPct * DEG_PER_PCT;
+            paint.setShader(new RadialGradient(cx - ring * 0.3f, cy - ring * 0.35f, ring * 1.5f,
+                    new int[]{0xFF3A3E4A, 0xFF1C1E25, 0xFF121318}, new float[]{0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, ring, paint);
+            paint.setShader(null);
+            c.save();
+            c.rotate(rot, cx, cy);
+            paint.setStrokeWidth(2 * dp);
+            for (int i = 0; i < 36; i++) {
+                double a = Math.toRadians(i * 10);
+                float r0 = ring * 0.84f, r1 = ring * 0.95f;
+                paint.setColor(0x30FFFFFF);
+                c.drawLine(cx + (float) Math.cos(a) * r0, cy + (float) Math.sin(a) * r0,
+                        cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, paint);
+            }
+            paint.setColor(pct > 0 ? 0xFFFFD27A : 0xCCFFFFFF);
+            c.drawCircle(cx, cy - ring * 0.72f, 6 * dp, paint); // repère
+            c.restore();
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.3f * dp);
+            paint.setColor(0x40FFFFFF);
+            c.drawCircle(cx, cy, ring, paint);
+            paint.setStyle(Paint.Style.FILL);
+
+            // Pourcentage au centre.
+            text.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+            text.setTextSize(ring * 0.42f);
+            text.setAlpha(255);
+            c.drawText(pct == 0 ? "Éteinte" : pct + " %", cx, cy + ring * 0.14f, text);
+            text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            text.setTextSize(12 * dp);
+            text.setAlpha(130);
+            if (pct > 0 && max < 100) {
+                c.drawText("niveau " + Math.max(1, Math.round(max * pct / 100f)) + " / " + max, cx, cy + ring * 0.38f, text);
+            }
             c.restore();
 
-            // Titre, pourcentage, aide.
-            text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            // Titre.
             text.setTextSize(16 * dp);
             text.setAlpha(200);
-            c.drawText("Lampe torche", w / 2f, cap.top - 40 * dp, text);
-            text.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-            text.setTextSize(40 * dp);
-            text.setAlpha(255);
-            c.drawText(on ? Math.max(1, Math.round(levelPct * 100)) + " %" : "Éteinte", w / 2f, cap.bottom + 46 * dp, text);
+            c.drawText("Lampe torche", cx, cy - ring - 56 * dp, text);
 
-            // Bouton d'allumage.
-            paint.setColor(on ? 0xFFFFD27A : 0x33FFFFFF);
-            c.drawOval(btn, paint);
+            // − et + (à l'unité), bouton d'allumage au milieu.
+            drawRound(c, minusX, btnY, 30 * dp, false);
+            drawRound(c, plusX, btnY, 30 * dp, false);
+            paint.setColor(Color.WHITE);
+            paint.setStrokeWidth(3 * dp);
+            paint.setStyle(Paint.Style.STROKE);
+            c.drawLine(minusX - 10 * dp, btnY, minusX + 10 * dp, btnY, paint);
+            c.drawLine(plusX - 10 * dp, btnY, plusX + 10 * dp, btnY, paint);
+            c.drawLine(plusX, btnY - 10 * dp, plusX, btnY + 10 * dp, paint);
+            drawRound(c, cx, powerY, 32 * dp, pct > 0);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2.4f * dp);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(on ? 0xFF3A2A10 : Color.WHITE);
-            float ccx = btn.centerX(), ccy = btn.centerY(), rr = 13 * dp;
-            c.drawArc(ccx - rr, ccy - rr, ccx + rr, ccy + rr, -60, 300, false, paint);
-            c.drawLine(ccx, ccy - rr - 2 * dp, ccx, ccy - 2 * dp, paint);
+            paint.setColor(pct > 0 ? 0xFF3A2A10 : Color.WHITE);
+            float rr = 12 * dp;
+            c.drawArc(cx - rr, powerY - rr, cx + rr, powerY + rr, -60, 300, false, paint);
+            c.drawLine(cx, powerY - rr - 2 * dp, cx, powerY - 2 * dp, paint);
             paint.setStyle(Paint.Style.FILL);
             text.setTextSize(13 * dp);
             text.setAlpha(130);
-            c.drawText("Glisse sur la capsule · touche ailleurs pour fermer", w / 2f, btn.bottom + 34 * dp, text);
+            c.drawText("Tourne le cercle · − / + à l'unité · touche ailleurs pour fermer", cx, btnY + 64 * dp, text);
 
             if (moving || pop < 1f) postInvalidateOnAnimation();
+        }
+
+        private void drawRound(Canvas c, float x, float y, float r, boolean lit) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(lit ? 0xFFFFD27A : 0x2EFFFFFF);
+            c.drawCircle(x, y, r, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.2f * dp);
+            paint.setColor(0x40FFFFFF);
+            c.drawCircle(x, y, r, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        private float angle(float x, float y) {
+            return (float) Math.toDegrees(Math.atan2(y - cy, x - cx));
         }
 
         @Override
@@ -297,52 +366,57 @@ final class Torch {
             touched = true;
             float x = e.getX(), y = e.getY();
             switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    RectF hit = new RectF(cap);
-                    hit.inset(-30 * dp, -20 * dp);
-                    dragging = hit.contains(x, y);
-                    if (dragging) apply(y);
+                case MotionEvent.ACTION_DOWN: {
+                    float d = (float) Math.hypot(x - cx, y - cy);
+                    dragging = d > ring * 0.2f && d < ring + 60 * dp;
+                    if (dragging) {
+                        lastAng = angle(x, y);
+                        accum = 0;
+                        return true;
+                    }
+                    if (Math.hypot(x - minusX, y - btnY) < 42 * dp) repeatDir = -1;
+                    else if (Math.hypot(x - plusX, y - btnY) < 42 * dp) repeatDir = 1;
+                    if (repeatDir != 0) {
+                        step(repeatDir);
+                        postDelayed(repeat, 420); // maintenu : défile en continu
+                    }
                     return true;
+                }
                 case MotionEvent.ACTION_MOVE:
-                    if (dragging) apply(y);
+                    if (dragging) {
+                        float a = angle(x, y), da = a - lastAng;
+                        if (da > 180) da -= 360;
+                        if (da < -180) da += 360;
+                        lastAng = a;
+                        accum += da;
+                        int steps = (int) (accum / DEG_PER_PCT);
+                        if (steps != 0) {
+                            accum -= steps * DEG_PER_PCT;
+                            setPct(pct + steps);
+                        }
+                    }
                     return true;
                 case MotionEvent.ACTION_UP:
                     if (dragging) {
                         dragging = false;
-                        if (on) Store.get(getContext()).setNum("torchLevel", Math.round(levelPct * 100));
-                    } else if (btn.contains(x, y) || Math.hypot(x - btn.centerX(), y - btn.centerY()) < 50 * dp) {
-                        boolean want = !on;
-                        set(getContext(), want, savedLevel(getContext()));
-                        if (want) levelPct = Store.get(getContext()).num("torchLevel", 60) / 100f;
+                    } else if (repeatDir != 0) {
+                        repeatDir = 0;
+                        removeCallbacks(repeat);
+                    } else if (Math.hypot(x - cx, y - powerY) < 44 * dp) {
+                        setPct(pct > 0 ? 0 : Math.max(1, Store.get(getContext()).num("torchLevel", 60)));
                         Haptics.play(this, HapticFeedbackConstants.CONFIRM);
-                        invalidate();
                     } else {
                         leave();
                     }
                     return true;
+                case MotionEvent.ACTION_CANCEL:
+                    dragging = false;
+                    repeatDir = 0;
+                    removeCallbacks(repeat);
+                    return true;
                 default:
                     return true;
             }
-        }
-
-        /** Le doigt règle l'intensité ; tout en bas, la lampe s'éteint. */
-        private void apply(float y) {
-            float f = (cap.bottom - y) / cap.height();
-            f = Math.max(0f, Math.min(1f, f));
-            int step = f < 0.03f ? 0 : Math.max(1, Math.round(f * max));
-            if (step != lastStep) {
-                lastStep = step;
-                if (step == 0) set(getContext(), false, 0);
-                else set(getContext(), true, step);
-                long now = SystemClock.uptimeMillis();
-                if (now - lastTick > 35) {
-                    lastTick = now;
-                    Haptics.play(this, step == 0 || step == max ? HapticFeedbackConstants.LONG_PRESS
-                            : HapticFeedbackConstants.CLOCK_TICK);
-                }
-            }
-            levelPct = step == 0 ? levelPct : step / (float) max;
-            invalidate();
         }
     }
 }
