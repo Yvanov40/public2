@@ -413,6 +413,10 @@ public final class SettingsActivity extends Activity {
                 store.alphaLearn(), on -> store.setFlag(Store.ALPHA_LEARN, on));
         toggle("Alphabet sur les bords", "L'index A–Z des deux côtés de l'écran", store.alphaOn(),
                 on -> store.setFlag(Store.ALPHA_ON, on));
+        toggle("Arc du pouce", "Dans le coin bas : favoris en arc et molette de toutes les applis",
+                store.flag("arcOn", true), on -> store.setFlag("arcOn", on));
+        choice("Arc du pouce : coin", new String[]{"En bas à droite", "En bas à gauche"},
+                store.num("arcSide", 0), i -> store.setNum("arcSide", i));
         toggle("Mosaïque", "Une case sous le pouce avec toutes les applis : maintenir pour zoomer",
                 store.flag("mosaicOn", true), on -> store.setFlag("mosaicOn", on));
         slider("Mosaïque : taille de la case", 44, 160, store.num("mosaicSize", 64), "%d dp",

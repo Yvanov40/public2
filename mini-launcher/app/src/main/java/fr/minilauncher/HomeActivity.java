@@ -41,6 +41,7 @@ public final class HomeActivity extends Activity
     private Depth depth;
     private SphereView sphere;
     private MosaicView mosaic;
+    private ArcView arc;
     private AppRepository repository;
     private AppWidgetHost widgetHost;
     private AppWidgetManager widgetManager;
@@ -98,6 +99,9 @@ public final class HomeActivity extends Activity
         mosaic = new MosaicView(this);
         mosaic.setFocus(() -> focusHome(true), () -> focusHome(false));
         home.setMosaic(mosaic);
+        arc = new ArcView(this);
+        arc.setFocus(() -> focusHome(true), () -> focusHome(false));
+        home.setArc(arc);
         home.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -453,6 +457,7 @@ public final class HomeActivity extends Activity
         Store.get(this).pruneFolders();
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
         mosaic.invalidate();
+        arc.invalidate();
         if (returning) {
             returning = false;
             // Après la mise en place de la grille : l'accueil revient en vague, l'horloge glisse.
@@ -829,6 +834,7 @@ public final class HomeActivity extends Activity
         home.stripClosed();
         focusHome(false);
         mosaic.recede(false);
+        arc.recede(false);
         sphere.recede(false);
     }
 
@@ -836,6 +842,7 @@ public final class HomeActivity extends Activity
     public void onStripOpened() {
         focusHome(true);
         mosaic.recede(true);
+        arc.recede(true);
         sphere.recede(true);
     }
 
@@ -862,6 +869,7 @@ public final class HomeActivity extends Activity
         home.folderClosed();
         focusHome(false);
         mosaic.recede(false);
+        arc.recede(false);
         sphere.recede(false);
     }
 
@@ -869,6 +877,7 @@ public final class HomeActivity extends Activity
     public void onFolderOpened() {
         focusHome(true);
         mosaic.recede(true);
+        arc.recede(true);
         sphere.recede(true);
     }
 

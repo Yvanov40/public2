@@ -77,6 +77,14 @@ final class HomeView extends FrameLayout {
     private float brightMid, brightStart, brightPos;
     private int brightMax;
     private long brightShownAt;
+    private ArcView arc;
+    private boolean arcForwarding;
+
+    void setArc(ArcView a) {
+        arc = a;
+        addView(a, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
     private MosaicView mosaic;
     private boolean mosaicForwarding;
 
@@ -439,6 +447,7 @@ final class HomeView extends FrameLayout {
         folderWheel.setSafe(insets);
         if (sphere != null) sphere.setSafe(insets);
         if (mosaic != null) mosaic.setSafe(insets);
+        if (arc != null) arc.setSafe(insets);
         return super.onApplyWindowInsets(in);
     }
 
@@ -464,6 +473,14 @@ final class HomeView extends FrameLayout {
         if (ghostApp != null) return ghostTouch(e);
         if (grid.isResizing() || resizeConsume) return resizeTouch(e);
         if (pendingItemDrag) return pendingTouch(e);
+        // Arc du pouce : appui dans le coin, tout le geste lui revient jusqu'au lever du doigt.
+        if (arc != null && (arcForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
+                && arc.hit(e.getX(), e.getY())))) {
+            if (action == MotionEvent.ACTION_DOWN) arcForwarding = true;
+            boolean r = arc.handleTouch(e);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) arcForwarding = false;
+            return r;
+        }
         // Mosaïque : appui sur la case, tout le geste lui revient jusqu'au lever du doigt.
         if (mosaic != null && (mosaicForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
                 && mosaic.hit(e.getX(), e.getY())))) {
@@ -485,7 +502,7 @@ final class HomeView extends FrameLayout {
         // Deux doigts qui glissent ensemble vers le haut ou le bas : luminosité du téléphone.
         if (brightOn || (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2
                 && !folderWheel.isOpen() && !draggingItem && !stripForwarding && !toChildren
-                && !strip.isActive() && !mosaicForwarding && Store.get(getContext()).flag("twoFingerBright", true))) {
+                && !strip.isActive() && !mosaicForwarding && !arcForwarding && Store.get(getContext()).flag("twoFingerBright", true))) {
             return brightTouch(e);
         }
 

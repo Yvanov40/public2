@@ -22,6 +22,14 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   liste : case « Format » du menu) ; lâcher sur l'appli voulue.
 - Menu de l'accueil : verrouiller la disposition (plus rien ne bouge), verrouiller l'écran.
 
+## Arc du pouce
+
+Dans le coin bas de l'écran (à droite ou à gauche, module). Appuyer : deux arcs se déploient
+depuis le coin. À l'intérieur, les 6 applis les plus utilisées (glisser, lâcher). À
+l'extérieur, une molette avec toutes les applis : le pouce la fait tourner, l'appli qui
+passe sous le repère grossit (petite vibration à chaque cran, lettre en cours affichée) ;
+lâcher l'ouvre. La molette reprend là où on l'avait laissée.
+
 ## Mosaïque
 
 Une case sous le pouce (module, Réglages > Modules) qui contient toutes les applis en
