@@ -370,7 +370,9 @@ final class Sheet {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setGravity(center ? Gravity.CENTER : top ? Gravity.TOP : Gravity.BOTTOM);
-            w.setWindowAnimations(top || center ? android.R.style.Animation_Dialog : android.R.style.Animation_InputMethod);
+            boolean spring = Store.get(activity).speedFactor() != 0f;
+            if (spring) w.setWindowAnimations(0); // notre propre arrivée, avec ressort (voir springIn)
+            else w.setWindowAnimations(top || center ? android.R.style.Animation_Dialog : android.R.style.Animation_InputMethod);
             if (top) {
                 w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
                 w.setStatusBarColor(Color.TRANSPARENT);
@@ -392,11 +394,33 @@ final class Sheet {
             }
         }
         cascade();
+        springIn();
         OPEN.add(new java.lang.ref.WeakReference<>(this));
         dialog.setOnDismissListener(d -> {
             for (int i = OPEN.size() - 1; i >= 0; i--) if (OPEN.get(i).get() == this) OPEN.remove(i);
         });
         dialog.show();
+    }
+
+    /** Arrivée du panneau : il glisse depuis le bord avec un léger ressort (ou grandit au centre). */
+    private void springIn() {
+        float f = Store.get(activity).speedFactor();
+        if (f == 0f) return;
+        panel.setAlpha(0f);
+        panel.post(() -> {
+            float h = Math.max(panel.getHeight(), px(200));
+            if (center) {
+                panel.setScaleX(0.88f);
+                panel.setScaleY(0.88f);
+                panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration((long) (300 * f))
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+            } else {
+                panel.setTranslationY(top ? -h : h);
+                panel.setAlpha(1f);
+                panel.animate().translationY(0f).setDuration((long) (380 * f))
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).start();
+            }
+        });
     }
 
     /** Les lignes du panneau apparaissent l'une après l'autre, en glissant légèrement. */

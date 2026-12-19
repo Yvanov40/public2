@@ -1,0 +1,77 @@
+package fr.minilauncher;
+
+import android.content.Context;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.view.View;
+
+/**
+ * Effet de profondeur : quand on incline le téléphone, les icônes glissent un peu à
+ * l'opposé, comme si elles flottaient au-dessus du fond d'écran. La position de repos suit
+ * lentement la façon de tenir le téléphone : seul le mouvement compte.
+ */
+final class Depth implements SensorEventListener {
+
+    private final SensorManager sm;
+    private final View[] near;   // plans proches (bougent le plus)
+    private final View[] far;    // plans éloignés (bougent moins)
+    private final float px;
+    private final float[] rot = new float[9], ori = new float[3];
+    private float baseP = Float.NaN, baseR, curX, curY;
+
+    Depth(Context c, View[] near, View[] far) {
+        sm = c.getSystemService(SensorManager.class);
+        this.near = near;
+        this.far = far;
+        px = 7 * c.getResources().getDisplayMetrics().density;
+    }
+
+    void start() {
+        if (sm == null) return;
+        Sensor s = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+        if (s == null) s = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME);
+    }
+
+    void stop() {
+        if (sm != null) sm.unregisterListener(this);
+        baseP = Float.NaN;
+        for (View v : near) v.animate().translationX(0).translationY(0).setDuration(200).start();
+        for (View v : far) v.animate().translationX(0).translationY(0).setDuration(200).start();
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent e) {
+        SensorManager.getRotationMatrixFromVector(rot, e.values);
+        SensorManager.getOrientation(rot, ori);
+        float pitch = ori[1], roll = ori[2];
+        if (Float.isNaN(baseP)) {
+            baseP = pitch;
+            baseR = roll;
+        }
+        // Le repos rattrape doucement la tenue actuelle (environ 2 s).
+        baseP += (pitch - baseP) * 0.02f;
+        baseR += (roll - baseR) * 0.02f;
+        float tx = clamp((roll - baseR) / 0.35f), ty = clamp((pitch - baseP) / 0.35f);
+        curX += (tx - curX) * 0.2f;
+        curY += (ty - curY) * 0.2f;
+        for (View v : near) {
+            v.setTranslationX(-curX * px);
+            v.setTranslationY(curY * px);
+        }
+        for (View v : far) {
+            v.setTranslationX(-curX * px * 0.45f);
+            v.setTranslationY(curY * px * 0.45f);
+        }
+    }
+
+    private static float clamp(float v) {
+        return Math.max(-1f, Math.min(1f, v));
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+    }
+}

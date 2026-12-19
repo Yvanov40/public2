@@ -125,7 +125,9 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
 - Animations : cercles qui s'ouvrent en tourbillon avec un ressort, anneau qui se dessine,
   onde depuis le centre, effet loupe sous le doigt (comme un dock), fermeture en repli ;
   retour sur l'accueil en vague ; applis de l'alphabet qui glissent depuis le bord ; bulle
-  qui rebondit au toucher. Réglage « Animations : aucune » pour tout couper.
+  qui rebondit au toucher ; lancement en éclat (l'appli grossit, les autres s'envolent) ;
+  étincelles dans l'onde ; panneaux qui arrivent avec un ressort ; effet de profondeur (les
+  icônes flottent quand on incline le téléphone, réglable). « Animations : aucune » coupe tout.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

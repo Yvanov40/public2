@@ -329,6 +329,8 @@ final class FolderWheelView extends View {
         if (!open) {
             parents.clear();
             outgoing = null;
+            closing = null;
+            burst = -1;
             dimAt = SystemClock.uptimeMillis();
         }
         this.realFolder = realFolder;
@@ -736,8 +738,14 @@ final class FolderWheelView extends View {
         int half = (int) (24 * dp);
         int sx = (int) s.x + loc[0], sy = (int) s.y + loc[1];
         listener.onFolderLaunch(s.app, new Rect(sx - half, sy - half, sx + half, sy + half));
+        int idx = spots.indexOf(s);
         close();
+        // Lancement : l'icône choisie grossit et s'efface, les autres s'envolent vers l'extérieur.
+        if (closing != null) burst = idx;
     }
+
+    private int burst = -1;  // icône lancée pendant la fermeture (-1 : repli normal)
+    private float burstE = 1f; // avancement de l'éclat (1 → 0)
 
     // ------------------------------------------------------------ dessin
 
@@ -803,6 +811,17 @@ final class FolderWheelView extends View {
             edge.setStrokeWidth(3 * dp * (1f - t) + dp);
             canvas.drawCircle(cx, cy, wr, edge);
             edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
+            // Étincelles emportées par l'onde, chacune à sa vitesse.
+            fill.setColor(store.accent());
+            for (int i = 0; i < 18; i++) {
+                double seed = Math.sin(i * 12.9898 + openedAt * 0.001) * 43758.5453;
+                float rnd = (float) (seed - Math.floor(seed));
+                double ang = i * Math.PI * 2 / 18 + rnd * 0.6;
+                float pr = wr * (0.45f + 0.5f * rnd);
+                fill.setAlpha((int) (220 * (1f - t) * (1f - t)));
+                canvas.drawCircle(cx + (float) Math.cos(ang) * pr, cy + (float) Math.sin(ang) * pr,
+                        (1.5f + 2f * rnd) * dp * (1f - t * 0.7f), fill);
+            }
         }
         drawLevel(canvas, ease, outgoing != null ? 0.28f + 0.72f * back : 1f, true);
         if (animating || glowMoving) postInvalidateOnAnimation();
@@ -815,6 +834,7 @@ final class FolderWheelView extends View {
         float t = Math.min(1f, (SystemClock.uptimeMillis() - closingAt) / (200f * Math.max(0.1f, f)));
         if (t >= 1f) {
             closing = null;
+            burst = -1;
             return;
         }
         float e = 1f - t * t; // reste visible au début, part vite à la fin
@@ -824,9 +844,15 @@ final class FolderWheelView extends View {
         int hv = hover;
         hover = -1;
         apply(closing);
-        closingSpin = (1f - e) * 0.6f;
-        drawLevel(canvas, 0.35f + 0.65f * e, e, false);
-        closingSpin = 0f;
+        if (burst >= 0) {
+            burstE = e;
+            drawLevel(canvas, 1f, e, false);
+            burstE = 1f;
+        } else {
+            closingSpin = (1f - e) * 0.6f;
+            drawLevel(canvas, 0.35f + 0.65f * e, e, false);
+            closingSpin = 0f;
+        }
         apply(cur);
         hover = hv;
         postInvalidateOnAnimation();
@@ -906,6 +932,16 @@ final class FolderWheelView extends View {
                 glowMoving = true;
             } else s.mag = mag;
             float hh = half * (1f + 0.12f * gl + 0.22f * s.mag) * (0.6f + 0.4f * k);
+            if (burst >= 0 && closing != null && !full) {
+                float out = 1f - burstE;
+                if (i == burst) {
+                    hh *= 1f + 0.7f * out;            // l'appli lancée grossit vers l'utilisateur
+                } else {
+                    x = cx + (x - cx) * (1f + 0.8f * out); // les autres s'envolent
+                    y = cy + (y - cy) * (1f + 0.8f * out);
+                    hh *= 1f - 0.3f * out;
+                }
+            }
             if (gl > 0.01f) {
                 fill.setColor(store.accent());
                 if (style == LIST || style == GRID) {

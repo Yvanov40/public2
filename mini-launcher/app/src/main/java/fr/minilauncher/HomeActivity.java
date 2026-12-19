@@ -38,6 +38,7 @@ public final class HomeActivity extends Activity
     private FolderWheelView folderWheel;
     private HomeView home;
     private boolean returning;
+    private Depth depth;
     private SphereView sphere;
     private AppRepository repository;
     private AppWidgetHost widgetHost;
@@ -457,6 +458,14 @@ public final class HomeActivity extends Activity
     protected void onPause() {
         super.onPause();
         closeOverlays();
+        if (depth != null) depth.stop();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (depth == null) depth = new Depth(this, new View[]{grid}, new View[]{clockBox});
+        if (Store.get(this).flag("depth", true) && Store.get(this).speedFactor() != 0f) depth.start();
     }
 
     @Override
