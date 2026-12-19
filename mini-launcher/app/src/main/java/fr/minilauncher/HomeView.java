@@ -485,7 +485,7 @@ final class HomeView extends FrameLayout {
         // Deux doigts qui glissent ensemble vers le haut ou le bas : luminosité du téléphone.
         if (brightOn || (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2
                 && !folderWheel.isOpen() && !draggingItem && !stripForwarding && !toChildren
-                && !strip.isActive() && Store.get(getContext()).flag("twoFingerBright", true))) {
+                && !strip.isActive() && !mosaicForwarding && Store.get(getContext()).flag("twoFingerBright", true))) {
             return brightTouch(e);
         }
 

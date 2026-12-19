@@ -828,11 +828,15 @@ public final class HomeActivity extends Activity
     public void onStripClosed() {
         home.stripClosed();
         focusHome(false);
+        mosaic.recede(false);
+        sphere.recede(false);
     }
 
     @Override
     public void onStripOpened() {
         focusHome(true);
+        mosaic.recede(true);
+        sphere.recede(true);
     }
 
     // ------------------------------------------------------------ dossiers
@@ -857,11 +861,15 @@ public final class HomeActivity extends Activity
     public void onFolderClosed() {
         home.folderClosed();
         focusHome(false);
+        mosaic.recede(false);
+        sphere.recede(false);
     }
 
     @Override
     public void onFolderOpened() {
         focusHome(true);
+        mosaic.recede(true);
+        sphere.recede(true);
     }
 
     private android.animation.ValueAnimator blurAnim;

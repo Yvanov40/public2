@@ -415,6 +415,10 @@ public final class SettingsActivity extends Activity {
                 on -> store.setFlag(Store.ALPHA_ON, on));
         toggle("Mosaïque", "Une case sous le pouce avec toutes les applis : maintenir pour zoomer",
                 store.flag("mosaicOn", true), on -> store.setFlag("mosaicOn", on));
+        slider("Mosaïque : taille de la case", 44, 160, store.num("mosaicSize", 64), "%d dp",
+                v -> store.setNum("mosaicSize", v));
+        slider("Mosaïque : force du zoom", 60, 250, store.num("mosaicZoom", 160), "%d %%",
+                v -> store.setNum("mosaicZoom", v));
         toggle("Bulle alphabet", "Une bulle sur l'accueil : les lettres en cercle, comme un dossier",
                 store.flag("sphereOn", true), on -> store.setFlag("sphereOn", on));
         note("Lettres dessinées coupées : les glissés partent tout de suite, sans attendre le lever "
@@ -422,7 +426,8 @@ public final class SettingsActivity extends Activity {
                 + "bulle, glisser sur une lettre (ses applis s'ouvrent autour), puis jusqu'à l'appli et "
                 + "lâcher ; maintenir la bulle sans bouger pour la déplacer. Mosaïque : maintenir la case, "
                 + "glisser jusqu'à l'appli (une bulle au-dessus du pouce la montre) et lâcher ; la "
-                + "glisser tout de suite, sans attendre, pour la déplacer.");
+                + "glisser tout de suite, sans attendre, pour la déplacer ; deux doigts dessus pour la "
+                + "déplacer et la redimensionner (pincer / écarter).");
         section("Autres");
         toggle("Pastilles de notification", "Réglages dans la tuile Pastilles", store.badges(),
                 on -> store.setFlag(Store.BADGES, on));

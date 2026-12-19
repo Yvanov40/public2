@@ -86,8 +86,14 @@ final class MosaicView extends View {
 
     // ------------------------------------------------------------ la case
 
+    /** Taille de la case (réglable : pincer à deux doigts, ou Réglages > Modules). */
     private float side() {
-        return 64 * dp;
+        return Math.max(44, Math.min(160, store.num("mosaicSize", 64))) * dp;
+    }
+
+    /** Force de la loupe (Réglages > Modules), 1 = normale. */
+    private float zoomK() {
+        return Math.max(60, Math.min(250, store.num("mosaicZoom", 160))) / 100f;
     }
 
     private float tileX() {
@@ -107,7 +113,7 @@ final class MosaicView extends View {
     }
 
     boolean hit(float x, float y) {
-        if (!enabled() || getWidth() == 0) return false;
+        if (!enabled() || getWidth() == 0 || getAlpha() < 0.5f) return false;
         tileRect(r);
         r.inset(-8 * dp, -8 * dp);
         return r.contains(x, y);
@@ -172,7 +178,8 @@ final class MosaicView extends View {
 
         float pad = 10 * dp * e + 6 * dp * (1 - e);
         float cell = (g.width() - 2 * pad) / Math.max(cols, rows);
-        float lens = cell * 2.4f;
+        float zk = zoomK();
+        float lens = cell * (2.2f + 0.6f * zk);
         boolean fish = open && e > 0.9f && hover >= 0 && !moving;
         int accent = store.accent();
         // Les icônes ; avec la loupe, celles autour du doigt grossissent et s'écartent.
@@ -185,9 +192,9 @@ final class MosaicView extends View {
             if (fish) {
                 float dx = bx - fx, dy = by - fy, d = (float) Math.hypot(dx, dy);
                 float m = (float) Math.exp(-(d * d) / (lens * lens));
-                scale = 1f + 1.25f * m;
-                x = fx + dx * (1f + 0.9f * m);
-                y = fy + dy * (1f + 0.9f * m);
+                scale = 1f + 1.25f * zk * m;
+                x = fx + dx * (1f + 0.9f * zk * m);
+                y = fy + dy * (1f + 0.9f * zk * m);
             }
             float half = cell * 0.43f * scale;
             if (launched == i && !open) half *= 1f + 0.8f * (1f - e); // l'appli lancée grossit
@@ -196,7 +203,7 @@ final class MosaicView extends View {
         if (fish && hover < apps.size()) {
             int col = hover % cols, row = hover / cols;
             float x = g.left + pad + (col + 0.5f) * cell, y = g.top + pad + (row + 0.5f) * cell;
-            float half = cell * 0.43f * 2.25f;
+            float half = cell * 0.43f * (1f + 1.25f * zk);
             fill.setColor(accent);
             fill.setAlpha(110);
             c.drawCircle(x, y, half + 6 * dp, fill);
@@ -275,7 +282,8 @@ final class MosaicView extends View {
         loadApps();
         if (apps.isEmpty()) return;
         tileRect(from);
-        float s = Math.min(getWidth() - 24 * dp, (getHeight() - safe.top - safe.bottom) * 0.62f);
+        // Plus le zoom est fort, plus la mosaïque agrandie occupe l'écran.
+        float s = Math.min(getWidth() - 16 * dp, (getHeight() - safe.top - safe.bottom) * (0.55f + 0.12f * zoomK()));
         // L'endroit touché dans la case reste sous le doigt dans la mosaïque agrandie.
         float relX = (downX - from.left) / from.width(), relY = (downY - from.top) / from.height();
         float left = downX - relX * s, top = downY - relY * s;
@@ -319,10 +327,39 @@ final class MosaicView extends View {
         if (store.haptic()) performHapticFeedback(type);
     }
 
+    private boolean resizing;
+    private float spread0, size0;
+
+    private static float spread(MotionEvent e) {
+        if (e.getPointerCount() < 2) return 0f;
+        return (float) Math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1));
+    }
+
+    /** Un dossier ou l'alphabet s'ouvre : la case s'efface derrière (et revient ensuite). */
+    void recede(boolean away) {
+        if (open || busy()) return;
+        float f = store.speedFactor();
+        animate().alpha(away ? 0f : 1f).scaleX(1f).setDuration((long) ((away ? 140 : 260) * Math.max(0.01f, f))).start();
+    }
+
     boolean handleTouch(MotionEvent e) {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (e.getPointerCount() == 2 && !open) {
+                    // Deux doigts sur la case : la déplacer et la redimensionner (pincer / écarter).
+                    removeCallbacks(zoom);
+                    decided = true;
+                    moving = true;
+                    resizing = true;
+                    spread0 = spread(e);
+                    size0 = side() / dp;
+                    haptic(HapticFeedbackConstants.VIRTUAL_KEY);
+                    invalidate();
+                }
+                return true;
             case MotionEvent.ACTION_DOWN:
+                resizing = false;
                 downX = fx = x;
                 downY = fy = y;
                 downAt = SystemClock.uptimeMillis();
@@ -342,8 +379,16 @@ final class MosaicView extends View {
                     removeCallbacks(zoom);
                 }
                 if (moving) {
-                    store.setNum("mosaicX", (int) (x / getWidth() * 1000));
-                    store.setNum("mosaicY", (int) (y / getHeight() * 1000));
+                    float mx = x, my = y;
+                    if (resizing && e.getPointerCount() >= 2 && spread0 > 0) {
+                        mx = (e.getX(0) + e.getX(1)) / 2f;
+                        my = (e.getY(0) + e.getY(1)) / 2f;
+                        int size = Math.round(Math.max(44, Math.min(160, size0 * spread(e) / spread0)));
+                        store.setNum("mosaicSize", size);
+                        thumb = null; // redessinée à la nouvelle taille
+                    }
+                    store.setNum("mosaicX", (int) (mx / getWidth() * 1000));
+                    store.setNum("mosaicY", (int) (my / getHeight() * 1000));
                 } else if (open) {
                     pick(x, y);
                 }
@@ -355,6 +400,8 @@ final class MosaicView extends View {
                 pressed = false;
                 if (moving) {
                     moving = false;
+                    resizing = false;
+                    thumb = null;
                     invalidate();
                     return true;
                 }

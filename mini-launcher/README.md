@@ -28,7 +28,9 @@ Une case sous le pouce (module, Réglages > Modules) qui contient toutes les app
 miniature, toujours dans le même ordre (alphabétique). Appuyer et maintenir : elle s'agrandit
 depuis le doigt (l'endroit touché reste sous le doigt), une loupe grossit et écarte les
 applis autour du doigt, une bulle au-dessus du pouce montre l'appli visée et son nom ; lâcher
-l'ouvre, lâcher ailleurs referme. Glisser la case tout de suite, sans attendre : la déplacer.
+l'ouvre, lâcher ailleurs referme. Glisser la case tout de suite, sans attendre : la déplacer ;
+deux doigts dessus : la déplacer et la redimensionner. Taille et force du zoom réglables. La
+case et la bulle alphabet s'effacent quand un dossier ou l'alphabet s'ouvre.
 
 ## Bulle alphabet
 

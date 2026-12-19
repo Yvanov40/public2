@@ -85,6 +85,13 @@ final class SphereView extends View {
         return Math.max(safe.top + m, Math.min(getHeight() - safe.bottom - m, f * getHeight()));
     }
 
+    /** Un dossier ou l'alphabet s'ouvre : la bulle s'efface derrière (et revient ensuite). */
+    void recede(boolean away) {
+        if (moving) return;
+        float f = store.speedFactor();
+        animate().alpha(away ? 0f : 1f).setDuration((long) ((away ? 140 : 260) * Math.max(0.01f, f))).start();
+    }
+
     boolean hitBubble(float x, float y) {
         return enabled() && getWidth() > 0 && Math.hypot(x - bubbleX(), y - bubbleY()) < radius() + 10 * dp;
     }
