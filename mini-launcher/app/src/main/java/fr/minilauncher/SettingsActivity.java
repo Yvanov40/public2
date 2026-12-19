@@ -749,6 +749,12 @@ public final class SettingsActivity extends Activity {
         toggle("Vibrations", null, store.haptic(), on -> store.setFlag(Store.HAPTIC, on));
         choice("Ouverture des applis", new String[]{"Agrandissement depuis l'icône", "Révélation depuis l'icône"},
                 store.launchAnim(), i -> store.setNum("launchAnim", i));
+        toggle("Aurore", "Lueurs colorées qui ondulent lentement derrière les icônes",
+                store.flag("aurora", true), on -> store.setFlag("aurora", on));
+        slider("Intensité de l'aurore", 10, 100, store.num("auroraLevel", 45), "%d %%",
+                v -> store.setNum("auroraLevel", v));
+        toggle("Onde de choc", "Un cercle qui s'ouvre fait onduler l'accueil derrière (Android 13+)",
+                store.flag("shockwave", true), on -> store.setFlag("shockwave", on));
         toggle("Profondeur de champ", "Quand un cercle s'ouvre, l'accueil recule et devient flou",
                 store.flag("depthOfField", true), on -> store.setFlag("depthOfField", on));
         toggle("Effet de profondeur", "Incliner le téléphone : les icônes flottent au-dessus du fond",

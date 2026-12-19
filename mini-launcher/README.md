@@ -202,6 +202,10 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
 - « Disposer les modules » (menu de l'accueil) : chaque module (bulles, mosaïque, arc) montre
   son nom et se déplace d'un doigt ; toucher l'arc le change de coin ; toucher le vide finit.
 - Mosaïque agrandie : la lettre de chaque groupe est marquée au coin de sa première appli.
+- Aurore : lueurs colorées (accent et teintes voisines) qui ondulent lentement derrière les
+  icônes, intensité réglable. Onde de choc : un cercle qui s'ouvre fait onduler l'accueil
+  derrière, avec un léger prisme (shader graphique, Android 13+). Traînée d'étincelles sous
+  le doigt dans les cercles.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

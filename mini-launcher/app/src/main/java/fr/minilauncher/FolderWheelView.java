@@ -290,6 +290,14 @@ final class FolderWheelView extends View {
         moved = true;
     };
 
+    float centerX() {
+        return cx;
+    }
+
+    float centerY() {
+        return cy;
+    }
+
     void makeSticky() {
         sticky = true;
         hover = -1;
@@ -374,12 +382,12 @@ final class FolderWheelView extends View {
             showName = true;
         }
         compact = false;
+        boolean opening = !open;
         if (!open) {
             parents.clear();
             outgoing = null;
             closing = null;
             burst = -1;
-            if (listener != null) listener.onFolderOpened();
             haptic(HapticFeedbackConstants.VIRTUAL_KEY); // le cercle s'ouvre : une touche légère
             dimAt = SystemClock.uptimeMillis();
         }
@@ -394,6 +402,8 @@ final class FolderWheelView extends View {
         openedAt = SystemClock.uptimeMillis();
         layout(apps);
         invalidate();
+        // Après la mise en place : le centre est connu (l'onde de choc part de là).
+        if (opening && listener != null) listener.onFolderOpened();
     }
 
     /** Applis liées d'une appli : même affichage qu'un dossier, dans le style choisi. */
@@ -764,6 +774,10 @@ final class FolderWheelView extends View {
                 // Un doigt qui glisse ne soulève jamais d'appli : seul l'appui long commencé
                 // directement sur l'appli (cercle resté ouvert) le fait. Au lâcher, l'appli s'ouvre.
                 if (Math.hypot(x - holdX, y - holdY) > 12 * dp) removeCallbacks(longPress);
+                trail[trailHead][0] = x;
+                trail[trailHead][1] = y;
+                trail[trailHead][2] = SystemClock.uptimeMillis();
+                trailHead = (trailHead + 1) % trail.length;
                 invalidate(); // l'effet loupe suit le doigt
                 return true;
 
@@ -922,6 +936,7 @@ final class FolderWheelView extends View {
             }
         }
         drawLevel(canvas, ease, outgoing != null ? 0.28f + 0.72f * back : 1f, true);
+        drawTrail(canvas);
         if (animating || glowMoving) postInvalidateOnAnimation();
     }
 
@@ -993,6 +1008,30 @@ final class FolderWheelView extends View {
 
     /** Dessine le niveau courant : déploiement {@code ease}, opacité {@code a}. */
     private String lastKey; // dernière appli ouverte depuis le dossier affiché
+    /** Traînée lumineuse du doigt : {x, y, heure} (anneau circulaire). */
+    private final float[][] trail = new float[18][3];
+    private int trailHead;
+
+    private void drawTrail(Canvas canvas) {
+        if (!tracking || store.speedFactor() == 0f) return;
+        long now = SystemClock.uptimeMillis();
+        int accent = store.accent();
+        boolean any = false;
+        for (int i = 0; i < trail.length; i++) {
+            float[] t = trail[i];
+            float age = (now - t[2]) / 380f;
+            if (t[2] == 0 || age >= 1f) continue;
+            any = true;
+            float k = 1f - age;
+            shadow.setColor(accent);
+            shadow.setAlpha((int) (90 * k * k));
+            canvas.drawCircle(t[0], t[1], (10 + 6 * k) * dp * k, shadow);
+            shadow.setColor(Color.WHITE);
+            shadow.setAlpha((int) (200 * k * k));
+            canvas.drawCircle(t[0], t[1], 2.2f * dp * k, shadow);
+        }
+        if (any) glowMoving = true;
+    }
 
     private void drawLevel(Canvas canvas, float ease, float a, boolean full) {
         if (full) lastKey = realFolder && folder != null ? store.text("lastIn_" + folder) : null;

@@ -38,6 +38,7 @@ public final class HomeActivity extends Activity
     private FolderWheelView folderWheel;
     private HomeView home;
     private boolean returning;
+    private Aurora aurora;
     private Depth depth;
     private SphereView sphere;
     private MosaicView mosaic;
@@ -159,6 +160,9 @@ public final class HomeActivity extends Activity
                 new int[]{0x80000000, 0x40000000, 0x00000000}));
         home.addView(scrim, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 (int) (150 * getResources().getDisplayMetrics().density), Gravity.TOP));
+        aurora = new Aurora(this);
+        home.addView(aurora, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         bottomScrim = new View(this);
         bottomScrim.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
@@ -524,6 +528,7 @@ public final class HomeActivity extends Activity
         }
         Store.get(this).pruneFolders();
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
+        aurora.invalidate(); // l'aurore reprend son mouvement
         mosaic.invalidate();
         arc.invalidate();
         people.invalidate();
@@ -1032,12 +1037,67 @@ public final class HomeActivity extends Activity
         blurAnim.setDuration((long) ((back ? 320 : 220) * f));
         blurAnim.addUpdateListener(a -> {
             blurNow = (float) a.getAnimatedValue();
-            float r = blurNow * getResources().getDisplayMetrics().density;
-            android.graphics.RenderEffect fx = r < 0.5f ? null
-                    : android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP);
-            grid.setRenderEffect(fx);
-            clockBox.setRenderEffect(fx);
+            applyFx();
         });
         blurAnim.start();
+        // Onde de choc : une vague déforme l'accueil depuis le centre du cercle qui s'ouvre.
+        if (back && Build.VERSION.SDK_INT >= 33 && Store.get(this).flag("shockwave", true)) {
+            float cx = folderWheel.isOpen() ? folderWheel.centerX() : home.getWidth() / 2f;
+            float cy = folderWheel.isOpen() ? folderWheel.centerY() : home.getHeight() * 0.7f;
+            waveX = cx - grid.getLeft();
+            waveY = cy - grid.getTop();
+            if (waveAnim != null) waveAnim.cancel();
+            waveAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            waveAnim.setDuration((long) (720 * f));
+            waveAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
+            waveAnim.addUpdateListener(a -> {
+                waveT = (float) a.getAnimatedValue();
+                applyFx();
+            });
+            waveAnim.start();
+        }
+    }
+
+    private android.animation.ValueAnimator waveAnim;
+    private float waveT = 1f, waveX, waveY;
+    private Object waveShader; // RuntimeShader (Android 13+)
+
+    private static final String WAVE_AGSL =
+            "uniform shader content;"
+            + "uniform float2 center; uniform float radius; uniform float width; uniform float strength;"
+            + "half4 main(float2 p) {"
+            + "  float2 d = p - center; float dist = length(d);"
+            + "  float x = (dist - radius) / width; float w = exp(-x * x);"
+            + "  float2 dir = dist > 0.5 ? d / dist : float2(0.0);"
+            + "  float2 off = dir * w * strength;"
+            + "  half4 c = content.eval(p - off);"
+            + "  half r = content.eval(p - off * 1.25).r; half b = content.eval(p - off * 0.75).b;"
+            + "  return half4(r, c.g, b, c.a);"
+            + "}";
+
+    /** Flou (profondeur de champ) et onde de choc, réunis sur l'accueil. */
+    private void applyFx() {
+        if (Build.VERSION.SDK_INT < 31) return;
+        float dp = getResources().getDisplayMetrics().density;
+        float r = blurNow * dp;
+        android.graphics.RenderEffect blur = r < 0.5f ? null
+                : android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP);
+        android.graphics.RenderEffect fx = blur;
+        if (Build.VERSION.SDK_INT >= 33 && waveT < 1f) {
+            try {
+                if (waveShader == null) waveShader = new android.graphics.RuntimeShader(WAVE_AGSL);
+                android.graphics.RuntimeShader sh = (android.graphics.RuntimeShader) waveShader;
+                float reach = (float) Math.hypot(home.getWidth(), home.getHeight());
+                sh.setFloatUniform("center", waveX, waveY);
+                sh.setFloatUniform("radius", reach * waveT);
+                sh.setFloatUniform("width", 46 * dp);
+                sh.setFloatUniform("strength", 22 * dp * (1f - waveT));
+                android.graphics.RenderEffect wave = android.graphics.RenderEffect.createRuntimeShaderEffect(sh, "content");
+                fx = blur == null ? wave : android.graphics.RenderEffect.createChainEffect(blur, wave);
+            } catch (RuntimeException ignored) {
+            }
+        }
+        grid.setRenderEffect(fx);
+        clockBox.setRenderEffect(blur);
     }
 }
