@@ -30,6 +30,13 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   coulent lentement dans les chiffres et la date) ou holographique (les reflets arc-en-ciel glissent
   dans les chiffres quand on incline le téléphone).
 
+## Modules coordonnés
+
+- La bulle alphabet, la bulle contacts, la mosaïque et la barre de recherche vivent comme les
+  icônes : même reflet qui suit l'inclinaison (brillant ou holographique), même éclat au retour,
+  même anneau de lumière au toucher, même relief 3D, rebond en gelée à la secousse (l'horloge
+  aussi), et la neige s'y pose ; toucher le module fait tomber sa neige.
+
 ## Relief 3D et secousse
 
 - Icônes en relief 3D : quand on incline le téléphone, chaque icône pivote un peu sur elle-même,

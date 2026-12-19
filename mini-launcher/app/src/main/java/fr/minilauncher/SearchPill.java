@@ -16,7 +16,7 @@ import android.view.View;
  * Barre de recherche (module) : une pilule de verre en bas de l'accueil. Toucher : la
  * recherche d'applis au clavier ; appui long : la recherche vocale.
  */
-final class SearchPill extends View {
+final class SearchPill extends View implements ModuleFx.Module {
 
     private final Store store;
     private final float dp;
@@ -33,6 +33,24 @@ final class SearchPill extends View {
         dp = getResources().getDisplayMetrics().density;
         t.setTextSize(15 * getResources().getDisplayMetrics().scaledDensity);
         t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        ModuleFx.register(this);
+    }
+
+    @Override
+    public boolean shape(RectF out) {
+        if (!enabled() || getWidth() == 0 || pressed) return false;
+        rect(out);
+        return true;
+    }
+
+    @Override
+    public float corner(RectF s) {
+        return s.height() / 2f;
+    }
+
+    @Override
+    public void draw(Canvas c) {
+        ModuleFx.draw(this, c, super::draw);
     }
 
     boolean enabled() {
@@ -64,7 +82,10 @@ final class SearchPill extends View {
     void press(boolean down) {
         pressed = down;
         pressAt = SystemClock.uptimeMillis();
-        if (down) Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
+        if (down) {
+            Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
+            ModuleFx.drop(this); // la neige tombe sous le doigt
+        }
         invalidate();
     }
 

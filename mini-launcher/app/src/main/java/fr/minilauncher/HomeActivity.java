@@ -79,6 +79,14 @@ public final class HomeActivity extends Activity
                 if (!hasWindowFocus()) return;
                 grid.shake();
                 season.clearSnow();
+                ModuleFx.shake();
+                // L'horloge saute aussi, et retombe en gelée.
+                clockBox.animate().cancel();
+                clockBox.setRotation((float) (Math.random() - 0.5) * 10f);
+                clockBox.setScaleX(1.08f);
+                clockBox.setScaleY(0.94f);
+                clockBox.animate().rotation(0).scaleX(1f).scaleY(1f).setDuration(650)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(3.5f)).start();
                 aurora.poke(home.getWidth() / 2f, home.getHeight() / 2f);
                 Haptics.play(home, android.view.HapticFeedbackConstants.LONG_PRESS);
             }
@@ -168,6 +176,7 @@ public final class HomeActivity extends Activity
     public void onEmptyTouch(float x, float y) {
         aurora.poke(x, y);
         grid.flashAt(x, y);
+        if (grid.glintMode() != 0) ModuleFx.flash(x, y);
         season.poke(x, y);
     }
 
@@ -654,6 +663,7 @@ public final class HomeActivity extends Activity
             home.post(() -> {
                 grid.animateIn();
                 grid.postDelayed(grid::sweep, 180); // un éclat balaie les icônes
+                ModuleFx.sweep(); // … et les modules, dans la même lumière
                 // Onde d'arrivée depuis le bas de l'écran, avec la vague des icônes.
                 startWave(home.getWidth() / 2f, home.getHeight() * 1.02f, 900);
                 sphere.pop();
@@ -724,6 +734,7 @@ public final class HomeActivity extends Activity
             depth.tilt = (x, y) -> {
                 grid.setGlint(x, y);
                 grid.tilt3d(x, y);
+                ModuleFx.tilt(x, y);
                 FolderWheelView.setTilt(x, y);
                 if (sky != null) sky.tilt(x, y);
                 if (season != null) season.tilt(x, y);

@@ -88,6 +88,7 @@ final class Season extends View {
         kind = k;
         clearSnow();
         if (grid != null && k != SNOW) grid.meltSnow();
+        if (k != SNOW) ModuleFx.melt();
         int n = k == SNOW ? 80 : k == LEAVES ? 16 : k == PETALS ? 26 : k == FIREFLIES ? 28 : 0;
         parts = new float[n][8];
         for (float[] p : parts) spawn(p, true);
@@ -146,7 +147,7 @@ final class Season extends View {
                     p[1] += p[3] * dt;
                     // Les flocons proches (les gros) se posent sur les icônes et en bas de l'écran.
                     if (p[4] > 2 * dp) {
-                        if (grid != null && grid.landSnow(p[0], y0, p[1])) {
+                        if ((grid != null && grid.landSnow(p[0], y0, p[1])) || ModuleFx.land(p[0], y0, p[1])) {
                             spawn(p, false);
                             break;
                         }

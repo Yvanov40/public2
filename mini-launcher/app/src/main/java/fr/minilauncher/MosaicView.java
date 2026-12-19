@@ -27,7 +27,7 @@ import java.util.List;
  * le même ordre (alphabétique) : la main apprend où sont les applis. Glisser la case tout de
  * suite (sans attendre) la déplace.
  */
-final class MosaicView extends View {
+final class MosaicView extends View implements ModuleFx.Module {
 
     private final float dp;
     private final Store store;
@@ -59,6 +59,25 @@ final class MosaicView extends View {
         text.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
         text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         line.setStyle(Paint.Style.STROKE);
+        ModuleFx.register(this);
+    }
+
+    @Override
+    public boolean shape(RectF out) {
+        if (!enabled() || getWidth() == 0 || open || moving || pressed
+                || SystemClock.uptimeMillis() - closedAt < 260) return false;
+        tileRect(out);
+        return true;
+    }
+
+    @Override
+    public float corner(RectF s) {
+        return 16 * dp;
+    }
+
+    @Override
+    public void draw(Canvas c) {
+        ModuleFx.draw(this, c, super::draw);
     }
 
     void setSafe(Rect s) {

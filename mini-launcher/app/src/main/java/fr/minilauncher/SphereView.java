@@ -26,7 +26,7 @@ import java.util.TreeMap;
  * comme un dossier ; glisser sur une lettre ouvre ses applis autour d'elle, comme un
  * sous-dossier ; lâcher sur l'appli l'ouvre. Maintenir la bulle sans bouger : la déplacer.
  */
-final class SphereView extends View {
+final class SphereView extends View implements ModuleFx.Module {
 
     private final float dp;
     private final Store store;
@@ -41,6 +41,7 @@ final class SphereView extends View {
     /** Appui sur la bulle : elle s'enfonce puis rebondit. */
     void pop() {
         popAt = android.os.SystemClock.uptimeMillis();
+        ModuleFx.drop(this);
         invalidate();
     }
     /** Applis de chaque lettre, préparées à l'ouverture. */
@@ -65,6 +66,25 @@ final class SphereView extends View {
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         line.setStyle(Paint.Style.STROKE);
+        ModuleFx.register(this);
+    }
+
+    @Override
+    public boolean shape(RectF out) {
+        if (!enabled() || getWidth() == 0 || moving) return false;
+        float x = bubbleX(), y = bubbleY(), r = radius();
+        out.set(x - r, y - r, x + r, y + r);
+        return true;
+    }
+
+    @Override
+    public float corner(RectF s) {
+        return s.width() / 2f;
+    }
+
+    @Override
+    public void draw(Canvas c) {
+        ModuleFx.draw(this, c, super::draw);
     }
 
     void setSafe(Rect r) {

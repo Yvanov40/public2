@@ -1503,6 +1503,11 @@ final class HomeGrid extends FrameLayout {
 
     /** Bande de reflet (brillante ou holographique) posée sur ce qui est déjà dessiné du calque. */
     static void glint(Canvas c, Paint glintPaint, int w, int h, int mode, float pos, float strength) {
+        glint(c, glintPaint, w, h, mode, pos, strength, true);
+    }
+
+    /** atop : ne se pose que sur ce qui est déjà dessiné (dans un calque) ; sinon, en clair. */
+    static void glint(Canvas c, Paint glintPaint, int w, int h, int mode, float pos, float strength, boolean atop) {
         float diag = (float) Math.hypot(w, h);
         // Axe du reflet : diagonale haut-gauche → bas-droite ; la bande est perpendiculaire.
         float ux = w / diag, uy = h / diag;
@@ -1522,7 +1527,7 @@ final class HomeGrid extends FrameLayout {
         }
         glintPaint.setShader(new android.graphics.LinearGradient(cx - ux * band, cy - uy * band,
                 cx + ux * band, cy + uy * band, colors, stops, android.graphics.Shader.TileMode.CLAMP));
-        glintPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
+        glintPaint.setXfermode(atop ? new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP) : null);
         c.drawRect(0, 0, w, h, glintPaint);
     }
 
