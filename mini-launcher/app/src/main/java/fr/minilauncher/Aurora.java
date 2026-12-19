@@ -45,6 +45,13 @@ final class Aurora extends View {
         return 0f;
     }
 
+    /** Battement de la musique (0..1), lissé ; -1 : fonction coupée. */
+    private float beat = -1f;
+
+    void setBeat(float b) {
+        beat = b;
+    }
+
     Aurora(Context c) {
         super(c);
         store = Store.get(c);
@@ -74,6 +81,8 @@ final class Aurora extends View {
             hsv[0] = (hsv[0] + d * 0.6f * nt + 360f) % 360f;
             accent = Color.HSVToColor(hsv);
         }
+        boolean music = beat >= 0f;
+        if (music) k = Math.min(1f, k * 1.6f); // plus de marge : le battement module l'opacité
         int key = accent ^ (int) (k * 1000) ^ (w << 8);
         if (blobs == null || builtFor != key) {
             builtFor = key;
@@ -93,6 +102,12 @@ final class Aurora extends View {
             float x = w * (q[0] + q[2] * (float) Math.sin(t * q[4] * 2 + i * 2.1));
             float y = h * (q[1] + q[3] * (float) Math.cos(t * q[4] * 1.6 + i * 1.3));
             float s = 0.85f + 0.2f * (float) Math.sin(t * 0.21 + i);
+            if (music) {
+                s *= 1f + 0.22f * beat;
+                p.setAlpha((int) (255 * (0.6f + 0.4f * beat)));
+            } else {
+                p.setAlpha(255);
+            }
             m.setScale(s, s * 0.8f);
             m.postTranslate(x, y);
             blobs[i].setLocalMatrix(m);
@@ -114,6 +129,7 @@ final class Aurora extends View {
                 return;
             }
         }
-        postInvalidateDelayed(33);
+        if (music) postInvalidateOnAnimation();
+        else postInvalidateDelayed(33);
     }
 }

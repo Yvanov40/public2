@@ -1902,7 +1902,49 @@ final class HomeGrid extends FrameLayout {
     // (méthodes de FolderIconView plus bas)
 
     /** Icône d'appli avec son nom. */
+    private static final Map<String, Integer> DOMINANT = new HashMap<>();
+
+    /** Couleur dominante d'une icône (moyenne des pixels colorés), gardée en mémoire. */
+    static int dominant(AppRepository.AppEntry app) {
+        String k = app.component.flattenToString();
+        Integer c = DOMINANT.get(k);
+        if (c != null) return c;
+        int col = 0xFFFFFFFF;
+        try {
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888);
+            Drawable d = Sheet.copy(app.icon);
+            d.setBounds(0, 0, 24, 24);
+            d.draw(new Canvas(b));
+            float r = 0, g = 0, bl = 0, wsum = 0;
+            float[] hsv = new float[3];
+            for (int y = 0; y < 24; y++) {
+                for (int x = 0; x < 24; x++) {
+                    int p = b.getPixel(x, y);
+                    if (Color.alpha(p) < 128) continue;
+                    Color.colorToHSV(p, hsv);
+                    float w = 0.05f + hsv[1] * hsv[2];
+                    r += Color.red(p) * w;
+                    g += Color.green(p) * w;
+                    bl += Color.blue(p) * w;
+                    wsum += w;
+                }
+            }
+            b.recycle();
+            if (wsum > 0) {
+                col = Color.rgb((int) (r / wsum), (int) (g / wsum), (int) (bl / wsum));
+                Color.colorToHSV(col, hsv);
+                hsv[1] = Math.min(1f, hsv[1] * 1.3f + 0.1f);
+                hsv[2] = Math.max(0.75f, hsv[2]);
+                col = Color.HSVToColor(hsv);
+            }
+        } catch (RuntimeException ignored) {
+        }
+        DOMINANT.put(k, col);
+        return col;
+    }
+
     private static final class AppIconView extends View {
+        private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final AppRepository.AppEntry app;
         private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final float dp;
@@ -1933,11 +1975,25 @@ final class HomeGrid extends FrameLayout {
             float block = 2 * half + (showLabel ? 22 * dp + labelExtra : 0);
             float cx = getWidth() / 2f, iy = Math.max(4 * dp, (getHeight() - block) / 2f) + half;
             Drawable icon = app.icon;
+            int count = Badges.count(getContext(), app);
+            Store st = Store.get(getContext());
+            if (count > 0 && st.badges() && st.flag("badgeGlow", true) && st.speedFactor() != 0f) {
+                // Halo de la couleur de l'appli qui pulse doucement tant qu'il y a une notification.
+                int col = dominant(app);
+                float pulse = 0.5f + 0.5f * (float) Math.sin(android.os.SystemClock.uptimeMillis() / 520.0);
+                float rad = half * (1.32f + 0.12f * pulse);
+                int a = (int) (70 + 90 * pulse);
+                glow.setShader(new android.graphics.RadialGradient(cx, iy, rad,
+                        new int[]{Tools.withAlpha(col, a), Tools.withAlpha(col, a / 2), 0},
+                        new float[]{0.55f, 0.78f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawCircle(cx, iy, rad, glow);
+                postInvalidateDelayed(40);
+            }
             if (icon != null) {
                 icon.setBounds((int) (cx - half), (int) (iy - half), (int) (cx + half), (int) (iy + half));
                 icon.draw(canvas);
             }
-            Badges.draw(getContext(), canvas, cx, iy, half, Badges.count(getContext(), app));
+            Badges.draw(getContext(), canvas, cx, iy, half, count);
             Badges.fresh(getContext(), canvas, cx, iy, half, app, false);
             if (!showLabel) return;
             drawLabel(canvas, label, app.label, cx, iy + half + 6 * dp + label.getTextSize(), getWidth() - 8 * dp, twoLines);

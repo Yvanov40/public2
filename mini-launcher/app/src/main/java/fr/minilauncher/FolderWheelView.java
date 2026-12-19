@@ -50,6 +50,8 @@ final class FolderWheelView extends View {
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);  // liseré clair, effet verre
     private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);  // assombrissement en halo
     private final Paint glintPaint = new Paint();
+    private final android.graphics.Path liquid = new android.graphics.Path();
+    private final Paint liquidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static float tiltX, tiltY;
     private static java.lang.ref.WeakReference<FolderWheelView> live;
 
@@ -958,6 +960,37 @@ final class FolderWheelView extends View {
                         (1.5f + 2f * rnd) * dp * (1f - t * 0.7f), fill);
             }
         }
+        // Ouverture liquide : l'icône du dossier fond en goutte qui s'étale en tremblant jusqu'à
+        // l'anneau, puis s'efface quand les icônes arrivent.
+        if (parents.isEmpty() && f != 0f && store.flag("liquidOpen", true)) {
+            float lt = (now - openedAt) / (420f * f);
+            if (lt < 1f && style == CIRCLE && !arcs.isEmpty()) {
+                float outer = 0;
+                for (float[] arc : arcs) outer = Math.max(outer, arc[0]);
+                float start = Math.max(18 * dp, morphFrom * 0.5f);
+                float grow = 1f - (float) Math.pow(1f - Math.min(1f, lt * 1.6f), 3);
+                float rad = start + (outer + band.getStrokeWidth() * 0.5f - start) * grow;
+                float wob = (1f - lt) * 0.09f;
+                liquid.reset();
+                int n = 48;
+                for (int i = 0; i <= n; i++) {
+                    double ang = i * Math.PI * 2 / n;
+                    float rr = rad * (1f + wob * (float) (Math.sin(ang * 3 + lt * 14) * 0.6 + Math.sin(ang * 5 - lt * 19) * 0.4));
+                    float px = cx + (float) Math.cos(ang) * rr, py = cy + (float) Math.sin(ang) * rr;
+                    if (i == 0) liquid.moveTo(px, py);
+                    else liquid.lineTo(px, py);
+                }
+                liquid.close();
+                int base = tint(store.folderBg() | 0xFF000000, color, 0.35f);
+                liquidPaint.setShader(new android.graphics.RadialGradient(cx - rad * 0.3f, cy - rad * 0.35f, rad * 1.4f,
+                        new int[]{Tools.blend(base, Color.WHITE, 0.25f), base, Tools.blend(base, Color.BLACK, 0.3f)},
+                        new float[]{0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                liquidPaint.setAlpha((int) (235 * (1f - lt) * (1f - lt)));
+                canvas.drawPath(liquid, liquidPaint);
+                animating = true;
+            }
+        }
+
         // Reflets (comme sur l'accueil) : un éclat balaie le cercle à l'ouverture, puis la bande
         // suit l'inclinaison du téléphone. Ils ne se posent que sur le cercle et ses icônes.
         int gm = store.num("glint", 1);

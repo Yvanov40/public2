@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Ouvrir le volet des notifications et le centre de contrôle. -->
+    <!-- Aurore au rythme de la musique (optionnel) : écoute du son joué par le téléphone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Bouton « Désinstaller » du menu d'une appli. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

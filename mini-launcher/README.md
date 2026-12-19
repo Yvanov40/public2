@@ -30,6 +30,18 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   coulent lentement dans les chiffres et la date) ou holographique (les reflets arc-en-ciel glissent
   dans les chiffres quand on incline le téléphone).
 
+## Halo, veille, musique, goutte
+
+- Halo des notifications : tant qu'une appli a une notification, un halo de sa couleur dominante
+  pulse doucement autour de son icône.
+- Veille nocturne : de 22 h à 6 h (transition d'une heure), l'accueil s'assombrit doucement et les
+  icônes respirent lentement.
+- Aurore au rythme de la musique (optionnel, coupé par défaut) : l'aurore pulse sur les basses de
+  la musique jouée par le téléphone. Android demande l'accès à l'audio ; rien n'est enregistré.
+- Dossiers en goutte liquide : à l'ouverture, l'icône fond en goutte qui s'étale en tremblant
+  jusqu'au cercle.
+- Chacun se règle dans Réglages > Apparence.
+
 ## Thèmes
 
 - Sept thèmes complets : Classique, Verre, Néon, Papier, Nuit polaire, Aurore boréale, Coucher de

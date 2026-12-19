@@ -42,6 +42,58 @@ public final class HomeActivity extends Activity
     private ChargeFx chargeFx;
     private Sky sky;
     private Season season;
+    private final MusicBeat music = new MusicBeat();
+
+    // ------------------------------------------------------------ veille nocturne
+
+    private View nightVeil;
+    private android.animation.ValueAnimator breath;
+    private final Runnable nightTick = new Runnable() {
+        @Override
+        public void run() {
+            updateNight();
+            home.postDelayed(this, 60_000);
+        }
+    };
+
+    /** 0 le jour, 1 de 22 h à 6 h, avec une heure de transition de chaque côté. */
+    private static float nightAmount() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        float h = c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f;
+        if (h >= 22f || h < 6f) return 1f;
+        if (h >= 21f) return h - 21f;
+        if (h < 7f) return 7f - h;
+        return 0f;
+    }
+
+    /**
+     * La nuit, l'accueil s'assombrit doucement et les icônes respirent très lentement, comme un
+     * appareil en veille. Le jour, tout redevient normal.
+     */
+    private void updateNight() {
+        Store st = Store.get(this);
+        float n = st.flag("nightMode", true) ? nightAmount() : 0f;
+        nightVeil.animate().alpha(0.32f * n).setDuration(1200).start();
+        if (n > 0.3f && st.speedFactor() != 0f) {
+            if (breath == null) {
+                breath = android.animation.ValueAnimator.ofFloat(1f, 0.8f);
+                breath.setDuration(3600);
+                breath.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                breath.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                breath.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                breath.addUpdateListener(a -> grid.setAlpha((float) a.getAnimatedValue()));
+                breath.start();
+            }
+        } else {
+            stopBreath();
+        }
+    }
+
+    private void stopBreath() {
+        if (breath != null) breath.cancel();
+        breath = null;
+        grid.setAlpha(1f);
+    }
     /** Secousse du téléphone (accéléromètre) : les icônes rebondissent. */
     private final Shaker shaker = new Shaker();
 
@@ -280,6 +332,11 @@ public final class HomeActivity extends Activity
         // Effets de saison : juste au-dessus de l'aurore, sous les icônes.
         season = new Season(this);
         season.grid = grid;
+        nightVeil = new View(this);
+        nightVeil.setBackgroundColor(0xFF000008);
+        nightVeil.setAlpha(0f);
+        home.addView(nightVeil, home.indexOfChild(season) + 1, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         home.addView(season, home.indexOfChild(aurora) + 1, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 27) {
@@ -652,6 +709,8 @@ public final class HomeActivity extends Activity
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
         aurora.invalidate(); // l'aurore reprend son mouvement
         sky.invalidate(); // le ciel se remet à l'heure
+        home.removeCallbacks(nightTick);
+        home.post(nightTick); // veille nocturne
         season.invalidate();
         mosaic.invalidate();
         arc.invalidate();
@@ -698,6 +757,8 @@ public final class HomeActivity extends Activity
         super.onStop();
         returning = true; // au prochain retour sur l'accueil : la vague d'entrée
         if (ink != null) ink.stop(); // l'aurore des chiffres s'arrête hors de l'accueil
+        home.removeCallbacks(nightTick);
+        stopBreath();
         try {
             widgetHost.stopListening();
         } catch (RuntimeException ignored) {
@@ -716,6 +777,7 @@ public final class HomeActivity extends Activity
         closeOverlays();
         if (depth != null) depth.stop();
         shaker.stop();
+        music.stop();
     }
 
     @Override
@@ -755,6 +817,12 @@ public final class HomeActivity extends Activity
         boolean holo = st.num("clockInk", 0) == 4 || Sky.enabled(this) || st.flag("icons3d", true)
                 || st.num("season", 0) != 5;
         shaker.start();
+        if (MusicBeat.enabled(this)) {
+            music.start(this, level -> aurora.setBeat(level));
+        } else {
+            music.stop();
+            aurora.setBeat(-1f);
+        }
         if ((depth.move || grid.glintMode() != 0 || holo) && st.speedFactor() != 0f) depth.start();
     }
 

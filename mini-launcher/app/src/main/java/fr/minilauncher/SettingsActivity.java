@@ -783,6 +783,21 @@ public final class SettingsActivity extends Activity {
         choice("Effets de saison", Season.NAMES, store.num("season", 0), i -> store.setNum("season", i));
         note("Neige en hiver, pétales au printemps, lucioles l'été, feuilles en automne. Le vent suit "
                 + "l'inclinaison du téléphone ; toucher le vide souffle les flocons autour du doigt.");
+        toggle("Aurore au rythme de la musique", "L'aurore pulse sur les basses de la musique jouée par "
+                + "le téléphone (Android demande l'accès à l'audio ; rien n'est enregistré)",
+                store.flag("musicAurora", false), on -> {
+                    store.setFlag("musicAurora", on);
+                    if (on && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 91);
+                    }
+                });
+        toggle("Veille nocturne", "De 22 h à 6 h, l'accueil s'assombrit doucement et les icônes "
+                + "respirent lentement", store.flag("nightMode", true), on -> store.setFlag("nightMode", on));
+        toggle("Halo des notifications", "Un halo de la couleur de l'appli pulse autour de son icône "
+                + "tant qu'il y a une notification", store.flag("badgeGlow", true), on -> store.setFlag("badgeGlow", on));
+        toggle("Dossiers en goutte liquide", "Le dossier fond en goutte qui s'étale jusqu'au cercle",
+                store.flag("liquidOpen", true), on -> store.setFlag("liquidOpen", on));
         toggle("Animation de charge", "Un liquide lumineux monte jusqu'au niveau de la batterie quand "
                 + "on branche le chargeur", store.flag("chargeFx", true), on -> store.setFlag("chargeFx", on));
         toggle("Onde de choc", "Un cercle qui s'ouvre fait onduler l'accueil derrière (Android 13+)",
