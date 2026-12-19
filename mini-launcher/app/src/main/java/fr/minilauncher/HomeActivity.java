@@ -41,6 +41,7 @@ public final class HomeActivity extends Activity
     private Aurora aurora;
     private ChargeFx chargeFx;
     private Sky sky;
+    private Season season;
     /** Secousse du téléphone (accéléromètre) : les icônes rebondissent. */
     private final Shaker shaker = new Shaker();
 
@@ -166,6 +167,7 @@ public final class HomeActivity extends Activity
     public void onEmptyTouch(float x, float y) {
         aurora.poke(x, y);
         grid.flashAt(x, y);
+        season.poke(x, y);
     }
 
     @Override
@@ -265,6 +267,10 @@ public final class HomeActivity extends Activity
         sky = new Sky(this);
         home.addView(sky, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        // Effets de saison : juste au-dessus de l'aurore, sous les icônes.
+        season = new Season(this);
+        home.addView(season, home.indexOfChild(aurora) + 1, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 27) {
             colorsListener = (colors, which) -> applyAppearance();
             android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener,
@@ -635,6 +641,7 @@ public final class HomeActivity extends Activity
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
         aurora.invalidate(); // l'aurore reprend son mouvement
         sky.invalidate(); // le ciel se remet à l'heure
+        season.invalidate();
         mosaic.invalidate();
         arc.invalidate();
         pill.invalidate();
@@ -717,13 +724,15 @@ public final class HomeActivity extends Activity
                 grid.tilt3d(x, y);
                 FolderWheelView.setTilt(x, y);
                 if (sky != null) sky.tilt(x, y);
+                if (season != null) season.tilt(x, y);
                 if (ink != null) ink.tilt(x, y);
             };
         }
         Store st = Store.get(this);
         grid.reloadGlint();
         depth.move = st.flag("depth", true);
-        boolean holo = st.num("clockInk", 0) == 4 || Sky.enabled(this) || st.flag("icons3d", true);
+        boolean holo = st.num("clockInk", 0) == 4 || Sky.enabled(this) || st.flag("icons3d", true)
+                || st.num("season", 0) != 5;
         shaker.start();
         if ((depth.move || grid.glintMode() != 0 || holo) && st.speedFactor() != 0f) depth.start();
     }

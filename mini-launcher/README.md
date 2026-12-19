@@ -6,6 +6,13 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Effets de saison
+
+- Derrière les icônes, selon le mois : neige en hiver (déc.–fév.), pétales au printemps, lucioles
+  l'été, feuilles mortes qui tourbillonnent en automne. On peut aussi en imposer un, ou aucun
+  (Réglages > Apparence > « Effets de saison »).
+- Le vent suit l'inclinaison du téléphone ; toucher le vide souffle les flocons autour du doigt.
+
 ## Ciel vivant
 
 - Réglages > Apparence > « Ciel vivant » (désactivé par défaut) : le fond d'écran est remplacé par

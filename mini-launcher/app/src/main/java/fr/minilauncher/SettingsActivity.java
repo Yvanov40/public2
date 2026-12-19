@@ -773,6 +773,9 @@ public final class SettingsActivity extends Activity {
         toggle("Ciel vivant", "Remplace le fond d'écran par un ciel qui suit l'heure : aube, jour, "
                 + "couchant, nuit étoilée avec la lune et des étoiles filantes", Sky.enabled(this),
                 on -> store.setFlag("sky", on));
+        choice("Effets de saison", Season.NAMES, store.num("season", 0), i -> store.setNum("season", i));
+        note("Neige en hiver, pétales au printemps, lucioles l'été, feuilles en automne. Le vent suit "
+                + "l'inclinaison du téléphone ; toucher le vide souffle les flocons autour du doigt.");
         toggle("Animation de charge", "Un liquide lumineux monte jusqu'au niveau de la batterie quand "
                 + "on branche le chargeur", store.flag("chargeFx", true), on -> store.setFlag("chargeFx", on));
         toggle("Onde de choc", "Un cercle qui s'ouvre fait onduler l'accueil derrière (Android 13+)",
