@@ -81,6 +81,7 @@ final class AlphaStripView extends View {
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG); // liseré clair, effet verre
     private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.RectF card = new android.graphics.RectF();
+    private float bubbleY = Float.NaN, bubbleV;
     private final Map<String, Integer> usageCounts = new HashMap<>();
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -251,6 +252,7 @@ final class AlphaStripView extends View {
         removeCallbacks(longPress);
         boolean was = phase != PHASE_IDLE;
         phase = PHASE_IDLE;
+        bubbleY = Float.NaN; // la prochaine bulle part de sa lettre
         current = -1;
         cells.clear();
         hoverCell = -1;
@@ -612,7 +614,14 @@ final class AlphaStripView extends View {
         // La bulle de la lettre, comme dans les Contacts.
         if (phase == PHASE_LETTERS && store.zoom() == 0) {
             float bx = side == LEFT ? stripX(LEFT) + 40 * dp : stripX(RIGHT) - 40 * dp;
-            float by = entryY(current);
+            // La bulle suit la lettre avec un ressort, au lieu de sauter.
+            float target = entryY(current);
+            if (Float.isNaN(bubbleY) || store.speedFactor() == 0f) bubbleY = target;
+            bubbleV += (target - bubbleY) * 0.28f;
+            bubbleV *= 0.62f;
+            bubbleY += bubbleV;
+            if (Math.abs(target - bubbleY) > 0.5f || Math.abs(bubbleV) > 0.5f) postInvalidateOnAnimation();
+            float by = bubbleY;
             fill.setColor(e.group ? e.color : accent);
             fill.setAlpha(60);
             canvas.drawCircle(bx, by, 28 * dp, fill); // halo

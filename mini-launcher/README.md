@@ -130,6 +130,9 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   icônes flottent quand on incline le téléphone, réglable) ; panneaux qui repartent vers
   leur bord ; icônes voisines qui s'écartent du doigt dans les cercles ; élément déplacé qui
   penche dans le sens du mouvement ; onde depuis l'icône au lancement.
+  Profondeur de champ : un cercle ouvert fait reculer et flouter l'accueil (Android 12+,
+  réglable) ; minutes de l'horloge qui tombent en place ; étiquette survolée qui rebondit ;
+  bulle de lettre de l'alphabet qui suit le doigt avec un ressort.
   « Animations : aucune » coupe tout.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,

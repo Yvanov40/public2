@@ -398,6 +398,29 @@ public final class HomeActivity extends Activity
         box.addView(date);
         clockTime = time;
         clockDate = date;
+        // Changement de minute : les chiffres tombent doucement à leur place.
+        time.addTextChangedListener(new android.text.TextWatcher() {
+            private String before = "";
+
+            @Override
+            public void beforeTextChanged(CharSequence s, int st, int c, int a) {
+                before = s.toString();
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int st, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                float f = Store.get(HomeActivity.this).speedFactor();
+                if (f == 0f || before.isEmpty() || before.equals(s.toString()) || !time.isShown()) return;
+                time.setTranslationY(-10 * dp);
+                time.setAlpha(0.35f);
+                time.animate().translationY(0f).alpha(1f).setDuration((long) (520 * f))
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
+            }
+        });
         box.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START));
@@ -802,5 +825,41 @@ public final class HomeActivity extends Activity
     @Override
     public void onFolderClosed() {
         home.folderClosed();
+        focusHome(false);
+    }
+
+    @Override
+    public void onFolderOpened() {
+        focusHome(true);
+    }
+
+    private android.animation.ValueAnimator blurAnim;
+    private float blurNow;
+
+    /**
+     * Profondeur de champ : quand un cercle s'ouvre, l'accueil recule un peu et devient flou
+     * (Android 12+) ; il revient net à la fermeture.
+     */
+    private void focusHome(boolean back) {
+        float f = Store.get(this).speedFactor();
+        if (f == 0f || !Store.get(this).flag("depthOfField", true)) return;
+        float scale = back ? 0.94f : 1f;
+        grid.animate().scaleX(scale).scaleY(scale).setDuration((long) ((back ? 320 : 240) * f))
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        clockBox.animate().scaleX(scale).scaleY(scale).alpha(back ? 0.6f : 1f)
+                .setDuration((long) ((back ? 320 : 240) * f)).start();
+        if (Build.VERSION.SDK_INT < 31) return;
+        if (blurAnim != null) blurAnim.cancel();
+        blurAnim = android.animation.ValueAnimator.ofFloat(blurNow, back ? 14f : 0f);
+        blurAnim.setDuration((long) ((back ? 320 : 220) * f));
+        blurAnim.addUpdateListener(a -> {
+            blurNow = (float) a.getAnimatedValue();
+            float r = blurNow * getResources().getDisplayMetrics().density;
+            android.graphics.RenderEffect fx = r < 0.5f ? null
+                    : android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP);
+            grid.setRenderEffect(fx);
+            clockBox.setRenderEffect(fx);
+        });
+        blurAnim.start();
     }
 }

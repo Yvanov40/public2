@@ -30,6 +30,10 @@ final class FolderWheelView extends View {
         void onFolderAppMenu(AppRepository.AppEntry app, String folder);
 
         void onFolderClosed();
+
+        /** Un cercle vient de s'ouvrir (l'accueil derrière peut reculer). */
+        default void onFolderOpened() {
+        }
     }
 
     private static final long LONG_PRESS_MS = 550;
@@ -331,6 +335,7 @@ final class FolderWheelView extends View {
             outgoing = null;
             closing = null;
             burst = -1;
+            if (listener != null) listener.onFolderOpened();
             dimAt = SystemClock.uptimeMillis();
         }
         this.realFolder = realFolder;
@@ -859,6 +864,8 @@ final class FolderWheelView extends View {
     }
 
     private float closingSpin; // rotation (radians) du repli
+    private String lastTitle;
+    private long titleAt;
 
     /** Dessine le niveau courant : déploiement {@code ease}, opacité {@code a}. */
     private void drawLevel(Canvas canvas, float ease, float a, boolean full) {
@@ -1016,12 +1023,22 @@ final class FolderWheelView extends View {
         String title = hoverName ? spots.get(hover).app.label : showName && !compact ? folder : null;
         if (title == null) return;
         CharSequence s = TextUtils.ellipsize(title, text, 220 * dp, TextUtils.TruncateAt.END);
+        // Nouvelle étiquette : elle rebondit (grossit un peu puis se pose).
+        if (!title.equals(lastTitle)) {
+            lastTitle = title;
+            titleAt = SystemClock.uptimeMillis();
+        }
+        float pt = Math.min(1f, (SystemClock.uptimeMillis() - titleAt) / 260f);
+        float pop = store.speedFactor() == 0f ? 1f : 1f + 0.14f * (float) Math.sin(pt * Math.PI) * (1f - pt * 0.3f);
+        if (pt < 1f) glowMoving = true;
         float tw = text.measureText(s, 0, s.length());
         float ty = cy - 40 * dp;
         if (style != CIRCLE) ty = panelUp ? cy + 52 * dp : cy - 40 * dp;
         else if (ty < Math.max(safe.top, 24 * dp) + 30 * dp) ty = cy + 52 * dp;
         fill.setColor(0xF01B1D26);
         fill.setAlpha((int) (0xF0 * a));
+        canvas.save();
+        canvas.scale(pop, pop, cx, ty - 5 * dp);
         oval.set(cx - tw / 2 - 14 * dp, ty - 20 * dp, cx + tw / 2 + 14 * dp, ty + 9 * dp);
         canvas.drawRoundRect(oval, 15 * dp, 15 * dp, fill);
         edge.setColor(Color.WHITE);
@@ -1030,5 +1047,6 @@ final class FolderWheelView extends View {
         text.setAlpha((int) (255 * a));
         canvas.drawText(s, 0, s.length(), cx, ty, text);
         text.setAlpha(255);
+        canvas.restore();
     }
 }

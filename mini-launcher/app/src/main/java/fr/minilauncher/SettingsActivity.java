@@ -732,6 +732,8 @@ public final class SettingsActivity extends Activity {
         toggle("Vibrations", null, store.haptic(), on -> store.setFlag(Store.HAPTIC, on));
         choice("Ouverture des applis", new String[]{"Agrandissement depuis l'icône", "Révélation depuis l'icône"},
                 store.launchAnim(), i -> store.setNum("launchAnim", i));
+        toggle("Profondeur de champ", "Quand un cercle s'ouvre, l'accueil recule et devient flou",
+                store.flag("depthOfField", true), on -> store.setFlag("depthOfField", on));
         toggle("Effet de profondeur", "Incliner le téléphone : les icônes flottent au-dessus du fond",
                 store.flag("depth", true), on -> store.setFlag("depth", on));
         toggle("Flou derrière les panneaux", "Menus et recherche façon verre dépoli (Android 12+, "
