@@ -200,7 +200,8 @@ public final class HomeActivity extends Activity
         grid.invalidateIcons();
         strip.invalidate();
         folderWheel.invalidate();
-        // Le temps que les nouvelles pastilles fassent leur petit saut.
+        // L'icône qui reçoit une notification frétille ; le temps que la pastille fasse son saut.
+        grid.wiggle(Badges.justPopped());
         if (Store.get(this).speedFactor() != 0f) {
             android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
             a.setDuration(Badges.POP_MS + 60);
@@ -802,6 +803,12 @@ public final class HomeActivity extends Activity
     @Override
     public void onStripClosed() {
         home.stripClosed();
+        focusHome(false);
+    }
+
+    @Override
+    public void onStripOpened() {
+        focusHome(true);
     }
 
     // ------------------------------------------------------------ dossiers

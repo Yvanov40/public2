@@ -34,6 +34,14 @@ final class Badges {
     private static String drawPkg; // appli dont on vient de demander le nombre (pour l'animation)
     static final long POP_MS = 420;
 
+    /** Applis dont une notification vient d'arriver (moins d'une demi-seconde). */
+    static java.util.Set<String> justPopped() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        long now = android.os.SystemClock.uptimeMillis();
+        for (Map.Entry<String, Long> e : popAt.entrySet()) if (now - e.getValue() < 500) out.add(e.getKey());
+        return out;
+    }
+
     static void set(Map<String, Integer> c, boolean isConnected) {
         long now = android.os.SystemClock.uptimeMillis();
         for (Map.Entry<String, Integer> e : c.entrySet()) {

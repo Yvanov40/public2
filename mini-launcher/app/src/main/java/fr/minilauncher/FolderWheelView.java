@@ -969,6 +969,18 @@ final class FolderWheelView extends View {
                     canvas.drawCircle(x, y, hh + 13 * dp * gl, fill);
                     fill.setAlpha((int) (120 * gl * a));
                     canvas.drawCircle(x, y, hh + 6 * dp, fill);
+                    // Anneau en orbite : deux arcs lumineux qui tournent autour de l'icône.
+                    float orb = (SystemClock.uptimeMillis() % 1600) / 1600f * 360f;
+                    edge.setColor(Color.WHITE);
+                    edge.setAlpha((int) (190 * gl * a));
+                    edge.setStrokeWidth(2 * dp);
+                    edge.setStrokeCap(Paint.Cap.ROUND);
+                    oval.set(x - hh - 10 * dp, y - hh - 10 * dp, x + hh + 10 * dp, y + hh + 10 * dp);
+                    canvas.drawArc(oval, orb, 70f, false, edge);
+                    canvas.drawArc(oval, orb + 180f, 70f, false, edge);
+                    edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
+                    edge.setStrokeCap(Paint.Cap.BUTT);
+                    glowMoving = true;
                 }
             }
             Drawable icon = s.app.icon;

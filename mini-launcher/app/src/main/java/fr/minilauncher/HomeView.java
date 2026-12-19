@@ -339,8 +339,36 @@ final class HomeView extends FrameLayout {
         inkPath.reset();
         inkPath.moveTo(trail.get(0)[0], trail.get(0)[1]);
         for (int i = 1; i < trail.size(); i++) inkPath.lineTo(trail.get(i)[0], trail.get(i)[1]);
-        ink.setColor((Store.get(getContext()).accent() & 0x00FFFFFF) | 0xCC000000);
+        int accent = Store.get(getContext()).accent();
+        // Tracé lumineux : un halo large et flou, puis le trait, qui s'affine vers la queue.
+        ink.setColor((accent & 0x00FFFFFF) | 0x55000000);
+        ink.setStrokeWidth(18 * dp);
+        ink.setMaskFilter(new android.graphics.BlurMaskFilter(9 * dp, android.graphics.BlurMaskFilter.Blur.NORMAL));
         canvas.drawPath(inkPath, ink);
+        ink.setMaskFilter(null);
+        int n = trail.size();
+        for (int i = 1; i < n; i++) {
+            float k = i / (float) n; // 0 queue, 1 tête
+            ink.setStrokeWidth((2f + 5f * k) * dp);
+            ink.setColor(blendInk(0xFFFFFFFF, accent, 1f - k));
+            ink.setAlpha((int) (90 + 165 * k));
+            canvas.drawLine(trail.get(i - 1)[0], trail.get(i - 1)[1], trail.get(i)[0], trail.get(i)[1], ink);
+        }
+        ink.setStrokeWidth(6 * dp);
+        // Petite lueur au bout du doigt.
+        float[] head = trail.get(n - 1);
+        ink.setStyle(android.graphics.Paint.Style.FILL);
+        ink.setColor(0xFFFFFFFF);
+        ink.setAlpha(230);
+        canvas.drawCircle(head[0], head[1], 4.5f * dp, ink);
+        ink.setStyle(android.graphics.Paint.Style.STROKE);
+    }
+
+    private static int blendInk(int a, int b, float t) {
+        return android.graphics.Color.rgb(
+                (int) (android.graphics.Color.red(a) + (android.graphics.Color.red(b) - android.graphics.Color.red(a)) * t),
+                (int) (android.graphics.Color.green(a) + (android.graphics.Color.green(b) - android.graphics.Color.green(a)) * t),
+                (int) (android.graphics.Color.blue(a) + (android.graphics.Color.blue(b) - android.graphics.Color.blue(a)) * t));
     }
 
     private HomeGrid grid() {

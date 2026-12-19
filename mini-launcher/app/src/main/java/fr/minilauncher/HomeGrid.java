@@ -758,6 +758,29 @@ final class HomeGrid extends FrameLayout {
         }
     }
 
+    /** Les icônes de ces applis (ou des dossiers qui les contiennent) frétillent un instant. */
+    void wiggle(java.util.Set<String> pkgs) {
+        if (pkgs.isEmpty() || store.speedFactor() == 0f || !store.badges()) return;
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            Store.HomeItem it = e.getValue();
+            boolean hit = false;
+            if (it.folder != null) {
+                for (AppRepository.AppEntry a : folderApps(it.folder)) {
+                    if (pkgs.contains(a.component.getPackageName())) hit = true;
+                }
+            } else if (!it.widget && it.key != null) {
+                android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(it.key);
+                hit = cn != null && pkgs.contains(cn.getPackageName());
+            }
+            if (!hit) continue;
+            View v = e.getKey();
+            android.animation.ObjectAnimator shake = android.animation.ObjectAnimator.ofFloat(v, View.ROTATION,
+                    0f, -9f, 8f, -6f, 4f, -2f, 0f);
+            shake.setDuration(520);
+            shake.start();
+        }
+    }
+
     private View pressedView;
 
     /** Retour tactile : l'icône touchée se resserre légèrement, puis reprend sa taille. */

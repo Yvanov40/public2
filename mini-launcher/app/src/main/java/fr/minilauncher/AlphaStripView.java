@@ -37,6 +37,10 @@ final class AlphaStripView extends View {
         void onStripAppMenu(AppRepository.AppEntry app, String group);
 
         void onStripClosed();
+
+        /** L'alphabet vient de s'ouvrir (l'accueil derrière peut reculer). */
+        default void onStripOpened() {
+        }
     }
 
     static final int LEFT = 1, RIGHT = 2;
@@ -503,6 +507,7 @@ final class AlphaStripView extends View {
     }
 
     private void startLetters(float x, float y) {
+        if (phase == PHASE_IDLE && listener != null) listener.onStripOpened();
         phase = PHASE_LETTERS;
         startX = x;
         fingerY = y;
