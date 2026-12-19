@@ -444,6 +444,7 @@ public final class HomeActivity extends Activity
             // Après la mise en place de la grille : l'accueil revient en vague, l'horloge glisse.
             home.post(() -> {
                 grid.animateIn();
+                sphere.pop();
                 float f = Store.get(this).speedFactor();
                 if (f != 0f) {
                     clockBox.setAlpha(0f);

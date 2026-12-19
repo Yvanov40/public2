@@ -939,6 +939,11 @@ final class FolderWheelView extends View {
                 glowMoving = true;
             } else s.mag = mag;
             float hh = half * (1f + 0.12f * gl + 0.22f * s.mag) * (0.6f + 0.4f * k);
+            // Aimant : l'appli survolée est attirée vers le doigt.
+            if (gl > 0.01f && full && tracking) {
+                x += (lastX - x) * 0.22f * gl;
+                y += (lastY - y) * 0.22f * gl;
+            }
             // Les voisines s'écartent du doigt pour laisser de la place à l'icône agrandie.
             if (s.mag > 0.01f && full) {
                 float ddx = x - lastX, ddy = y - lastY, d = (float) Math.hypot(ddx, ddy);

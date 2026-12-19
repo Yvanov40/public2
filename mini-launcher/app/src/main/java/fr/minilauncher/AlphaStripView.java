@@ -86,6 +86,9 @@ final class AlphaStripView extends View {
     private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.RectF card = new android.graphics.RectF();
     private float bubbleY = Float.NaN, bubbleV;
+    private final List<Cell> leaving = new ArrayList<>();
+    private int leavingSide;
+    private long leavingAt, rippleAt = -1;
     private final Map<String, Integer> usageCounts = new HashMap<>();
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -255,6 +258,13 @@ final class AlphaStripView extends View {
     void close() {
         removeCallbacks(longPress);
         boolean was = phase != PHASE_IDLE;
+        // Fermeture : les applis repartent vers l'alphabet en s'effaçant.
+        if (was && !cells.isEmpty() && store.speedFactor() != 0f) {
+            leaving.clear();
+            leaving.addAll(cells);
+            leavingSide = side;
+            leavingAt = SystemClock.uptimeMillis();
+        }
         phase = PHASE_IDLE;
         bubbleY = Float.NaN; // la prochaine bulle part de sa lettre
         current = -1;
@@ -506,8 +516,15 @@ final class AlphaStripView extends View {
         return true;
     }
 
+    private float rippleY;
+
     private void startLetters(float x, float y) {
         if (phase == PHASE_IDLE && listener != null) listener.onStripOpened();
+        if (phase == PHASE_IDLE && store.speedFactor() != 0f) {
+            rippleAt = SystemClock.uptimeMillis();
+            rippleY = y;
+        }
+        leaving.clear();
         phase = PHASE_LETTERS;
         startX = x;
         fingerY = y;
@@ -544,13 +561,38 @@ final class AlphaStripView extends View {
                         new float[]{0.1f, 1f}, android.graphics.Shader.TileMode.CLAMP));
                 canvas.drawPaint(veil);
             }
-        } else if (!store.alphaVisible() || !store.alphaOn()) {
-            return;
+        } else {
+            drawLeaving(canvas);
+            if (!store.alphaVisible() || !store.alphaOn()) return;
         }
         int s = sides();
         if ((s & LEFT) != 0 && (!active || side == LEFT)) drawStrip(canvas, LEFT, active);
         if ((s & RIGHT) != 0 && (!active || side == RIGHT)) drawStrip(canvas, RIGHT, active);
         if (active) drawPanel(canvas);
+    }
+
+    /** Les applis d'une lettre qui repartent vers le bord après la fermeture. */
+    private void drawLeaving(Canvas canvas) {
+        if (leaving.isEmpty()) return;
+        float t = (SystemClock.uptimeMillis() - leavingAt) / (170f * Math.max(0.1f, store.speedFactor()));
+        if (t >= 1f) {
+            leaving.clear();
+            return;
+        }
+        float e = 1f - t;
+        canvas.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * 0.8f * e * e), 0, 0, 0));
+        float half = 23 * dp;
+        for (Cell c : leaving) {
+            float x = c.x + (leavingSide == LEFT ? -1 : 1) * t * 46 * dp;
+            float hh = half * (1f - 0.35f * t);
+            Drawable icon = c.app.icon;
+            if (icon == null) continue;
+            icon.setBounds((int) (x - hh), (int) (c.y - 8 * dp - hh), (int) (x + hh), (int) (c.y - 8 * dp + hh));
+            icon.setAlpha((int) (255 * e));
+            icon.draw(canvas);
+            icon.setAlpha(255);
+        }
+        postInvalidateOnAnimation();
     }
 
     private void drawStrip(Canvas canvas, int s, boolean active) {
@@ -574,6 +616,17 @@ final class AlphaStripView extends View {
             float y = entryY(i);
             // Effet loupe : les lettres proches du doigt grossissent et s'écartent du bord.
             float z = active ? zoomAt(y) : 1f;
+            // Vague au premier contact : elle part de la lettre touchée et court le long de l'alphabet.
+            if (active && rippleAt >= 0) {
+                float rt = (SystemClock.uptimeMillis() - rippleAt) / 520f;
+                if (rt < 1f) {
+                    float front = rt * (bottom() - top()) * 1.1f;
+                    float d = Math.abs(Math.abs(y - rippleY) - front);
+                    float w = Math.max(0f, 1f - d / (40 * dp));
+                    z *= 1f + 0.45f * w * (1f - rt);
+                    postInvalidateOnAnimation();
+                } else rippleAt = -1;
+            }
             float x = x0 + inwardSign * (z - 1f) * 16 * dp;
             boolean sel = active && i == current;
             boolean empty = e.apps.isEmpty();
