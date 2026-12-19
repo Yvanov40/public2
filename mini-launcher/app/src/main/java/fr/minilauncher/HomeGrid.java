@@ -211,6 +211,113 @@ final class HomeGrid extends FrameLayout {
         for (int i = getChildCount() - 1; i >= 0; i--) {
             if (!kept.contains(getChildAt(i))) removeViewAt(i);
         }
+        if (editing) startJiggle(); // les nouvelles vues frétillent aussi
+    }
+
+    // ------------------------------------------------------------ modifier l'accueil
+
+    private boolean editing;
+    private final Map<View, android.animation.ObjectAnimator> jiggles = new HashMap<>();
+    private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    boolean isEditing() {
+        return editing;
+    }
+
+    /** Mode « Modifier l'accueil » : tout frétille, chaque appli et widget a son « − ». */
+    void setEditing(boolean on) {
+        editing = on;
+        if (on) startJiggle();
+        else {
+            for (android.animation.ObjectAnimator a : jiggles.values()) a.cancel();
+            jiggles.clear();
+            for (int i = 0; i < getChildCount(); i++) getChildAt(i).animate().rotation(0f).setDuration(150).start();
+        }
+        invalidate();
+    }
+
+    private void startJiggle() {
+        java.util.Random rnd = new java.util.Random();
+        for (View v : viewItems.keySet()) {
+            if (jiggles.containsKey(v) || v == dragView) continue;
+            float amp = viewItems.get(v).widget ? 0.8f : 2.2f;
+            android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(v, View.ROTATION,
+                    -amp, amp);
+            a.setDuration(120 + rnd.nextInt(40));
+            a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            a.setStartDelay(rnd.nextInt(120));
+            a.start();
+            jiggles.put(v, a);
+        }
+        // Les vues disparues ne frétillent plus.
+        jiggles.keySet().removeIf(v -> {
+            if (viewItems.containsKey(v)) return false;
+            jiggles.get(v).cancel();
+            return true;
+        });
+    }
+
+    /** Arrête le frétillement de l'élément qu'on déplace. */
+    void stopJiggle(Store.HomeItem it) {
+        View v = viewOf(it);
+        android.animation.ObjectAnimator a = v == null ? null : jiggles.remove(v);
+        if (a != null) a.cancel();
+    }
+
+    /** Position (grille) du « − » d'un élément, ou null pour un dossier. */
+    private float[] badgeOf(View v, Store.HomeItem it) {
+        if (it.folder != null) return null;
+        float r = 11 * dp;
+        float iconHalf = store.iconSize() * dp / 2f;
+        float cx = it.widget ? v.getLeft() + 12 * dp : v.getLeft() + v.getWidth() / 2f - iconHalf + 2 * dp;
+        float cy = it.widget ? v.getTop() + 12 * dp : v.getTop() + Math.max(4 * dp, (v.getHeight()
+                - (2 * iconHalf + (store.labels() ? 22 * dp : 0))) / 2f) + 2 * dp;
+        return new float[]{cx, cy, r};
+    }
+
+    /** L'élément dont le « − » est sous (x, y), en coordonnées de la grille. */
+    Store.HomeItem removeBadgeAt(float x, float y) {
+        if (!editing) return null;
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            float[] b = badgeOf(e.getKey(), e.getValue());
+            if (b != null && Math.hypot(x - b[0], y - b[1]) < b[2] + 8 * dp) return e.getValue();
+        }
+        return null;
+    }
+
+    /** Retire un élément de l'accueil (appli ou widget). */
+    void removeItem(Store.HomeItem it) {
+        items = store.homeItems();
+        Store.HomeItem m = same(it);
+        if (m != null) items.remove(m);
+        store.setHomeItems(items);
+        rebuild();
+    }
+
+    private void drawBadges(Canvas canvas) {
+        if (!editing) return;
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            View v = e.getKey();
+            if (v == dragView) continue;
+            float[] b = badgeOf(v, e.getValue());
+            if (b == null) continue;
+            canvas.save();
+            canvas.rotate(v.getRotation(), v.getLeft() + v.getWidth() / 2f, v.getTop() + v.getHeight() / 2f);
+            badgePaint.setStyle(Paint.Style.FILL);
+            badgePaint.setColor(0xF02A2D36);
+            canvas.drawCircle(b[0], b[1], b[2], badgePaint);
+            badgePaint.setStyle(Paint.Style.STROKE);
+            badgePaint.setStrokeWidth(dp);
+            badgePaint.setColor(0x55FFFFFF);
+            canvas.drawCircle(b[0], b[1], b[2], badgePaint);
+            badgePaint.setStrokeWidth(2.2f * dp);
+            badgePaint.setStrokeCap(Paint.Cap.ROUND);
+            badgePaint.setColor(Color.WHITE);
+            canvas.drawLine(b[0] - b[2] * 0.45f, b[1], b[0] + b[2] * 0.45f, b[1], badgePaint);
+            canvas.restore();
+        }
+        postInvalidateOnAnimation();
     }
 
     private View appView(Store.HomeItem it) {
@@ -1178,6 +1285,7 @@ final class HomeGrid extends FrameLayout {
     @Override
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
+        drawBadges(canvas);
         if (resizeItem != null) drawResize(canvas);
         if (dragView == null && !externalDrag && resizeItem == null) return;
         // Pendant un déplacement : la grille en pointillés discrets.

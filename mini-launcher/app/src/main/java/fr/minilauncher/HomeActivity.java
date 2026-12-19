@@ -621,6 +621,7 @@ public final class HomeActivity extends Activity
     }
 
     private void closeOverlays() {
+        if (grid.isEditing()) grid.setEditing(false);
         if (HomeView.arranging) home.setArranging(false);
         if (reach) setReach(false);
         if (arc != null) arc.dismiss();
@@ -788,6 +789,14 @@ public final class HomeActivity extends Activity
         acts.add(new Object[]{"⏻", "Verrouiller l'écran", false, (Runnable) () -> Actions.lock(this)});
         acts.add(new Object[]{"☾", "Veilleuse", false, (Runnable) () -> startActivity(new Intent(this, NightLight.class))});
         acts.add(new Object[]{"◫", "Disposer les modules", false, (Runnable) () -> home.setArranging(true)});
+        acts.add(new Object[]{"✎", "Modifier l'accueil", false, (Runnable) () -> {
+            if (Store.get(this).homeLocked()) {
+                Toast.makeText(this, "Déverrouille d'abord la disposition", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            grid.setEditing(true);
+            Toast.makeText(this, "Déplace, retire avec « − » ; touche le vide pour finir", Toast.LENGTH_LONG).show();
+        }});
         acts.add(new Object[]{"⚙", "Réglages", false, (Runnable) () -> startActivity(new Intent(this, SettingsActivity.class))});
         acts.add(new Object[]{"↓", "Mise à jour", false, (Runnable) () -> startActivity(
                 new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_PAGE, "Mise à jour"))});

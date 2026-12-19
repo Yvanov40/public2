@@ -10,8 +10,8 @@ android {
         applicationId = "fr.minilauncher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 116
-        versionName = "14.6"
+        versionCode = 117
+        versionName = "14.7"
     }
 
     // Clé fixe versionnée : chaque nouvel APK s'installe par-dessus le précédent.

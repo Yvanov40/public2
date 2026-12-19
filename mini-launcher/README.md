@@ -20,6 +20,8 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   Téléphone), rempli avec « + », chaque appli s'ouvre d'un toucher. Sur l'accueil, appuyer
   sur l'appli et glisser ouvre ses applis liées comme un dossier (cercle, colonne, grille ou
   liste : case « Format » du menu) ; lâcher sur l'appli voulue.
+- « Modifier l'accueil » (menu de l'accueil) : tout frétille ; poser le doigt sur un élément
+  le déplace aussitôt, le « − » d'une appli ou d'un widget le retire ; toucher le vide finit.
 - Menu de l'accueil : verrouiller la disposition (plus rien ne bouge), verrouiller l'écran.
 
 ## Bulle contacts

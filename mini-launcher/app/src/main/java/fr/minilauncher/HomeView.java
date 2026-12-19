@@ -500,6 +500,34 @@ final class HomeView extends FrameLayout {
         return true;
     }
 
+    /**
+     * Mode « Modifier l'accueil » : toucher un « − » retire l'élément ; poser le doigt sur un
+     * élément le déplace tout de suite ; toucher le vide termine.
+     */
+    private boolean editTouch(MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return true;
+        Store.HomeItem del = grid.removeBadgeAt(x - gl(), y - gt());
+        if (del != null) {
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            grid.removeItem(del);
+            return true;
+        }
+        Store.HomeItem it = grid.itemAt(x - gl(), y - gt());
+        if (it == null) {
+            grid.setEditing(false);
+            return true;
+        }
+        downX = x;
+        downY = y;
+        touchedItem = it;
+        draggingItem = true;
+        dragMoved = false;
+        grid.stopJiggle(it);
+        grid.startDrag(it, x, y);
+        return true;
+    }
+
     /** Position de la grille à l'écran, déplacements compris (profondeur, accueil abaissé). */
     private float gl() {
         return grid.getLeft() + grid.getTranslationX();
@@ -593,6 +621,7 @@ final class HomeView extends FrameLayout {
         if (grid.isResizing() || resizeConsume) return resizeTouch(e);
         if (pendingItemDrag) return pendingTouch(e);
         if (arranging) return arrangeTouch(e);
+        if (grid.isEditing() && !draggingItem) return editTouch(e);
         // Arc du pouce : appui dans le coin, tout le geste lui revient jusqu'au lever du doigt.
         if (arc != null && (arcForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
                 && (arc.isOpen() || arc.hit(e.getX(), e.getY()))))) {
