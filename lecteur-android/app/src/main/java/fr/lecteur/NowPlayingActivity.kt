@@ -871,9 +871,102 @@ class NowPlayingActivity : AppCompatActivity() {
         SpeedUi.style(findViewById(R.id.speedBtn), player.playbackParameters.speed, Color.WHITE)
     }
 
+    // ——— Pastille « À suivre » : apparaît dans les dernières secondes, un appui passe au suivant ———
+    private var nextPill: LinearLayout? = null
+    private var nextPillKey: String? = null
+    private var nextPillOn = false
+
+    private fun upNextInfo(): Triple<String, String?, String?>? {
+        Music.upNext()?.let { return Triple(it.title, it.artist, it.thumb) }
+        if (Music.active) return null
+        if (player.hasNextMediaItem()) {
+            val m = player.getMediaItemAt(player.nextMediaItemIndex).mediaMetadata
+            val t = m.title?.toString() ?: return null
+            return Triple(t, m.artist?.toString(), m.artworkUri?.toString())
+        }
+        return null
+    }
+
+    private fun updateNextPill(d: Long, p: Long) {
+        val d0 = resources.displayMetrics.density
+        val left = d - p
+        val info = if (!Caster.isCasting && !showLyrics && d > 45_000 && left in 1..18_000) upNextInfo() else null
+        val on = info != null
+        if (on && nextPill == null) {
+            val frame = coverCard.parent as FrameLayout
+            val pill = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding((6 * d0).toInt(), (6 * d0).toInt(), (16 * d0).toInt(), (6 * d0).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 100 * d0; setColor(0xE6141414.toInt()) }
+                translationZ = 60 * d0
+                alpha = 0f
+                visibility = View.GONE
+                val img = ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    outlineProvider = object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(v: View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) }
+                    }
+                    clipToOutline = true
+                    tag = "img"
+                }
+                addView(img, LinearLayout.LayoutParams((30 * d0).toInt(), (30 * d0).toInt()))
+                val tv = TextView(context).apply {
+                    setTextColor(Color.WHITE); textSize = 13f; maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    tag = "txt"
+                }
+                addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = (10 * d0).toInt() })
+                setOnClickListener {
+                    it.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                    findViewById<View>(R.id.next).performClick()
+                }
+                contentDescription = "Passer au suivant"
+            }
+            frame.addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = (10 * d0).toInt(); marginStart = (24 * d0).toInt(); marginEnd = (24 * d0).toInt()
+            })
+            nextPill = pill
+        }
+        val pill = nextPill ?: return
+        if (info != null) {
+            val key = info.first + "|" + info.third
+            if (key != nextPillKey) {
+                nextPillKey = key
+                val tv = pill.findViewWithTag<TextView>("txt")
+                val sb = android.text.SpannableStringBuilder("À suivre  ")
+                sb.setSpan(android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), 0, sb.length, 0)
+                val st = sb.length
+                sb.append(info.first)
+                sb.setSpan(android.text.style.StyleSpan(Typeface.BOLD), st, sb.length, 0)
+                info.second?.takeIf { it.isNotBlank() }?.let { sb.append("  ·  ").append(it) }
+                tv.text = sb
+                val img = pill.findViewWithTag<ImageView>("img")
+                img.setImageDrawable(null)
+                img.isVisible = info.third != null
+                info.third?.let { url -> Thumbs.get(this, url) { bmp -> if (nextPillKey == key) img.setImageBitmap(bmp) } }
+            }
+        }
+        if (on == nextPillOn) return
+        nextPillOn = on
+        pill.animate().cancel()
+        if (on) {
+            pill.visibility = View.VISIBLE
+            pill.translationY = 24 * d0
+            pill.scaleX = 0.9f; pill.scaleY = 0.9f
+            pill.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(if (Settings.moving) 420 else 0)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.5f)).start()
+        } else {
+            pill.animate().alpha(0f).translationY(16 * d0).setDuration(if (Settings.moving) 200 else 0)
+                .withEndAction { pill.visibility = View.GONE }.start()
+        }
+    }
+
     private fun updateProgress() {
         val d = if (Caster.isCasting) Caster.duration() else player.duration
         val p = if (Caster.isCasting) Caster.position() else player.currentPosition
+        updateNextPill(d, p)
         if (d > 0) {
             if (!dragging) {
                 seek.progress = (p * 1000 / d).toInt()

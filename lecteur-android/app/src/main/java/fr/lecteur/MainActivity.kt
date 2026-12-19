@@ -2170,7 +2170,17 @@ class MainActivity : AppCompatActivity() {
         }
         if (phys == 0) {
             filterIcons.forEach { (k, label, icon) ->
-                val b = iconBubble(label, icon, homeFilter == k && !settingsOpen, onLong = null) { tapBubble(k) }
+                // Appui long : raccourci (musique → mix d'après tes goûts ; podcasts → reprendre le dernier épisode)
+                val long: (() -> Unit)? = when (k) {
+                    "music" -> { { vibrate(); snack("Mix d'après tes goûts…"); playMix() } }
+                    "podcasts" -> { {
+                        val e = Store.recentEpisodes().firstOrNull { Store.position(Pod.mediaId(it)) >= 0 }
+                        vibrate()
+                        if (e != null) { playEpisodes(listOf(e), 0); snack("Reprise : ${e.title}") } else snack("Aucun épisode à reprendre")
+                    } }
+                    else -> null
+                }
+                val b = iconBubble(label, icon, homeFilter == k && !settingsOpen, onLong = long) { tapBubble(k) }
                 b.tag = k
                 box.addView(b)
                 counts[k]?.takeIf { it > 0 }?.let { n -> b.post { countBadge(b, n) } }

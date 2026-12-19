@@ -565,6 +565,9 @@ object Music {
         else -> null
     }
 
+    /** Le titre qui suivra (pour la pastille « À suivre »). */
+    fun upNext(): Track? = if (!active) null else nextIndex()?.let { tracks.getOrNull(it) }
+
     private fun prefetchNext() {
         val n = nextIndex() ?: return
         val after = inPlayer.drop(player.currentMediaItemIndex + 1)
