@@ -515,7 +515,18 @@ final class ArcView extends View {
     }
 
     /** Au repos : un quart de disque discret dans le coin, avec un petit arc d'accent. */
+    /** L'arc passe dans l'autre coin du bas. */
+    void switchSide() {
+        store.setNum("arcSide", left() ? 0 : 1);
+        if (store.haptic()) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        invalidate();
+    }
+
     private void drawHint(Canvas c) {
+        if (HomeView.arranging) {
+            float lx = left() ? ox() + 80 * dp : ox() - 80 * dp;
+            HomeView.moduleLabel(c, dp, "Arc du pouce · toucher : changer de coin", lx, oy() - 70 * dp, store.accent());
+        }
         float x = ox(), y = oy(), r = 30 * dp;
         fill.setShader(new RadialGradient(x, y, r * 1.6f, new int[]{0xCC2C303C, 0x00161820}, null,
                 Shader.TileMode.CLAMP));

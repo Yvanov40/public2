@@ -222,6 +222,10 @@ final class SphereView extends View {
     @Override
     protected void onDraw(Canvas c) {
         if (!enabled()) return;
+        if (HomeView.arranging) {
+            HomeView.moduleLabel(c, dp, people ? "Bulle contacts" : "Bulle alphabet", bubbleX(),
+                    bubbleY() + radius() + 10 * dp, store.accent());
+        }
         float x = bubbleX(), y = bubbleY(), r = radius() * (moving ? 1.15f : 1f);
         long since = android.os.SystemClock.uptimeMillis() - popAt;
         if (since < 360 && store.speedFactor() != 0f) {

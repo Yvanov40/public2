@@ -357,6 +357,10 @@ final class HomeView extends FrameLayout {
         drawHold(canvas);
         drawRipple(canvas);
         drawBrightness(canvas);
+        if (arranging) {
+            moduleLabel(canvas, dp, "Disposer les modules · toucher le vide pour finir", getWidth() / 2f,
+                    Math.max(40 * dp, getPaddingTop() + 40 * dp), Store.get(getContext()).accent());
+        }
         if (ghostApp != null && ghostMoved && ghostApp.icon != null && !Store.get(getContext()).homeLocked()) {
             // L'appli soulevée, un peu au-dessus du doigt pour rester visible.
             float half = 30 * dp, gx = ghostX, gy = ghostY - 46 * dp;
@@ -401,6 +405,68 @@ final class HomeView extends FrameLayout {
                 (int) (android.graphics.Color.red(a) + (android.graphics.Color.red(b) - android.graphics.Color.red(a)) * t),
                 (int) (android.graphics.Color.green(a) + (android.graphics.Color.green(b) - android.graphics.Color.green(a)) * t),
                 (int) (android.graphics.Color.blue(a) + (android.graphics.Color.blue(b) - android.graphics.Color.blue(a)) * t));
+    }
+
+    // ------------------------------------------------------------ disposer les modules
+
+    /** Mode « Disposer les modules » : chaque module montre son nom et se déplace d'un doigt. */
+    static boolean arranging;
+    private View dragModule;
+
+    void setArranging(boolean on) {
+        arranging = on;
+        dragModule = null;
+        for (View v : new View[]{sphere, people, mosaic, arc}) if (v != null) v.invalidate();
+        invalidate();
+    }
+
+    /** Nom d'un module, dans une pastille sous lui (mode « Disposer les modules »). */
+    static void moduleLabel(android.graphics.Canvas c, float dp, String label, float cx, float top, int accent) {
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setTextSize(12 * dp);
+        p.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        float w = p.measureText(label);
+        p.setColor(0xF01B1D26);
+        c.drawRoundRect(cx - w / 2 - 10 * dp, top, cx + w / 2 + 10 * dp, top + 24 * dp, 12 * dp, 12 * dp, p);
+        p.setStyle(android.graphics.Paint.Style.STROKE);
+        p.setStrokeWidth(dp);
+        p.setColor(accent);
+        c.drawRoundRect(cx - w / 2 - 10 * dp, top, cx + w / 2 + 10 * dp, top + 24 * dp, 12 * dp, 12 * dp, p);
+        p.setStyle(android.graphics.Paint.Style.FILL);
+        p.setColor(0xFFFFFFFF);
+        c.drawText(label, cx, top + 16.5f * dp, p);
+    }
+
+    private boolean arrangeTouch(MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                dragModule = null;
+                if (sphere != null && sphere.enabled() && sphere.hitBubble(x, y)) dragModule = sphere;
+                else if (people != null && people.enabled() && people.hitBubble(x, y)) dragModule = people;
+                else if (mosaic != null && mosaic.enabled() && mosaic.hit(x, y)) dragModule = mosaic;
+                else if (arc != null && arc.enabled() && arc.hit(x, y)) {
+                    arc.switchSide(); // l'arc change de coin
+                    return true;
+                }
+                if (dragModule == null) {
+                    setArranging(false); // toucher le vide : terminé
+                    return true;
+                }
+                if (dragModule instanceof SphereView) ((SphereView) dragModule).startMove();
+                else performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                return true;
+            case MotionEvent.ACTION_MOVE:
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (dragModule instanceof SphereView) ((SphereView) dragModule).moveTouch(e);
+                else if (dragModule instanceof MosaicView) ((MosaicView) dragModule).moveTo(x, y,
+                        e.getActionMasked() != MotionEvent.ACTION_MOVE);
+                if (e.getActionMasked() != MotionEvent.ACTION_MOVE) dragModule = null;
+                return true;
+        }
+        return true;
     }
 
     /** Position de la grille à l'écran, déplacements compris (profondeur, accueil abaissé). */
@@ -495,6 +561,7 @@ final class HomeView extends FrameLayout {
         if (ghostApp != null) return ghostTouch(e);
         if (grid.isResizing() || resizeConsume) return resizeTouch(e);
         if (pendingItemDrag) return pendingTouch(e);
+        if (arranging) return arrangeTouch(e);
         // Arc du pouce : appui dans le coin, tout le geste lui revient jusqu'au lever du doigt.
         if (arc != null && (arcForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
                 && (arc.isOpen() || arc.hit(e.getX(), e.getY()))))) {

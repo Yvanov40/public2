@@ -609,6 +609,7 @@ public final class HomeActivity extends Activity
     }
 
     private void closeOverlays() {
+        if (HomeView.arranging) home.setArranging(false);
         if (reach) setReach(false);
         if (arc != null) arc.dismiss();
         home.cancelPlacement();
@@ -774,6 +775,7 @@ public final class HomeActivity extends Activity
         }});
         acts.add(new Object[]{"⏻", "Verrouiller l'écran", false, (Runnable) () -> Actions.lock(this)});
         acts.add(new Object[]{"☾", "Veilleuse", false, (Runnable) () -> startActivity(new Intent(this, NightLight.class))});
+        acts.add(new Object[]{"◫", "Disposer les modules", false, (Runnable) () -> home.setArranging(true)});
         acts.add(new Object[]{"⚙", "Réglages", false, (Runnable) () -> startActivity(new Intent(this, SettingsActivity.class))});
         acts.add(new Object[]{"↓", "Mise à jour", false, (Runnable) () -> startActivity(
                 new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_PAGE, "Mise à jour"))});

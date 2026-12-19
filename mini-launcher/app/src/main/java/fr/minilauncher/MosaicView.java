@@ -200,6 +200,26 @@ final class MosaicView extends View {
             if (launched == i && !open) half *= 1f + 0.8f * (1f - e); // l'appli lancée grossit
             drawIcon(c, apps.get(i).icon, x, y, half, alpha);
         }
+        // Repères : la lettre de chaque nouveau groupe, en petit, au coin de sa première appli.
+        if (e > 0.9f) {
+            Paint lp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lp.setTextSize(Math.max(9 * dp, cell * 0.32f));
+            lp.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+            lp.setTextAlign(Paint.Align.CENTER);
+            String prev = null;
+            for (int i = 0; i < apps.size(); i++) {
+                String l = apps.get(i).letter;
+                if (l.equals(prev)) continue;
+                prev = l;
+                int col = i % cols, row = i / cols;
+                float bx = g.left + pad + col * cell + cell * 0.18f, by = g.top + pad + row * cell + cell * 0.2f;
+                if (fish && Math.hypot(bx - fx, by - fy) < lens * 1.2f) continue; // pas sous la loupe
+                lp.setColor(0xE614161C);
+                c.drawCircle(bx, by, lp.getTextSize() * 0.75f, lp);
+                lp.setColor(accent);
+                c.drawText(l, bx, by + lp.getTextSize() * 0.36f, lp);
+            }
+        }
         if (fish && hover < apps.size()) {
             int col = hover % cols, row = hover / cols;
             float x = g.left + pad + (col + 0.5f) * cell, y = g.top + pad + (row + 0.5f) * cell;
@@ -251,7 +271,19 @@ final class MosaicView extends View {
     }
 
     /** La case sur l'accueil : verre sombre, toutes les applis en miniature, liseré d'accent. */
+    /** Déplacement direct (mode « Disposer les modules »). */
+    void moveTo(float x, float y, boolean done) {
+        moving = !done;
+        store.setNum("mosaicX", (int) (x / getWidth() * 1000));
+        store.setNum("mosaicY", (int) (y / getHeight() * 1000));
+        invalidate();
+    }
+
     private void drawTile(Canvas c) {
+        if (HomeView.arranging) {
+            HomeView.moduleLabel(c, dp, "Mosaïque", tileX(), tileY() + side() / 2f + 10 * dp,
+                    store.accent());
+        }
         tileRect(r);
         float k = moving ? 1.1f : pressed ? 0.94f : 1f;
         float cx = r.centerX(), cy = r.centerY();
