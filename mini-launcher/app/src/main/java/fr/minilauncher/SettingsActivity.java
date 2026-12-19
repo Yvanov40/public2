@@ -609,6 +609,8 @@ public final class SettingsActivity extends Activity {
 
         // ---------------------------------------------------------- dossiers
         section("Dossiers");
+        toggle("Raccourcis en cercle", "Rester sur une appli d'un cercle ouvre ses raccourcis autour d'elle",
+                store.flag("wheelShortcuts", true), on -> store.setFlag("wheelShortcuts", on));
         toggle("Deux anneaux au plus", "Les icônes du cercle rapetissent pour tout faire tenir sur deux anneaux",
                 store.flag("twoRings", true), on -> store.setFlag("twoRings", on));
         colorChoice("Fond du cercle", ZONE_NAMES, ZONE_COLORS, store.folderBg(), c -> store.setNum(Store.F_BG, c));

@@ -179,6 +179,34 @@ final class FolderWheelView extends View {
     }
 
     /** Ouvre le sous-dossier de la case s, le dossier actuel reste en fond. */
+    /** Raccourcis ouverts depuis une appli : id → raccourci. */
+    private final java.util.Map<String, android.content.pm.ShortcutInfo> shortcutMap = new java.util.HashMap<>();
+
+    /** Rester sur une appli pendant un glissé : ses raccourcis s'ouvrent en cercle autour d'elle. */
+    private final Runnable shortcutDwell = () -> {
+        if (!open || !tracking || hover < 0 || hover >= spots.size()) return;
+        Spot s = spots.get(hover);
+        if (Store.isNested(s.app.component) || Store.isShortcut(s.app.component)) return;
+        java.util.List<android.content.pm.ShortcutInfo> list = Shortcuts.of(getContext(), s.app.component);
+        if (list.isEmpty()) return;
+        java.util.List<AppRepository.AppEntry> entries = new ArrayList<>();
+        for (android.content.pm.ShortcutInfo info : list) {
+            String id = s.app.component.getPackageName() + "/" + info.getId();
+            shortcutMap.put(id, info);
+            android.graphics.drawable.Drawable ic = Shortcuts.icon(getContext(), info);
+            entries.add(new AppRepository.AppEntry(Shortcuts.label(info).toString(),
+                    new android.content.ComponentName(Store.SHORTCUT_PKG, id), null, ic != null ? ic : s.app.icon));
+        }
+        haptic(HapticFeedbackConstants.VIRTUAL_KEY);
+        Level parent = snap();
+        open(s.app.label, Store.get(getContext()).accent(), entries, s.x, s.y, false);
+        parents.push(parent);
+        outgoing = null;
+        leftCenter = false;
+        tracking = true;
+        moved = true;
+    };
+
     private void enterSub(Spot s) {
         Level parent = snap();
         subOpener.openSub(s.app, s.x, s.y); // centré sur le sous-dossier (ou la lettre)
@@ -191,6 +219,7 @@ final class FolderWheelView extends View {
     private void back() {
         if (parents.isEmpty()) return;
         removeCallbacks(subDwell);
+        removeCallbacks(shortcutDwell);
         removeCallbacks(centerDwell);
         outgoing = snap();
         outgoingAt = SystemClock.uptimeMillis();
@@ -259,7 +288,7 @@ final class FolderWheelView extends View {
         tracking = false;
         haptic(HapticFeedbackConstants.LONG_PRESS);
         AppRepository.AppEntry app = spots.get(hover).app;
-        if (Store.isLetter(app.component)) return; // une lettre n'a pas de menu
+        if (Store.isLetter(app.component) || Store.isShortcut(app.component)) return; // pas de menu
         if (Store.isSub(app.component) && !(realFolder && liftListener != null)) {
             listener.onFolderAppMenu(app, folder); // menu du sous-dossier
             return;
@@ -423,6 +452,7 @@ final class FolderWheelView extends View {
     void close() {
         removeCallbacks(longPress);
         removeCallbacks(subDwell);
+        removeCallbacks(shortcutDwell);
         removeCallbacks(centerDwell);
         parents.clear();
         outgoing = null;
@@ -706,9 +736,13 @@ final class FolderWheelView extends View {
                         spots.get(h).pingAt = SystemClock.uptimeMillis(); // l'onde de survol part
                     }
                     removeCallbacks(subDwell);
+        removeCallbacks(shortcutDwell);
                     // Une lettre s'ouvre presque tout de suite ; un sous-dossier après un instant.
+                    removeCallbacks(shortcutDwell);
                     if (h >= 0 && isSub(spots.get(h))) {
                         postDelayed(subDwell, Store.isLetter(spots.get(h).app.component) ? 220 : 450);
+                    } else if (h >= 0 && store.flag("wheelShortcuts", true)) {
+                        postDelayed(shortcutDwell, 750);
                     }
                     invalidate();
                 }
@@ -721,6 +755,7 @@ final class FolderWheelView extends View {
             case MotionEvent.ACTION_UP:
                 removeCallbacks(longPress);
                 removeCallbacks(subDwell);
+        removeCallbacks(shortcutDwell);
                 removeCallbacks(centerDwell);
                 pendingCenter = false;
                 if (!tracking) return true;
@@ -759,6 +794,18 @@ final class FolderWheelView extends View {
         getLocationOnScreen(loc);
         int half = (int) (24 * dp);
         int sx = (int) s.x + loc[0], sy = (int) s.y + loc[1];
+        if (Store.isShortcut(s.app.component)) {
+            // Raccourci : il s'ouvre directement (nouveau message, itinéraire…).
+            android.content.pm.ShortcutInfo info = shortcutMap.get(s.app.component.getClassName());
+            if (info != null) {
+                if (android.os.Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM);
+                Shortcuts.start(getContext(), info, new Rect(sx - half, sy - half, sx + half, sy + half));
+            }
+            int idx = spots.indexOf(s);
+            close();
+            if (closing != null) burst = idx;
+            return;
+        }
         if (android.os.Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM);
         listener.onFolderLaunch(s.app, new Rect(sx - half, sy - half, sx + half, sy + half));
         int idx = spots.indexOf(s);

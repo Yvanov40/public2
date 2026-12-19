@@ -78,6 +78,13 @@ final class Store {
         return cn != null && LETTER_PKG.equals(cn.getPackageName());
     }
 
+    /** Raccourci d'appli affiché dans un cercle (son id dans la classe du composant). */
+    static final String SHORTCUT_PKG = "fr.minilauncher.raccourci";
+
+    static boolean isShortcut(ComponentName cn) {
+        return cn != null && SHORTCUT_PKG.equals(cn.getPackageName());
+    }
+
     /** Sous-dossier ou lettre : un élément du cercle qui en ouvre un autre. */
     static boolean isNested(ComponentName cn) {
         return isSub(cn) || isLetter(cn);

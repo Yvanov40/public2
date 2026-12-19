@@ -154,6 +154,9 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   si le doigt se lève avant de l'atteindre.
 - Applis nouvelles (installées depuis moins de 3 jours, jamais ouvertes d'ici) : petite
   étincelle dorée sur l'icône, qui scintille dans les cercles et l'alphabet.
+- Raccourcis en cercle : pendant un glissé, rester un instant sur une appli ouvre ses
+  raccourcis autour d'elle (nouveau message, itinéraire, contact…) ; glisser dessus et
+  lâcher. Retour comme pour les sous-dossiers. Réglable (Favoris et dossiers).
   « Animations : aucune » coupe tout.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
