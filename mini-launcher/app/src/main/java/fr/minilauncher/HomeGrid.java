@@ -1339,7 +1339,11 @@ final class HomeGrid extends FrameLayout {
     }
 
     private void drawGlint(Canvas c, float pos, float strength) {
-        int w = getWidth(), h = getHeight();
+        glint(c, glintPaint, getWidth(), getHeight(), glintMode(), pos, strength);
+    }
+
+    /** Bande de reflet (brillante ou holographique) posée sur ce qui est déjà dessiné du calque. */
+    static void glint(Canvas c, Paint glintPaint, int w, int h, int mode, float pos, float strength) {
         float diag = (float) Math.hypot(w, h);
         // Axe du reflet : diagonale haut-gauche → bas-droite ; la bande est perpendiculaire.
         float ux = w / diag, uy = h / diag;
@@ -1347,7 +1351,7 @@ final class HomeGrid extends FrameLayout {
         int[] colors;
         float[] stops;
         int a = (int) (255 * strength);
-        if (glintMode() == 2) {
+        if (mode == 2) {
             colors = new int[]{0, Color.argb(a * 60 / 255, 80, 220, 255), Color.argb(a * 75 / 255, 255, 90, 220),
                     Color.argb(a * 110 / 255, 255, 255, 255), Color.argb(a * 70 / 255, 255, 230, 90),
                     Color.argb(a * 55 / 255, 120, 255, 170), 0};

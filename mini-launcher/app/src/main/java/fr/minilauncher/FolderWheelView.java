@@ -49,6 +49,18 @@ final class FolderWheelView extends View {
     private final TextPaint rowText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);  // liseré clair, effet verre
     private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);  // assombrissement en halo
+    private final Paint glintPaint = new Paint();
+    private static float tiltX, tiltY;
+    private static java.lang.ref.WeakReference<FolderWheelView> live;
+
+    /** Inclinaison lissée du téléphone (−1..1) : le reflet glisse sur le cercle ouvert. */
+    static void setTilt(float x, float y) {
+        if (Math.abs(x - tiltX) < 0.004f && Math.abs(y - tiltY) < 0.004f) return;
+        tiltX = x;
+        tiltY = y;
+        FolderWheelView w = live == null ? null : live.get();
+        if (w != null && w.open) w.invalidate();
+    }
     private boolean glowMoving;
     private android.graphics.Shader veilShader;
     private float veilX, veilY;
@@ -334,6 +346,7 @@ final class FolderWheelView extends View {
 
     FolderWheelView(Context context) {
         super(context);
+        live = new java.lang.ref.WeakReference<>(this);
         dp = getResources().getDisplayMetrics().density;
         store = Store.get(context);
         band.setStyle(Paint.Style.STROKE);
@@ -945,7 +958,26 @@ final class FolderWheelView extends View {
                         (1.5f + 2f * rnd) * dp * (1f - t * 0.7f), fill);
             }
         }
+        // Reflets (comme sur l'accueil) : un éclat balaie le cercle à l'ouverture, puis la bande
+        // suit l'inclinaison du téléphone. Ils ne se posent que sur le cercle et ses icônes.
+        int gm = store.num("glint", 1);
+        float sw = gm == 0 || f == 0f ? 2f : Math.max(0f, (now - openedAt - 120) / (750f * f));
+        float shown = gm == 0 ? 0f : Math.min(1f, (float) Math.hypot(tiltX, tiltY) * 2.2f);
+        boolean glintLayer = sw < 1f || shown > 0.02f;
+        int sc = glintLayer ? canvas.saveLayer(0, 0, getWidth(), getHeight(), null) : -1;
         drawLevel(canvas, ease, outgoing != null ? 0.28f + 0.72f * back : 1f, true);
+        if (glintLayer) {
+            if (shown > 0.02f) {
+                HomeGrid.glint(canvas, glintPaint, getWidth(), getHeight(), gm,
+                        0.5f + tiltX * 0.75f + tiltY * 0.55f, shown * 0.85f);
+            }
+            if (sw < 1f) {
+                float k = 1f - (1f - sw) * (1f - sw);
+                HomeGrid.glint(canvas, glintPaint, getWidth(), getHeight(), gm, -0.35f + 1.7f * k, 0.8f);
+                animating = true;
+            }
+            canvas.restoreToCount(sc);
+        }
         drawTrail(canvas);
         if (animating || glowMoving) postInvalidateOnAnimation();
     }

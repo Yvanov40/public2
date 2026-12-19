@@ -663,6 +663,7 @@ public final class HomeActivity extends Activity
             depth = new Depth(this, new View[]{grid}, new View[]{clockBox});
             depth.tilt = (x, y) -> {
                 grid.setGlint(x, y);
+                FolderWheelView.setTilt(x, y);
                 if (ink != null) ink.tilt(x, y);
             };
         }

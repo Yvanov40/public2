@@ -19,6 +19,8 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   ou aucun : Réglages > Apparence > « Reflets sur les icônes ».
 - Au retour sur l'accueil, un éclat de lumière balaie les icônes en diagonale.
 - Toucher le vide : un anneau de lumière part du doigt et allume les icônes qu'il traverse.
+- Les cercles des dossiers aussi : un éclat les balaie à l'ouverture, et le reflet suit
+  l'inclinaison du téléphone tant que le cercle est ouvert (même réglage).
 
 ## Animation de charge
 
