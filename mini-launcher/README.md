@@ -143,6 +143,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   l'avale) ; appli ouverte depuis la recherche qui s'agrandit depuis son icône.
   Anneau qui se remplit sous le doigt avant le menu de l'accueil ; icônes qui flottent dans un
   cercle resté ouvert ; récentes plus petites et pâles avec l'âge ; horloge qui rebondit.
+  Travelling vers les sous-dossiers ; carte de l'alphabet qui sort de la lettre ; tuiles des
+  menus qui éclosent une à une.
   « Animations : aucune » coupe tout.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,

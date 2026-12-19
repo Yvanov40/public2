@@ -793,8 +793,13 @@ final class FolderWheelView extends View {
             Level cur = snap();
             int hv = hover;
             hover = -1;
+            // Travelling : le parent grossit un peu autour du sous-dossier, comme si on entrait dedans.
+            canvas.save();
+            float zoom = 1f + 0.06f * ease;
+            canvas.scale(zoom, zoom, cur.cx, cur.cy);
             apply(parents.peek());
             drawLevel(canvas, 1f, 1f - 0.72f * ease, false);
+            canvas.restore();
             apply(cur);
             hover = hv;
         }

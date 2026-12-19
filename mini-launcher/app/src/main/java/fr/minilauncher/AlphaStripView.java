@@ -705,7 +705,13 @@ final class AlphaStripView extends View {
             }
             float ease = 1f - (1f - t) * (1f - t);
             card.set(l - 38 * dp, tp - 42 * dp, r + 38 * dp, b + 44 * dp);
-            card.inset(card.width() * 0.04f * (1f - ease), card.height() * 0.04f * (1f - ease));
+            // La carte sort de la lettre touchée : elle part de son point et s'ouvre.
+            if (ease < 1f && current >= 0) {
+                float ox = stripX(side), oy = entryY(current);
+                float sk = 0.15f + 0.85f * ease;
+                card.set(ox + (card.left - ox) * sk, oy + (card.top - oy) * sk,
+                        ox + (card.right - ox) * sk, oy + (card.bottom - oy) * sk);
+            }
             fill.setColor(0xFF000000 | store.folderBg());
             fill.setAlpha((int) (255 * store.folderBgAlpha() / 100f * ease));
             canvas.drawRoundRect(card, 24 * dp, 24 * dp, fill);

@@ -549,7 +549,18 @@ final class Menus {
                 s.content.addView(row);
             }
             Object[] act = acts.get(i);
-            row.addView(tile(s, a, (String) act[0], (String) act[1], (Boolean) act[2], (Runnable) act[3], compact));
+            android.view.View tv = tile(s, a, (String) act[0], (String) act[1], (Boolean) act[2], (Runnable) act[3], compact);
+            row.addView(tv);
+            // Les tuiles éclosent l'une après l'autre.
+            float f = Store.get(a).speedFactor();
+            if (f != 0f) {
+                tv.setScaleX(0.6f);
+                tv.setScaleY(0.6f);
+                tv.setAlpha(0f);
+                tv.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay((long) ((90 + i * 32) * f))
+                        .setDuration((long) (300 * f))
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.8f)).start();
+            }
         }
         // Cases vides : la dernière ligne garde la largeur des tuiles.
         if (row != null) {
