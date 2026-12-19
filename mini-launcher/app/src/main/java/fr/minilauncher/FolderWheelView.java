@@ -269,6 +269,12 @@ final class FolderWheelView extends View {
         back();
     };
 
+    private static int tint(int base, int c, float t) {
+        return Color.rgb((int) (Color.red(base) + (Color.red(c) - Color.red(base)) * t),
+                (int) (Color.green(base) + (Color.green(c) - Color.green(base)) * t),
+                (int) (Color.blue(base) + (Color.blue(c) - Color.blue(base)) * t));
+    }
+
     private static boolean isSub(Spot s) {
         return s != null && Store.isNested(s.app.component);
     }
@@ -662,7 +668,8 @@ final class FolderWheelView extends View {
             }
         }
         int best = -1;
-        double bestD = Math.max(26 * dp, iconPxBase() * 0.75f);
+        // Zone de toucher généreuse : on prend l'icône la plus proche, même un peu à côté.
+        double bestD = Math.max(36 * dp, iconPxBase() * 0.95f);
         for (int i = 0; i < spots.size(); i++) {
             double d = Math.hypot(x - spots.get(i).x, y - spots.get(i).y);
             if (d < bestD) {
@@ -987,11 +994,13 @@ final class FolderWheelView extends View {
     private void drawLevel(Canvas canvas, float ease, float a, boolean full) {
         boolean labels = store.folderLabels();
         float iconPx = iconPxBase();
-        band.setColor(0xFF000000 | store.folderBg());
+        // L'anneau prend une légère teinte de la couleur du dossier.
+        int tinted = tint(0xFF000000 | store.folderBg(), color, 0.16f);
+        band.setColor(tinted);
         band.setAlpha((int) (255 * store.folderBgAlpha() / 100f * ease * a));
         band.setStrokeWidth(iconPx + (compact ? 8 : labels ? 34 : 16) * dp);
         if (style != CIRCLE && !spots.isEmpty()) {
-            fill.setColor(0xFF000000 | store.folderBg());
+            fill.setColor(tinted);
             fill.setAlpha((int) (255 * store.folderBgAlpha() / 100f * ease * a));
             float rr = 22 * dp;
             canvas.drawRoundRect(panel, rr, rr, fill);
@@ -1182,7 +1191,14 @@ final class FolderWheelView extends View {
                 small.setAlpha((int) (255 * k * a));
                 float w = style == GRID ? (s.r - s.l - 6 * dp) : 64 * dp;
                 CharSequence nm = TextUtils.ellipsize(s.app.label, small, w, TextUtils.TruncateAt.END);
-                canvas.drawText(nm, 0, nm.length(), x, y + hh + 14 * dp, small);
+                // Petite pastille sombre derrière le nom : lisible sur n'importe quel fond.
+                float lw = small.measureText(nm, 0, nm.length());
+                float ly = y + hh + 14 * dp;
+                shadow.setColor(Color.BLACK);
+                shadow.setAlpha((int) (110 * k * a));
+                oval.set(x - lw / 2 - 5 * dp, ly - 10 * dp, x + lw / 2 + 5 * dp, ly + 3.5f * dp);
+                canvas.drawRoundRect(oval, 7 * dp, 7 * dp, shadow);
+                canvas.drawText(nm, 0, nm.length(), x, ly, small);
             }
         }
         rowText.setAlpha(255);
@@ -1195,6 +1211,14 @@ final class FolderWheelView extends View {
         canvas.drawCircle(cx, cy, cr + 5 * dp, fill); // halo de la couleur du dossier
         fill.setAlpha((int) (255 * a));
         canvas.drawCircle(cx, cy, cr, fill);
+        // Relief : un reflet clair en haut à gauche, une ombre en bas à droite.
+        shadow.setColor(Color.WHITE);
+        shadow.setAlpha((int) (60 * a));
+        oval.set(cx - cr * 0.7f, cy - cr * 0.85f, cx + cr * 0.25f, cy - cr * 0.15f);
+        canvas.drawOval(oval, shadow);
+        shadow.setColor(Color.BLACK);
+        shadow.setAlpha((int) (40 * a));
+        canvas.drawArc(cx - cr, cy - cr, cx + cr, cy + cr, 20f, 120f, false, shadow);
         edge.setColor(Color.WHITE);
         edge.setAlpha((int) (90 * a));
         canvas.drawCircle(cx, cy, cr, edge);

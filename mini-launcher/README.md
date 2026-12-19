@@ -190,6 +190,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
 - Fluidité : l'accueil demande le mode d'affichage le plus rapide (120 Hz si l'écran le
   permet) ; dégradés gardés en mémoire au lieu d'être recréés à chaque image ; animations qui
   partent vite et se posent en douceur ; ombre portée sous les icônes des cercles.
+  Anneau teinté de la couleur du dossier ; noms sur une pastille sombre, lisibles sur tout
+  fond ; zones de toucher plus généreuses ; pastille centrale en relief.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.
