@@ -81,7 +81,9 @@ sealed class Row {
         val playing: Boolean = false, val liked: Boolean = false, val round: Boolean = false,
         val onClick: () -> Unit, val onLong: (() -> Unit)? = null,
         /** En disposition « Cartes », devient une tuile carrée s'il a une image (non pour les listes de liens). */
-        val tile: Boolean = true
+        val tile: Boolean = true,
+        /** Balayer la ligne : 1 = vers la droite (lire ensuite), -1 = vers la gauche (j'aime). */
+        val onSwipe: ((Int) -> Unit)? = null
     ) : Row()
     class Card(
         val title: String, val sub: String?, val thumb: String?, val round: Boolean = false, val onClick: () -> Unit,
@@ -165,6 +167,7 @@ class RowAdapter(
     fun swipeAt(p: Int): ((Int) -> Unit)? = when (val r = rows.getOrNull(p)) {
         is Row.Video -> r.onSwipe
         is Row.Entry -> r.onSwipe
+        is Row.Track -> r.onSwipe
         else -> null
     }
 

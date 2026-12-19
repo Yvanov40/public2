@@ -1653,6 +1653,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Balayer une vidéo ou un épisode : vers la droite « Lire ensuite », vers la gauche « Vu / écouté ».
+     * Un titre de musique : vers la droite « Lire ensuite », vers la gauche « J'aime ».
      * La ligne revient en place aussitôt (l'action s'annule depuis le bandeau du bas).
      */
     private fun rowSwipe(ad: RowAdapter) = androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.Callback() {
@@ -1706,8 +1707,10 @@ class MainActivity : AppCompatActivity() {
                     is Row.Entry -> row.dim
                     else -> false
                 }
+                val track = ad.rowAt(p) as? Row.Track
                 val text = when {
                     right -> "▶  Lire ensuite"
+                    track != null -> if (track.liked) "Je n'aime plus  ♡" else "J'aime  ♥"
                     seenNow -> if (video) "Pas vue  ↺" else "Pas écouté  ↺"
                     else -> if (video) "Vue  ✓" else "Écouté  ✓"
                 }
@@ -5426,7 +5429,15 @@ class MainActivity : AppCompatActivity() {
             t.title, sub, t.thumb, if (number) "${i + 1}" else null,
             playing = Music.current?.url == t.url, liked = Store.isLiked(t.url),
             onClick = { onPlayed?.invoke(); Music.play(list, i); openNowPlayingSoon() },
-            onLong = { trackMenu(t, playlistId, i) }
+            onLong = { trackMenu(t, playlistId, i) },
+            onSwipe = { dir ->
+                if (dir > 0) { Music.insertNext(t); snack("Sera lu ensuite") }
+                else {
+                    val liked = Store.toggleLike(t)
+                    snack(if (liked) "Ajouté aux titres likés" else "Retiré des titres likés")
+                    renderAll()
+                }
+            }
         )
     }
 
@@ -6940,55 +6951,68 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
-        // Mini-lecteur : vers le haut → vidéo (ou écran « en cours » pour l'audio)
-        val miniDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (vertical(e1, e2, vy) != -1) return false
-                openFromMini()
-                return true
-            }
-        })
-        // Gauche / droite : le bandeau suit le doigt ; lâché assez loin (ou d'un geste vif) → titre suivant / précédent
+        // Mini-lecteur : le bandeau suit le doigt.
+        // Gauche / droite : lâché assez loin (ou d'un geste vif) → titre suivant / précédent.
+        // Vers le haut : il monte et grandit ; lâché assez haut → écran « en cours » (ou la vidéo).
         val slop = ViewConfiguration.get(this).scaledTouchSlop * 1.4f
         var downX = 0f
         var downY = 0f
-        var swiping = false
+        var swiping = 0 // 0 : rien, 1 : horizontal, 2 : vers le haut
         var vt: android.view.VelocityTracker? = null
         miniPlayer.setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = e.rawX; downY = e.rawY; swiping = false
-                    v.animate().cancel()
-                    vt?.recycle(); vt = android.view.VelocityTracker.obtain()
-                }
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                downX = e.rawX; downY = e.rawY; swiping = 0
+                v.animate().cancel()
+                vt?.recycle(); vt = android.view.VelocityTracker.obtain()
             }
             MotionEvent.obtain(e).let { m -> m.setLocation(e.rawX, e.rawY); vt?.addMovement(m); m.recycle() }
             val dx = e.rawX - downX
             val dy = e.rawY - downY
-            if (!swiping && e.actionMasked == MotionEvent.ACTION_MOVE && abs(dx) > slop && abs(dx) > abs(dy) * 1.3f) {
-                swiping = true
-                v.parent?.requestDisallowInterceptTouchEvent(true)
-                val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
-                v.onTouchEvent(c); c.recycle()
+            if (swiping == 0 && e.actionMasked == MotionEvent.ACTION_MOVE) {
+                swiping = when {
+                    abs(dx) > slop && abs(dx) > abs(dy) * 1.3f -> 1
+                    -dy > slop && -dy > abs(dx) * 1.3f -> 2
+                    else -> 0
+                }
+                if (swiping != 0) {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                    v.onTouchEvent(c); c.recycle()
+                    downX = e.rawX - if (swiping == 1) dx else 0f
+                }
             }
-            if (swiping) {
-                val w = v.width.coerceAtLeast(1).toFloat()
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_MOVE -> {
-                        // Résistance douce : le bandeau suit, de moins en moins vite
-                        val tx = dx * (1f - 0.25f * (abs(dx) / w).coerceAtMost(1f))
-                        v.translationX = tx
-                        v.rotation = tx / w * 3f
-                        v.alpha = 1f - 0.55f * (abs(tx) / w).coerceAtMost(1f)
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        vt?.computeCurrentVelocity(1000)
-                        val vel = vt?.xVelocity ?: 0f
-                        vt?.recycle(); vt = null
-                        swiping = false
-                        val d = resources.displayMetrics.density
-                        val go = e.actionMasked == MotionEvent.ACTION_UP &&
-                            (abs(dx) > w * 0.3f || (abs(vel) > 900 * d && vel * dx > 0 && abs(dx) > 24 * d))
+            if (swiping == 0) {
+                if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { vt?.recycle(); vt = null }
+                return@setOnTouchListener false
+            }
+            val w = v.width.coerceAtLeast(1).toFloat()
+            val d = resources.displayMetrics.density
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> if (swiping == 1) {
+                    // Résistance douce : le bandeau suit, de moins en moins vite
+                    val tx = dx * (1f - 0.25f * (abs(dx) / w).coerceAtMost(1f))
+                    v.translationX = tx
+                    v.rotation = tx / w * 3f
+                    v.alpha = 1f - 0.55f * (abs(tx) / w).coerceAtMost(1f)
+                } else {
+                    val up = (-dy).coerceAtLeast(0f)
+                    val ty = -up * 0.55f
+                    val p = (up / (140 * d)).coerceAtMost(1f)
+                    v.pivotY = v.height.toFloat()
+                    v.translationY = ty
+                    v.scaleX = 1f + 0.05f * p; v.scaleY = 1f + 0.05f * p
+                    if (android.os.Build.VERSION.SDK_INT >= 28) v.translationZ = 12 * d * p
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    vt?.computeCurrentVelocity(1000)
+                    val velX = vt?.xVelocity ?: 0f
+                    val velY = vt?.yVelocity ?: 0f
+                    vt?.recycle(); vt = null
+                    val kind = swiping
+                    swiping = 0
+                    val upEvent = e.actionMasked == MotionEvent.ACTION_UP
+                    if (kind == 1) {
+                        val go = upEvent && (abs(dx) > w * 0.3f || (abs(velX) > 900 * d && velX * dx > 0 && abs(dx) > 24 * d))
                         if (go) {
                             val dir = if (dx < 0) -1f else 1f
                             v.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
@@ -7004,18 +7028,24 @@ class MainActivity : AppCompatActivity() {
                             v.animate().translationX(0f).rotation(0f).alpha(1f).setDuration(380)
                                 .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
                         }
+                    } else {
+                        val go = upEvent && (-dy > 70 * d || (velY < -800 * d && -dy > 20 * d))
+                        if (go) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                            v.animate().translationY(-60 * d).alpha(0.6f).setDuration(110).withEndAction {
+                                openFromMini()
+                                v.postDelayed({
+                                    v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f; v.translationZ = 0f
+                                }, 350)
+                            }.start()
+                        } else {
+                            v.animate().translationY(0f).scaleX(1f).scaleY(1f).translationZ(0f).setDuration(380)
+                                .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+                        }
                     }
                 }
-                return@setOnTouchListener true
             }
-            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { vt?.recycle(); vt = null }
-            if (miniDetector.onTouchEvent(e)) {
-                // Le geste a servi : pas de « clic » en plus
-                val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
-                v.onTouchEvent(c)
-                c.recycle()
-                true
-            } else false
+            true
         }
     }
 
