@@ -39,6 +39,17 @@ public final class HomeActivity extends Activity
     private HomeView home;
     private boolean returning;
     private Aurora aurora;
+    private ChargeFx chargeFx;
+    private long chargePendingAt;
+    /** Chargeur branché : l'animation tout de suite si l'accueil est visible, sinon au retour. */
+    private final android.content.BroadcastReceiver powerReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, Intent i) {
+            if (chargeFx == null) return;
+            if (hasWindowFocus()) chargeFx.play();
+            else chargePendingAt = android.os.SystemClock.uptimeMillis();
+        }
+    };
     private Depth depth;
     private SphereView sphere;
     private MosaicView mosaic;
@@ -212,6 +223,12 @@ public final class HomeActivity extends Activity
         // La grille commence juste sous l'horloge.
         clockBox.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateGridTop());
         setContentView(home);
+        chargeFx = new ChargeFx(this);
+        home.addView(chargeFx, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        android.content.IntentFilter pf = new android.content.IntentFilter(Intent.ACTION_POWER_CONNECTED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(powerReceiver, pf, android.content.Context.RECEIVER_EXPORTED);
+        else registerReceiver(powerReceiver, pf);
         preferFastestRefresh();
 
         Badges.addListener(badgeListener);
@@ -306,6 +323,10 @@ public final class HomeActivity extends Activity
     @Override
     protected void onDestroy() {
         Store.onLayoutChanged = null;
+        try {
+            unregisterReceiver(powerReceiver);
+        } catch (RuntimeException ignored) {
+        }
         Badges.removeListener(badgeListener);
         if (colorsListener != null && Build.VERSION.SDK_INT >= 27) {
             android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(colorsListener);
@@ -616,6 +637,17 @@ public final class HomeActivity extends Activity
         super.onPause();
         closeOverlays();
         if (depth != null) depth.stop();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // Branché écran éteint ou dans une appli : l'animation joue en revenant (dans la minute).
+        if (hasFocus && chargePendingAt > 0) {
+            boolean recent = android.os.SystemClock.uptimeMillis() - chargePendingAt < 60_000;
+            chargePendingAt = 0;
+            if (recent && chargeFx != null) home.postDelayed(chargeFx::play, 450);
+        }
     }
 
     @Override

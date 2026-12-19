@@ -6,6 +6,13 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Animation de charge
+
+- En branchant le chargeur, un liquide lumineux monte du bas de l'accueil jusqu'au niveau de la
+  batterie (vagues, bulles, pourcentage qui compte), puis redescend. Rouge-orangé sous 20 %, ambre
+  sous 50 %, vert au-delà. Branché écran éteint ou dans une appli : elle joue au retour sur
+  l'accueil (dans la minute). Réglable dans l'apparence (« Animation de charge »).
+
 ## Accessoires
 
 - **Mètre** : règle à l'échelle réelle de l'écran (centimètres à gauche, pouces à droite). On

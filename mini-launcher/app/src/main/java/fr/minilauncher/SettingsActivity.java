@@ -769,6 +769,8 @@ public final class SettingsActivity extends Activity {
                 store.flag("aurora", true), on -> store.setFlag("aurora", on));
         slider("Intensité de l'aurore", 10, 100, store.num("auroraLevel", 45), "%d %%",
                 v -> store.setNum("auroraLevel", v));
+        toggle("Animation de charge", "Un liquide lumineux monte jusqu'au niveau de la batterie quand "
+                + "on branche le chargeur", store.flag("chargeFx", true), on -> store.setFlag("chargeFx", on));
         toggle("Onde de choc", "Un cercle qui s'ouvre fait onduler l'accueil derrière (Android 13+)",
                 store.flag("shockwave", true), on -> store.setFlag("shockwave", on));
         toggle("Profondeur de champ", "Quand un cercle s'ouvre, l'accueil recule et devient flou",
