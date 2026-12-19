@@ -86,7 +86,7 @@ final class AppSearch {
                             .setDuration((long) (240 * fl))
                             .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
                 }
-                row.setOnClickListener(v -> open(a, s, app));
+                row.setOnClickListener(v -> open(a, s, app, v));
                 row.setOnLongClickListener(v -> place(a, s, app));
                 s.content.addView(row);
             }
@@ -533,7 +533,7 @@ final class AppSearch {
             cell.addView(name, new android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
-            cell.setOnClickListener(v -> open(a, s, app));
+            cell.setOnClickListener(v -> open(a, s, app, v));
             cell.setOnLongClickListener(v -> place(a, s, app));
             // Chaque résultat apparaît en grandissant, l'un après l'autre.
             float f = Store.get(a).speedFactor();
@@ -578,8 +578,20 @@ final class AppSearch {
     }
 
     private static void open(Activity a, Sheet s, AppRepository.AppEntry app) {
+        open(a, s, app, null);
+    }
+
+    /** Ouvre l'appli ; touchée dans la liste, elle s'agrandit depuis son icône. */
+    private static void open(Activity a, Sheet s, AppRepository.AppEntry app, View from) {
+        android.graphics.Rect bounds = null;
+        if (from != null) {
+            int[] loc = new int[2];
+            from.getLocationOnScreen(loc);
+            bounds = new android.graphics.Rect(loc[0], loc[1], loc[0] + from.getWidth(), loc[1] + from.getHeight());
+        }
         s.dialog.dismiss();
-        Launcher.launch(a, app, null, null);
+        View root = a.getWindow().getDecorView();
+        Launcher.launch(a, app, bounds, bounds == null ? null : root);
     }
 
     private static void web(Activity a, Sheet s, String text) {

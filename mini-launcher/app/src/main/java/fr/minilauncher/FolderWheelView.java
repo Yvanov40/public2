@@ -906,6 +906,26 @@ final class FolderWheelView extends View {
             }
         }
 
+        // Reflet : une lueur fait lentement le tour de l'anneau tant que le cercle est ouvert.
+        if (full && ease >= 1f && style == CIRCLE && !arcs.isEmpty() && store.speedFactor() != 0f) {
+            float rot = (SystemClock.uptimeMillis() % 6000) / 6000f * 360f;
+            android.graphics.SweepGradient sheen = new android.graphics.SweepGradient(cx, cy,
+                    new int[]{0x00FFFFFF, 0x00FFFFFF, 0x22FFFFFF, 0x00FFFFFF, 0x00FFFFFF},
+                    new float[]{0f, 0.38f, 0.5f, 0.62f, 1f});
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setRotate(rot, cx, cy);
+            sheen.setLocalMatrix(m);
+            Paint sp = new Paint(band);
+            sp.setShader(sheen);
+            sp.setAlpha((int) (255 * a));
+            for (float[] arc : arcs) {
+                oval.set(cx - arc[0], cy - arc[0], cx + arc[0], cy + arc[0]);
+                if (arc[2] >= 360f) canvas.drawCircle(cx, cy, arc[0], sp);
+                else canvas.drawArc(oval, arc[1], arc[2], false, sp);
+            }
+            glowMoving = true;
+        }
+
         float half = iconPx / 2f;
         // Léger rebond en fin de déploiement.
         float spring = ease < 1f ? ease + 0.09f * (float) Math.sin(ease * Math.PI) : 1f;

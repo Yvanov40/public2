@@ -680,26 +680,36 @@ final class HomeGrid extends FrameLayout {
             return;
         }
         if (target != null) {
-            resetDragView();
-            if (target.folder != null) {
-                store.addToFolder(target.folder, it.key);
-            } else {
-                List<String> both = new java.util.ArrayList<>();
-                both.add(target.key);
-                both.add(it.key);
-                String name = store.freeFolderName("Dossier");
-                int col = target.col, row = target.row;
-                items.remove(target);
-                store.setHomeItems(items);
-                store.createFolder(name, both, col, row);
-                items = store.homeItems();
+            // L'appli s'engouffre dans le dossier (ou dans l'appli visée), qui l'avale avec un rebond.
+            View into = viewOf(target);
+            if (into != null && store.speedFactor() != 0f && dragView.getTag(R_FLYING) == null) {
+                View v = dragView;
+                v.setTag(R_FLYING, Boolean.TRUE);
+                float tx = into.getLeft() + into.getWidth() / 2f - (v.getLeft() + v.getWidth() / 2f);
+                float ty = into.getTop() + into.getHeight() / 2f - (v.getTop() + v.getHeight() / 2f);
+                Store.HomeItem dropped = it, onto = target;
+                v.animate().cancel();
+                v.animate().translationX(tx).translationY(ty).scaleX(0.25f).scaleY(0.25f).alpha(0f)
+                        .rotation(0f).setDuration(200).setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f))
+                        .withEndAction(() -> {
+                            v.setTag(R_FLYING, null);
+                            if (dragView == v) finishDropInto(dropped, onto);
+                            View gulp = viewOf(onto) != null ? viewOf(onto) : null;
+                            for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+                                Store.HomeItem o = e.getValue();
+                                if (onto.folder != null ? onto.folder.equals(o.folder)
+                                        : (o.folder != null && o.col == onto.col && o.row == onto.row)) gulp = e.getKey();
+                            }
+                            if (gulp != null) {
+                                gulp.setScaleX(1.18f);
+                                gulp.setScaleY(1.18f);
+                                gulp.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                                        .setInterpolator(new android.view.animation.OvershootInterpolator(2.6f)).start();
+                            }
+                        }).start();
+                return;
             }
-            // L'appli déposée quitte l'accueil : elle est dans le dossier.
-            items = store.homeItems();
-            Store.HomeItem match = same(it);
-            if (match != null) items.remove(match);
-            store.setHomeItems(items);
-            rebuild();
+            finishDropInto(it, target);
             return;
         }
         float nx = dragView.getLeft() + dragView.getTranslationX();
@@ -711,6 +721,32 @@ final class HomeGrid extends FrameLayout {
             it.row = row;
             store.setHomeItems(items);
         }
+        rebuild();
+    }
+
+    private static final int R_FLYING = 0x7f0b1001; // repère : l'élément est en train de s'engouffrer
+
+    /** Dépôt sur un dossier (il y entre) ou sur une appli (un dossier se crée avec les deux). */
+    private void finishDropInto(Store.HomeItem it, Store.HomeItem target) {
+        resetDragView();
+        if (target.folder != null) {
+            store.addToFolder(target.folder, it.key);
+        } else {
+            List<String> both = new java.util.ArrayList<>();
+            both.add(target.key);
+            both.add(it.key);
+            String name = store.freeFolderName("Dossier");
+            int col = target.col, row = target.row;
+            items.remove(target);
+            store.setHomeItems(items);
+            store.createFolder(name, both, col, row);
+            items = store.homeItems();
+        }
+        // L'appli déposée quitte l'accueil : elle est dans le dossier.
+        items = store.homeItems();
+        Store.HomeItem match = same(it);
+        if (match != null) items.remove(match);
+        store.setHomeItems(items);
         rebuild();
     }
 
