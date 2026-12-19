@@ -2578,11 +2578,13 @@ class MainActivity : AppCompatActivity() {
         if (!show) return
         if (!live) {
             liveProgress?.isVisible = false
+            liveAdapter.highlight = null
             liveAdapter.submit(recentRows(recents))
             return
         }
         val q = liveQ ?: text
         liveProgress?.isVisible = !liveDone(q)
+        liveAdapter.highlight = q
         liveAdapter.submit(liveRows(q))
     }
 

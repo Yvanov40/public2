@@ -703,7 +703,7 @@ class RowAdapter(
                     sub.textSize = 12f * scale
                 }
                 v.findViewById<TextView>(R.id.title).text = if (row.fresh) dotted(v, "● " + row.v.title) else hl(row.v.title)
-                v.findViewById<TextView>(R.id.sub).text = row.v.meta ?: row.v.uploader
+                v.findViewById<TextView>(R.id.sub).text = (row.v.meta ?: row.v.uploader)?.let { hl(it) }
                 val dur = v.findViewById<TextView>(R.id.duration)
                 val ds = Yt.formatDuration(row.v.duration)
                 dur.text = ds
@@ -875,7 +875,7 @@ class RowAdapter(
                     )
                 )
                 val sub = v.findViewById<TextView>(R.id.sub)
-                sub.text = row.sub
+                sub.text = row.sub?.let { hl(it) }
                 sub.visibility = if (row.sub.isNullOrEmpty()) View.GONE else View.VISIBLE
                 val num = v.findViewById<TextView>(R.id.number)
                 num.text = row.number
