@@ -82,6 +82,11 @@ public final class HomeActivity extends Activity
     }
 
     @Override
+    public void onEmptyTouch(float x, float y) {
+        aurora.poke(x, y);
+    }
+
+    @Override
     public void onNeedContacts() {
         Toast.makeText(this, "Autorise l'accès aux contacts pour la bulle contacts", Toast.LENGTH_LONG).show();
         requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS}, 88);
@@ -537,6 +542,8 @@ public final class HomeActivity extends Activity
             // Après la mise en place de la grille : l'accueil revient en vague, l'horloge glisse.
             home.post(() -> {
                 grid.animateIn();
+                // Onde d'arrivée depuis le bas de l'écran, avec la vague des icônes.
+                startWave(home.getWidth() / 2f, home.getHeight() * 1.02f, 900);
                 sphere.pop();
                 float f = Store.get(this).speedFactor();
                 if (f != 0f) {
@@ -1041,21 +1048,28 @@ public final class HomeActivity extends Activity
         });
         blurAnim.start();
         // Onde de choc : une vague déforme l'accueil depuis le centre du cercle qui s'ouvre.
-        if (back && Build.VERSION.SDK_INT >= 33 && Store.get(this).flag("shockwave", true)) {
+        if (back) {
             float cx = folderWheel.isOpen() ? folderWheel.centerX() : home.getWidth() / 2f;
             float cy = folderWheel.isOpen() ? folderWheel.centerY() : home.getHeight() * 0.7f;
-            waveX = cx - grid.getLeft();
-            waveY = cy - grid.getTop();
-            if (waveAnim != null) waveAnim.cancel();
-            waveAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
-            waveAnim.setDuration((long) (720 * f));
-            waveAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
-            waveAnim.addUpdateListener(a -> {
-                waveT = (float) a.getAnimatedValue();
-                applyFx();
-            });
-            waveAnim.start();
+            startWave(cx, cy, 720);
         }
+    }
+
+    /** Lance une onde de choc depuis (x, y) de l'écran d'accueil (Android 13+). */
+    private void startWave(float x, float y, long ms) {
+        float f = Store.get(this).speedFactor();
+        if (Build.VERSION.SDK_INT < 33 || f == 0f || !Store.get(this).flag("shockwave", true)) return;
+        waveX = x - grid.getLeft();
+        waveY = y - grid.getTop();
+        if (waveAnim != null) waveAnim.cancel();
+        waveAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        waveAnim.setDuration((long) (ms * f));
+        waveAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
+        waveAnim.addUpdateListener(a -> {
+            waveT = (float) a.getAnimatedValue();
+            applyFx();
+        });
+        waveAnim.start();
     }
 
     private android.animation.ValueAnimator waveAnim;

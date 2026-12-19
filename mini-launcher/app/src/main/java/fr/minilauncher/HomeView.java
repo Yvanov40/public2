@@ -61,6 +61,10 @@ final class HomeView extends FrameLayout {
         /** Toucher simple dans le vide de l'accueil. */
         default void onEmptyTap() {
         }
+
+        /** Doigt posé dans le vide de l'accueil (l'aurore y répond). */
+        default void onEmptyTouch(float x, float y) {
+        }
     }
 
     private static final long LONG_PRESS_MS = 500;
@@ -659,6 +663,7 @@ final class HomeView extends FrameLayout {
                 trail.clear();
                 trail.add(new float[]{x, y, e.getEventTime()});
                 if (touchedItem == null && !onClock(x, y)) {
+                    host.onEmptyTouch(x, y);
                     // Vide : appui long = menu de l'accueil.
                     postDelayed(homeMenu, LONG_PRESS_MS);
                     holdAt = android.os.SystemClock.uptimeMillis(); // l'anneau d'attente se remplit

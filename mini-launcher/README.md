@@ -206,6 +206,9 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   icônes, intensité réglable. Onde de choc : un cercle qui s'ouvre fait onduler l'accueil
   derrière, avec un léger prisme (shader graphique, Android 13+). Traînée d'étincelles sous
   le doigt dans les cercles.
+  L'aurore s'allume là où on touche le vide, et devient plus discrète et plus chaude la nuit
+  (22 h – 6 h). Onde d'arrivée depuis le bas au retour sur l'accueil. Icônes « gelée » qui
+  s'écrasent sous le doigt et rebondissent.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

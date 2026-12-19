@@ -895,7 +895,8 @@ final class HomeGrid extends FrameLayout {
         for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
             if (e.getValue() == it) {
                 pressedView = e.getKey();
-                pressedView.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start();
+                // Gelée : l'icône s'écrase sous le doigt (plus large que haute).
+                pressedView.animate().scaleX(0.95f).scaleY(0.84f).setDuration(90).start();
                 return;
             }
         }
@@ -906,8 +907,14 @@ final class HomeGrid extends FrameLayout {
         View v = pressedView;
         pressedView = null;
         if (v == dragView) return; // le déplacement gère sa propre taille
-        v.animate().scaleX(1f).scaleY(1f).setDuration(220)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+        // Rebond de gelée : elle s'étire en hauteur, puis se pose.
+        android.animation.PropertyValuesHolder sx = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,
+                v.getScaleX(), 0.9f, 1.05f, 0.98f, 1f);
+        android.animation.PropertyValuesHolder sy = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,
+                v.getScaleY(), 1.12f, 0.95f, 1.02f, 1f);
+        android.animation.ObjectAnimator jelly = android.animation.ObjectAnimator.ofPropertyValuesHolder(v, sx, sy);
+        jelly.setDuration(420);
+        jelly.start();
     }
 
     void invalidateIcons() {

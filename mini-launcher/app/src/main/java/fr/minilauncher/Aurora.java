@@ -21,6 +21,29 @@ final class Aurora extends View {
     private final android.graphics.Matrix m = new android.graphics.Matrix();
     private RadialGradient[] blobs;
     private int builtFor;
+    private float pokeX, pokeY;
+    private long pokeAt = -1;
+    private RadialGradient pokeShader;
+    private final Paint pokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Toucher dans le vide : une lueur s'allume là où le doigt s'est posé, puis s'étend et s'éteint. */
+    void poke(float x, float y) {
+        if (!store.flag("aurora", true) || store.speedFactor() == 0f) return;
+        pokeX = x;
+        pokeY = y;
+        pokeAt = SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    /** La nuit (22 h – 6 h) : plus discrète et plus chaude ; douce transition autour. */
+    private static float night() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        float h = c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f;
+        if (h >= 22f || h < 6f) return 1f;
+        if (h >= 21f) return h - 21f;
+        if (h < 7f) return 7f - h;
+        return 0f;
+    }
 
     Aurora(Context c) {
         super(c);
@@ -42,7 +65,15 @@ final class Aurora extends View {
         int w = getWidth(), h = getHeight();
         if (w == 0) return;
         int accent = store.accent();
-        float k = store.num("auroraLevel", 45) / 100f;
+        float nt = night();
+        float k = store.num("auroraLevel", 45) / 100f * (1f - 0.55f * nt);
+        if (nt > 0f) { // vers l'ambre la nuit
+            float[] hsv = new float[3];
+            Color.colorToHSV(accent, hsv);
+            float target = 32f, d = ((target - hsv[0] + 540f) % 360f) - 180f;
+            hsv[0] = (hsv[0] + d * 0.6f * nt + 360f) % 360f;
+            accent = Color.HSVToColor(hsv);
+        }
         int key = accent ^ (int) (k * 1000) ^ (w << 8);
         if (blobs == null || builtFor != key) {
             builtFor = key;
@@ -67,6 +98,21 @@ final class Aurora extends View {
             blobs[i].setLocalMatrix(m);
             p.setShader(blobs[i]);
             c.drawRect(0, 0, w, h, p);
+        }
+        // Lueur du toucher.
+        if (pokeAt >= 0) {
+            float pt = (SystemClock.uptimeMillis() - pokeAt) / 900f;
+            if (pt >= 1f) {
+                pokeAt = -1;
+            } else {
+                float r = (60 + 260 * (1f - (1f - pt) * (1f - pt))) * getResources().getDisplayMetrics().density;
+                pokeShader = new RadialGradient(pokeX, pokeY, r, hue(accent, 20f, 0.5f * (1f - pt)), 0x00000000,
+                        Shader.TileMode.CLAMP);
+                pokePaint.setShader(pokeShader);
+                c.drawCircle(pokeX, pokeY, r, pokePaint);
+                postInvalidateOnAnimation();
+                return;
+            }
         }
         postInvalidateDelayed(33);
     }
