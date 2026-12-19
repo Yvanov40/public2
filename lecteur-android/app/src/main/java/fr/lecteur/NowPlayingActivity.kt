@@ -138,7 +138,11 @@ class NowPlayingActivity : AppCompatActivity() {
     @Suppress("DEPRECATION")
     override fun finish() {
         super.finish()
-        if (android.os.Build.VERSION.SDK_INT < 34) overridePendingTransition(R.anim.np_stay, R.anim.np_out)
+        if (closeQuiet) {
+            // Déjà sorti de l'écran en suivant le doigt : pas de seconde animation
+            if (android.os.Build.VERSION.SDK_INT >= 34) overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+            else overridePendingTransition(0, 0)
+        } else if (android.os.Build.VERSION.SDK_INT < 34) overridePendingTransition(R.anim.np_stay, R.anim.np_out)
     }
 
     private val swipeDown by lazy {
@@ -169,12 +173,13 @@ class NowPlayingActivity : AppCompatActivity() {
                     swipeSkip(if (dx < 0) 1 else -1)
                     return true
                 }
-                if (dy < 90 * density || dy < Math.abs(dx) * 1.5f || vy < 500) return false
-                // Pas pendant qu'on fait défiler les paroles
+                // Vers le haut : la file d'attente (pas pendant les paroles, qu'on fait défiler)
                 val lyr = findViewById<View>(R.id.lyricsScroll)
-                if (lyr != null && lyr.isShown && lyr.canScrollVertically(-1)) return false
-                finish()
-                return true
+                if (-dy > 110 * density && -dy > Math.abs(dx) * 1.5f && vy < -600 && !(lyr != null && lyr.isShown)) {
+                    showQueue()
+                    return true
+                }
+                return false
             }
         })
     }
@@ -201,6 +206,7 @@ class NowPlayingActivity : AppCompatActivity() {
 
     private var halo: Motion.Halo? = null
     private var ring: CoverRing? = null
+    private var seekChapter = -2
     private var spin: android.animation.ObjectAnimator? = null
     private var hole: View? = null
 
@@ -274,7 +280,106 @@ class NowPlayingActivity : AppCompatActivity() {
         if (dir > 0) Playback.skipNext() else Playback.skipPrevious()
     }
 
+    // ——— Glisser vers le bas : tout l'écran suit le doigt, rétrécit et s'arrondit ; lâché assez bas, il se ferme ———
+    private var pullY0 = 0f
+    private var pullX0 = 0f
+    private var pulling = false
+    private var pullBlocked = false
+    private var pullVt: android.view.VelocityTracker? = null
+    private var madeTranslucent = false
+
+    private fun inView(id: Int, ev: MotionEvent): Boolean {
+        val v = findViewById<View>(id) ?: return false
+        if (!v.isShown) return false
+        val r = android.graphics.Rect(); v.getGlobalVisibleRect(r)
+        return r.contains(ev.rawX.toInt(), ev.rawY.toInt())
+    }
+
+    private fun pullApply(dy: Float) {
+        val h = root.height.coerceAtLeast(1).toFloat()
+        val t = (dy * 0.92f).coerceAtLeast(0f)
+        val p = (t / h).coerceIn(0f, 1f)
+        root.translationY = t
+        val sc = 1f - 0.1f * p
+        root.pivotY = 0f
+        root.scaleX = sc; root.scaleY = sc
+        pullRadius = 34 * resources.displayMetrics.density * (p * 4f).coerceAtMost(1f)
+        root.invalidateOutline()
+    }
+
+    private var pullRadius = 0f
+
+    private fun pullEnd(close: Boolean) {
+        val h = root.height.toFloat()
+        if (close) {
+            root.animate().translationY(h).scaleX(0.86f).scaleY(0.86f).alpha(0.6f).setDuration(200)
+                .setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                    closeQuiet = true
+                    finish()
+                }.start()
+        } else {
+            val a = android.animation.ValueAnimator.ofFloat(root.translationY, 0f)
+            a.duration = 420
+            a.interpolator = android.view.animation.OvershootInterpolator(1.2f)
+            a.addUpdateListener { pullApply((it.animatedValue as Float) / 0.92f) }
+            a.addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(x: android.animation.Animator) {
+                    pullApply(0f)
+                    root.clipToOutline = false
+                }
+            })
+            a.start()
+        }
+    }
+
+    private var closeQuiet = false
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val d = resources.displayMetrics.density
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pullY0 = ev.rawY; pullX0 = ev.rawX; pulling = false
+                // Pas depuis la barre de progression, ni quand les paroles ne sont pas tout en haut
+                val lyr = findViewById<View>(R.id.lyricsScroll)
+                pullBlocked = inView(R.id.seek, ev) || (lyr != null && lyr.isShown && lyr.canScrollVertically(-1))
+                pullVt?.recycle(); pullVt = android.view.VelocityTracker.obtain()
+            }
+        }
+        MotionEvent.obtain(ev).let { m -> m.setLocation(ev.rawX, ev.rawY); pullVt?.addMovement(m); m.recycle() }
+        val dy = ev.rawY - pullY0
+        val dx = ev.rawX - pullX0
+        if (!pulling && !pullBlocked && ev.actionMasked == MotionEvent.ACTION_MOVE && ring?.isDragging != true &&
+            dy > 14 * d && dy > Math.abs(dx) * 1.6f) {
+            pulling = true
+            // On annule le toucher en cours pour les boutons dessous
+            val c = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(c); c.recycle()
+            // L'écran principal apparaît derrière (Android 11 et plus)
+            if (!madeTranslucent && android.os.Build.VERSION.SDK_INT >= 30) {
+                madeTranslucent = runCatching { setTranslucent(true) }.getOrDefault(false)
+                if (madeTranslucent) window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            }
+            root.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, pullRadius) }
+            }
+            root.clipToOutline = true
+            pullY0 = ev.rawY - 1f
+        }
+        if (pulling) {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> pullApply(ev.rawY - pullY0)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    pullVt?.computeCurrentVelocity(1000)
+                    val vy = pullVt?.yVelocity ?: 0f
+                    pullVt?.recycle(); pullVt = null
+                    pulling = false
+                    val far = root.translationY > root.height * 0.22f
+                    val quick = vy > 1100 * d && root.translationY > 30 * d
+                    pullEnd(ev.actionMasked == MotionEvent.ACTION_UP && (far || quick) && vy > -300 * d)
+                }
+            }
+            return true
+        }
         swipeDown.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
     }
@@ -388,6 +493,15 @@ class NowPlayingActivity : AppCompatActivity() {
         // −15 / +15 s (podcasts, vidéos : à la place d'aléatoire / répéter)
         findViewById<View>(R.id.back15).setOnClickListener { jump(-15_000) }
         findViewById<View>(R.id.fwd15).setOnClickListener { jump(15_000) }
+        holdToRepeat(findViewById(R.id.back15), -1)
+        holdToRepeat(findViewById(R.id.fwd15), 1)
+        // Toucher la durée : temps restant ↔ durée totale
+        dur.setOnClickListener {
+            showRemaining = !showRemaining
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            Fx.pop(it, 0.8f)
+            updateProgress()
+        }
         shuffle.setOnClickListener { Music.toggleShuffle(); refresh() }
         repeat.setOnClickListener { Music.cycleRepeat(); refresh() }
         like.setOnClickListener {
@@ -414,9 +528,17 @@ class NowPlayingActivity : AppCompatActivity() {
         seek.max = 1000
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
-                if (fromUser && player.duration > 0) pos.text = fmt(player.duration * p / 1000)
+                if (fromUser && player.duration > 0) {
+                    val at = player.duration * p / 1000
+                    pos.text = fmt(at)
+                    if (showRemaining) dur.text = "−" + fmt((player.duration - at).coerceAtLeast(0))
+                    // Petit déclic en passant un chapitre
+                    val chapters = Playback.currentInfo()?.chapters.orEmpty()
+                    val idx = chapters.indexOfLast { it.first <= at }
+                    if (idx != seekChapter) { if (seekChapter != -2) s.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); seekChapter = idx }
+                }
             }
-            override fun onStartTrackingTouch(s: SeekBar) { dragging = true }
+            override fun onStartTrackingTouch(s: SeekBar) { dragging = true; seekChapter = -2 }
             override fun onStopTrackingTouch(s: SeekBar) {
                 dragging = false
                 val d = if (Caster.isCasting) Caster.duration() else player.duration
@@ -429,8 +551,43 @@ class NowPlayingActivity : AppCompatActivity() {
         refresh()
     }
 
+    // ——— Pochette qui s'incline légèrement quand on bouge le téléphone (effet de relief) ———
+    private var tiltX = 0f
+    private var tiltY = 0f
+    private var baseX = Float.NaN
+    private var baseY = 0f
+    private val tiltListener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val gx = e.values[0]; val gy = e.values[1]
+            if (baseX.isNaN()) { baseX = gx; baseY = gy }
+            // La position de repos suit lentement la façon dont on tient le téléphone
+            baseX += (gx - baseX) * 0.01f; baseY += (gy - baseY) * 0.01f
+            val tx = ((gx - baseX) * 2.2f).coerceIn(-7f, 7f)
+            val ty = ((gy - baseY) * 2.2f).coerceIn(-7f, 7f)
+            tiltX += (tx - tiltX) * 0.18f; tiltY += (ty - tiltY) * 0.18f
+            if (!coverCard.isShown) return
+            coverCard.rotationY = -tiltX
+            coverCard.rotationX = tiltY
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+
+    private fun tilt(on: Boolean) {
+        val sm = getSystemService(SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+        sm.unregisterListener(tiltListener)
+        if (on && Settings.moving) {
+            val g = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY) ?: return
+            baseX = Float.NaN
+            coverCard.cameraDistance = 9000 * resources.displayMetrics.density
+            sm.registerListener(tiltListener, g, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+        } else {
+            coverCard.animate().rotationX(0f).rotationY(0f).setDuration(200).start()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        tilt(true)
         resumed = true
         ui.post(tick)
         refresh()
@@ -438,6 +595,7 @@ class NowPlayingActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        tilt(false)
         resumed = false
         ui.removeCallbacks(tick)
         updateLoop(false)
@@ -523,6 +681,27 @@ class NowPlayingActivity : AppCompatActivity() {
         val uri = item.localConfiguration?.uri?.toString() ?: item.mediaId
         return Track(uri, m.title?.toString() ?: "Titre", m.artist?.toString(), null, m.artworkUri?.toString(),
             (player.duration / 1000).coerceAtLeast(0))
+    }
+
+    /** Appui maintenu sur −15 / +15 : on continue d'avancer, de plus en plus vite (15 s, puis 30 s, puis 60 s). */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun holdToRepeat(v: View, dir: Int) {
+        var steps = 0
+        val r = object : Runnable {
+            override fun run() {
+                steps++
+                val amount = when { steps > 12 -> 60_000L; steps > 5 -> 30_000L; else -> 15_000L }
+                jump(dir * amount)
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                Fx.pop(v, 0.82f)
+                ui.postDelayed(this, if (steps > 5) 180 else 260)
+            }
+        }
+        v.setOnLongClickListener { steps = 0; ui.post(r); true }
+        v.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) ui.removeCallbacks(r)
+            false
+        }
     }
 
     private fun jump(deltaMs: Long) {
@@ -649,7 +828,7 @@ class NowPlayingActivity : AppCompatActivity() {
                 pos.text = fmt(p)
             }
             ring?.progress = p.toFloat() / d
-            dur.text = fmt(d)
+            dur.text = if (showRemaining) "−" + fmt((d - (if (dragging) d * seek.progress / 1000 else p)).coerceAtLeast(0)) else fmt(d)
         }
         // Ligne de paroles en cours
         val synced = lyrics?.synced
@@ -864,6 +1043,9 @@ class NowPlayingActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Durée affichée en temps restant (gardé tant que l'appli tourne). */
+        var showRemaining = false
+
         /** Choisir une playlist (ou en créer une) pour y ajouter un titre. */
         fun addToPlaylist(a: Activity, t: Track) {
             val pls = Store.playlists()

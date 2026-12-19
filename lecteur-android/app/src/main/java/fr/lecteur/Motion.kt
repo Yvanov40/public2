@@ -246,6 +246,8 @@ class CoverRing(ctx: android.content.Context, private val cover: View) : View(ct
     private val pt = FloatArray(2)
     private var len = 0f
     private var dragging = false
+    /** Vrai pendant qu'on fait glisser le doigt sur l'anneau. */
+    val isDragging get() = dragging
     private var dragP = 0f
     private var grow = 0f
 
