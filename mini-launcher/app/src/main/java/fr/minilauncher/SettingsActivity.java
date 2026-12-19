@@ -496,7 +496,7 @@ public final class SettingsActivity extends Activity {
         // ---------------------------------------------------------- veilleuse
         section("Veilleuse");
         action("Allumer la veilleuse", "Lumière douce qui garde l'écran allumé", v ->
-                startActivity(new Intent(this, NightLight.class)));
+                NightLight.start(this));
         toggle("Épingler l'écran", "L'enfant ne peut ni sortir ni ouvrir d'appli (Android demande "
                 + "une confirmation)", store.flag("nightPin", false), on -> store.setFlag("nightPin", on));
         note("Aussi dans le menu de l'accueil (tuile Veilleuse) et comme action de geste. Dans la "

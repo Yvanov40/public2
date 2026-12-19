@@ -48,6 +48,10 @@ public final class HomeActivity extends Activity
         long left = NightLight.leftAt;
         if (left < 0 || android.os.SystemClock.uptimeMillis() - left > 5000) return;
         NightLight.leftAt = -1;
+        // Le téléphone a pu repartir au maximum : on remet sa luminosité d'avant, plusieurs fois
+        // pendant que l'écran est encore noir (certains systèmes la changent avec un temps de retard).
+        NightLight.restoreBrightness(this);
+        for (long d : new long[]{250, 700, 1500, 3000}) home.postDelayed(() -> NightLight.restoreBrightness(this), d);
         wakeVeil.animate().cancel();
         wakeVeil.bringToFront();
         wakeVeil.setVisibility(View.VISIBLE);
@@ -1060,7 +1064,7 @@ public final class HomeActivity extends Activity
                     : "Disposition verrouillée : plus rien ne bouge", Toast.LENGTH_SHORT).show();
         }});
         acts.add(new Object[]{"⏻", "Verrouiller l'écran", false, (Runnable) () -> Actions.lock(this)});
-        acts.add(new Object[]{"☾", "Veilleuse", false, (Runnable) () -> startActivity(new Intent(this, NightLight.class))});
+        acts.add(new Object[]{"☾", "Veilleuse", false, (Runnable) () -> NightLight.start(this)});
         acts.add(new Object[]{"🔦", "Lampe", false, (Runnable) () -> Torch.show(this, false)});
         acts.add(new Object[]{"📏", "Mètre", false, (Runnable) () -> startActivity(
                 new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.RULER))});

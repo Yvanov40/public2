@@ -147,7 +147,7 @@ final class Actions {
                 if (a instanceof HomeActivity) ((HomeActivity) a).toggleReach();
                 break;
             case NIGHT_LIGHT:
-                start(a, new Intent(a, NightLight.class));
+                NightLight.start(a);
                 break;
             case RULER:
                 start(a, new Intent(a, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.RULER));

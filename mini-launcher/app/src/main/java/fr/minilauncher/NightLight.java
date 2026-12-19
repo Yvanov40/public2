@@ -32,6 +32,14 @@ public final class NightLight extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         store = Store.get(this);
+        try { // la luminosité du téléphone avant la veilleuse
+            savedBright = android.provider.Settings.System.getInt(getContentResolver(),
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS);
+            savedMode = android.provider.Settings.System.getInt(getContentResolver(),
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE);
+        } catch (Exception e) {
+            savedBright = -1;
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
@@ -71,6 +79,48 @@ public final class NightLight extends Activity {
     private boolean quitting, released;
     /** Moment où la veilleuse a quitté l'écran (l'accueil revient alors en fondu depuis le noir). */
     static volatile long leftAt = -1;
+    /** Luminosité du téléphone avant la veilleuse (valeur et mode), pour la rendre exactement. */
+    static int savedBright = -1, savedMode = -1;
+
+    /**
+     * Lance la veilleuse. La première fois, si le launcher ne peut pas remettre la luminosité
+     * lui-même, on propose de l'autoriser (sinon certains téléphones repartent au maximum).
+     */
+    static void start(android.app.Activity a) {
+        Store st = Store.get(a);
+        if (!Brightness.allowed(a) && !st.flag("nightAskedBright", false)) {
+            st.setFlag("nightAskedBright", true);
+            new android.app.AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Luminosité à la sortie")
+                    .setMessage("Certains téléphones remettent la luminosité au maximum en quittant la "
+                            + "veilleuse. Autorise « Modifier les paramètres système » pour que Mini "
+                            + "Launcher remette exactement ta luminosité.")
+                    .setPositiveButton("Autoriser", (d, w) -> {
+                        try {
+                            a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                    android.net.Uri.parse("package:" + a.getPackageName())));
+                        } catch (RuntimeException e) {
+                            a.startActivity(new android.content.Intent(a, NightLight.class));
+                        }
+                    })
+                    .setNegativeButton("Plus tard", (d, w) -> a.startActivity(new android.content.Intent(a, NightLight.class)))
+                    .show();
+            return;
+        }
+        a.startActivity(new android.content.Intent(a, NightLight.class));
+    }
+
+    /** Remet la luminosité notée avant la veilleuse (si le launcher en a le droit). */
+    static void restoreBrightness(Context c) {
+        if (savedBright < 0 || !Brightness.allowed(c)) return;
+        try {
+            android.content.ContentResolver cr = c.getContentResolver();
+            if (savedMode >= 0) android.provider.Settings.System.putInt(cr,
+                    android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, savedMode);
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, savedBright);
+        } catch (RuntimeException ignored) {
+        }
+    }
 
     @Override
     protected void onPause() {
@@ -100,6 +150,7 @@ public final class NightLight extends Activity {
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
             // Écran tout noir : on rend la luminosité au téléphone, le saut éventuel est invisible.
             released = true;
+            restoreBrightness(this);
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
             getWindow().setAttributes(lp);
