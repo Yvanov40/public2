@@ -899,10 +899,49 @@ final class HomeGrid extends FrameLayout {
      * Retour sur l'accueil : les icônes et widgets reviennent en vague, du haut vers le bas,
      * en glissant légèrement et avec un petit rebond.
      */
+    private float launchX, launchY;
+    private long launchAt = -1;
+
+    /** Où l'on a ouvert une appli (repère de la grille), si c'était il y a moins de 15 min. */
+    float[] launchPoint() {
+        if (launchAt < 0 || android.os.SystemClock.uptimeMillis() - launchAt > 15 * 60_000) return null;
+        return new float[]{launchX, launchY};
+    }
+
     void animateIn() {
         float f = store.speedFactor();
-        if (f == 0f) return;
+        float[] from = launchPoint();
+        launchAt = -1;
+        if (f == 0f) {
+            for (View v : viewItems.keySet()) {
+                v.setTranslationX(0);
+                v.setTranslationY(0);
+                v.setScaleX(1);
+                v.setScaleY(1);
+            }
+            return;
+        }
         android.view.animation.Interpolator spring = new android.view.animation.OvershootInterpolator(1.6f);
+        if (from != null) {
+            // Retour : la vague part de l'appli qu'on quitte, les voisines sont repoussées
+            // vers l'extérieur puis reviennent à leur place, les plus proches d'abord.
+            for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+                View v = e.getKey();
+                if (v == dragView) continue;
+                float dx = v.getLeft() + v.getWidth() / 2f - from[0], dy = v.getTop() + v.getHeight() / 2f - from[1];
+                float d = (float) Math.hypot(dx, dy);
+                long delay = (long) (d / dp * 0.55f * f);
+                v.animate().cancel();
+                float push = d < 1 ? 0 : 18 * dp;
+                v.setTranslationX(d < 1 ? 0 : dx / d * push);
+                v.setTranslationY(d < 1 ? 0 : dy / d * push);
+                v.setScaleX(d < 1 ? 1.12f : 0.86f);
+                v.setScaleY(d < 1 ? 1.12f : 0.86f);
+                v.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).setStartDelay(delay)
+                        .setDuration((long) (380 * f)).setInterpolator(spring).withLayer().start();
+            }
+            return;
+        }
         for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
             View v = e.getKey();
             Store.HomeItem it = e.getValue();
@@ -912,6 +951,7 @@ final class HomeGrid extends FrameLayout {
             v.setScaleX(0.86f);
             v.setScaleY(0.86f);
             v.setTranslationY(26 * dp);
+            v.setTranslationX(0);
             v.animate().scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(delay)
                     .setDuration((long) (340 * f)).setInterpolator(spring).withLayer().start();
         }
@@ -952,6 +992,23 @@ final class HomeGrid extends FrameLayout {
                     0f, -16 * dp, 0f, -5 * dp, 0f);
             up.setDuration(520);
             up.start();
+            // Gravité : les voisines sont aspirées vers l'appli qu'on ouvre.
+            launchX = v.getLeft() + v.getWidth() / 2f;
+            launchY = v.getTop() + v.getHeight() / 2f;
+            launchAt = android.os.SystemClock.uptimeMillis();
+            float reach = 260 * dp;
+            for (View o : viewItems.keySet()) {
+                if (o == v) continue;
+                float dx = launchX - (o.getLeft() + o.getWidth() / 2f), dy = launchY - (o.getTop() + o.getHeight() / 2f);
+                float d = (float) Math.hypot(dx, dy);
+                if (d < 1 || d > reach) continue;
+                float pull = (1f - d / reach) * 22 * dp;
+                o.animate().cancel();
+                o.animate().translationX(dx / d * pull).translationY(dy / d * pull)
+                        .scaleX(1f - 0.1f * (1f - d / reach)).scaleY(1f - 0.1f * (1f - d / reach))
+                        .setStartDelay(0).setDuration(230)
+                        .setInterpolator(new android.view.animation.AccelerateInterpolator(1.5f)).start();
+            }
             return;
         }
     }

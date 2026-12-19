@@ -661,11 +661,14 @@ public final class HomeActivity extends Activity
             returning = false;
             // Après la mise en place de la grille : l'accueil revient en vague, l'horloge glisse.
             home.post(() -> {
+                float[] lp = grid.launchPoint(); // l'onde part de l'appli qu'on quitte
                 grid.animateIn();
                 grid.postDelayed(grid::sweep, 180); // un éclat balaie les icônes
                 ModuleFx.sweep(); // … et les modules, dans la même lumière
                 // Onde d'arrivée depuis le bas de l'écran, avec la vague des icônes.
-                startWave(home.getWidth() / 2f, home.getHeight() * 1.02f, 900);
+                if (lp != null) startWave(lp[0] + grid.getLeft() + grid.getTranslationX(),
+                        lp[1] + grid.getTop() + grid.getTranslationY(), 900);
+                else startWave(home.getWidth() / 2f, home.getHeight() * 1.02f, 900);
                 sphere.pop();
                 float f = Store.get(this).speedFactor();
                 if (f != 0f) {
@@ -983,6 +986,10 @@ public final class HomeActivity extends Activity
             home.ripple(bounds.exactCenterX() - loc[0], bounds.exactCenterY() - loc[1]);
         }
         grid.hop(app);
+        // Si l'appli ne s'ouvre pas, les voisines aspirées reviennent à leur place.
+        home.postDelayed(() -> {
+            if (hasWindowFocus() && !isFinishing()) grid.animateIn();
+        }, 1400);
         if (reach) home.postDelayed(() -> setReach(false), 400);
         if (Build.VERSION.SDK_INT >= 30) Haptics.play(home, android.view.HapticFeedbackConstants.CONFIRM);
         Launcher.launch(this, app, bounds, home);

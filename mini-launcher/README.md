@@ -30,6 +30,12 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   coulent lentement dans les chiffres et la date) ou holographique (les reflets arc-en-ciel glissent
   dans les chiffres quand on incline le téléphone).
 
+## Gravité
+
+- Ouvrir une appli de l'accueil : les icônes voisines sont aspirées vers elle.
+- Au retour, la vague part de l'appli qu'on quitte : les voisines sont repoussées puis reviennent
+  à leur place, les plus proches d'abord, et l'onde de choc part du même endroit.
+
 ## Modules coordonnés
 
 - La bulle alphabet, la bulle contacts, la mosaïque et la barre de recherche vivent comme les
