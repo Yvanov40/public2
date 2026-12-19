@@ -815,6 +815,10 @@ public final class HomeActivity extends Activity
         }});
         acts.add(new Object[]{"⏻", "Verrouiller l'écran", false, (Runnable) () -> Actions.lock(this)});
         acts.add(new Object[]{"☾", "Veilleuse", false, (Runnable) () -> startActivity(new Intent(this, NightLight.class))});
+        acts.add(new Object[]{"📏", "Mètre", false, (Runnable) () -> startActivity(
+                new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.RULER))});
+        acts.add(new Object[]{"◎", "Niveau", false, (Runnable) () -> startActivity(
+                new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.LEVEL))});
         acts.add(new Object[]{"◫", "Disposer les modules", false, (Runnable) () -> home.setArranging(true)});
         acts.add(new Object[]{"✎", "Modifier l'accueil", false, (Runnable) () -> {
             if (Store.get(this).homeLocked()) {

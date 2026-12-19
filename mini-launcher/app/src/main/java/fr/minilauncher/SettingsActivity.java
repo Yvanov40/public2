@@ -481,6 +481,15 @@ public final class SettingsActivity extends Activity {
         toggle("Afficher la date", null, store.clockDate(), on -> store.setFlag(Store.CLOCK_DATE, on));
         note("Masque l'horloge pour mettre un widget horloge à la place.");
 
+        // -------------------------------------------------------- accessoires
+        section("Accessoires");
+        action("Mètre", "Règle à l'échelle réelle de l'écran", v -> startActivity(
+                new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.RULER)));
+        action("Niveau à bulle", "À plat ou sur la tranche", v -> startActivity(
+                new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.LEVEL)));
+        note("Aussi dans le menu de l'accueil et comme action de geste. Le mètre se calibre avec une "
+                + "carte bancaire (bouton en bas) si la mesure n'est pas juste.");
+
         // ---------------------------------------------------------- veilleuse
         section("Veilleuse");
         action("Allumer la veilleuse", "Lumière douce qui garde l'écran allumé", v ->

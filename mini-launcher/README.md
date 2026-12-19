@@ -6,6 +6,16 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Accessoires
+
+- **Mètre** : règle à l'échelle réelle de l'écran (centimètres à gauche, pouces à droite). On
+  fait glisser les deux lignes pour mesurer l'écart, avec un petit cran au millimètre et un plus net
+  au centimètre. Si la mesure n'est pas juste : « Calibrer avec une carte » (carte bancaire, côté long).
+- **Niveau à bulle** : à plat, bulle ronde sur deux axes ; sur la tranche, un horizon qui reste
+  vraiment horizontal et un tube à bulle, avec l'écart en degrés. Vert et vibration quand c'est
+  d'aplomb. « Zéro ici » pour régler le zéro, appui long pour revenir au réglage d'usine.
+- Dans le menu de l'accueil, les réglages (Accessoires) et comme actions de geste.
+
 ## Alphabet sur les bords
 
 - Poser le doigt sur un bord et le glisser de haut en bas : la lettre sous le doigt
