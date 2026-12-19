@@ -940,6 +940,13 @@ final class FolderWheelView extends View {
             float cs = (float) Math.cos(swirl), sn = (float) Math.sin(swirl);
             float rr = 0.35f + 0.65f * ks;
             float x = cx + (dx0 * cs - dy0 * sn) * rr, y = cy + (dx0 * sn + dy0 * cs) * rr;
+            // Cercle resté ouvert : les icônes flottent doucement, chacune à son rythme.
+            if (full && sticky && !tracking && ease >= 1f && store.speedFactor() != 0f) {
+                double ph = SystemClock.uptimeMillis() / 900.0 + i * 1.7;
+                x += (float) Math.cos(ph * 0.8) * 1.2f * dp;
+                y += (float) Math.sin(ph) * 1.8f * dp;
+                glowMoving = true;
+            }
             // Survol progressif : l'icône grossit et son halo apparaît en douceur.
             float target = full && i == hover ? 1f : 0f;
             if (Math.abs(target - s.glow) > 0.01f) {
@@ -959,6 +966,9 @@ final class FolderWheelView extends View {
                 glowMoving = true;
             } else s.mag = mag;
             float hh = half * (1f + 0.12f * gl + 0.22f * s.mag) * (0.6f + 0.4f * k);
+            // Récentes : plus l'appli est ancienne, plus elle est petite et pâle.
+            float age = "Récentes".equals(folder) && !realFolder && spots.size() > 1 ? i / (float) (spots.size() - 1) : 0f;
+            hh *= 1f - 0.22f * age;
             // Aimant : l'appli survolée est attirée vers le doigt.
             if (gl > 0.01f && full && tracking) {
                 x += (lastX - x) * 0.22f * gl;
@@ -1011,7 +1021,7 @@ final class FolderWheelView extends View {
             Drawable icon = s.app.icon;
             if (icon != null) {
                 icon.setBounds((int) (x - hh), (int) (y - hh), (int) (x + hh), (int) (y + hh));
-                icon.setAlpha((int) (255 * k * a));
+                icon.setAlpha((int) (255 * k * a * (1f - 0.35f * age)));
                 icon.draw(canvas);
                 icon.setAlpha(255);
             }

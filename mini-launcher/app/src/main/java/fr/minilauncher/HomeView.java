@@ -92,6 +92,7 @@ final class HomeView extends FrameLayout {
 
     private final Runnable homeMenu = () -> {
         // Appui long dans le vide : menu de l'accueil.
+        holdAt = -1;
         if (decided || touchedItem != null) return;
         decided = true;
         releasePress();
@@ -325,6 +326,7 @@ final class HomeView extends FrameLayout {
     @Override
     protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
+        drawHold(canvas);
         drawRipple(canvas);
         drawBrightness(canvas);
         if (ghostApp != null && ghostMoved && ghostApp.icon != null && !Store.get(getContext()).homeLocked()) {
@@ -531,6 +533,8 @@ final class HomeView extends FrameLayout {
                 if (touchedItem == null && !onClock(x, y)) {
                     // Vide : appui long = menu de l'accueil.
                     postDelayed(homeMenu, LONG_PRESS_MS);
+                    holdAt = android.os.SystemClock.uptimeMillis(); // l'anneau d'attente se remplit
+                    invalidate();
                 } else {
                     postDelayed(longPress, LONG_PRESS_MS);
                 }
@@ -684,6 +688,39 @@ final class HomeView extends FrameLayout {
         } else if (Math.abs(dx) > 1.3f * Math.abs(dy)) {
             host.onGesture(dx < 0 ? "gLeft" : "gRight");
         }
+    }
+
+    // ------------------------------------------------------------ anneau d'appui long
+
+    private long holdAt = -1;
+
+    /** Appui long dans le vide : un anneau se remplit sous le doigt jusqu'au menu. */
+    private void drawHold(android.graphics.Canvas c) {
+        if (holdAt < 0) return;
+        if (decided || pendingSwipe || touchedItem != null || Store.get(getContext()).speedFactor() == 0f) {
+            holdAt = -1;
+            return;
+        }
+        long since = android.os.SystemClock.uptimeMillis() - holdAt;
+        if (since < 120) { // un simple toucher ne montre rien
+            postInvalidateOnAnimation();
+            return;
+        }
+        float p = Math.min(1f, (since - 120) / (float) (LONG_PRESS_MS - 120));
+        android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        int accent = Store.get(getContext()).accent();
+        float r = 34 * dp;
+        pt.setColor(accent);
+        pt.setAlpha((int) (40 * p));
+        c.drawCircle(downX, downY, r * (0.6f + 0.4f * p), pt);
+        pt.setStyle(android.graphics.Paint.Style.STROKE);
+        pt.setStrokeWidth(3 * dp);
+        pt.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        pt.setAlpha((int) (220 * Math.min(1f, p * 2)));
+        android.graphics.RectF o = new android.graphics.RectF(downX - r, downY - r, downX + r, downY + r);
+        c.drawArc(o, -90, 360 * p, false, pt);
+        if (p < 1f) postInvalidateOnAnimation();
+        else holdAt = -1;
     }
 
     // ------------------------------------------------------------ onde au lancement

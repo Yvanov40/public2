@@ -343,6 +343,14 @@ public final class HomeActivity extends Activity
 
     /** Toucher l'horloge : l'appli choisie dans les réglages, sinon l'horloge du téléphone. */
     private void openAlarms() {
+        // L'horloge rebondit sous le doigt.
+        float f = Store.get(this).speedFactor();
+        if (f != 0f) {
+            clockBox.setScaleX(0.93f);
+            clockBox.setScaleY(0.93f);
+            clockBox.animate().scaleX(1f).scaleY(1f).setDuration((long) (320 * f))
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start();
+        }
         AppRepository.AppEntry app = appByKey(Store.get(this).clockApp());
         if (app == null) app = defaultClockApp();
         if (app != null && Launcher.launch(this, app, null, home)) return;
