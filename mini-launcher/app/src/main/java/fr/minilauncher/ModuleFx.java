@@ -165,6 +165,51 @@ final class ModuleFx {
 
     // ------------------------------------------------------------ dessin
 
+    /** Lumière qui doit être dessinée maintenant (reflet, éclat, anneau) ? */
+    static boolean lit(View v) {
+        if (Store.get(v.getContext()).num("glint", 1) == 0) return false;
+        long now = SystemClock.uptimeMillis();
+        return Math.hypot(tiltX, tiltY) * 2.2f > 0.02f || (sweepAt >= 0 && now - sweepAt < 1300)
+                || (flashAt >= 0 && now - flashAt < 650);
+    }
+
+    /**
+     * Dessine la lumière commune (reflet d'inclinaison, éclat du retour, anneau du toucher), dans
+     * le repère de l'accueil. atop : dans un calque, seulement sur ce qui est déjà dessiné.
+     * Renvoie true s'il faut redessiner à la prochaine image.
+     */
+    static boolean drawLight(View v, Canvas c, boolean atop) {
+        int mode = Store.get(v.getContext()).num("glint", 1);
+        if (mode == 0) return false;
+        float dp = v.getResources().getDisplayMetrics().density;
+        long now = SystemClock.uptimeMillis();
+        View parent = v.getParent() instanceof View ? (View) v.getParent() : v;
+        int w = parent.getWidth(), h = parent.getHeight();
+        boolean anim = false;
+        float shown = Math.min(1f, (float) Math.hypot(tiltX, tiltY) * 2.2f);
+        float sw = sweepAt < 0 ? 2f : (now - sweepAt - 180) / 1100f;
+        float fl = flashAt < 0 ? 2f : (now - flashAt) / 650f;
+        if (shown > 0.02f) HomeGrid.glint(c, glint, w, h, mode, 0.5f + tiltX * 0.75f + tiltY * 0.55f, shown * 0.7f, atop);
+        if (sw >= 0f && sw < 1f) {
+            HomeGrid.glint(c, glint, w, h, mode, -0.35f + 1.7f * (1f - (1f - sw) * (1f - sw)), 0.75f, atop);
+            anim = true;
+        } else if (sw < 0f) {
+            anim = true;
+        }
+        if (fl < 1f) {
+            float rad = 40 * dp + fl * 260 * dp;
+            int a = (int) (130 * (1f - fl) * (1f - fl));
+            glint.setXfermode(atop ? new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP) : null);
+            glint.setShader(new android.graphics.RadialGradient(flashX, flashY, rad,
+                    new int[]{a / 3 << 24 | 0xFFFFFF, a << 24 | 0xFFFFFF, 0}, new float[]{0f, 0.82f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(flashX, flashY, rad, glint);
+            anim = true;
+        }
+        glint.setXfermode(null);
+        return anim;
+    }
+
     /** À appeler depuis draw(Canvas) du module, avec super::draw. */
     static void draw(View v, Canvas c, Consumer<Canvas> drawSuper) {
         if (!(v instanceof Module) || !calm(v) || !((Module) v).shape(r)) {
@@ -212,39 +257,14 @@ final class ModuleFx {
         drawSuper.accept(c);
 
         // Reflets dans la forme du module (même bande que sur les icônes).
-        int mode = st.num("glint", 1);
-        if (mode != 0) {
-            View parent = (View) v.getParent();
-            int w = parent == null ? v.getWidth() : parent.getWidth(), h = parent == null ? v.getHeight() : parent.getHeight();
-            float shown = Math.min(1f, (float) Math.hypot(tiltX, tiltY) * 2.2f);
-            float sw = sweepAt < 0 ? 2f : (now - sweepAt - 180) / 1100f;
-            float fl = flashAt < 0 ? 2f : (now - flashAt) / 650f;
-            if (shown > 0.02f || (sw >= 0f && sw < 1f) || fl < 1f) {
-                float corner = m.corner(r);
-                clip.reset();
-                clip.addRoundRect(r, corner, corner, Path.Direction.CW);
-                c.save();
-                c.clipPath(clip);
-                glint.setXfermode(null);
-                if (shown > 0.02f) HomeGrid.glint(c, glint, w, h, mode, 0.5f + tiltX * 0.75f + tiltY * 0.55f, shown * 0.7f, false);
-                if (sw >= 0f && sw < 1f) {
-                    HomeGrid.glint(c, glint, w, h, mode, -0.35f + 1.7f * (1f - (1f - sw) * (1f - sw)), 0.75f, false);
-                    anim = true;
-                } else if (sw < 0f) {
-                    anim = true;
-                }
-                if (fl < 1f) {
-                    float rad = 40 * dp + fl * 260 * dp;
-                    int a = (int) (130 * (1f - fl) * (1f - fl));
-                    glint.setXfermode(null);
-                    glint.setShader(new android.graphics.RadialGradient(flashX, flashY, rad,
-                            new int[]{a / 3 << 24 | 0xFFFFFF, a << 24 | 0xFFFFFF, 0}, new float[]{0f, 0.82f, 1f},
-                            android.graphics.Shader.TileMode.CLAMP));
-                    c.drawCircle(flashX, flashY, rad, glint);
-                    anim = true;
-                }
-                c.restore();
-            }
+        if (lit(v)) {
+            float corner = m.corner(r);
+            clip.reset();
+            clip.addRoundRect(r, corner, corner, Path.Direction.CW);
+            c.save();
+            c.clipPath(clip);
+            anim |= drawLight(v, c, false);
+            c.restore();
         }
 
         // Neige posée sur le haut du module.

@@ -157,6 +157,7 @@ final class AlphaStripView extends View {
         dp = getResources().getDisplayMetrics().density;
         store = Store.get(context);
         text.setTextAlign(Paint.Align.CENTER);
+        ModuleFx.register(this); // la lumière de l'accueil passe aussi sur l'alphabet
         text.setFakeBoldText(true);
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(2.5f * dp);
@@ -620,18 +621,39 @@ final class AlphaStripView extends View {
         postInvalidateOnAnimation();
     }
 
+    private final RectF glass = new RectF();
+    private int dropFor = -1;
+    private long dropAt;
+
     private void drawStrip(Canvas canvas, int s, boolean active) {
+        // Verre vivant : la bande et ses lettres reçoivent la lumière de l'accueil (reflet qui
+        // suit l'inclinaison, éclat du retour, anneau du toucher), dans un petit calque.
+        float x0 = stripX(s);
+        glass.set(x0 - 40 * dp, top() - 16 * dp, x0 + 40 * dp, bottom() + 16 * dp);
+        boolean light = ModuleFx.lit(this);
+        int layer = light ? canvas.saveLayer(glass, null) : -1;
+        drawStripContent(canvas, s, active);
+        if (light) {
+            if (ModuleFx.drawLight(this, canvas, true)) postInvalidateOnAnimation();
+            canvas.restoreToCount(layer);
+        }
+    }
+
+    private void drawStripContent(Canvas canvas, int s, boolean active) {
         float x0 = stripX(s);
         int bgAlpha = (int) (255 * store.stripAlpha() / 100f * (active ? 1f : 0.45f));
         if (bgAlpha > 0) {
-            fill.setColor(0xFF000000 | store.stripBg());
-            fill.setAlpha(bgAlpha);
             rect.set(x0 - 13 * dp, top() - 12 * dp, x0 + 13 * dp, bottom() + 12 * dp);
+            // Verre : la teinte de la bande, plus claire en haut, un liseré lumineux.
+            int bg = 0xFF000000 | store.stripBg();
+            fill.setShader(new android.graphics.LinearGradient(rect.left, rect.top, rect.right, rect.top,
+                    new int[]{Tools.blend(bg, Color.WHITE, 0.10f), bg, Tools.blend(bg, Color.WHITE, 0.04f)},
+                    new float[]{0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            fill.setAlpha(bgAlpha);
             canvas.drawRoundRect(rect, 13 * dp, 13 * dp, fill);
-            if (active) {
-                edge.setAlpha(40);
-                canvas.drawRoundRect(rect, 13 * dp, 13 * dp, edge);
-            }
+            fill.setShader(null);
+            edge.setAlpha(active ? 60 : 28);
+            canvas.drawRoundRect(rect, 13 * dp, 13 * dp, edge);
         }
         float size = Math.min(12 * dp, (bottom() - top()) / Math.max(1, entries.size()) * 0.72f);
         int fg = store.stripFg();
@@ -666,17 +688,11 @@ final class AlphaStripView extends View {
                 }
                 continue;
             }
-            if (sel && !empty) {
-                fill.setColor(accent);
-                fill.setAlpha(60);
-                canvas.drawCircle(x, y, size * 1.3f * z, fill); // halo
-                fill.setAlpha(255);
-                canvas.drawCircle(x, y, size * 0.95f * z, fill);
-            }
+            if (sel && !empty) drawDrop(canvas, i, x, y, size * 1.15f * z);
             text.setTextSize(size * z);
             text.setShadowLayer(active ? 0 : 3 * dp, 0, dp, 0xAA000000);
             int base = e.color != 0 ? e.color : fg;
-            text.setColor(sel && !empty ? 0xFF111320 : base);
+            text.setColor(sel && !empty ? Color.WHITE : base);
             text.setAlpha(empty ? (active ? 70 : 45) : (active ? 255 : 150));
             drawCentered(canvas, e.label, x, y, text);
             if (!empty && Badges.count(getContext(), e.apps) > 0) {
@@ -686,6 +702,45 @@ final class AlphaStripView extends View {
             }
 
         }
+    }
+
+    /**
+     * La lettre survolée sous une goutte d'eau : bulle teintée d'accent, bord lumineux, reflet en
+     * haut, lumière concentrée en bas. Elle gonfle et tremble en arrivant sur une nouvelle lettre.
+     */
+    private void drawDrop(Canvas c, int i, float x, float y, float r) {
+        long now = SystemClock.uptimeMillis();
+        if (i != dropFor) {
+            dropFor = i;
+            dropAt = now;
+        }
+        float t = Math.min(1f, (now - dropAt) / 380f);
+        if (t < 1f && store.speedFactor() != 0f) {
+            float wob = (float) Math.sin(t * Math.PI * 3) * (1f - t);
+            c.save();
+            c.scale(1f + 0.18f * wob, 1f - 0.14f * wob, x, y);
+            postInvalidateOnAnimation();
+        } else {
+            c.save();
+        }
+        fill.setShader(new android.graphics.RadialGradient(x, y + r * 0.15f, r,
+                new int[]{Tools.withAlpha(accent, 70), Tools.withAlpha(accent, 150), Tools.withAlpha(accent, 235)},
+                new float[]{0f, 0.7f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        fill.setAlpha(255);
+        c.drawCircle(x, y, r, fill);
+        // Lumière concentrée au fond de la goutte (caustique).
+        fill.setShader(new android.graphics.RadialGradient(x, y + r * 0.62f, r * 0.55f,
+                0x88FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
+        c.drawCircle(x, y + r * 0.62f, r * 0.55f, fill);
+        fill.setShader(null);
+        // Bord lumineux et reflet en haut à gauche.
+        edge.setAlpha(150);
+        c.drawCircle(x, y, r, edge);
+        fill.setColor(Color.WHITE);
+        fill.setAlpha(190);
+        c.drawOval(x - r * 0.62f, y - r * 0.78f, x - r * 0.05f, y - r * 0.42f, fill);
+        fill.setAlpha(255);
+        c.restore();
     }
 
     private void drawPanel(Canvas canvas) {

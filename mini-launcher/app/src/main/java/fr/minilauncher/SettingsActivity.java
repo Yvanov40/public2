@@ -680,6 +680,13 @@ public final class SettingsActivity extends Activity {
     }
 
     private void pageApparence() {
+        // ---------------------------------------------------------- thèmes
+        section("Thème");
+        card.addView(Themes.row(this, () -> showPage(currentPage)));
+        note("Un thème règle d'un coup la couleur d'accent, les reflets, l'horloge, le ciel, l'aurore, "
+                + "les effets de saison, les cercles, l'alphabet et les panneaux. Tout reste modifiable "
+                + "ensuite, réglage par réglage.");
+
         // ---------------------------------------------------------- lisibilité
         section("Lisibilité");
         choice("Icônes de la barre d'état", new String[]{"Automatique", "Claires", "Foncées"}, store.barIcons(),

@@ -732,6 +732,11 @@ public final class HomeActivity extends Activity
     @Override
     protected void onResume() {
         super.onResume();
+        startSensors();
+    }
+
+    /** Capteurs d'inclinaison et de secousse, selon les réglages. */
+    private void startSensors() {
         if (depth == null) {
             depth = new Depth(this, new View[]{grid}, new View[]{clockBox});
             depth.tilt = (x, y) -> {
@@ -785,6 +790,29 @@ public final class HomeActivity extends Activity
         Sheet.dismissAll();
         strip.close();
         folderWheel.close();
+    }
+
+    /** Un thème vient d'être choisi : tout se remet à jour, avec une onde et un éclat. */
+    private void applyTheme() {
+        applyClockSettings();
+        applyAppearance();
+        refreshAll();
+        aurora.invalidate();
+        sky.invalidate();
+        season.invalidate();
+        pill.invalidate();
+        sphere.invalidate();
+        people.invalidate();
+        mosaic.invalidate();
+        if (depth != null) depth.stop();
+        shaker.stop();
+        startSensors();
+        home.post(() -> {
+            startWave(home.getWidth() / 2f, home.getHeight() / 2f, 900);
+            grid.animateIn();
+            grid.sweep();
+            ModuleFx.sweep();
+        });
     }
 
     private void refreshAll() {
@@ -947,6 +975,11 @@ public final class HomeActivity extends Activity
                 new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.RULER))});
         acts.add(new Object[]{"◎", "Niveau", false, (Runnable) () -> startActivity(
                 new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.LEVEL))});
+        acts.add(new Object[]{"◐", "Thème", false, (Runnable) () -> Menus.choose(this, "Thème", Themes.NAMES,
+                Math.max(0, Themes.current(this)), i -> {
+                    Themes.apply(this, i);
+                    applyTheme();
+                })});
         acts.add(new Object[]{"◫", "Disposer les modules", false, (Runnable) () -> home.setArranging(true)});
         acts.add(new Object[]{"✎", "Modifier l'accueil", false, (Runnable) () -> {
             if (Store.get(this).homeLocked()) {

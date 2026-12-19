@@ -30,6 +30,21 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   coulent lentement dans les chiffres et la date) ou holographique (les reflets arc-en-ciel glissent
   dans les chiffres quand on incline le téléphone).
 
+## Thèmes
+
+- Sept thèmes complets : Classique, Verre, Néon, Papier, Nuit polaire, Aurore boréale, Coucher de
+  soleil. Un seul choix règle la couleur d'accent, les reflets, l'encre et le style de l'horloge,
+  le ciel, l'aurore, les effets de saison, le relief, les cercles, l'alphabet et les panneaux.
+- Dans Réglages > Apparence (cartes d'aperçu) ou depuis le menu de l'accueil (tuile « Thème ») :
+  l'accueil se met à jour avec une onde et un éclat. Chaque réglage reste modifiable ensuite.
+
+## Alphabet en verre vivant
+
+- La bande de l'alphabet devient du verre (dégradé, liseré lumineux) et reçoit la même lumière que
+  l'accueil : reflet qui suit l'inclinaison, éclat au retour, anneau au toucher.
+- La lettre survolée est sous une goutte d'eau teintée d'accent (bord lumineux, reflet, lumière au
+  fond) qui gonfle et tremble en arrivant sur chaque nouvelle lettre.
+
 ## Gravité
 
 - Ouvrir une appli de l'accueil : les icônes voisines sont aspirées vers elle.
