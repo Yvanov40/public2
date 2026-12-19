@@ -15,6 +15,8 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   vraiment horizontal et un tube à bulle, avec l'écart en degrés. Vert et vibration quand c'est
   d'aplomb. « Zéro ici » pour régler le zéro, appui long pour revenir au réglage d'usine.
 - Dans le menu de l'accueil, les réglages (Accessoires) et comme actions de geste.
+- Niveau : toucher l'écran fige la mesure (pour la lire après, quand l'écran n'était pas visible).
+- Recherche d'applis : taper « mètre », « niveau », « veilleuse », « lampe »… propose l'outil en pastille.
 
 ## Alphabet sur les bords
 

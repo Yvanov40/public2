@@ -430,7 +430,7 @@ public final class Tools extends Activity {
         final Paint water = new Paint(Paint.ANTI_ALIAS_FLAG);
         final RectF r = new RectF();
         float gx, gy, gz = 9.81f;
-        boolean has, flat = true, wasLevel, listening;
+        boolean has, flat = true, wasLevel, listening, frozen;
         float levelMix; // 0 → accent, 1 → vert, adouci
 
         Level(Context c) {
@@ -462,6 +462,7 @@ public final class Tools extends Activity {
 
         @Override
         public void onSensorChanged(SensorEvent e) {
+            if (frozen) return; // mesure figée : on la garde pour la lire tranquillement
             float k = has ? 0.12f : 1f;
             gx += (e.values[0] - gx) * k;
             gy += (e.values[1] - gy) * k;
@@ -477,6 +478,40 @@ public final class Tools extends Activity {
 
         @Override
         public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        }
+
+        /** Toucher l'écran fige la mesure (pratique quand on ne voit pas l'écran), et la relâche. */
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP && has) {
+                frozen = !frozen;
+                Haptics.play(this, frozen ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.CLOCK_TICK);
+                animate().cancel();
+                setScaleX(0.985f);
+                setScaleY(0.985f);
+                animate().scaleX(1f).scaleY(1f).setDuration(220).start();
+                invalidate();
+            }
+            return true;
+        }
+
+        /** Bandeau du haut : consigne, ou « figé » bien visible. */
+        void drawState(Canvas c, float cx, float y) {
+            if (frozen) {
+                String t = "❚❚  FIGÉ · touche pour reprendre";
+                float tw = small.measureText(t);
+                r.set(cx - tw / 2 - 16 * dp, y - 22 * dp, cx + tw / 2 + 16 * dp, y + 10 * dp);
+                water.setShader(null);
+                water.setColor(0x33FFFFFF);
+                c.drawRoundRect(r, 16 * dp, 16 * dp, water);
+                small.setColor(Color.WHITE);
+                c.drawText(t, cx, y, small);
+                small.setColor(0x99FFFFFF);
+            } else {
+                small.setColor(0x66FFFFFF);
+                c.drawText("Touche l'écran pour figer la mesure", cx, y, small);
+                small.setColor(0x99FFFFFF);
+            }
         }
 
         float tiltX() {
@@ -522,7 +557,7 @@ public final class Tools extends Activity {
 
         void settle(boolean isLevel) {
             levelMix += ((isLevel ? 1f : 0f) - levelMix) * 0.25f;
-            if (isLevel && !wasLevel) Haptics.play(this, HapticFeedbackConstants.CONFIRM);
+            if (isLevel && !wasLevel && !frozen) Haptics.play(this, HapticFeedbackConstants.CONFIRM);
             if (isLevel) wasLevel = true;
             else if (Math.abs(flat ? Math.hypot(tiltX(), tiltY()) : dev()) > 0.6) wasLevel = false;
         }
@@ -572,6 +607,7 @@ public final class Tools extends Activity {
 
             c.drawText(fmt("%.1f°", t), cx, cy + R + 84 * dp, big);
             c.drawText(fmt("↔ %.1f°   ↕ %.1f°", tx, ty), cx, cy + R + 112 * dp, small);
+            drawState(c, cx, cy - R - 36 * dp);
         }
 
         void drawEdge(Canvas c) {
@@ -616,6 +652,7 @@ public final class Tools extends Activity {
             c.drawText(fmt("%.1f°", Math.abs(d)), cx, cy + 110 * dp, big);
             c.drawText(Math.abs(d) < 0.2f ? "D'aplomb" : d > 0 ? "Monte à droite" : "Monte à gauche",
                     cx, cy + 140 * dp, small);
+            drawState(c, cx, ty - 70 * dp);
             c.restore();
         }
 

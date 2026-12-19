@@ -90,10 +90,12 @@ final class AppSearch {
                 row.setOnLongClickListener(v -> place(a, s, app));
                 s.content.addView(row);
             }
+            // Outils du launcher qui correspondent (mètre, niveau, veilleuse…).
+            boolean people = !query.isEmpty() && tools(a, s, query);
+            if (people && autoOpen[0] != null) q.removeCallbacks(autoOpen[0]);
             // Contacts dont le nom correspond, sous les applis.
-            boolean people = false;
             if (!query.isEmpty() && store.searchContacts()) {
-                people = contacts(a, s, q.getText().toString().trim(), query);
+                people |= contacts(a, s, q.getText().toString().trim(), query);
                 // Un contact trouvé : on n'ouvre pas tout seul l'unique appli, on laisse choisir.
                 if (people && autoOpen[0] != null) q.removeCallbacks(autoOpen[0]);
             }
@@ -224,6 +226,65 @@ final class AppSearch {
      * Ajoute sous les applis les contacts dont le nom correspond (3 au plus). Sans l'autorisation
      * « Contacts », une ligne propose de la donner. Renvoie true si un contact est affiché.
      */
+    /** Outils intégrés, trouvés par leurs mots : {symbole, nom, action, mots-clés}. */
+    private static final Object[][] TOOLS = {
+            {"📏", "Mètre", Actions.RULER, "metre regle mesure mesurer centimetre ruler"},
+            {"◎", "Niveau à bulle", Actions.LEVEL, "niveau bulle aplomb horizontal level"},
+            {"☾", "Veilleuse", Actions.NIGHT_LIGHT, "veilleuse lumiere nuit enfant"},
+            {"🔦", "Lampe torche", Actions.TORCH, "lampe torche flash lumiere"},
+            {"◌", "Entourer pour chercher", Actions.CIRCLE_SEARCH, "entourer chercher lens circle"},
+    };
+
+    /** Une rangée de pastilles pour les outils dont un mot commence par la recherche. */
+    private static boolean tools(Activity a, Sheet s, String query) {
+        if (query.length() < 2) return false;
+        android.widget.LinearLayout row = null;
+        for (Object[] t : TOOLS) {
+            boolean match = false;
+            for (String w : ((String) t[3]).split(" ")) {
+                if (w.startsWith(query)) {
+                    match = true;
+                    break;
+                }
+            }
+            if (!match) continue;
+            if (row == null) {
+                android.widget.TextView head = s.text("OUTILS", 11, Sheet.MUTED);
+                head.setLetterSpacing(0.12f);
+                head.setPadding(s.px(24), s.px(8), s.px(24), s.px(4));
+                s.content.addView(head);
+                row = new android.widget.LinearLayout(a);
+                row.setPadding(s.px(18), 0, s.px(18), s.px(6));
+                android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
+                hs.setHorizontalScrollBarEnabled(false);
+                hs.addView(row);
+                s.content.addView(hs);
+            }
+            android.widget.TextView chip = s.text(t[0] + "  " + t[1], 14, Sheet.TEXT);
+            chip.setPadding(s.px(14), s.px(9), s.px(16), s.px(9));
+            chip.setBackground(pill(s, (s.accent & 0x00FFFFFF) | 0x22000000, (s.accent & 0x00FFFFFF) | 0x55000000, 18));
+            int action = (Integer) t[2];
+            chip.setOnClickListener(v -> {
+                Haptics.play(v, android.view.HapticFeedbackConstants.CONFIRM);
+                s.dialog.dismiss();
+                Actions.run(a, action, null);
+            });
+            android.widget.LinearLayout.LayoutParams cl = new android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+            cl.rightMargin = s.px(8);
+            row.addView(chip, cl);
+            if (Store.get(a).speedFactor() != 0f) {
+                chip.setScaleX(0.85f);
+                chip.setScaleY(0.85f);
+                chip.setAlpha(0f);
+                chip.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(row.getChildCount() * 40L)
+                        .setDuration(220).setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
+            }
+        }
+        return row != null;
+    }
+
     private static boolean contacts(Activity a, Sheet s, String typed, String query) {
         if (typed.length() < 2) return false;
         if (a.checkSelfPermission(android.Manifest.permission.READ_CONTACTS)
