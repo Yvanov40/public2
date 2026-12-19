@@ -97,6 +97,11 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
 
 ## Accessoires
 
+- **Lampe torche réglable** (Android 13+, si le téléphone le permet) : une capsule de verre qu'on
+  remplit de lumière en glissant (tout en bas = éteinte), avec rayons et bouton d'allumage. L'action
+  « Lampe torche » allume à la dernière intensité et montre le réglage quelques secondes ; allumée,
+  elle s'éteint directement. Aussi dans le menu de l'accueil (tuile « Lampe »).
+
 - **Mètre** : règle à l'échelle réelle de l'écran (centimètres à gauche, pouces à droite). On
   fait glisser les deux lignes pour mesurer l'écart, avec un petit cran au millimètre et un plus net
   au centimètre. Si la mesure n'est pas juste : « Calibrer avec une carte » (carte bancaire, côté long).

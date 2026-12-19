@@ -80,7 +80,7 @@ final class Actions {
                 openApp(a, appKey);
                 break;
             case TORCH:
-                toggleTorch(a);
+                Torch.toggle(a);
                 break;
             case CAMERA:
                 start(a, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA));

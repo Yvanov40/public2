@@ -486,6 +486,8 @@ public final class SettingsActivity extends Activity {
         section("Accessoires");
         action("Mètre", "Règle à l'échelle réelle de l'écran", v -> startActivity(
                 new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.RULER)));
+        action("Lampe torche", "Intensité réglable en glissant (Android 13+, selon le téléphone)",
+                v -> Torch.show(this, false));
         action("Niveau à bulle", "À plat ou sur la tranche", v -> startActivity(
                 new Intent(this, Tools.class).putExtra(Tools.EXTRA_TOOL, Tools.LEVEL)));
         note("Aussi dans le menu de l'accueil et comme action de geste. Le mètre se calibre avec une "
