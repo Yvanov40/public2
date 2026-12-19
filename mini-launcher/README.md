@@ -196,6 +196,9 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   partent vite et se posent en douceur ; ombre portée sous les icônes des cercles.
   Anneau teinté de la couleur du dossier ; noms sur une pastille sombre, lisibles sur tout
   fond ; zones de toucher plus généreuses ; pastille centrale en relief.
+- Annuler : après chaque changement de l'accueil ou des dossiers (déplacer, retirer,
+  supprimer, ranger…), une pastille « Annuler » pendant 5 s remet tout comme avant.
+- Dans chaque dossier, un petit point d'accent marque la dernière appli ouverte depuis lui.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

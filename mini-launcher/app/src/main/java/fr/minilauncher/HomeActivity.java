@@ -137,6 +137,7 @@ public final class HomeActivity extends Activity
         folderWheel = new FolderWheelView(this);
         folderWheel.setListener(this);
         home = new HomeView(this, grid, strip, folderWheel, this);
+        Store.onLayoutChanged = () -> home.post(this::offerUndo);
         sphere = new SphereView(this);
         home.setSphere(sphere);
         mosaic = new MosaicView(this);
@@ -269,6 +270,7 @@ public final class HomeActivity extends Activity
 
     @Override
     protected void onDestroy() {
+        Store.onLayoutChanged = null;
         Badges.removeListener(badgeListener);
         if (colorsListener != null && Build.VERSION.SDK_INT >= 27) {
             android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(colorsListener);
@@ -619,6 +621,54 @@ public final class HomeActivity extends Activity
     private void refreshAll() {
         grid.reload();
         strip.refresh();
+    }
+
+    // ------------------------------------------------------------ annuler
+
+    private android.widget.TextView undoPill;
+    private final Runnable hideUndo = () -> {
+        if (undoPill != null) undoPill.animate().alpha(0f).translationY(30 * getResources().getDisplayMetrics().density)
+                .setDuration(220).withEndAction(() -> undoPill.setVisibility(View.GONE)).start();
+    };
+
+    /** Après un changement de l'accueil : une pastille « Annuler » pendant 5 secondes. */
+    private void offerUndo() {
+        if (isFinishing() || home == null) return;
+        float dp = getResources().getDisplayMetrics().density;
+        if (undoPill == null) {
+            undoPill = new android.widget.TextView(this);
+            undoPill.setText("Accueil modifié      Annuler");
+            undoPill.setTextColor(Color.WHITE);
+            undoPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            undoPill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            undoPill.setPadding((int) (20 * dp), (int) (12 * dp), (int) (20 * dp), (int) (12 * dp));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xF01B1D26);
+            bg.setCornerRadius(24 * dp);
+            bg.setStroke(Math.max(1, (int) dp), (Store.get(this).accent() & 0x00FFFFFF) | 0x99000000);
+            undoPill.setBackground(bg);
+            undoPill.setElevation(8 * dp);
+            undoPill.setOnClickListener(v -> {
+                Store.get(this).undo();
+                refreshAll();
+                hideUndo.run();
+                Toast.makeText(this, "Changement annulé", Toast.LENGTH_SHORT).show();
+            });
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            lp.bottomMargin = (int) (96 * dp);
+            home.addView(undoPill, lp);
+        }
+        undoPill.removeCallbacks(hideUndo);
+        if (undoPill.getVisibility() != View.VISIBLE || undoPill.getAlpha() < 1f) {
+            undoPill.setVisibility(View.VISIBLE);
+            undoPill.setAlpha(0f);
+            undoPill.setTranslationY(30 * dp);
+            undoPill.animate().alpha(1f).translationY(0f).setDuration(260)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+        }
+        undoPill.bringToFront();
+        undoPill.postDelayed(hideUndo, 5000);
     }
 
     // ------------------------------------------------------------ HomeView.Host

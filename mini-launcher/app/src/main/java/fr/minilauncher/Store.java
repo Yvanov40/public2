@@ -477,7 +477,46 @@ final class Store {
             }
         } catch (JSONException ignored) {
         }
-        prefs.edit().putString("groups", a.toString()).apply();
+        String next = a.toString();
+        remember(next.equals(prefs.getString("groups", "[]")));
+        prefs.edit().putString("groups", next).apply();
+    }
+
+    // ------------------------------------------------------------ annuler
+
+    private long undoAt;
+    private String undoHome, undoGroups;
+    static Runnable onLayoutChanged; // l'accueil propose « Annuler »
+
+    /**
+     * Avant un changement de l'accueil ou des dossiers : on garde l'état d'avant (une seule fois
+     * par opération : les écritures rapprochées comptent pour une).
+     */
+    private void remember(boolean same) {
+        if (same || restoring) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - undoAt > 900) {
+            undoHome = prefs.getString("home", "[]");
+            undoGroups = prefs.getString("groups", "[]");
+        }
+        undoAt = now;
+        if (onLayoutChanged != null) onLayoutChanged.run();
+    }
+
+    private boolean restoring;
+
+    boolean canUndo() {
+        return undoHome != null;
+    }
+
+    /** Remet l'accueil et les dossiers comme avant le dernier changement. */
+    void undo() {
+        if (undoHome == null) return;
+        restoring = true;
+        prefs.edit().putString("home", undoHome).putString("groups", undoGroups).commit();
+        restoring = false;
+        undoHome = null;
+        undoGroups = null;
     }
 
     // ------------------------------------------------------------ écran d'accueil
@@ -530,7 +569,9 @@ final class Store {
             }
         } catch (JSONException ignored) {
         }
-        prefs.edit().putString("home", a.toString()).apply();
+        String next = a.toString();
+        remember(next.equals(prefs.getString("home", "[]")));
+        prefs.edit().putString("home", next).apply();
     }
 
     boolean isOnHome(String key) {

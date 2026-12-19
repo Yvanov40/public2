@@ -822,6 +822,7 @@ final class FolderWheelView extends View {
             return;
         }
         if (android.os.Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM);
+        if (realFolder && folder != null) store.setText("lastIn_" + folder, Store.key(s.app.component));
         listener.onFolderLaunch(s.app, new Rect(sx - half, sy - half, sx + half, sy + half));
         int idx = spots.indexOf(s);
         close();
@@ -991,7 +992,10 @@ final class FolderWheelView extends View {
     private long titleAt;
 
     /** Dessine le niveau courant : déploiement {@code ease}, opacité {@code a}. */
+    private String lastKey; // dernière appli ouverte depuis le dossier affiché
+
     private void drawLevel(Canvas canvas, float ease, float a, boolean full) {
+        if (full) lastKey = realFolder && folder != null ? store.text("lastIn_" + folder) : null;
         boolean labels = store.folderLabels();
         float iconPx = iconPxBase();
         // L'anneau prend une légère teinte de la couleur du dossier.
@@ -1173,6 +1177,16 @@ final class FolderWheelView extends View {
                 icon.setAlpha((int) (255 * k * a * (1f - 0.35f * age)));
                 icon.draw(canvas);
                 icon.setAlpha(255);
+            }
+            if (full && realFolder && lastKey != null && lastKey.equals(Store.key(s.app.component))) {
+                // Repère : la dernière appli ouverte depuis ce dossier.
+                float dx = x - hh * 0.78f, dy = y + hh * 0.78f;
+                shadow.setColor(0xE614161C);
+                shadow.setAlpha((int) (230 * k * a));
+                canvas.drawCircle(dx, dy, 5.5f * dp, shadow);
+                shadow.setColor(store.accent());
+                shadow.setAlpha((int) (255 * k * a));
+                canvas.drawCircle(dx, dy, 3.6f * dp, shadow);
             }
             if (full) {
                 Badges.draw(getContext(), canvas, x, y, hh, Badges.count(getContext(), s.app));
