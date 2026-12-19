@@ -1453,6 +1453,7 @@ final class HomeGrid extends FrameLayout {
                 icon.draw(canvas);
             }
             Badges.draw(getContext(), canvas, cx, iy, half, Badges.count(getContext(), app));
+            Badges.fresh(getContext(), canvas, cx, iy, half, app, false);
             if (!showLabel) return;
             drawLabel(canvas, label, app.label, cx, iy + half + 6 * dp + label.getTextSize(), getWidth() - 8 * dp, twoLines);
         }

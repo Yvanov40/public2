@@ -150,6 +150,10 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   « Aucune appli » qui secoue la tête ; bulle qui rebondit quand on la pose.
   Panneaux à tirer vers leur bord pour les fermer (élastique, retour avec ressort) ;
   vibration de confirmation au lancement d'une appli (Android 11+).
+- Pichenette dans les cercles : un geste rapide parti du centre vers une appli l'ouvre, même
+  si le doigt se lève avant de l'atteindre.
+- Applis nouvelles (installées depuis moins de 3 jours, jamais ouvertes d'ici) : petite
+  étincelle dorée sur l'icône, qui scintille dans les cercles et l'alphabet.
   « Animations : aucune » coupe tout.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,

@@ -645,6 +645,9 @@ final class FolderWheelView extends View {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 tracking = true;
+                prevX = curX = x;
+                prevY = curY = y;
+                prevT = curT = e.getEventTime();
                 downX = x;
                 downY = y;
                 moved = false;
@@ -667,6 +670,14 @@ final class FolderWheelView extends View {
 
             case MotionEvent.ACTION_MOVE:
                 if (!tracking) return true;
+                if (e.getEventTime() - curT > 8) { // deux positions récentes : la vitesse du doigt
+                    prevX = curX;
+                    prevY = curY;
+                    prevT = curT;
+                    curX = x;
+                    curY = y;
+                    curT = e.getEventTime();
+                }
                 if (!moved && Math.hypot(x - downX, y - downY) > 10 * dp) moved = true;
                 int h = spotAt(x, y);
                 if (!parents.isEmpty()) {
@@ -715,6 +726,7 @@ final class FolderWheelView extends View {
                 if (!tracking) return true;
                 tracking = false;
                 int hit = spotAt(x, y);
+                if (hit < 0 && moved && style == CIRCLE) hit = flingTarget(x, y, e.getEventTime());
                 if (hit >= 0 && (moved || sticky)) {
                     launch(spots.get(hit));
                 } else if (sticky && !moved && hit < 0 && Math.hypot(x - cx, y - cy) <= 34 * dp) {
@@ -875,6 +887,37 @@ final class FolderWheelView extends View {
     }
 
     private float closingSpin; // rotation (radians) du repli
+    private float prevX, prevY, curX, curY;
+    private long prevT, curT;
+
+    /**
+     * Pichenette : le doigt part vite vers une appli et se lève avant de l'atteindre. On suit
+     * la direction du geste et on prend l'appli la plus proche de cette trajectoire, devant.
+     */
+    private int flingTarget(float x, float y, long t) {
+        float dt = Math.max(1, t - prevT);
+        float vx = (x - prevX) / dt, vy = (y - prevY) / dt;
+        float speed = (float) Math.hypot(vx, vy);
+        if (speed < 1.1f || t - curT > 80) return -1; // geste trop lent, ou doigt arrêté avant de lever
+        if (Math.hypot(downX - cx, downY - cy) > 80 * dp) return -1; // seulement un geste parti du centre
+        float ux = vx / speed, uy = vy / speed;
+        int best = -1;
+        float bestD = Float.MAX_VALUE, reach = iconPxBase() * 0.9f + 12 * dp;
+        for (int i = 0; i < spots.size(); i++) {
+            Spot s = spots.get(i);
+            float ax = s.x - x, ay = s.y - y;
+            float along = ax * ux + ay * uy;               // devant le doigt
+            if (along <= 0 || along > 260 * dp) continue;
+            float perp = Math.abs(ax * uy - ay * ux);      // écart à la trajectoire
+            if (perp > reach) continue;
+            float score = perp * 2f + along * 0.25f;
+            if (score < bestD) {
+                bestD = score;
+                best = i;
+            }
+        }
+        return best;
+    }
     private String lastTitle;
     private long titleAt;
 
@@ -1048,7 +1091,13 @@ final class FolderWheelView extends View {
                 icon.draw(canvas);
                 icon.setAlpha(255);
             }
-            if (full) Badges.draw(getContext(), canvas, x, y, hh, Badges.count(getContext(), s.app));
+            if (full) {
+                Badges.draw(getContext(), canvas, x, y, hh, Badges.count(getContext(), s.app));
+                if (Badges.isNew(getContext(), s.app)) {
+                    Badges.fresh(getContext(), canvas, x, y, hh, s.app, store.speedFactor() != 0f);
+                    glowMoving = true;
+                }
+            }
 
             if (style == LIST) {
                 rowText.setAlpha((int) (255 * k * a));

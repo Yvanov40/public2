@@ -386,6 +386,7 @@ final class Store {
     }
 
     void recordLaunch(String key) {
+        Badges.launched(key);
         try {
             JSONObject o = new JSONObject(prefs.getString("counts", "{}"));
             o.put(key, o.optInt(key, 0) + 1);

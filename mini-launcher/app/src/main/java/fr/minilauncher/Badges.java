@@ -149,6 +149,70 @@ final class Badges {
         canvas.restore();
     }
 
+    // ------------------------------------------------------------ applis nouvelles
+
+    private static final Map<String, Long> installed = new HashMap<>();
+    private static java.util.Set<String> launched;
+    private static final android.graphics.Path star = new android.graphics.Path();
+
+    /** Appli lancée depuis le launcher : elle n'est plus « nouvelle ». */
+    static void launched(String key) {
+        if (launched != null) launched.add(key);
+    }
+
+    /** Installée depuis moins de 3 jours et jamais ouverte depuis le launcher. */
+    static boolean isNew(Context c, AppRepository.AppEntry app) {
+        if (app == null || app.info == null) return false;
+        if (launched == null) {
+            launched = new java.util.HashSet<>();
+            for (Map.Entry<String, Integer> u : Store.get(c).usage()) launched.add(u.getKey());
+        }
+        String key = Store.key(app.component);
+        if (launched.contains(key)) return false;
+        String pkg = app.component.getPackageName();
+        Long t = installed.get(pkg);
+        if (t == null) {
+            try {
+                t = c.getPackageManager().getPackageInfo(pkg, 0).firstInstallTime;
+            } catch (Exception e) {
+                t = 0L;
+            }
+            installed.put(pkg, t);
+        }
+        return System.currentTimeMillis() - t < 3L * 24 * 3600 * 1000;
+    }
+
+    /**
+     * Étincelle « nouveau » au coin haut-gauche d'une icône : une petite étoile dorée qui
+     * scintille (si {@code alive}, elle tourne et pulse doucement).
+     */
+    static void fresh(Context c, Canvas canvas, float x, float y, float half, AppRepository.AppEntry app, boolean alive) {
+        if (!isNew(c, app)) return;
+        float r = half * 0.34f;
+        float bx = x - half * 0.8f, by = y - half * 0.8f;
+        float rot = 0f, pulse = 1f;
+        if (alive) {
+            long now = android.os.SystemClock.uptimeMillis();
+            rot = (now % 4000) / 4000f * 90f;
+            pulse = 0.88f + 0.12f * (float) Math.sin(now / 300.0);
+        }
+        star.reset();
+        for (int i = 0; i < 8; i++) {
+            double a = Math.toRadians(rot - 90 + i * 45);
+            float rad = (i % 2 == 0 ? r : r * 0.36f) * pulse;
+            float px = bx + rad * (float) Math.cos(a), py = by + rad * (float) Math.sin(a);
+            if (i == 0) star.moveTo(px, py);
+            else star.lineTo(px, py);
+        }
+        star.close();
+        fill.setColor(0xCC14161C);
+        canvas.drawCircle(bx, by, r * 0.75f, fill);
+        fill.setColor(0xFFFFD36B);
+        canvas.drawPath(star, fill);
+        fill.setColor(Color.WHITE);
+        canvas.drawCircle(bx, by, r * 0.16f, fill);
+    }
+
     /** Petit point à côté d'une lettre de l'alphabet. */
     static void dot(Context c, Canvas canvas, float x, float y, float r) {
         fill.setColor(color(c));

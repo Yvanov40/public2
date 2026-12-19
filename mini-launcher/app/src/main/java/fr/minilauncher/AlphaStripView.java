@@ -764,6 +764,10 @@ final class AlphaStripView extends View {
                 canvas.drawCircle(cx0, iy, hh, fill);
             }
             Badges.draw(getContext(), canvas, cx0, iy, hh, Badges.count(getContext(), c.app));
+            if (Badges.isNew(getContext(), c.app)) {
+                Badges.fresh(getContext(), canvas, cx0, iy, hh, c.app, store.speedFactor() != 0f);
+                moving = true;
+            }
 
             label.setAlpha(alpha);
             CharSequence name = TextUtils.ellipsize(c.app.label, label, 70 * dp, TextUtils.TruncateAt.END);
