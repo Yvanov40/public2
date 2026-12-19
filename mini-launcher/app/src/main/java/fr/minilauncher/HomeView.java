@@ -232,6 +232,7 @@ final class HomeView extends FrameLayout {
             // Le menu s'ouvre tout de suite ; si le doigt glisse ensuite, il se ferme et
             // l'élément part en glisser-déposer.
             pendingItemDrag = true;
+            grid().lift(touchedItem);
             host().onHomeItemMenu(touchedItem);
         } else {
             host().onHomeLongPress();
@@ -289,6 +290,7 @@ final class HomeView extends FrameLayout {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
+                grid.settle();
                 pendingItemDrag = false; // lâché sur place : le menu reste ouvert
                 return true;
         }
@@ -398,6 +400,7 @@ final class HomeView extends FrameLayout {
     }
 
     void folderClosed() {
+        grid.refold();
         invalidate();
     }
 
@@ -505,6 +508,7 @@ final class HomeView extends FrameLayout {
                         folderWheel.setIconFactor(grid.folderIconFactor(touchedItem.folder));
                         folderWheel.setStyle(grid.folderOpenStyle(touchedItem.folder));
                         folderWheel.setShowName(grid.folderShowName(touchedItem.folder));
+                        grid.unfold(touchedItem);
                         folderWheel.open(touchedItem.folder, grid.folderColor(touchedItem.folder),
                                 grid.folderApps(touchedItem.folder), c[0] + grid.getLeft(), c[1] + grid.getTop());
                         folderForwarding = true;
@@ -604,6 +608,7 @@ final class HomeView extends FrameLayout {
                                 folderWheel.setIconFactor(grid.folderIconFactor(touchedItem.folder));
                         folderWheel.setStyle(grid.folderOpenStyle(touchedItem.folder));
                         folderWheel.setShowName(grid.folderShowName(touchedItem.folder));
+                        grid.unfold(touchedItem);
                         folderWheel.open(touchedItem.folder, grid.folderColor(touchedItem.folder),
                                         grid.folderApps(touchedItem.folder), c[0] + grid.getLeft(), c[1] + grid.getTop());
                                 MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN,

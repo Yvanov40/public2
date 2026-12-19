@@ -135,6 +135,8 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   bulle de lettre de l'alphabet qui suit le doigt avec un ressort.
   Profondeur de champ aussi avec l'alphabet des bords ; anneau en orbite autour de l'appli
   survolée ; icône qui frétille à l'arrivée d'une notification ; tracé lumineux des gestes.
+  Le dossier se déplie (son icône s'efface quand le cercle sort, revient à la fermeture) ;
+  icône soulevée pendant l'appui long ; résultats de recherche en cascade.
   « Animations : aucune » coupe tout.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,

@@ -78,6 +78,14 @@ final class AppSearch {
             } else for (int i = 0; i < shown.size(); i++) {
                 AppRepository.AppEntry app = shown.get(i);
                 View row = listRow(a, s, app, query, i == 0 && !query.isEmpty());
+                float fl = store.speedFactor();
+                if (fl != 0f) { // les lignes arrivent en glissant, l'une après l'autre
+                    row.setAlpha(0f);
+                    row.setTranslationX(s.px(22));
+                    row.animate().alpha(1f).translationX(0f).setStartDelay((long) (i * 30 * fl))
+                            .setDuration((long) (240 * fl))
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+                }
                 row.setOnClickListener(v -> open(a, s, app));
                 row.setOnLongClickListener(v -> place(a, s, app));
                 s.content.addView(row);
@@ -527,6 +535,16 @@ final class AppSearch {
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
             cell.setOnClickListener(v -> open(a, s, app));
             cell.setOnLongClickListener(v -> place(a, s, app));
+            // Chaque résultat apparaît en grandissant, l'un après l'autre.
+            float f = Store.get(a).speedFactor();
+            if (f != 0f) {
+                cell.setScaleX(0.7f);
+                cell.setScaleY(0.7f);
+                cell.setAlpha(0f);
+                cell.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay((long) (i * 28 * f))
+                        .setDuration((long) (260 * f))
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
+            }
             android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(s.px(2), s.px(2), s.px(2), s.px(2));

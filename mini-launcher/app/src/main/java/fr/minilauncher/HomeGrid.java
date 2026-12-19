@@ -629,6 +629,9 @@ final class HomeGrid extends FrameLayout {
                 lastDragX = x;
                 tilt = 0f;
                 dragView.bringToFront();
+                lifted = null;
+                if (dragView == unfolded) unfolded = null;
+                dragView.setTranslationZ(10 * dp);
                 dragView.animate().scaleX(1.08f).scaleY(1.08f).alpha(0.85f).setDuration(120).start();
                 invalidateIcons(); // dossiers invisibles : leur contour apparaît
                 return;
@@ -714,6 +717,7 @@ final class HomeGrid extends FrameLayout {
     private void resetDragView() {
         dragView.animate().cancel();
         dragView.setRotation(0f);
+        dragView.setTranslationZ(0f);
         dragView.setScaleX(1f);
         dragView.setScaleY(1f);
         dragView.setAlpha(1f);
@@ -779,6 +783,55 @@ final class HomeGrid extends FrameLayout {
             shake.setDuration(520);
             shake.start();
         }
+    }
+
+    private View unfolded, lifted;
+
+    private View viewOf(Store.HomeItem it) {
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) if (e.getValue() == it) return e.getKey();
+        return null;
+    }
+
+    /** Le cercle sort du dossier : son icône s'efface en rétrécissant. */
+    void unfold(Store.HomeItem it) {
+        refold();
+        View v = viewOf(it);
+        if (v == null || store.speedFactor() == 0f) return;
+        unfolded = v;
+        v.animate().cancel();
+        v.animate().scaleX(0.55f).scaleY(0.55f).alpha(0f).setDuration(170).start();
+    }
+
+    /** Le cercle s'est refermé : l'icône du dossier revient avec un petit rebond. */
+    void refold() {
+        if (unfolded == null) return;
+        View v = unfolded;
+        unfolded = null;
+        if (v == dragView) return;
+        v.animate().cancel();
+        v.animate().scaleX(1f).scaleY(1f).alpha(store.iconAlpha() / 100f).setStartDelay(60).setDuration(320)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+    }
+
+    /** Appui long : l'icône se soulève (plus grande, ombre portée) pendant que le menu s'ouvre. */
+    void lift(Store.HomeItem it) {
+        View v = viewOf(it);
+        if (v == null || it.widget || store.speedFactor() == 0f) return;
+        lifted = v;
+        v.animate().cancel();
+        v.setTranslationZ(0f);
+        v.animate().scaleX(1.14f).scaleY(1.14f).translationZ(14 * dp).setDuration(180)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.8f)).start();
+    }
+
+    /** Doigt levé (menu ouvert) : l'icône se repose. */
+    void settle() {
+        if (lifted == null) return;
+        View v = lifted;
+        lifted = null;
+        if (v == dragView) return;
+        v.animate().scaleX(1f).scaleY(1f).translationZ(0f).setDuration(260)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
     }
 
     private View pressedView;
