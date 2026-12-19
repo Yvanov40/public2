@@ -46,6 +46,11 @@ public final class HomeActivity extends Activity
     private SearchPill pill;
 
     @Override
+    public void onGesturePrevious() {
+        Actions.run(this, Actions.PREVIOUS, null);
+    }
+
+    @Override
     public void onSearchPill(boolean voice) {
         if (!voice) {
             AppSearch.show(this, repository.cached());

@@ -69,6 +69,10 @@ final class HomeView extends FrameLayout {
         /** Barre de recherche touchée (voice : appui long, recherche vocale). */
         default void onSearchPill(boolean voice) {
         }
+
+        /** Revenir à l'appli d'avant (glisser sur la barre de recherche). */
+        default void onGesturePrevious() {
+        }
     }
 
     private static final long LONG_PRESS_MS = 500;
@@ -94,7 +98,8 @@ final class HomeView extends FrameLayout {
     private int brightMax;
     private long brightShownAt;
     private SearchPill pill;
-    private boolean pillForwarding, hasPillHold = true;
+    private boolean pillForwarding, hasPillHold = true, pillSwiped;
+    private float pillX, pillY;
     private final Runnable pillHold = () -> {
         hasPillHold = false; // l'appui long a déjà agi : le lâcher ne fait rien
         Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
@@ -645,14 +650,36 @@ final class HomeView extends FrameLayout {
                 && pill.hit(e.getX(), e.getY())))) {
             if (action == MotionEvent.ACTION_DOWN) {
                 pillForwarding = true;
+                pillX = e.getX();
+                pillY = e.getY();
+                pillSwiped = false;
                 pill.press(true);
                 postDelayed(pillHold, 450);
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                float dx = e.getX() - pillX, dy = e.getY() - pillY;
+                if (!pillSwiped && hasPillHold && -dy > 36 * dp && -dy > Math.abs(dx)) {
+                    // Glisser vers le haut : la roue des récentes s'ouvre au-dessus de la barre,
+                    // et le doigt continue dedans.
+                    removeCallbacks(pillHold);
+                    pill.press(false);
+                    pillForwarding = false;
+                    downTime = e.getDownTime();
+                    openRecents(pillX, pillY - 120 * dp, e);
+                    return true;
+                }
+                if (!pillSwiped && hasPillHold && Math.abs(dx) > 56 * dp && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                    pillSwiped = true; // glisser sur le côté : l'appli d'avant, au lâcher
+                    removeCallbacks(pillHold);
+                    Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
+                }
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 pillForwarding = false;
                 pill.press(false);
                 boolean wasHeld = !hasPillHold;
                 removeCallbacks(pillHold);
-                if (action == MotionEvent.ACTION_UP && !wasHeld) host.onSearchPill(false);
+                boolean tap = Math.hypot(e.getX() - pillX, e.getY() - pillY) < 14 * dp;
+                if (action == MotionEvent.ACTION_UP && pillSwiped) host.onGesturePrevious();
+                else if (action == MotionEvent.ACTION_UP && !wasHeld && tap) host.onSearchPill(false);
                 hasPillHold = true;
             }
             return true;
