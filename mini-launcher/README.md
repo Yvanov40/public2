@@ -34,9 +34,11 @@ la déplacer. Autorisation « Contacts » demandée au premier usage.
 
 Dans le coin bas de l'écran (à droite ou à gauche, module). Appuyer : deux arcs se déploient
 depuis le coin. À l'intérieur, les 6 applis les plus utilisées (glisser, lâcher). À
-l'extérieur, une molette avec toutes les applis : le pouce la fait tourner, l'appli qui
-passe sous le repère grossit (petite vibration à chaque cran, lettre en cours affichée) ;
-lâcher l'ouvre. La molette reprend là où on l'avait laissée.
+l'extérieur, une molette avec toutes les applis : le pouce la fait tourner (petite vibration
+à chaque cran, lettre en cours affichée) ; lâcher ne lance rien, l'arc reste ouvert : on
+reprend la molette autant de fois qu'il faut, ou on la lance d'une pichenette (élan, puis
+calage). Toucher une appli de la molette l'ouvre ; toucher loin des arcs, ou le coin, referme.
+La molette reprend là où on l'avait laissée.
 
 ## Mosaïque
 

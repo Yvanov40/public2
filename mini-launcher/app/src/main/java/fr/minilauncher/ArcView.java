@@ -160,24 +160,54 @@ final class ArcView extends View {
 
     // ------------------------------------------------------------ toucher
 
+    /** Arc ouvert (il reste ouvert entre deux gestes sur la molette). */
+    boolean isOpen() {
+        return open;
+    }
+
+    private float vel;          // vitesse de la molette (crans par milliseconde) pour l'élan
+    private long lastMoveT, downT;
+    private float downX, downY;
+    private boolean coasting, firstTouch;
+
     boolean handleTouch(MotionEvent e) {
         float x = e.getX(), y = e.getY();
         fx = x;
         fy = y;
+        long now = e.getEventTime();
         switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                load();
-                if (all.isEmpty()) return true;
-                open = true;
+            case MotionEvent.ACTION_DOWN: {
+                downX = x;
+                downY = y;
+                downT = now;
+                lastMoveT = now;
+                vel = 0f;
+                coasting = false;
+                snapping = false;
+                firstTouch = !open;
+                if (!open) {
+                    load();
+                    if (all.isEmpty()) return true;
+                    open = true;
+                    openedAt = SystemClock.uptimeMillis();
+                    favHover = -1;
+                    haptic(HapticFeedbackConstants.VIRTUAL_KEY);
+                    if (onOpen != null) onOpen.run();
+                } else {
+                    // Arc déjà ouvert : toucher loin des arcs le referme.
+                    float r = (float) Math.hypot(x - ox(), y - oy());
+                    if (r > r2() + 64 * dp) {
+                        tracking = false;
+                        close();
+                        return true;
+                    }
+                }
                 tracking = true;
                 dialing = false;
                 turned = 0f;
-                favHover = -1;
-                openedAt = SystemClock.uptimeMillis();
-                haptic(HapticFeedbackConstants.VIRTUAL_KEY);
-                if (onOpen != null) onOpen.run();
                 invalidate();
                 return true;
+            }
             case MotionEvent.ACTION_MOVE: {
                 if (!tracking) return true;
                 float r = (float) Math.hypot(x - ox(), y - oy());
@@ -192,15 +222,14 @@ final class ArcView extends View {
                     float da = a - lastAngle;
                     if (da > 180) da -= 360;
                     if (da < -180) da += 360;
-                    offset -= da / step();
+                    float d = -da / step();
+                    offset += d;
+                    float dt = Math.max(1, now - lastMoveT);
+                    vel = vel * 0.4f + (d / dt) * 0.6f; // vitesse lissée, pour l'élan au lâcher
+                    lastMoveT = now;
                     turned += Math.abs(da);
                     lastAngle = a;
-                    int m = marker();
-                    if (m != lastMarker) {
-                        lastMarker = m;
-                        tickAt = SystemClock.uptimeMillis();
-                        haptic(HapticFeedbackConstants.CLOCK_TICK);
-                    }
+                    tick();
                 } else {
                     dialing = false;
                     int h = -1;
@@ -224,17 +253,40 @@ final class ArcView extends View {
             }
             case MotionEvent.ACTION_UP: {
                 tracking = false;
-                store.setNum("arcOffset", Math.round(offset));
+                boolean tap = Math.hypot(x - downX, y - downY) < 12 * dp && now - downT < 350;
                 if (favHover >= 0 && !dialing) {
                     launch(favs.get(favHover), px(favAngle(favHover), r1()), py(favAngle(favHover), r1()));
-                } else if (dialing && turned > step() * 0.5f && marker() >= 0) {
-                    launch(all.get(marker()), px(MARK, r2()), py(MARK, r2()));
-                } else if (dialing && marker() >= 0
-                        && Math.hypot(x - px(MARK, r2()), y - py(MARK, r2())) < 40 * dp) {
-                    launch(all.get(marker()), px(MARK, r2()), py(MARK, r2())); // lâché sur l'appli du repère
-                } else {
-                    close();
+                    return true;
                 }
+                if (tap) {
+                    // Toucher une appli de la molette (ou un favori) l'ouvre.
+                    int d = dialAt(x, y);
+                    if (d != Integer.MIN_VALUE && !all.isEmpty()) {
+                        int n = all.size();
+                        int idx = ((d % n) + n) % n;
+                        float a = MARK + (d - offset) * step();
+                        launch(all.get(idx), px(a, r2()), py(a, r2()));
+                        return true;
+                    }
+                    int f = favAt(x, y);
+                    if (f >= 0) {
+                        launch(favs.get(f), px(favAngle(f), r1()), py(favAngle(f), r1()));
+                        return true;
+                    }
+                    // Toucher le coin referme (sauf le toucher qui vient d'ouvrir l'arc).
+                    if (!firstTouch && Math.hypot(x - ox(), y - oy()) < r1() * 0.6f) close();
+                    return true;
+                }
+                // Lâché après avoir tourné la molette : elle continue sur sa lancée, puis se cale.
+                // Rien ne s'ouvre : on peut reprendre la molette autant de fois qu'il faut.
+                if (dialing) {
+                    coasting = Math.abs(vel) > 0.004f && store.speedFactor() != 0f;
+                    if (!coasting) snapTo(Math.round(offset));
+                    lastMoveT = SystemClock.uptimeMillis();
+                }
+                dialing = false;
+                store.setNum("arcOffset", Math.round(offset));
+                invalidate();
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
@@ -243,6 +295,51 @@ final class ArcView extends View {
                 return true;
         }
         return true;
+    }
+
+    private boolean snapping;
+    private float snapFrom, snapTo;
+    private long snapAt;
+
+    private void snapTo(float target) {
+        snapFrom = offset;
+        snapTo = target;
+        snapAt = SystemClock.uptimeMillis();
+        snapping = true;
+    }
+
+    private void tick() {
+        int m = marker();
+        if (m != lastMarker) {
+            lastMarker = m;
+            tickAt = SystemClock.uptimeMillis();
+            haptic(HapticFeedbackConstants.CLOCK_TICK);
+        }
+    }
+
+    /** Position (non bornée) de l'appli de la molette sous le doigt, ou Integer.MIN_VALUE. */
+    private int dialAt(float x, float y) {
+        int center = Math.round(offset);
+        float best = 34 * dp;
+        int hit = Integer.MIN_VALUE;
+        for (int k = -6; k <= 6; k++) {
+            float a = MARK + ((center + k) - offset) * step();
+            if (a < 176f || a > 274f) continue;
+            float d = (float) Math.hypot(x - px(a, r2()), y - py(a, r2()));
+            if (d < best) {
+                best = d;
+                hit = center + k;
+            }
+        }
+        return hit;
+    }
+
+    private int favAt(float x, float y) {
+        for (int i = 0; i < favs.size(); i++) {
+            float fa = favAngle(i);
+            if (Math.hypot(x - px(fa, r1()), y - py(fa, r1())) < 34 * dp) return i;
+        }
+        return -1;
     }
 
     private float favAngle(int i) {
@@ -257,6 +354,10 @@ final class ArcView extends View {
         Rect b = new Rect((int) x - h + loc[0], (int) y - h + loc[1], (int) x + h + loc[0], (int) y + h + loc[1]);
         if (android.os.Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM);
         Launcher.launch(getContext(), app, b, this);
+        close();
+    }
+
+    void dismiss() {
         close();
     }
 
@@ -287,6 +388,28 @@ final class ArcView extends View {
         }
         float e = open ? (float) (1 - Math.pow(1 - t, 3)) : t * t;
         float spring = open && t < 1f ? e + 0.08f * (float) Math.sin(t * Math.PI) : e;
+        // Élan de la molette, puis calage sur l'appli la plus proche.
+        if (open && !tracking && coasting) {
+            float dt = Math.max(1, now - lastMoveT);
+            lastMoveT = now;
+            offset += vel * dt;
+            vel *= (float) Math.pow(0.992, dt);
+            tick();
+            if (Math.abs(vel) < 0.003f) {
+                coasting = false;
+                snapTo(Math.round(offset));
+            }
+            postInvalidateOnAnimation();
+        } else if (open && !tracking && snapping) {
+            float st = Math.min(1f, (now - snapAt) / 220f);
+            offset = snapFrom + (snapTo - snapFrom) * (1f - (1f - st) * (1f - st));
+            if (st >= 1f) {
+                snapping = false;
+                store.setNum("arcOffset", Math.round(offset));
+            }
+            tick();
+            postInvalidateOnAnimation();
+        }
         int accent = store.accent();
         c.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * e), 0, 0, 0));
 
@@ -333,7 +456,7 @@ final class ArcView extends View {
         }
         // La lettre en cours, en grand, dans le coin intérieur.
         int m = marker();
-        if (m >= 0 && dialing) {
+        if (m >= 0 && (dialing || !tracking)) {
             big.setColor(accent);
             big.setAlpha((int) (200 * e));
             big.setTextSize(44 * dp);
@@ -357,7 +480,7 @@ final class ArcView extends View {
         }
 
         // Le nom de l'appli choisie, au-dessus des arcs.
-        AppRepository.AppEntry sel = favHover >= 0 ? favs.get(favHover) : dialing && m >= 0 ? all.get(m) : null;
+        AppRepository.AppEntry sel = favHover >= 0 ? favs.get(favHover) : m >= 0 && !(tracking && !dialing) ? all.get(m) : null;
         if (sel != null && open) {
             CharSequence nm = TextUtils.ellipsize(sel.label, text, 220 * dp, TextUtils.TruncateAt.END);
             float tw = text.measureText(nm, 0, nm.length());

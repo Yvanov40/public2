@@ -550,6 +550,7 @@ public final class HomeActivity extends Activity
     }
 
     private void closeOverlays() {
+        if (arc != null) arc.dismiss();
         home.cancelPlacement();
         grid.endResize();
         Sheet.dismissAll();

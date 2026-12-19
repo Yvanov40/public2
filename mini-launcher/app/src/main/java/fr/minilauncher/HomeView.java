@@ -483,7 +483,7 @@ final class HomeView extends FrameLayout {
         if (pendingItemDrag) return pendingTouch(e);
         // Arc du pouce : appui dans le coin, tout le geste lui revient jusqu'au lever du doigt.
         if (arc != null && (arcForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
-                && arc.hit(e.getX(), e.getY())))) {
+                && (arc.isOpen() || arc.hit(e.getX(), e.getY()))))) {
             if (action == MotionEvent.ACTION_DOWN) arcForwarding = true;
             boolean r = arc.handleTouch(e);
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) arcForwarding = false;
