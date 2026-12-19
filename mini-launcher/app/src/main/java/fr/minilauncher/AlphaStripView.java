@@ -75,6 +75,7 @@ final class AlphaStripView extends View {
     private static final class Cell {
         float x, y;
         float glow; // 0…1 : survol, animé
+        long pingAt; // arrivée du doigt (onde)
         AppRepository.AppEntry app;
     }
 
@@ -106,6 +107,7 @@ final class AlphaStripView extends View {
     private int side = LEFT;
     private int current = -1;        // entrée sélectionnée
     private float fingerY;
+    private float touchX, touchY; // doigt, dans le panneau des applis (aimant)
     private float startX;
     private final List<Cell> cells = new ArrayList<>();
     private int hoverCell = -1;
@@ -464,6 +466,9 @@ final class AlphaStripView extends View {
                     if (inward(x) > 44 * dp && !cells.isEmpty()) {
                         phase = PHASE_APPS;
                         hoverCell = cellAt(x, y);
+                        touchX = x;
+                        touchY = y;
+                        if (hoverCell >= 0) cells.get(hoverCell).pingAt = SystemClock.uptimeMillis();
                     }
                     invalidate();
                 } else if (phase == PHASE_APPS || phase == PHASE_STICKY) {
@@ -474,8 +479,13 @@ final class AlphaStripView extends View {
                         int h = cellAt(x, y);
                         if (h != hoverCell) {
                             hoverCell = h;
-                            if (h >= 0) haptic(HapticFeedbackConstants.CLOCK_TICK);
+                            if (h >= 0) {
+                                haptic(HapticFeedbackConstants.CLOCK_TICK);
+                                cells.get(h).pingAt = SystemClock.uptimeMillis(); // l'onde de survol
+                            }
                         }
+                        touchX = x;
+                        touchY = y;
                         // Un doigt qui glisse ne soulève jamais d'appli : seul l'appui long
                         // commencé directement sur l'appli (panneau resté ouvert) le fait.
                         if (Math.hypot(x - holdX, y - holdY) > 12 * dp) removeCallbacks(longPress);
@@ -752,6 +762,37 @@ final class AlphaStripView extends View {
                 moving = true;
             } else c.glow = target;
             float hh = half * (1f + 0.16f * c.glow) * (0.7f + 0.3f * k);
+            // Aimant : l'appli survolée est attirée vers le doigt (comme dans les cercles).
+            if (c.glow > 0.01f && phase == PHASE_APPS) {
+                cx0 += (touchX - cx0) * 0.2f * c.glow;
+                iy += (touchY - iy) * 0.2f * c.glow;
+            }
+            // Onde de survol.
+            if (c.pingAt > 0 && store.speedFactor() != 0f) {
+                float pt = (SystemClock.uptimeMillis() - c.pingAt) / 300f;
+                if (pt < 1f) {
+                    edge.setColor(accent);
+                    edge.setAlpha((int) (200 * (1f - pt)));
+                    edge.setStrokeWidth(2.5f * dp * (1f - pt) + 0.5f * dp);
+                    canvas.drawCircle(cx0, iy, hh + (6 + 22 * pt) * dp, edge);
+                    edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
+                    edge.setColor(Color.WHITE);
+                    moving = true;
+                } else c.pingAt = 0;
+            }
+            if (c.glow > 0.5f && store.speedFactor() != 0f) {
+                // Anneau en orbite autour de l'appli survolée.
+                float orb = (SystemClock.uptimeMillis() % 1600) / 1600f * 360f;
+                edge.setAlpha((int) (190 * c.glow));
+                edge.setStrokeWidth(2 * dp);
+                edge.setStrokeCap(Paint.Cap.ROUND);
+                RectF o = new RectF(cx0 - hh - 10 * dp, iy - hh - 10 * dp, cx0 + hh + 10 * dp, iy + hh + 10 * dp);
+                canvas.drawArc(o, orb, 70f, false, edge);
+                canvas.drawArc(o, orb + 180f, 70f, false, edge);
+                edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
+                edge.setStrokeCap(Paint.Cap.BUTT);
+                moving = true;
+            }
             if (c.glow > 0.01f) {
                 fill.setColor(accent);
                 fill.setAlpha((int) (45 * c.glow));
