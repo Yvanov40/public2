@@ -518,8 +518,8 @@ final class Sheet {
             } else {
                 panel.setTranslationY(top ? -h : h);
                 panel.setAlpha(1f);
-                panel.animate().translationY(0f).setDuration((long) (380 * f))
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).start();
+                panel.animate().translationY(0f).setDuration((long) (320 * f))
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).withLayer().start();
             }
         });
     }

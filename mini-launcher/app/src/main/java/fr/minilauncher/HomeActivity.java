@@ -140,6 +140,7 @@ public final class HomeActivity extends Activity
         // La grille commence juste sous l'horloge.
         clockBox.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateGridTop());
         setContentView(home);
+        preferFastestRefresh();
 
         Badges.addListener(badgeListener);
         repository = AppRepository.get(this);
@@ -360,6 +361,26 @@ public final class HomeActivity extends Activity
     }
 
     /** Toucher l'horloge : l'appli choisie dans les réglages, sinon l'horloge du téléphone. */
+    /**
+     * Fluidité : demande au téléphone son mode d'affichage le plus rapide (120 Hz sur les écrans
+     * qui le permettent), à la même définition. Sans cela, l'accueil peut rester à 60 Hz.
+     */
+    private void preferFastestRefresh() {
+        try {
+            android.view.Display d = Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+            if (d == null) return;
+            android.view.Display.Mode cur = d.getMode(), best = cur;
+            for (android.view.Display.Mode m : d.getSupportedModes()) {
+                if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()
+                        && m.getRefreshRate() > best.getRefreshRate()) best = m;
+            }
+            android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.preferredDisplayModeId = best.getModeId();
+            getWindow().setAttributes(lp);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     private void openAlarms() {
         // L'horloge rebondit sous le doigt.
         float f = Store.get(this).speedFactor();

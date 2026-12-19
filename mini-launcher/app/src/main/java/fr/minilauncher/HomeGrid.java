@@ -794,7 +794,7 @@ final class HomeGrid extends FrameLayout {
             v.setScaleY(0.86f);
             v.setTranslationY(26 * dp);
             v.animate().scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(delay)
-                    .setDuration((long) (380 * f)).setInterpolator(spring).start();
+                    .setDuration((long) (340 * f)).setInterpolator(spring).withLayer().start();
         }
     }
 

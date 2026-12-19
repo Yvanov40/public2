@@ -86,6 +86,8 @@ final class AlphaStripView extends View {
     private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.RectF card = new android.graphics.RectF();
     private float bubbleY = Float.NaN, bubbleV;
+    private android.graphics.Shader veilShader;
+    private float veilX, veilY;
     private final List<Cell> leaving = new ArrayList<>();
     private int leavingSide;
     private long leavingAt, rippleAt = -1;
@@ -560,10 +562,16 @@ final class AlphaStripView extends View {
             if (dim > 0f) {
                 float ox = stripX(side), oy = current >= 0 ? entryY(current) : getHeight() / 2f;
                 float reach = (float) Math.hypot(getWidth(), getHeight()) * 0.8f;
-                veil.setShader(new android.graphics.RadialGradient(ox, oy, Math.max(1f, reach),
-                        new int[]{Color.argb((int) (255 * dim * 0.75f), 0, 0, 0),
-                                Color.argb((int) (255 * Math.min(1f, dim * 1.15f)), 0, 0, 0)},
-                        new float[]{0.1f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                // Dégradé recréé seulement quand la lettre change de hauteur.
+                if (veilShader == null || Math.abs(oy - veilY) > 1f || ox != veilX) {
+                    veilX = ox;
+                    veilY = oy;
+                    veilShader = new android.graphics.RadialGradient(ox, oy, Math.max(1f, reach),
+                            new int[]{0xA8000000, 0xFF000000}, new float[]{0.1f, 1f},
+                            android.graphics.Shader.TileMode.CLAMP);
+                }
+                veil.setShader(veilShader);
+                veil.setAlpha((int) (255 * Math.min(1f, dim * 1.15f)));
                 canvas.drawPaint(veil);
             }
         } else {

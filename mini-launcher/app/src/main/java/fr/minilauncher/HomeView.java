@@ -108,6 +108,7 @@ final class HomeView extends FrameLayout {
     private boolean pendingSwipe;                  // geste en cours, interprété au lever du doigt
     private final List<float[]> trail = new ArrayList<>();
     private final android.graphics.Paint ink = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Paint fxPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); // effets (réutilisé)
     private final android.graphics.Path inkPath = new android.graphics.Path();
 
     private final Runnable homeMenu = () -> {
@@ -754,7 +755,9 @@ final class HomeView extends FrameLayout {
             return;
         }
         float p = Math.min(1f, (since - 120) / (float) (LONG_PRESS_MS - 120));
-        android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        android.graphics.Paint pt = fxPaint;
+        pt.reset();
+        pt.setAntiAlias(true);
         int accent = Store.get(getContext()).accent();
         float r = 34 * dp;
         pt.setColor(accent);
@@ -792,7 +795,9 @@ final class HomeView extends FrameLayout {
             return;
         }
         float e = 1f - (1f - t) * (1f - t) * (1f - t);
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        android.graphics.Paint p = fxPaint;
+        p.reset();
+        p.setAntiAlias(true);
         int accent = Store.get(getContext()).accent();
         p.setStyle(android.graphics.Paint.Style.FILL);
         p.setColor(accent);
@@ -876,7 +881,9 @@ final class HomeView extends FrameLayout {
         float a = brightOn ? 1f : 1f - since / 700f;
         float w = 44 * dp, h = Math.min(getHeight() * 0.42f, 300 * dp);
         float x = getWidth() - w - 22 * dp, y = (getHeight() - h) / 2f;
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        android.graphics.Paint p = fxPaint;
+        p.reset();
+        p.setAntiAlias(true);
         p.setColor(0xCC15171C);
         p.setAlpha((int) (0xCC * a));
         c.drawRoundRect(x, y, x + w, y + h, w / 2, w / 2, p);

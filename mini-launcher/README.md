@@ -187,6 +187,9 @@ L'écran principal est une grille de tuiles ; chaque tuile ouvre sa page :
   raccourcis autour d'elle (nouveau message, itinéraire, contact…) ; glisser dessus et
   lâcher. Retour comme pour les sous-dossiers. Réglable (Favoris et dossiers).
   « Animations : aucune » coupe tout.
+- Fluidité : l'accueil demande le mode d'affichage le plus rapide (120 Hz si l'écran le
+  permet) ; dégradés gardés en mémoire au lieu d'être recréés à chaque image ; animations qui
+  partent vite et se posent en douceur ; ombre portée sous les icônes des cercles.
 - Finitions : flou du fond derrière les panneaux (Android 12+, réglable), lignes qui
   apparaissent en cascade, dossiers avec rebond léger, survol progressif, liseré façon verre,
   assombrissement en halo, icône qui se resserre sous le doigt.

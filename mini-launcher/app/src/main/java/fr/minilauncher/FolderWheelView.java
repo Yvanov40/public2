@@ -50,6 +50,13 @@ final class FolderWheelView extends View {
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);  // liseré clair, effet verre
     private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);  // assombrissement en halo
     private boolean glowMoving;
+    private android.graphics.Shader veilShader;
+    private float veilX, veilY;
+    private android.graphics.SweepGradient sheenShader;
+    private float sheenX = -1, sheenY = -1;
+    private final android.graphics.Matrix sheenMatrix = new android.graphics.Matrix();
+    private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     void setStyle(int s) {
         style = Math.max(0, Math.min(3, s));
@@ -829,18 +836,25 @@ final class FolderWheelView extends View {
         closing = null;
         float f = store.speedFactor();
         long now = SystemClock.uptimeMillis();
-        float t = f == 0f ? 1f : Math.min(1f, (now - openedAt) / (340f * f));
+        float t = f == 0f ? 1f : Math.min(1f, (now - openedAt) / (280f * f));
         // Courbe « ressort » : part vite, dépasse un peu, se pose.
-        float ease = t >= 1f ? 1f : (float) (1 - Math.pow(1 - t, 3));
+        // Part très vite (impression de vitesse), se pose en douceur.
+        float ease = t >= 1f ? 1f : (float) (1 - Math.pow(1 - t, 4));
         float td = f == 0f ? 1f : Math.min(1f, (now - dimAt) / (200f * f));
         // Assombrissement en halo : un peu plus clair autour du dossier, plus dense au loin.
         float dim = store.dimPercent() / 100f * (1f - (1f - td) * (1f - td));
         if (dim > 0f) {
             float reach = (float) Math.hypot(getWidth(), getHeight()) * 0.75f;
             float ox = parents.isEmpty() ? cx : parents.peekLast().cx, oy = parents.isEmpty() ? cy : parents.peekLast().cy;
-            veil.setShader(new android.graphics.RadialGradient(ox, oy, Math.max(1f, reach),
-                    new int[]{Color.argb((int) (255 * dim * 0.78f), 0, 0, 0), Color.argb((int) (255 * Math.min(1f, dim * 1.12f)), 0, 0, 0)},
-                    new float[]{0.15f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            // Le dégradé n'est recréé que si le centre change ; l'intensité passe par l'opacité.
+            if (veilShader == null || ox != veilX || oy != veilY) {
+                veilX = ox;
+                veilY = oy;
+                veilShader = new android.graphics.RadialGradient(ox, oy, Math.max(1f, reach),
+                        new int[]{0xC7000000, 0xFF000000}, new float[]{0.15f, 1f}, android.graphics.Shader.TileMode.CLAMP);
+            }
+            veil.setShader(veilShader);
+            veil.setAlpha((int) (255 * Math.min(1f, dim * 1.12f)));
             canvas.drawPaint(veil);
         }
         glowMoving = false;
@@ -907,7 +921,7 @@ final class FolderWheelView extends View {
     private void drawClosing(Canvas canvas) {
         if (closing == null) return;
         float f = store.speedFactor();
-        float t = Math.min(1f, (SystemClock.uptimeMillis() - closingAt) / (200f * Math.max(0.1f, f)));
+        float t = Math.min(1f, (SystemClock.uptimeMillis() - closingAt) / (170f * Math.max(0.1f, f)));
         if (t >= 1f) {
             closing = null;
             burst = -1;
@@ -1011,14 +1025,19 @@ final class FolderWheelView extends View {
         // Reflet : une lueur fait lentement le tour de l'anneau tant que le cercle est ouvert.
         if (full && ease >= 1f && style == CIRCLE && !arcs.isEmpty() && store.speedFactor() != 0f) {
             float rot = (SystemClock.uptimeMillis() % 6000) / 6000f * 360f;
-            android.graphics.SweepGradient sheen = new android.graphics.SweepGradient(cx, cy,
-                    new int[]{0x00FFFFFF, 0x00FFFFFF, 0x22FFFFFF, 0x00FFFFFF, 0x00FFFFFF},
-                    new float[]{0f, 0.38f, 0.5f, 0.62f, 1f});
-            android.graphics.Matrix m = new android.graphics.Matrix();
-            m.setRotate(rot, cx, cy);
-            sheen.setLocalMatrix(m);
-            Paint sp = new Paint(band);
-            sp.setShader(sheen);
+            if (sheenShader == null || sheenX != cx || sheenY != cy) {
+                sheenX = cx;
+                sheenY = cy;
+                sheenShader = new android.graphics.SweepGradient(cx, cy,
+                        new int[]{0x00FFFFFF, 0x00FFFFFF, 0x22FFFFFF, 0x00FFFFFF, 0x00FFFFFF},
+                        new float[]{0f, 0.38f, 0.5f, 0.62f, 1f});
+            }
+            sheenMatrix.setRotate(rot, cx, cy);
+            sheenShader.setLocalMatrix(sheenMatrix);
+            Paint sp = sheenPaint;
+            sp.setStyle(Paint.Style.STROKE);
+            sp.setStrokeWidth(band.getStrokeWidth());
+            sp.setShader(sheenShader);
             sp.setAlpha((int) (255 * a));
             for (float[] arc : arcs) {
                 oval.set(cx - arc[0], cy - arc[0], cx + arc[0], cy + arc[0]);
@@ -1133,6 +1152,13 @@ final class FolderWheelView extends View {
                 }
             }
             Drawable icon = s.app.icon;
+            if (icon != null && full) {
+                // Ombre portée douce sous l'icône : elle flotte au-dessus de l'anneau.
+                shadow.setColor(Color.BLACK);
+                shadow.setAlpha((int) (60 * k * a));
+                oval.set(x - hh * 0.82f, y + hh * 0.62f, x + hh * 0.82f, y + hh * 1.08f);
+                canvas.drawOval(oval, shadow);
+            }
             if (icon != null) {
                 icon.setBounds((int) (x - hh), (int) (y - hh), (int) (x + hh), (int) (y + hh));
                 icon.setAlpha((int) (255 * k * a * (1f - 0.35f * age)));
