@@ -22,6 +22,14 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   liste : case « Format » du menu) ; lâcher sur l'appli voulue.
 - Menu de l'accueil : verrouiller la disposition (plus rien ne bouge), verrouiller l'écran.
 
+## Mosaïque
+
+Une case sous le pouce (module, Réglages > Modules) qui contient toutes les applis en
+miniature, toujours dans le même ordre (alphabétique). Appuyer et maintenir : elle s'agrandit
+depuis le doigt (l'endroit touché reste sous le doigt), une loupe grossit et écarte les
+applis autour du doigt, une bulle au-dessus du pouce montre l'appli visée et son nom ; lâcher
+l'ouvre, lâcher ailleurs referme. Glisser la case tout de suite, sans attendre : la déplacer.
+
 ## Bulle alphabet
 
 Une bulle sur l'accueil (module, Réglages > Modules). Appuyer dessus : les lettres s'ouvrent

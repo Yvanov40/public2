@@ -413,12 +413,16 @@ public final class SettingsActivity extends Activity {
                 store.alphaLearn(), on -> store.setFlag(Store.ALPHA_LEARN, on));
         toggle("Alphabet sur les bords", "L'index A–Z des deux côtés de l'écran", store.alphaOn(),
                 on -> store.setFlag(Store.ALPHA_ON, on));
+        toggle("Mosaïque", "Une case sous le pouce avec toutes les applis : maintenir pour zoomer",
+                store.flag("mosaicOn", true), on -> store.setFlag("mosaicOn", on));
         toggle("Bulle alphabet", "Une bulle sur l'accueil : les lettres en cercle, comme un dossier",
                 store.flag("sphereOn", true), on -> store.setFlag("sphereOn", on));
         note("Lettres dessinées coupées : les glissés partent tout de suite, sans attendre le lever "
                 + "du doigt. Appui long dans le vide : menu de l'accueil. Bulle alphabet : appuyer sur la "
                 + "bulle, glisser sur une lettre (ses applis s'ouvrent autour), puis jusqu'à l'appli et "
-                + "lâcher ; maintenir la bulle sans bouger pour la déplacer.");
+                + "lâcher ; maintenir la bulle sans bouger pour la déplacer. Mosaïque : maintenir la case, "
+                + "glisser jusqu'à l'appli (une bulle au-dessus du pouce la montre) et lâcher ; la "
+                + "glisser tout de suite, sans attendre, pour la déplacer.");
         section("Autres");
         toggle("Pastilles de notification", "Réglages dans la tuile Pastilles", store.badges(),
                 on -> store.setFlag(Store.BADGES, on));

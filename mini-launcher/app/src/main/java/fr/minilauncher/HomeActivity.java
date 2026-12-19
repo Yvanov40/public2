@@ -40,6 +40,7 @@ public final class HomeActivity extends Activity
     private boolean returning;
     private Depth depth;
     private SphereView sphere;
+    private MosaicView mosaic;
     private AppRepository repository;
     private AppWidgetHost widgetHost;
     private AppWidgetManager widgetManager;
@@ -58,6 +59,7 @@ public final class HomeActivity extends Activity
             if (isDestroyed()) return;
             grid.setApps(apps);
             strip.setApps(apps);
+            if (mosaic != null) mosaic.refresh();
         }
     };
 
@@ -93,6 +95,9 @@ public final class HomeActivity extends Activity
         home = new HomeView(this, grid, strip, folderWheel, this);
         sphere = new SphereView(this);
         home.setSphere(sphere);
+        mosaic = new MosaicView(this);
+        mosaic.setFocus(() -> focusHome(true), () -> focusHome(false));
+        home.setMosaic(mosaic);
         home.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -447,6 +452,7 @@ public final class HomeActivity extends Activity
         }
         Store.get(this).pruneFolders();
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
+        mosaic.invalidate();
         if (returning) {
             returning = false;
             // Après la mise en place de la grille : l'accueil revient en vague, l'horloge glisse.

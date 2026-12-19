@@ -77,6 +77,14 @@ final class HomeView extends FrameLayout {
     private float brightMid, brightStart, brightPos;
     private int brightMax;
     private long brightShownAt;
+    private MosaicView mosaic;
+    private boolean mosaicForwarding;
+
+    void setMosaic(MosaicView m) {
+        mosaic = m;
+        addView(m, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
     private SphereView sphere;
     private boolean sphereForwarding;
 
@@ -430,6 +438,7 @@ final class HomeView extends FrameLayout {
         strip.setSafe(insets);
         folderWheel.setSafe(insets);
         if (sphere != null) sphere.setSafe(insets);
+        if (mosaic != null) mosaic.setSafe(insets);
         return super.onApplyWindowInsets(in);
     }
 
@@ -455,6 +464,14 @@ final class HomeView extends FrameLayout {
         if (ghostApp != null) return ghostTouch(e);
         if (grid.isResizing() || resizeConsume) return resizeTouch(e);
         if (pendingItemDrag) return pendingTouch(e);
+        // Mosaïque : appui sur la case, tout le geste lui revient jusqu'au lever du doigt.
+        if (mosaic != null && (mosaicForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
+                && mosaic.hit(e.getX(), e.getY())))) {
+            if (action == MotionEvent.ACTION_DOWN) mosaicForwarding = true;
+            boolean r = mosaic.handleTouch(e);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mosaicForwarding = false;
+            return r;
+        }
         // Bulle alphabet : déplacement en cours, ou appui qui ouvre les lettres en cercle.
         if (sphere != null && sphereForwarding) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) sphereForwarding = false;
