@@ -25,10 +25,42 @@ object Yt {
         try { ServiceList.YouTube.suggestionExtractor.suggestionList(query).orEmpty() } catch (_: Exception) { emptyList() }
     }
 
+    /** Page suivante de chaque recherche (« filtre|requête »), pour « Plus de résultats ». */
+    private val nexts = java.util.concurrent.ConcurrentHashMap<String, org.schabi.newpipe.extractor.Page>()
+    private val ended = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    private fun keep(key: String, next: org.schabi.newpipe.extractor.Page?) {
+        if (next != null && org.schabi.newpipe.extractor.Page.isValid(next)) { nexts[key] = next; ended.remove(key) }
+        else { nexts.remove(key); ended.add(key) }
+    }
+
+    /** Reste-t-il des résultats à charger pour cette recherche ? */
+    fun hasMore(query: String, filter: String = "all") = "$filter|$query" !in ended
+
+    /** Résultats suivants d'une recherche déjà faite (vide s'il n'y en a plus). */
+    suspend fun searchMore(query: String, filter: String = "all"): List<InfoItem> = withContext(Dispatchers.IO) {
+        val key = "$filter|$query"
+        var first: List<InfoItem> = emptyList()
+        if (nexts[key] == null) {
+            // Recherche faite autrement (pendant la frappe, serveur relais…) : on repart de la première page
+            val ex = ServiceList.YouTube.getSearchExtractor(query, listOf(filter), "")
+            ex.fetchPage()
+            keep(key, ex.initialPage.nextPage)
+            first = ex.initialPage.items
+        }
+        val page = nexts[key] ?: return@withContext first
+        val r = org.schabi.newpipe.extractor.search.SearchInfo.getMoreItems(
+            ServiceList.YouTube, ServiceList.YouTube.searchQHFactory.fromQuery(query, listOf(filter), ""), page
+        )
+        keep(key, r.nextPage)
+        first + r.items
+    }
+
     suspend fun search(query: String, filter: String = "all"): List<InfoItem> = withContext(Dispatchers.IO) {
         try {
             val ex = ServiceList.YouTube.getSearchExtractor(query, listOf(filter), "")
             ex.fetchPage()
+            keep("$filter|$query", ex.initialPage.nextPage)
             ex.initialPage.items
         } catch (e: Exception) {
             // YouTube refuse : recherche via un serveur relais

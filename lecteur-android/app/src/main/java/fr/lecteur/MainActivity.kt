@@ -2606,6 +2606,7 @@ class MainActivity : AppCompatActivity() {
         musicStack.clear()
         searchJob?.cancel(); musicJob?.cancel(); podSearchJob?.cancel()
         searchQuery = q; searchResults = yt; podResults = pods; searchPending = false
+        songsShown = 8; albumsShown = 8; podMoreFor = null
         musicQuery = q; musicResult = r
         podQuery = q; podResults2 = pods
         show(ALL)
@@ -2624,6 +2625,7 @@ class MainActivity : AppCompatActivity() {
         if (podPage?.page == 0) podPage = null
         musicStack.clear()
         searchQuery = q; searchResults = emptyList(); podResults = emptyList(); searchPending = true
+        songsShown = 8; albumsShown = 8; podMoreFor = null
         musicQuery = q; musicResult = null
         podQuery = q; podResults2 = null
         show(ALL)
@@ -2660,6 +2662,45 @@ class MainActivity : AppCompatActivity() {
 
     private var searchPending = false
 
+    /** « Plus de résultats » : boutons en cours de chargement, et nombre de titres / albums affichés. */
+    private val moreBusy = HashSet<String>()
+    private var songsShown = 8
+    private var albumsShown = 8
+    private var podMoreFor: String? = null
+
+    /** Bouton en bas d'une liste de résultats ; « Chargement… » pendant que la suite arrive. */
+    private fun moreRow(key: String, label: String, load: suspend () -> Unit): Row =
+        if (key in moreBusy) Row.Note("Chargement de la suite…", R.drawable.ic_search)
+        else Row.Entry(label, null, null, R.drawable.ic_add, onClick = {
+            moreBusy += key
+            renderAll()
+            lifecycleScope.launch {
+                try {
+                    load()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    snack("Impossible de charger la suite : ${e.message}")
+                } finally {
+                    moreBusy -= key
+                    renderAll()
+                }
+            }
+        })
+
+    /** Vidéos et chaînes suivantes de la recherche en cours. */
+    private fun moreVideosRow(q: String): Row? {
+        if (!Yt.hasMore(q, "all")) return null
+        return moreRow("yt", "Plus de vidéos") {
+            val add = Yt.searchMore(q, "all").filter { it is StreamInfoItem || it is ChannelInfoItem }
+            if (searchQuery != q) return@moreRow
+            val known = searchResults.map { it.url }.toHashSet()
+            val fresh = add.filter { it.url !in known }
+            if (fresh.isEmpty()) snack("Pas d'autres résultats")
+            searchResults = searchResults + fresh
+        }
+    }
+
     /** « Tout » pendant une recherche : le meilleur de chaque type, avec un lien vers l'onglet complet. */
     private fun searchAllRows(rows: MutableList<Row>, q: String) {
         rows += Row.Header("Résultats pour « $q »", "Fermer") { clearSearch() }
@@ -2687,6 +2728,7 @@ class MainActivity : AppCompatActivity() {
             rows += Row.Header("Autres vidéos")
             yt.drop(6).forEach { rows += it }
         }
+        if (yt.isNotEmpty()) moreVideosRow(q)?.let { rows += it }
         if (yt.isEmpty() && podResults.isEmpty() && (r == null || r.songs.isEmpty() && r.albums.isEmpty() && r.artists.isEmpty()))
             rows += Row.Note("Aucun résultat pour « $q ».", R.drawable.ic_search)
     }
@@ -3663,6 +3705,7 @@ class MainActivity : AppCompatActivity() {
                 rows += Row.Header("Vidéos")
             }
             ytRows.drop(4).forEach { rows += it }
+            moreVideosRow(q)?.let { rows += it }
             return
         }
         val searches = Store.searches()
@@ -3935,7 +3978,17 @@ class MainActivity : AppCompatActivity() {
                 res.isEmpty() -> rows += Row.Note(
                     "Aucun podcast ni flux trouvé.\nEssaie d'autres mots, ou colle directement l'adresse du flux RSS."
                 )
-                else -> res.forEach { rows += podRow(it) }
+                else -> {
+                    res.forEach { rows += podRow(it) }
+                    if (podMoreFor != q && !looksLikeLink(q)) rows += moreRow("pods", "Plus de podcasts") {
+                        val more = Pod.search(q, more = true)
+                        if (podQuery != q) return@moreRow
+                        val known = res.map { it.feedUrl }.toHashSet()
+                        val add = more.filter { it.feedUrl !in known }
+                        podMoreFor = q
+                        if (add.isEmpty()) snack("Pas d'autres podcasts") else podResults2 = res + add
+                    }
+                }
             }
             return
         }
@@ -4113,6 +4166,7 @@ class MainActivity : AppCompatActivity() {
         }
         podQuery = text
         podResults2 = null
+        podMoreFor = null
         subsMode = "pod"
         podPage?.takeIf { it.page == 0 }?.let { podPage = null }
         show(SUBS)
@@ -5240,6 +5294,7 @@ class MainActivity : AppCompatActivity() {
         hideKeyboard()
         musicQuery = q
         musicResult = null
+        songsShown = 8; albumsShown = 8
         musicStack.clear()
         render(MUSIC)
         musicJob?.cancel()
@@ -5601,7 +5656,15 @@ class MainActivity : AppCompatActivity() {
             }
             if (r.songs.isNotEmpty()) {
                 rows += Row.Header("Titres", "Tout lire") { Music.play(r.songs, 0); openNowPlayingSoon() }
-                r.songs.indices.take(8).forEach { rows += trackRow(r.songs, it) }
+                r.songs.indices.take(songsShown).forEach { rows += trackRow(r.songs, it) }
+                if (songsShown < r.songs.size || Music.hasMore(q, "music_songs")) rows += moreRow("songs", "Plus de titres") {
+                    songsShown += 12
+                    if (songsShown > r.songs.size && Music.hasMore(q, "music_songs")) {
+                        val known = r.songs.map { it.url }.toHashSet()
+                        r.songs = r.songs + Music.searchMore(q, "music_songs").filterIsInstance<StreamInfoItem>()
+                            .map(Music::track).filter { it.url !in known }
+                    }
+                }
             }
             if (r.artists.isNotEmpty()) {
                 rows += Row.Header("Artistes")
@@ -5609,7 +5672,15 @@ class MainActivity : AppCompatActivity() {
             }
             if (r.albums.isNotEmpty()) {
                 rows += Row.Header("Albums")
-                r.albums.take(8).forEach { rows += albumRow(it, "Album") }
+                r.albums.take(albumsShown).forEach { rows += albumRow(it, "Album") }
+                if (albumsShown < r.albums.size || Music.hasMore(q, "music_albums")) rows += moreRow("albums", "Plus d'albums") {
+                    albumsShown += 12
+                    if (albumsShown > r.albums.size && Music.hasMore(q, "music_albums")) {
+                        val known = r.albums.map { it.url }.toHashSet()
+                        r.albums = r.albums + Music.searchMore(q, "music_albums").filterIsInstance<org.schabi.newpipe.extractor.playlist.PlaylistInfoItem>()
+                            .map(Music::album).filter { it.url !in known }
+                    }
+                }
             }
             if (r.playlists.isNotEmpty()) {
                 rows += Row.Header("Playlists")

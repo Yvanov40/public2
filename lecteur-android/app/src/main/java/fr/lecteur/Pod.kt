@@ -68,9 +68,9 @@ object Pod {
     }
 
     /** Recherche dans deux annuaires (Apple Podcasts et fyyd), résultats fusionnés. */
-    suspend fun search(term: String): List<Podcast> = coroutineScope {
-        val apple = async(Dispatchers.IO) { runCatching { searchApple(term) }.getOrDefault(emptyList()) }
-        val fyyd = async(Dispatchers.IO) { runCatching { searchFyyd(term) }.getOrDefault(emptyList()) }
+    suspend fun search(term: String, more: Boolean = false): List<Podcast> = coroutineScope {
+        val apple = async(Dispatchers.IO) { runCatching { searchApple(term, if (more) 100 else 20) }.getOrDefault(emptyList()) }
+        val fyyd = async(Dispatchers.IO) { runCatching { searchFyyd(term, if (more) 50 else 20) }.getOrDefault(emptyList()) }
         val a = apple.await()
         val f = fyyd.await()
         if (a.isEmpty() && f.isEmpty()) {
@@ -120,12 +120,12 @@ object Pod {
         out.values.take(15).toList()
     }
 
-    private fun searchApple(term: String): List<Podcast> {
+    private fun searchApple(term: String, limit: Int = 20): List<Podcast> {
         val url = Uri.parse("https://itunes.apple.com/search").buildUpon()
             .appendQueryParameter("media", "podcast")
             .appendQueryParameter("entity", "podcast")
             .appendQueryParameter("country", "FR")
-            .appendQueryParameter("limit", "20")
+            .appendQueryParameter("limit", limit.toString())
             .appendQueryParameter("term", term)
             .build().toString()
         val arr = JSONObject(get(url)).optJSONArray("results") ?: return emptyList()
@@ -139,10 +139,10 @@ object Pod {
         }
     }
 
-    private fun searchFyyd(term: String): List<Podcast> {
+    private fun searchFyyd(term: String, count: Int = 20): List<Podcast> {
         val url = Uri.parse("https://api.fyyd.de/0.2/search/podcast").buildUpon()
             .appendQueryParameter("title", term)
-            .appendQueryParameter("count", "20")
+            .appendQueryParameter("count", count.toString())
             .build().toString()
         val arr = JSONObject(get(url)).optJSONArray("data") ?: return emptyList()
         return (0 until arr.length()).mapNotNull { i ->

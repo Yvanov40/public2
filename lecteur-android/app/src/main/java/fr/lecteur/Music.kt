@@ -60,7 +60,7 @@ object Music {
     // ——— Catalogue YouTube Music ———
     data class Album(val url: String, val title: String, val artist: String?, val thumb: String?, val count: Long = -1)
     data class Artist(val url: String, val name: String, val thumb: String?)
-    class SearchResult(val songs: List<Track>, val albums: List<Album>, val artists: List<Artist>, val playlists: List<Album>)
+    class SearchResult(var songs: List<Track>, var albums: List<Album>, val artists: List<Artist>, val playlists: List<Album>)
 
     fun clean(a: String?) = a?.removeSuffix(" - Topic")?.trim()?.ifEmpty { null }
     private fun fix(u: String) = u.replace("music.youtube.com", "www.youtube.com")
@@ -74,12 +74,30 @@ object Music {
         fix(it.url), it.name, clean(it.uploaderName), Sources.bestThumb(it.thumbnails, 200), it.streamCount
     )
 
+    private val nexts = java.util.concurrent.ConcurrentHashMap<String, Page>()
+
     private fun searchRaw(q: String, filter: String) = try {
         val ex = ServiceList.YouTube.getSearchExtractor(q, listOf(filter), "")
         ex.fetchPage()
+        val next = ex.initialPage.nextPage
+        if (next != null && Page.isValid(next)) nexts["$filter|$q"] = next else nexts.remove("$filter|$q")
         ex.initialPage.items
     } catch (_: Exception) {
         emptyList()
+    }
+
+    fun hasMore(q: String, filter: String) = nexts.containsKey("$filter|$q")
+
+    /** Titres (« music_songs ») ou albums (« music_albums ») suivants d'une recherche. */
+    suspend fun searchMore(q: String, filter: String): List<org.schabi.newpipe.extractor.InfoItem> = withContext(Dispatchers.IO) {
+        val key = "$filter|$q"
+        val page = nexts[key] ?: return@withContext emptyList()
+        val r = org.schabi.newpipe.extractor.search.SearchInfo.getMoreItems(
+            ServiceList.YouTube, ServiceList.YouTube.searchQHFactory.fromQuery(q, listOf(filter), ""), page
+        )
+        val next = r.nextPage
+        if (next != null && Page.isValid(next)) nexts[key] = next else nexts.remove(key)
+        r.items
     }
 
     suspend fun search(q: String): SearchResult = coroutineScope {
