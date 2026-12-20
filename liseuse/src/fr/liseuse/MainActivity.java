@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_IMPORT = 1, REQ_EXPORT = 2, REQ_IMAGE = 3, REQ_DOSSIER = 4, REQ_PDF = 5;
     private org.json.JSONArray exportIds;
     static final int NB_ICONES = 8;
-    private String nomRaccourci = "Liseuse";
+    private String nomRaccourci = "Lectio";
 
     private WebView web;
     private static final String URL_GOOGLE = "https://www.googleapis.com/books/v1/volumes?maxResults=3&printType=books&q=";
@@ -1859,7 +1859,7 @@ public final class MainActivity extends Activity {
             ui.post(new Runnable() {
                 @Override
                 public void run() {
-                    nomRaccourci = nom == null || nom.trim().isEmpty() ? "Liseuse" : nom.trim();
+                    nomRaccourci = nom == null || nom.trim().isEmpty() ? "Lectio" : nom.trim();
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("image/*");
@@ -2009,7 +2009,7 @@ public final class MainActivity extends Activity {
                     try {
                         new MiseAJour(MainActivity.this).ouvrirAutorisation();
                     } catch (Exception e) {
-                        toast("Ouvrez Paramètres → Applications → Liseuse → Installer des applis inconnues.");
+                        toast("Ouvrez Paramètres → Applications → Lectio → Installer des applis inconnues.");
                     }
                 }
             });

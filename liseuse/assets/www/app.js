@@ -93,10 +93,10 @@ function majPro() {
   if (app.pro.edition === 'complete') {
     z.innerHTML = '<p class="texte-reglage">Édition complète : toutes les fonctions sont débloquées.</p>';
   } else if (app.pro.actif) {
-    z.innerHTML = '<p class="texte-reglage"><strong>Liseuse Pro est activée.</strong> Merci pour votre soutien !</p>';
+    z.innerHTML = '<p class="texte-reglage"><strong>Lectio Pro est activée.</strong> Merci pour votre soutien !</p>';
   } else {
     z.innerHTML = `<p class="texte-reglage">Débloquez les PDF, les dossiers, la sélection multiple et toute la personnalisation, en un seul achat.</p>
-      <div class="boutons-pro"><button class="bouton plein" id="b-pro">Découvrir Liseuse Pro${app.pro.prix ? ' — ' + esc(app.pro.prix) : ''}</button>
+      <div class="boutons-pro"><button class="bouton plein" id="b-pro">Découvrir Lectio Pro${app.pro.prix ? ' — ' + esc(app.pro.prix) : ''}</button>
       <button class="bouton lien" id="b-restaurer">Restaurer un achat</button></div>`;
     $('#b-pro').onclick = () => ecranPro(null);
     $('#b-restaurer').onclick = () => { if (A) A.restaurerPro(); };
@@ -106,7 +106,7 @@ function majPro() {
 /** Fenêtre de présentation de la version Pro. */
 async function ecranPro(raison) {
   const prix = app.pro.prix;
-  const v = await dialogue('Liseuse Pro', `${raison ? `<p class="raison-pro"><strong>${esc(raison)}</strong> : c'est une fonction de Liseuse Pro.</p>` : ''}
+  const v = await dialogue('Lectio Pro', `${raison ? `<p class="raison-pro"><strong>${esc(raison)}</strong> : c'est une fonction de Lectio Pro.</p>` : ''}
     <ul class="avantages-pro">
       <li><svg><use href="#i-livre"/></svg><span><strong>PDF</strong> convertis en livre ou lus tels quels, même très gros</span></li>
       <li><svg><use href="#i-dossier"/></svg><span><strong>Dossiers</strong> et sous-dossiers pour ranger la bibliothèque</span></li>
@@ -187,7 +187,7 @@ async function evenementMaj(e) {
   } else if (e.type === 'maj-autorisation') {
     $('#import').classList.remove('actif');
     const ok = await dialogue('Une autorisation est nécessaire',
-      `<p>Pour installer la mise à jour, Android demande d'autoriser Liseuse à installer des applications.</p>
+      `<p>Pour installer la mise à jour, Android demande d'autoriser Lectio à installer des applications.</p>
        <p>Touchez « Ouvrir le réglage », activez <strong>« Autoriser cette source »</strong>, puis revenez ici : l'installation reprendra.</p>`,
       [{ texte: 'Annuler', valeur: false }, { texte: 'Ouvrir le réglage', classe: 'plein', valeur: true }]);
     if (!ok) return;
@@ -255,7 +255,7 @@ async function raccourciPerso() {
   if (!exigerPro('Le raccourci personnalisé')) return;
   const nom = await dialogue('Raccourci personnalisé', `<label for="r-nom">Nom sous l'icône</label><input type="text" id="r-nom" value="Mes livres" maxlength="24">
     <p>Choisissez ensuite une image (photo, dessin…) : elle sera recadrée en carré.</p>`,
-    [{ texte: 'Annuler', valeur: null }, { texte: 'Choisir l\'image', classe: 'plein', valeur: () => $('#r-nom').value.trim() || 'Liseuse' }]);
+    [{ texte: 'Annuler', valeur: null }, { texte: 'Choisir l\'image', classe: 'plein', valeur: () => $('#r-nom').value.trim() || 'Lectio' }]);
   if (nom && A) A.raccourciPerso(nom);
 }
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Liseuse</title>
+<title>Lectio</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -15,6 +15,8 @@
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
     <symbol id="i-plus-v" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></symbol>
     <symbol id="i-aa" viewBox="0 0 24 24"><path d="M3 19l5-13 5 13M4.8 14.5h6.4M14 19l3.5-9 3.5 9M15.2 16h4.6"/></symbol>
+    <symbol id="i-oeil" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-oeil-barre" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20L20 4"/></symbol>
     <symbol id="i-signet" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
     <symbol id="i-cherche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
     <symbol id="i-reglages" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
@@ -112,7 +114,7 @@
       <p class="note-reglage">Ces choix s'appliquent aux prochains documents. Pour un livre déjà ajouté, utilisez « Reconvertir » dans son menu.</p>
     </div>
     <div class="groupe">
-      <h3>Liseuse Pro</h3>
+      <h3>Lectio Pro</h3>
       <div id="etat-pro"></div>
     </div>
     <div class="groupe">
@@ -149,7 +151,7 @@
     </div>
     <div class="groupe">
       <h3>À propos</h3>
-      <p class="texte-reglage">Liseuse <span id="version"></span> — convertit vos documents Word en livres EPUB et les affiche page par page. Tout reste sur le téléphone : aucun fichier n'est envoyé sur Internet.</p>
+      <p class="texte-reglage">Lectio <span id="version"></span> — convertit vos documents Word en livres EPUB et les affiche page par page. Tout reste sur le téléphone : aucun fichier n'est envoyé sur Internet.</p>
       <p class="texte-reglage petit">Polices : Literata, EB Garamond, Crimson Pro, Libre Baskerville, Lora, Source Serif 4, Alegreya, Merriweather, Bitter, Nunito, Charis SIL, Gentium Book Plus, Atkinson Hyperlegible Next, Lexend, Andika, OpenDyslexic (licence SIL Open Font 1.1). Lecture des PDF : pdf.js, © Mozilla (licence Apache 2.0).</p>
     </div>
   </div>
@@ -172,6 +174,7 @@
   <div id="menu-haut" class="menu-haut">
     <button class="ico" id="l-retour" aria-label="Bibliothèque"><svg><use href="#i-retour"/></svg></button>
     <div class="menu-titre"><strong id="l-titre"></strong><small id="l-auteur"></small></div>
+    <button class="ico" id="l-reviser" aria-label="Mode révision : cacher les passages" hidden><svg><use href="#i-oeil-barre"/></svg></button>
     <button class="ico" id="l-cherche" aria-label="Rechercher"><svg><use href="#i-cherche"/></svg></button>
     <button class="ico" id="l-signet" aria-label="Marque-page"><svg><use href="#i-signet"/></svg></button>
   </div>

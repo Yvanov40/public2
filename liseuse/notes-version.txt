@@ -1,1 +1,1 @@
-Nouveau thème « Nuit rouge » : texte rouge sur noir profond, menus et images en rouge, idéal pour lire la nuit.
+L'appli s'appelle désormais Lectio. Nouveau mode révision dans « Mes révisions » : les passages sont cachés, touchez-les pour les révéler.

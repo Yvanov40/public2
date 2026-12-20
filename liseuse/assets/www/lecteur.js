@@ -6,7 +6,7 @@ const lecteur = window.lecteur = (() => {
   const DEFAUT = {
     taille: 19, theme: 'creme', police: 'literata', interligne: 1.55, marges: 22,
     alignement: 'justifie', paragraphes: 'retrait', mode: 'pages', images: 'document', imagesSombre: 'attenuer',
-    cesure: true, gras: false, couleursDoc: true, deuxPages: true, animation: true, uneMain: false,
+    cesure: true, gras: false, reviser: true, couleursDoc: true, deuxPages: true, animation: true, uneMain: false,
     volume: true, pleinEcran: true, ecranAllume: false, infos: true, luminosite: -1, liensExternes: true, bordLum: true, bordTaille: true, pinceInterligne: true,
     chaud: 0, persoFond: '#f3ece0', persoTexte: '#2b2b2b'
   };
@@ -208,6 +208,8 @@ const lecteur = window.lecteur = (() => {
     $('#l-titre').textContent = livre.titre || info.titre;
     $('#l-auteur').textContent = livre.auteur || info.auteur || '';
     construireToc();
+    majBoutonReviser();
+    if (estRevisions() && R.reviser) setTimeout(() => app.toast('Mode révision : touchez un passage pour le révéler · 👁 en haut pour tout afficher', 3500), 900);
     menus(false);
     appliquerTheme();
     systeme(true);
@@ -410,6 +412,16 @@ const lecteur = window.lecteur = (() => {
     r.push(`hr.scene { border: 0 !important; text-align: center; height: auto; } hr.scene::after { content: "* * *"; letter-spacing: .4em; color: ${t.doux}; }`);
     r.push(`#liseuse-suite { margin: 2.5em 0 1em; padding: 1em; text-align: center; border-radius: 12px; border: 1px solid rgba(128,128,128,.35); color: ${t.lien} !important; font-weight: 600; text-indent: 0; }`);
     r.push(`table { max-width: 100%; }`);
+    // mode révision (livre « Mes révisions ») : les passages sont cachés, un toucher les révèle.
+    // Le texte reste en place (transparent) : la mise en page ne change pas.
+    if (estRevisions() && R.reviser) {
+      const voile = t.sombre ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)';
+      r.push(`body blockquote.passage:not(.vu) { position: relative !important; border-radius: 8px; background: ${voile} !important; cursor: pointer; }`);
+      r.push(`body blockquote.passage:not(.vu), body blockquote.passage:not(.vu) * { color: transparent !important; text-shadow: none !important; }`);
+      r.push(`body blockquote.passage:not(.vu)::after { content: "Toucher pour révéler"; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: .8em; font-style: italic; font-weight: normal; color: ${t.doux} !important; }`);
+      r.push(`body blockquote.passage.vu { animation: liseuse-revele .35s ease; }`);
+      r.push(`@keyframes liseuse-revele { from { opacity: .2; } to { opacity: 1; } }`);
+    }
     doc.getElementById('liseuse-theme').textContent = r.join('\n');
   }
 
@@ -722,6 +734,7 @@ const lecteur = window.lecteur = (() => {
     const a = cible && cible.closest && cible.closest('a[href]');
     if (a && !(lienExterne(a) && !R.liensExternes)) { lien(a); return true; }
     if (menusOn) { menus(false); return true; }
+    if (x >= (win.innerWidth || W) * 0.2 && x <= (win.innerWidth || W) * 0.8 && reveler(cible)) return true;
     const largeurT = win.innerWidth || W;
     const marque = cible && cible.closest && cible.closest('mark.liseuse-surl');
     if (marque && x >= largeurT * 0.3 && x <= largeurT * 0.7) { proposerRetrait(marque.getAttribute('data-s')); return true; }
@@ -1038,6 +1051,35 @@ const lecteur = window.lecteur = (() => {
   }
 
   // ================================================================ sommaire
+
+  // ================================================================ mode révision (cache-passage)
+
+  function estRevisions() { return !!(livre && (livre.revisions || livre.id === 'revisions')); }
+
+  function majBoutonReviser() {
+    const b = $('#l-reviser');
+    b.hidden = !estRevisions();
+    b.querySelector('use').setAttribute('href', R.reviser ? '#i-oeil-barre' : '#i-oeil');
+    b.setAttribute('aria-label', R.reviser ? 'Tout afficher' : 'Mode révision : cacher les passages');
+  }
+
+  function basculerReviser() {
+    R.reviser = !R.reviser;
+    sauverReglages();
+    if (doc) doc.querySelectorAll('blockquote.passage.vu').forEach(x => x.classList.remove('vu'));
+    styleLivre();
+    majBoutonReviser();
+    app.toast(R.reviser ? 'Mode révision : touchez un passage pour le révéler' : 'Tous les passages sont affichés');
+  }
+
+  /** Toucher sur un passage caché : on le révèle. Renvoie true si traité. */
+  function reveler(cible) {
+    if (!estRevisions() || !R.reviser || !cible || !cible.closest) return false;
+    const q = cible.closest('blockquote.passage');
+    if (!q || q.classList.contains('vu')) return false;
+    q.classList.add('vu');
+    return true;
+  }
 
   function construireToc() {
     const ol = $('#liste-toc');
@@ -1730,6 +1772,7 @@ const lecteur = window.lecteur = (() => {
     $('#l-toc').onclick = () => ouvrirTiroir('toc');
     $('#l-cherche').onclick = () => ouvrirTiroir('cherche');
     $('#l-signet').onclick = basculerSignet;
+    $('#l-reviser').onclick = basculerReviser;
     // pointerdown : agir avant que le toucher n'efface la sélection
     $('#b-surl').addEventListener('pointerdown', e => {
       e.preventDefault();
