@@ -9,7 +9,7 @@ RES = os.path.join(ICI, '..', 'res')
 
 # (nom, haut du dégradé, bas du dégradé, pages, traits, signet, motif)
 VARIANTES = [
-    ('classique', (196, 98, 66), (146, 68, 46), (255, 250, 240), (181, 84, 58), (70, 120, 200), 'livre'),
+    ('classique', (226, 112, 74), (150, 52, 62), (255, 250, 240), (181, 84, 58), (70, 120, 200), 'livre'),
     ('ocean', (52, 104, 168), (24, 58, 110), (245, 249, 255), (52, 104, 168), (240, 170, 60), 'livre'),
     ('foret', (66, 128, 88), (30, 78, 52), (247, 252, 244), (56, 110, 74), (220, 90, 70), 'livre'),
     ('lavande', (138, 110, 196), (92, 66, 150), (252, 249, 255), (120, 94, 180), (240, 190, 70), 'livre'),
@@ -26,6 +26,12 @@ def fond(haut, bas, arrondi=True):
     for y in range(S):
         t = y / S
         d.line([(0, y), (S, y)], fill=tuple(int(haut[k] + (bas[k] - haut[k]) * t) for k in range(3)) + (255,))
+    # reflet doux en haut à gauche
+    halo = Image.new('L', (S, S), 0)
+    ImageDraw.Draw(halo).ellipse([-S * .35, -S * .45, S * .75, S * .55], fill=38)
+    from PIL import ImageFilter
+    halo = halo.filter(ImageFilter.GaussianBlur(S * .08))
+    f = Image.composite(Image.new('RGBA', (S, S), (255, 255, 255, 255)), f, halo)
     if not arrondi:
         return f
     m = Image.new('L', (S, S), 0)
@@ -35,18 +41,47 @@ def fond(haut, bas, arrondi=True):
     return im
 
 
-def livre(d, pages, traits, signet):
-    cx, cy = S // 2, S // 2 + 40
-    ombre = (0, 0, 0, 70)
-    for dx, col in ((14, ombre), (0, pages + (255,))):
-        d.polygon([(cx, cy - 210 + dx), (cx - 330, cy - 270 + dx), (cx - 330, cy + 190 + dx), (cx, cy + 250 + dx)], fill=col)
-        d.polygon([(cx, cy - 210 + dx), (cx + 330, cy - 270 + dx), (cx + 330, cy + 190 + dx), (cx, cy + 250 + dx)], fill=col)
-    d.line([(cx, cy - 210), (cx, cy + 250)], fill=traits + (255,), width=10)
-    for i in range(5):
-        y = cy - 170 + i * 75
-        d.line([(cx - 280, y - 40), (cx - 50, y - 5)], fill=traits + (200,), width=18)
-        d.line([(cx + 50, y - 5), (cx + 280, y - 40)], fill=traits + (200,), width=18)
-    d.polygon([(cx + 170, cy - 262), (cx + 240, cy - 272), (cx + 240, cy - 120), (cx + 205, cy - 150), (cx + 170, cy - 112)], fill=signet + (255,))
+def _bezier(p0, p1, p2, p3, n=60):
+    return [tuple(((1 - t) ** 3) * p0[k] + 3 * ((1 - t) ** 2) * t * p1[k] + 3 * (1 - t) * t * t * p2[k] + t ** 3 * p3[k] for k in (0, 1))
+            for t in (i / n for i in range(n + 1))]
+
+
+def _quad(p0, p1, p2, n=30):
+    return [tuple(((1 - t) ** 2) * p0[k] + 2 * (1 - t) * t * p1[k] + t * t * p2[k] for k in (0, 1)) for t in (i / n for i in range(n + 1))]
+
+
+def livre(d, pages, traits, signet, Z=S):
+    """Livre ouvert aux pages galbées, avec des lignes qui ondulent (« flow ») et un signet.
+    Même dessin que l'animation d'ouverture (coordonnées d'un carré de 120 × 92)."""
+    k = Z / 138
+    ox, oy = Z / 2 - 60 * k, Z / 2 - 47 * k + Z * 0.02
+    P = lambda x, y: (ox + x * k, oy + y * k)
+
+    def page(sens, dy=0):
+        m = lambda x, y: P(60 + sens * (x - 60), y + dy)
+        haut = _bezier(m(60, 20), m(48, 12), m(30, 10), m(12, 14))
+        bas = _bezier(m(12, 74), m(30, 70), m(48, 72), m(60, 80))
+        return haut + bas
+    for sens in (-1, 1):
+        d.polygon(page(sens, 2.2), fill=(0, 0, 0, 60))
+    for sens in (-1, 1):
+        d.polygon(page(sens), fill=pages + (255,))
+    l = max(2, int(k * 1.6))
+    d.line([P(60, 20), P(60, 80)], fill=traits + (150,), width=l)
+    e = int(k * 3.4)
+    for x0, fin in ((21, 16), (67, 16)):
+        for i, y in enumerate((29, 40, 51, 62)):
+            dern = 10 if i == 3 else fin
+            pts = _quad(P(x0, y), P(x0 + 4.5, y - 3.2), P(x0 + 9, y)) + _quad(P(x0 + 9, y), P(x0 + 13.5, y + 3.2), P(x0 + 18, y))[1:]
+            if dern == 16:
+                pts += _quad(P(x0 + 18, y), P(x0 + 22.5, y - 3.2), P(x0 + 27, y))[1:]
+            else:
+                pts += _quad(P(x0 + 18, y), P(x0 + 21, y - 2.2), P(x0 + 24, y - .8))[1:]
+            d.line(pts, fill=traits + (235,), width=e, joint='curve')
+            for p in (pts[0], pts[-1]):
+                d.ellipse([p[0] - e / 2, p[1] - e / 2, p[0] + e / 2, p[1] + e / 2], fill=traits + (235,))
+    if signet:
+        d.polygon([P(91, 9), P(100, 9), P(100, 33), P(95.5, 29), P(91, 33)], fill=signet + (255,))
 
 
 def lettre(d, couleur):
@@ -57,20 +92,22 @@ def lettre(d, couleur):
             break
     if police is None:
         police = ImageFont.load_default()
-    d.text((S // 2, S // 2 + 20), 'L', font=police, fill=couleur + (255,), anchor='mm')
-    d.line([(S // 2 - 200, S // 2 + 300), (S // 2 + 200, S // 2 + 300)], fill=couleur + (200,), width=14)
+    d.text((S // 2, S // 2 - 10), 'F', font=police, fill=couleur + (255,), anchor='mm')
+    import math
+    pts = [(S // 2 - 210 + x, S // 2 + 300 + 22 * math.sin(x / 420 * 2 * math.pi * 1.5)) for x in range(0, 421, 6)]
+    d.line(pts, fill=couleur + (220,), width=22, joint='curve')
 
 
 def motif(v):
     """Le dessin seul (livre ou lettre), sur fond transparent."""
     nom, haut, bas, pages, traits, signet, forme = v
-    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
     if forme == 'lettre':
-        lettre(d, pages)
-    else:
-        livre(d, pages, traits, signet)
-    return im
+        im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+        lettre(ImageDraw.Draw(im), pages)
+        return im
+    grand = Image.new('RGBA', (S * 2, S * 2), (0, 0, 0, 0))
+    livre(ImageDraw.Draw(grand), pages, traits, signet, Z=S * 2)
+    return grand.resize((S, S), Image.LANCZOS)
 
 
 def icone(v):
