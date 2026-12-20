@@ -32,8 +32,9 @@ import android.widget.Toast;
  */
 final class Torch {
 
-    private static boolean on, listening;
+    private static boolean on, listening, known;
     private static String camId;
+    private static Context app;
     private static int max = 1;
 
     private Torch() {
@@ -45,6 +46,7 @@ final class Torch {
 
     /** Trouve la lampe et son intensité maximale ; false s'il n'y en a pas. */
     private static boolean init(Context c) {
+        if (app == null) app = c.getApplicationContext();
         CameraManager cm = cm(c);
         if (cm == null) return false;
         try {
@@ -53,7 +55,12 @@ final class Torch {
                 cm.registerTorchCallback(new CameraManager.TorchCallback() {
                     @Override
                     public void onTorchModeChanged(String id, boolean enabled) {
-                        if (id.equals(camId)) on = enabled;
+                        if (id.equals(camId)) {
+                            boolean changed = !known || on != enabled;
+                            on = enabled;
+                            known = true;
+                            if (changed && app != null) ToolWidgets.refreshTorch(app);
+                        }
                     }
                 }, new Handler(Looper.getMainLooper()));
             }
@@ -93,9 +100,27 @@ final class Torch {
                 cm.setTorchMode(camId, wanted);
             }
             on = wanted;
+            known = true;
+            ToolWidgets.refreshTorch(c.getApplicationContext());
         } catch (Exception e) {
             Toast.makeText(c, "Lampe indisponible pour le moment", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    static boolean isOn() {
+        return on;
+    }
+
+    /** Toucher le widget : allume (intensité mémorisée) ou éteint, sans ouvrir de fenêtre. */
+    static void widgetToggle(Context c) {
+        if (!init(c)) {
+            Toast.makeText(c, "Pas de lampe sur ce téléphone", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Runnable flip = () -> set(c, !on, savedLevel(c));
+        // Premier appel : l'état réel de la lampe arrive par le rappel, on l'attend un instant.
+        if (known) flip.run();
+        else new Handler(Looper.getMainLooper()).postDelayed(flip, 250);
     }
 
     /**

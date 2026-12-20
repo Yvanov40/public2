@@ -164,6 +164,30 @@
             android:name=".Updater$InstallReceiver"
             android:exported="false" />
 
+        <!-- Widgets : lampe torche et veilleuse. -->
+        <receiver
+            android:name=".ToolWidgets$TorchWidget"
+            android:exported="true"
+            android:label="@string/widget_torch">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_torch" />
+        </receiver>
+        <receiver
+            android:name=".ToolWidgets$NightWidget"
+            android:exported="true"
+            android:label="@string/widget_night">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_night" />
+        </receiver>
+
         <!-- Droit limité au verrouillage de l'écran (geste « Verrouiller »). -->
         <receiver
             android:name=".LockAdmin"

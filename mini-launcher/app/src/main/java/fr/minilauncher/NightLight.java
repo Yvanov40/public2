@@ -253,6 +253,7 @@ public final class NightLight extends Activity {
 
         private void save() {
             store.setNum("nightColor", color);
+            ToolWidgets.refreshNight(getContext().getApplicationContext());
             store.setNum("nightLevel", level);
             store.setNum("nightTimer", timer);
             store.setFlag("nightCandle", candle);

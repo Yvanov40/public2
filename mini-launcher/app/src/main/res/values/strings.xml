@@ -3,4 +3,8 @@
     <string name="app_name">Mini Launcher</string>
     <string name="settings_name">Mini Launcher</string>
     <string name="lock_admin_description">Verrouiller l\'écran par un geste sur l\'accueil (seul droit utilisé).</string>
+    <string name="widget_torch">Lampe torche</string>
+    <string name="widget_torch_desc">Allume et éteint la lampe d\'un toucher</string>
+    <string name="widget_night">Veilleuse</string>
+    <string name="widget_night_desc">Lance la veilleuse d\'un toucher</string>
 </resources>

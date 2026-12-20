@@ -6,6 +6,15 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Widgets Lampe et Veilleuse
+
+Deux tuiles de verre à poser sur l'écran d'accueil (appui long sur le fond → Widgets → Mini Launcher) :
+- **Lampe torche** : un toucher allume la lampe à l'intensité mémorisée ou l'éteint. Allumée, la tuile
+  devient dorée et rayonne, avec le pourcentage. Elle suit l'état réel de la lampe, même si elle est
+  allumée ailleurs (volet rapide).
+- **Veilleuse** : un croissant de lune et des étoiles, avec un halo dans la couleur choisie pour la
+  veilleuse. Un toucher la lance.
+
 ## Effets de saison
 
 - Derrière les icônes, selon le mois : neige en hiver (déc.–fév.), pétales au printemps, lucioles
