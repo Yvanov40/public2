@@ -5802,7 +5802,6 @@ class MainActivity : AppCompatActivity() {
             Store.subs().filter { Store.chanOpened(it.url) > 0 }.sortedByDescending { Store.chanOpened(it.url) }
                 .forEach { c -> out += Store.Opened("channel", c.url, c.name, "Chaîne", c.avatar) }
         }
-        if ("album" in kinds) Store.recentAlbums().forEach { a -> out += Store.Opened("album", a.url, a.title, a.artist, a.thumb) }
         if ("playlist" in kinds) Store.playlists().filter { it.tracks.isNotEmpty() }.forEach { p ->
             out += Store.Opened("playlist", p.id, p.name, "Playlist", p.tracks.firstOrNull()?.thumb)
         }
