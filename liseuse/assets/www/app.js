@@ -445,9 +445,8 @@ app.revisionsModifiees = false;
 /** Reconstruit le livre « Mes révisions » si les passages surlignés ont changé. */
 function majRevisions() {
   if (!A || !A.revisions) return;
-  const ran = rangement();
-  const dans = new Set(descendants(ID_APPR));
-  const livres = app.livres.filter(l => l.id !== ID_REV && dans.has(ran[l.id]))
+  // passages surlignés de tous les livres de la bibliothèque
+  const livres = app.livres.filter(l => l.id !== ID_REV)
     .map(l => ({ l, p: Store.get('surl:' + l.id, []) })).filter(x => x.p.length)
     .sort((a, b) => a.l.titre.localeCompare(b.l.titre, 'fr', { numeric: true }));
   const existe = app.livres.some(l => l.id === ID_REV);
@@ -646,7 +645,8 @@ async function actionsDossier(id) {
   const n = nbLivresDans(id);
   if (d.systeme) {
     await dialogue(d.nom, `<p>${n} livre${n > 1 ? 's' : ''} dans ce dossier.</p>
-      <p>Les livres rangés ici peuvent être <strong>surlignés</strong> : sélectionnez un passage pendant la lecture puis touchez « Surligner ». Tous les passages sont réunis dans le livre <strong>« Mes révisions »</strong>, avec un sommaire, pour réviser facilement.</p>
+      <p>Dans n'importe quel livre, sélectionnez un passage pendant la lecture puis choisissez un niveau de surlignage. Tous les passages de tous vos livres sont réunis ici, dans le livre <strong>« Mes révisions »</strong>, avec un sommaire, pour réviser facilement.</p>
+      <p>Vous pouvez aussi ranger ici les livres que vous étudiez.</p>
       <p>Ce dossier ne peut pas être supprimé.</p>
       <label>Couleur</label><div class="nuancier" id="couleurs-dossier">${COULEURS_DOSSIER.map(c => `<button class="pastille${c === d.couleur ? ' actif' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>`,
       [{ texte: 'Fermer', classe: 'plein', valeur: null }]);
@@ -797,8 +797,7 @@ function afficherBiblio() {
 
   let h = dossiersVus.map(htmlDossier).join('');
   if (app.dossier === ID_APPR && !filtre && !app.livres.some(l => l.id === ID_REV)) {
-    h = `<div class="aide-appr">${liste.length ? 'Pendant la lecture, sélectionnez un passage puis touchez <strong>Surligner</strong>. Le livre « Mes révisions » apparaîtra ici avec tous vos passages et un sommaire.'
-      : 'Rangez ici les livres que vous voulez apprendre (menu ⋮ d\'un livre → « Mettre en apprentissage »). Vous pourrez y surligner des passages : ils seront réunis dans le livre « Mes révisions », avec un sommaire.'}</div>` + h;
+    h = `<div class="aide-appr">Dans n'importe quel livre, sélectionnez un passage pendant la lecture puis choisissez un niveau de surlignage. Le livre « Mes révisions » apparaîtra ici avec tous vos passages et un sommaire. Vous pouvez aussi ranger ici les livres que vous étudiez.</div>` + h;
   }
   if (app.prefs.tri === 'genre' && !filtre) {
     // regroupement par genre, avec un intertitre par genre
@@ -1302,7 +1301,7 @@ function actionsLivre(id) {
   $('#a-genre').textContent = 'Genre : ' + (genreDe(l.id) || 'non classé');
   $('[data-action=vers-epub]').hidden = !l.original;
   $('[data-action=apprentissage]').hidden = l.id === ID_REV || !!l.original;
-  $('#a-appr').textContent = estApprentissage(l.id) ? 'Retirer de l\'apprentissage' : 'Mettre en apprentissage';
+  $('#a-appr').textContent = estApprentissage(l.id) ? 'Retirer du dossier Apprentissage' : 'Ranger dans Apprentissage';
   $('[data-action=autre-appli]').hidden = !(l.original || l.sourceExt === 'pdf');
   $('[data-action=pdf-origine]').hidden = !(l.sourceExt === 'pdf' && !l.original);
   ouvrirFeuille($('#actions-livre'));
@@ -1331,7 +1330,7 @@ async function faireAction(action) {
     if (dedans) delete r[l.id];
     else r[l.id] = ID_APPR;
     sauverRangement(r);
-    toast(dedans ? 'Retiré de l\'apprentissage (les passages surlignés sont gardés)' : 'Dans « Apprentissage » : vous pouvez surligner ce livre');
+    toast(dedans ? 'Retiré du dossier Apprentissage' : 'Rangé dans le dossier Apprentissage');
     try { majRevisions(); } catch (e) { console.error(e); }
     afficherBiblio();
   }

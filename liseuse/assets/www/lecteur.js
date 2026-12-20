@@ -17,7 +17,17 @@ const lecteur = window.lecteur = (() => {
     sepia: { nom: 'Sépia', fond: '#f0e2c6', texte: '#4a3a28', doux: '#8d7757', lien: '#8a4b1c', menu: '#e6d4b2', sombre: false },
     vert: { nom: 'Tilleul', fond: '#e2ecda', texte: '#25301f', doux: '#6d7f62', lien: '#2f6b3a', menu: '#d4e2c9', sombre: false },
     sombre: { nom: 'Nuit', fond: '#1d1d20', texte: '#d5d0c8', doux: '#86827b', lien: '#e2a585', menu: '#2a2a2e', sombre: true },
-    noir: { nom: 'Noir', fond: '#000000', texte: '#b8b4ac', doux: '#6c6964', lien: '#d39575', menu: '#161616', sombre: true }
+    noir: { nom: 'Noir', fond: '#000000', texte: '#b8b4ac', doux: '#6c6964', lien: '#d39575', menu: '#161616', sombre: true },
+    papier: { nom: 'Papier', fond: '#eeeeec', texte: '#2a2a2a', doux: '#858585', lien: '#3a5f8f', menu: '#e2e2df', sombre: false },
+    sable: { nom: 'Sable', fond: '#fdf6e3', texte: '#4f5b62', doux: '#93a1a1', lien: '#b05a1a', menu: '#eee8d5', sombre: false },
+    ciel: { nom: 'Ciel', fond: '#e4eef7', texte: '#1f2d3a', doux: '#6c8296', lien: '#1d5f9e', menu: '#d4e2ef', sombre: false },
+    rose: { nom: 'Rose', fond: '#f8e8e8', texte: '#3a2628', doux: '#97777a', lien: '#a43d55', menu: '#efd8d9', sombre: false },
+    lavande: { nom: 'Lavande', fond: '#ebe6f4', texte: '#2c2638', doux: '#82799a', lien: '#6a4aa8', menu: '#ddd6ec', sombre: false },
+    ardoise: { nom: 'Ardoise', fond: '#2b323a', texte: '#d3d9df', doux: '#8892a0', lien: '#8cc0f0', menu: '#353d46', sombre: true },
+    minuit: { nom: 'Minuit', fond: '#131a2a', texte: '#c9d1e3', doux: '#7a849b', lien: '#9db8f2', menu: '#1d2638', sombre: true },
+    foret: { nom: 'Forêt', fond: '#1b2620', texte: '#cfdbcf', doux: '#7e9283', lien: '#9fd3a8', menu: '#24312a', sombre: true },
+    cafe: { nom: 'Café', fond: '#2a211c', texte: '#e0d2c0', doux: '#998674', lien: '#e2a87a', menu: '#352a23', sombre: true },
+    contraste: { nom: 'Contraste', fond: '#000000', texte: '#ffe680', doux: '#b3a15a', lien: '#80d0ff', menu: '#141414', sombre: true }
   };
 
   const POLICES = {
@@ -1246,7 +1256,8 @@ const lecteur = window.lecteur = (() => {
 
   const BLOCS = 'p,li,h1,h2,h3,h4,h5,h6,blockquote,div,td,th,dd,dt,pre,figcaption,section,article';
 
-  function surlignable() { return !!(livre && !livre.revisions && app.apprentissage && app.apprentissage(livre.id)); }
+  // tous les livres peuvent être surlignés (sauf « Mes révisions » lui-même)
+  function surlignable() { return !!(livre && !livre.revisions && livre.id !== 'revisions'); }
   function surlignes() { return livre ? Store.get('surl:' + livre.id, []) : []; }
   function sauverSurlignes(l) {
     if (l.length) Store.set('surl:' + livre.id, l);

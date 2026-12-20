@@ -1,5 +1,5 @@
 {
- "versionCode": 34,
- "versionName": "5.0",
- "notes": "La touche retour d'Android quitte directement le livre, même quand les menus sont ouverts."
+ "versionCode": 35,
+ "versionName": "5.1",
+ "notes": "10 nouveaux thèmes de lecture. Le surlignage marche maintenant dans tous les livres : tout est réuni dans « Mes révisions »."
 }

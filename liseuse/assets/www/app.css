@@ -218,7 +218,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px;
 .pas:active { background: var(--accent-doux); }
 .valeur { width: 70px; text-align: center; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .valeur small { display: block; font-size: .7rem; font-weight: 400; color: var(--l-doux, var(--doux)); }
-.themes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.themes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 6px; }
 .themes > div { display: flex; flex-direction: column; align-items: center; }
 .theme { width: 100%; max-width: 50px; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(128,128,128,.35); display: flex; align-items: center; justify-content: center; font-family: Georgia, serif; font-size: 1.05rem; font-weight: 600; position: relative; }
 .theme.actif { border: 3px solid var(--accent); box-shadow: 0 0 0 2px var(--l-menu, var(--surface)) inset; }
