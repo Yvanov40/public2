@@ -494,6 +494,12 @@ class MainActivity : AppCompatActivity() {
 
         // Bulle loupe : ouvre la recherche flottante ; toucher en dehors la referme
         findViewById<View>(R.id.searchBubble).setOnClickListener { toggleSearch() }
+        // Appui long sur la loupe : recherche vocale directe
+        findViewById<View>(R.id.searchBubble).setOnLongClickListener {
+            vibrate()
+            if (!searchOpen) toggleSearch()
+            voiceSearch(); true
+        }
         findViewById<View>(R.id.searchOverlay).setOnClickListener { if (searchOpen) toggleSearch() }
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.searchOverlay)) { v, ins ->
             val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -1134,6 +1140,7 @@ class MainActivity : AppCompatActivity() {
                 if (searchQuery == null) {
                     quickVideos()?.let { rows += it }
                     // Raccourcis de l'appareil en haut, hors des blocs (sinon ils tombent dans « Mes chaînes »)
+                    quickOpenedRows(rows, setOf("channel"))
                     deviceRows(rows, "video")
                     stripChannels(rows)
                     suggestVideos(rows)
@@ -1147,6 +1154,12 @@ class MainActivity : AppCompatActivity() {
             }
             v == SUBS -> subsRows(rows)
             v == OFFLINE -> offlineRows(rows)
+        }
+        // Disposition « Rangées » : chaque section tient sur une rangée qui défile de côté
+        val home = (pp == null || pp.page != phys) && (cp == null || cp.page != phys) && searchQuery == null &&
+            musicQuery == null && podQuery == null && (v != MUSIC || musicStack.isEmpty()) && v != SETTINGS && v != OFFLINE
+        if (home && Settings.sectionLayout == "rows") {
+            val r = asRows(rows); rows.clear(); rows.addAll(r)
         }
         // Résultats de recherche : les mots cherchés ressortent en gras dans les titres
         adapters[phys].highlight = if ((pp != null && pp.page == phys) || (cp != null && cp.page == phys)) null
@@ -3563,6 +3576,32 @@ class MainActivity : AppCompatActivity() {
 
     // ——— Accueil « Tout » : accès rapide façon Spotify ———
 
+    /**
+     * Les éléments d'une section (titres, albums, vidéos, épisodes…) passent en une seule rangée de pochettes
+     * qui défile de côté : toutes les sections tiennent sur un écran, on voit tout d'un coup d'œil.
+     */
+    private fun asRows(rows: List<Row>): List<Row> {
+        val out = ArrayList<Row>(rows.size)
+        val pending = ArrayList<Pair<Row, Row.Card>>()
+        fun flush() {
+            if (pending.size >= 3) out += Row.Cards(pending.map { it.second })
+            else pending.forEach { out += it.first }
+            pending.clear()
+        }
+        for (r in rows) {
+            val card = when (r) {
+                is Row.Track -> if (r.thumb != null) Row.Card(r.title, r.sub, r.thumb, r.round, onClick = r.onClick, onLong = r.onLong) else null
+                is Row.Entry -> if (r.thumb != null && r.icon != R.drawable.ic_settings)
+                    Row.Card(r.title, r.subtitle, r.thumb, onClick = r.onClick, onLong = r.onLong ?: r.onMore) else null
+                is Row.Video -> Row.Card(r.v.title, r.v.uploader, r.v.thumb, onClick = r.onClick, onLong = r.onLong)
+                else -> null
+            }
+            if (card != null) pending += r to card else { flush(); out += r }
+        }
+        flush()
+        return out
+    }
+
     /** Prend à tour de rôle dans chaque liste : a1, b1, c1, a2, b2… */
     private fun <T> interleave(vararg lists: List<T>): List<T> {
         val out = mutableListOf<T>()
@@ -4067,6 +4106,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         quickPodcasts()?.let { rows += it }
+        quickOpenedRows(rows, setOf("podcast"))
         deviceRows(rows, "podcast")
         // Pastilles : nouvel épisode depuis la dernière ouverture, ou épisodes récents pas tout écoutés
         val (fresh, soft) = podBadges()
@@ -4124,6 +4164,7 @@ class MainActivity : AppCompatActivity() {
         val page = pager.currentItem
         if (channelPage?.page == page) channelPage = null
         Store.setPodOpened(p.feedUrl)
+        Store.addOpened("podcast", p.feedUrl, p.title, p.author, p.artwork)
         val pp = PodPage(page, p)
         podPage = pp
         renderPhys(page)
@@ -4731,6 +4772,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openChannel(c: Chan) {
         Store.setChanOpened(c.url)
+        Store.addOpened("channel", c.url, c.name, "Chaîne", c.avatar)
         val page = pager.currentItem
         if (podPage?.page == page) podPage = null
         val cp = ChannelPage(page, c)
@@ -5379,6 +5421,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pushMusic(p: MPage) {
+        when (p) {
+            is MPage.AlbumP -> Store.addOpened("album", p.album.url, p.album.title, p.album.artist, p.album.thumb)
+            is MPage.ArtistP -> Store.addOpened("artist", p.artist.url, p.artist.name, "Artiste", p.artist.thumb)
+            is MPage.PlaylistP -> Store.playlists().firstOrNull { it.id == p.id }?.let { pl ->
+                Store.addOpened("playlist", pl.id, pl.name, "Playlist", pl.tracks.firstOrNull()?.thumb)
+            }
+            is MPage.Liked -> Store.addOpened("liked", "liked", "Titres likés", null, Store.likes().firstOrNull()?.thumb)
+            else -> {}
+        }
         musicStack += p
         render(MUSIC)
         slidePage(1)
@@ -5708,6 +5759,40 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * « Accès rapide » : les derniers albums, artistes, playlists, podcasts ou chaînes ouverts,
+     * en tête de page, à un seul toucher. Appui long : le retirer.
+     */
+    private fun quickOpenedRows(rows: MutableList<Row>, kinds: Set<String>) {
+        if (!Settings.quickAccess) return
+        val items = Store.opened().filter { it.kind in kinds }.take(6).mapNotNull { o ->
+            val icon = when (o.kind) {
+                "album" -> R.drawable.ic_library; "artist" -> R.drawable.ic_person; "playlist", "liked" -> R.drawable.ic_queue
+                "podcast" -> R.drawable.ic_podcast; else -> R.drawable.ic_subs
+            }
+            val open: () -> Unit = when (o.kind) {
+                "album" -> { { pushMusic(MPage.AlbumP(Music.Album(o.url, o.title, o.sub, o.thumb))) } }
+                "artist" -> { { pushMusic(MPage.ArtistP(Music.Artist(o.url, o.title, o.thumb))) } }
+                "playlist" -> {
+                    if (Store.playlists().none { it.id == o.url }) return@mapNotNull null
+                    { pushMusic(MPage.PlaylistP(o.url)) }
+                }
+                "liked" -> { { pushMusic(MPage.Liked) } }
+                "podcast" -> { { openPodcast(Podcast(o.url, o.title, o.sub, o.thumb)) } }
+                "channel" -> { { openChannel(Chan(o.url, o.title, o.thumb)) } }
+                else -> return@mapNotNull null
+            }
+            Row.QuickItem(o.title, o.thumb, icon, open) {
+                Store.removeOpened(o.kind, o.url)
+                snack("Retiré de l'accès rapide")
+                renderAll()
+            }
+        }
+        if (items.size < 2) return
+        rows += Row.Header("Accès rapide")
+        rows += Row.Quick(items)
+    }
+
     private fun musicRows(rows: MutableList<Row>) {
         val page = musicStack.lastOrNull()
         if (page != null) {
@@ -5761,6 +5846,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Accueil musique : raccourcis de l'appareil en haut, hors des blocs
+        quickOpenedRows(rows, setOf("album", "artist", "playlist", "liked"))
         deviceRows(rows, "music")
         quickMusic(rows)
         stripArtists(rows)
@@ -6464,6 +6550,19 @@ class MainActivity : AppCompatActivity() {
             renderAll()
             lists.forEach { it?.invalidateItemDecorations() }
         }
+
+        rows += Row.Choice(
+            "Disposition des pages",
+            "Grille : chaque section en liste ou en tuiles · Rangées : une rangée de pochettes par section, qui défile de côté — tout tient sur un écran",
+            listOf("Grille", "Rangées"), if (Settings.sectionLayout == "rows") 1 else 0
+        ) { i ->
+            Settings.sectionLayout = if (i == 1) "rows" else "grid"
+            renderAll()
+        }
+        rows += Row.Toggle(
+            "Accès rapide", "En haut de chaque page : les albums, artistes, playlists, podcasts et chaînes ouverts dernièrement (appui long pour en retirer un)",
+            Settings.quickAccess
+        ) { on -> Settings.quickAccess = on; renderAll() }
 
         rows += Row.Header("Apparence")
         val styleIdx = Settings.styles.indexOfFirst { it.first == Settings.style }.coerceAtLeast(0)

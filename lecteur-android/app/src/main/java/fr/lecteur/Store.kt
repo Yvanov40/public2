@@ -383,6 +383,29 @@ object Store {
     }
 
     @Synchronized fun recentAlbums() = albums("recentAlbums")
+    // ——— Accès rapide : ce qu'on a ouvert dernièrement (albums, artistes, playlists, podcasts, chaînes) ———
+    class Opened(val kind: String, val url: String, val title: String, val sub: String?, val thumb: String?)
+
+    @Synchronized fun opened(): List<Opened> = objects("opened").mapNotNull { o ->
+        val k = o.str("k") ?: return@mapNotNull null
+        val u = o.str("u") ?: return@mapNotNull null
+        Opened(k, u, o.optString("t"), o.str("s"), o.str("i"))
+    }
+
+    @Synchronized fun addOpened(kind: String, url: String, title: String, sub: String?, thumb: String?) {
+        if (title.isBlank()) return
+        val old = opened().firstOrNull { it.kind == kind && it.url == url }
+        val o = JSONObject().put("k", kind).put("u", url).put("t", title)
+        sub?.let { o.put("s", it) }
+        (thumb ?: old?.thumb)?.let { o.put("i", it) }
+        val rest = objects("opened").filterNot { it.optString("k") == kind && it.optString("u") == url }
+        put("opened", JSONArray(listOf(o) + rest.take(39)))
+    }
+
+    @Synchronized fun removeOpened(kind: String, url: String) {
+        put("opened", JSONArray(objects("opened").filterNot { it.optString("k") == kind && it.optString("u") == url }))
+    }
+
     @Synchronized fun addRecentAlbum(a: Music.Album) =
         saveAlbums("recentAlbums", (listOf(a) + recentAlbums().filterNot { it.url == a.url }).take(20))
     @Synchronized fun removeRecentAlbum(url: String) = saveAlbums("recentAlbums", recentAlbums().filterNot { it.url == url })

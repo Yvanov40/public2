@@ -207,6 +207,16 @@ object Settings {
         get() = str("tabs", "music,videos,podcasts").split(',').filter { it in listOf("music", "videos", "podcasts") }
         set(v) = put("tabs", v.joinToString(","))
 
+    /** Disposition des pages d'accueil : « grid » (sections en grille) ou « rows » (une rangée qui défile par section). */
+    var sectionLayout: String
+        get() = p.getString("sectionLayout", "grid") ?: "grid"
+        set(v) = p.edit().putString("sectionLayout", v).apply()
+
+    /** « Accès rapide » en tête des pages : ce qu'on a ouvert dernièrement. */
+    var quickAccess: Boolean
+        get() = p.getBoolean("quickAccess", true)
+        set(v) = p.edit().putBoolean("quickAccess", v).apply()
+
     /** Onglet ouvert au lancement. */
     var startTab: String
         get() = str("startTab", "all")
