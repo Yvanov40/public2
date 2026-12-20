@@ -442,3 +442,11 @@ body.lecture .feuille { padding-bottom: var(--sys-bas, 0px); }
 .dico-defs li { margin: 0 0 .45em; }
 .dico-attente { color: var(--doux); }
 .dico-formes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+
+/* thème « Nuit rouge » : menus et boutons du lecteur sans blanc ni couleur vive */
+html.rouge #lecteur, html.rouge #panneau-aa, html.rouge #panneau-lum, html.rouge #tiroir, html.rouge #note, html.rouge #dico, html.rouge #dialogue { --accent: #b3281c; }
+html.rouge #lecteur .menu-haut, html.rouge #lecteur .menu-bas, html.rouge #panneau-aa, html.rouge #panneau-lum, html.rouge #tiroir, html.rouge #note, html.rouge #dico { color: #b3281c; }
+html.rouge #lecteur svg, html.rouge .feuille svg { color: #b3281c; }
+html.rouge .theme { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.35); }
+html.rouge .b-surl .niv, html.rouge #lecteur input[type=range], html.rouge .toast, html.rouge .indic-lum { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.55); }
+html.rouge .b-surl, html.rouge .toast, html.rouge .indic-lum { background: #120201; }

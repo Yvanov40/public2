@@ -27,6 +27,8 @@ const lecteur = window.lecteur = (() => {
     minuit: { nom: 'Minuit', fond: '#131a2a', texte: '#c9d1e3', doux: '#7a849b', lien: '#9db8f2', menu: '#1d2638', sombre: true },
     foret: { nom: 'Forêt', fond: '#1b2620', texte: '#cfdbcf', doux: '#7e9283', lien: '#9fd3a8', menu: '#24312a', sombre: true },
     cafe: { nom: 'Café', fond: '#2a211c', texte: '#e0d2c0', doux: '#998674', lien: '#e2a87a', menu: '#352a23', sombre: true },
+    // lecture de nuit : rouge sur noir, préserve la vision nocturne et fatigue moins les yeux
+    rouge: { nom: 'Nuit rouge', fond: '#000000', texte: '#b3281c', doux: '#5e1710', lien: '#d8452f', menu: '#0b0101', sombre: true, rouge: true },
     contraste: { nom: 'Contraste', fond: '#000000', texte: '#ffe680', doux: '#b3a15a', lien: '#80d0ff', menu: '#141414', sombre: true }
   };
 
@@ -113,6 +115,7 @@ const lecteur = window.lecteur = (() => {
   function appliquerLumiere(actif) {
     const voile = $('#voile-lumiere'), chaud = $('#filtre-chaud');
     document.body.classList.toggle('lecture', !!actif);
+    document.documentElement.classList.toggle('rouge', !!actif && !!theme().rouge);
     if (!actif) {
       try { if (A) A.luminosite(-1); } catch (e) { /* rien */ }
       voile.style.opacity = 0;
@@ -380,8 +383,22 @@ const lecteur = window.lecteur = (() => {
     }
     r.push(`img, svg, video { max-width: 100% !important; height: auto !important; object-fit: contain; }`);
     if (R.images === 'large') r.push(`body .fig img, body p > img:only-child, body div > img:only-child { width: 100% !important; }`);
-    if (t.sombre && R.imagesSombre === 'attenuer') r.push(`img, svg image { filter: brightness(.78) contrast(1.08); }`);
-    if (t.sombre && R.imagesSombre === 'inverser') r.push(`img, svg image { filter: invert(.9) hue-rotate(180deg); }`);
+    if (t.rouge) {
+      // tout passe en rouge : images, couleurs du document, surlignages, sélection
+      r.push(`img, svg image, video { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.45) !important; }`);
+      r.push(`body .coul, body .coul * { color: inherit !important; background-color: transparent !important; }`);
+      r.push(`body a[href], body a[href] * { color: ${t.lien} !important; }`);
+      r.push(`h1, h2, h3, h4, h5, h6 { color: inherit !important; }`);
+      r.push(`table, td, th, tr { background-color: transparent !important; border-color: ${t.doux} !important; }`);
+      r.push(`mark.liseuse-surl { background: rgba(255, 30, 10, .20) !important; }`);
+      r.push(`mark.liseuse-surl[data-v="essentiel"] { background: rgba(255, 30, 10, .38) !important; }`);
+      r.push(`mark.liseuse-surl[data-v="titre"] { background: rgba(255, 30, 10, .20) !important; text-decoration: underline 2px; text-underline-offset: 3px; }`);
+      r.push(`mark.liseuse-surl[data-v="detail"] { background: rgba(255, 30, 10, .10) !important; }`);
+      r.push(`mark.liseuse-trouve { background: #5a0d06 !important; color: #ff6a50 !important; }`);
+      r.push(`::selection { background: rgba(255, 30, 10, .35) !important; }`);
+      r.push(`hr { border-top-color: ${t.doux} !important; }`);
+    } else if (t.sombre && R.imagesSombre === 'attenuer') r.push(`img, svg image { filter: brightness(.78) contrast(1.08); }`);
+    if (t.sombre && !t.rouge && R.imagesSombre === 'inverser') r.push(`img, svg image { filter: invert(.9) hue-rotate(180deg); }`);
     r.push(`::selection { background: rgba(224, 134, 106, .35); }`);
     r.push(`mark.liseuse-surl { background: ${t.sombre ? 'rgba(255, 196, 0, .30)' : 'rgba(255, 214, 0, .50)'} !important; color: inherit !important; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }`);
     // niveaux de surlignage : titre (bleu), essentiel (rouge), important (jaune), détail (vert)
@@ -1576,12 +1593,13 @@ const lecteur = window.lecteur = (() => {
     s.setProperty('--l-bouton', t.sombre ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.055)');
     s.setProperty('--l-police', (POLICES[R.police] || POLICES.literata).css || 'Georgia, serif');
     // les feuilles hors de #lecteur reprennent les couleurs du thème de lecture
-    ['#note', '#panneau-aa', '#panneau-lum', '#tiroir'].forEach(sel => {
+    ['#note', '#dico', '#panneau-aa', '#panneau-lum', '#tiroir'].forEach(sel => {
       const el = $(sel);
       ['--l-fond', '--l-texte', '--l-doux', '--l-menu', '--l-trait', '--l-trait-fort', '--l-bouton', '--l-police'].forEach(v => el.style.setProperty(v, s.getPropertyValue(v)));
     });
     ecran.classList.toggle('avec-infos', !!R.infos);
     document.documentElement.classList.toggle('sombre', t.sombre);
+    document.documentElement.classList.toggle('rouge', !!t.rouge && document.body.classList.contains('lecture'));
     if (A) A.couleurs(t.fond, t.sombre);
   }
 
