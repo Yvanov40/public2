@@ -1140,8 +1140,8 @@ class MainActivity : AppCompatActivity() {
                 if (searchQuery == null) {
                     quickVideos()?.let { rows += it }
                     // Raccourcis de l'appareil en haut, hors des blocs (sinon ils tombent dans « Mes chaînes »)
-                    quickOpenedRows(rows, setOf("channel"))
                     deviceRows(rows, "video")
+                    quickOpenedRows(rows, setOf("channel"))
                     stripChannels(rows)
                     suggestVideos(rows)
                 }
@@ -1166,6 +1166,8 @@ class MainActivity : AppCompatActivity() {
             else if (v == ALL || v == HOME) searchQuery else null
         adapters[phys].submit(applyBlocks(phys, rows))
         revealBlock(phys)
+        // En-tête de page (titre qui apparaît, bouton ▶ flottant) remis à jour pour la nouvelle page
+        if (phys == pager.currentItem) lists[phys]?.let { l -> l.post { parallax(l) } }
         val sig = pageSignature(phys)
         if (pageSig[phys] != sig) {
             pageSig[phys] = sig
@@ -1781,6 +1783,7 @@ class MainActivity : AppCompatActivity() {
             is Row.ChannelHeader -> head.c.name
             else -> null
         }
+        updatePagePlay(if (head is Row.MusicHeader) head.onPlay else null, rv)
         if (name == null) {
             top.alpha = 1f
             // Le grand titre se resserre un peu quand on fait défiler, et reprend sa taille en haut
@@ -2583,7 +2586,7 @@ class MainActivity : AppCompatActivity() {
         val live = searchOpen && text.length >= 2 && !Yt.looksLikeUrl(text)
         // Rien de tapé : les recherches récentes, dans une bulle à leur taille, juste au-dessus de la barre
         val recents = if (searchOpen && text.isEmpty()) Store.searches().take(8) else emptyList()
-        val show = live || recents.isNotEmpty()
+        val show = live || recents.isNotEmpty() || (searchOpen && text.isEmpty() && Settings.quickAccess && Store.opened().size >= 2)
         showingRecents = !live
         (panel.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             val h = if (live) 0 else LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2614,7 +2617,15 @@ class MainActivity : AppCompatActivity() {
     /** Bulle de recherche vide : les dernières recherches (toucher pour relancer, maintenir pour l'oublier). */
     private fun recentRows(list: List<String>): List<Row> {
         val rows = mutableListOf<Row>()
-        rows += Row.Header("Recherches récentes", "Effacer") {
+        // Ouvert dernièrement : loupe, puis un toucher, et on y est
+        if (Settings.quickAccess) {
+            val items = openedItems(setOf("album", "artist", "playlist", "liked", "podcast", "channel"), viaTab = true)
+            if (items.size >= 2) {
+                rows += Row.Header("Ouvert dernièrement")
+                rows += Row.Quick(items)
+            }
+        }
+        if (list.isNotEmpty()) rows += Row.Header("Recherches récentes", "Effacer") {
             Store.clearSearches()
             feed = emptyList()
             updatePanel()
@@ -4106,8 +4117,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         quickPodcasts()?.let { rows += it }
-        quickOpenedRows(rows, setOf("podcast"))
         deviceRows(rows, "podcast")
+        quickOpenedRows(rows, setOf("podcast"))
         // Pastilles : nouvel épisode depuis la dernière ouverture, ou épisodes récents pas tout écoutés
         val (fresh, soft) = podBadges()
         laterRows(rows)
@@ -5765,7 +5776,15 @@ class MainActivity : AppCompatActivity() {
      */
     private fun quickOpenedRows(rows: MutableList<Row>, kinds: Set<String>) {
         if (!Settings.quickAccess) return
-        val items = Store.opened().filter { it.kind in kinds }.take(6).mapNotNull { o ->
+        val items = openedItems(kinds, viaTab = false)
+        if (items.size < 2) return
+        rows += Row.Header("Accès rapide")
+        rows += Row.Quick(items)
+    }
+
+    /** Éléments de l'accès rapide. [viaTab] : depuis la recherche, on ferme la bulle et on passe d'abord sur le bon onglet. */
+    private fun openedItems(kinds: Set<String>, viaTab: Boolean, max: Int = 6): List<Row.QuickItem> =
+        Store.opened().filter { it.kind in kinds }.mapNotNull { o ->
             val icon = when (o.kind) {
                 "album" -> R.drawable.ic_library; "artist" -> R.drawable.ic_person; "playlist", "liked" -> R.drawable.ic_queue
                 "podcast" -> R.drawable.ic_podcast; else -> R.drawable.ic_subs
@@ -5782,16 +5801,20 @@ class MainActivity : AppCompatActivity() {
                 "channel" -> { { openChannel(Chan(o.url, o.title, o.thumb)) } }
                 else -> return@mapNotNull null
             }
-            Row.QuickItem(o.title, o.thumb, icon, open) {
+            val tab = when (o.kind) { "podcast" -> "podcasts"; "channel" -> "videos"; else -> "music" }
+            val go: () -> Unit = if (!viaTab) open else { {
+                if (searchOpen) toggleSearch()
+                hideKeyboard()
+                if (tab in filters) selectFilter(tab, 0)
+                open()
+            } }
+            Row.QuickItem(o.title, o.thumb, icon, go) {
                 Store.removeOpened(o.kind, o.url)
                 snack("Retiré de l'accès rapide")
                 renderAll()
+                if (viaTab) updatePanel()
             }
-        }
-        if (items.size < 2) return
-        rows += Row.Header("Accès rapide")
-        rows += Row.Quick(items)
-    }
+        }.take(max)
 
     private fun musicRows(rows: MutableList<Row>) {
         val page = musicStack.lastOrNull()
@@ -5846,8 +5869,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Accueil musique : raccourcis de l'appareil en haut, hors des blocs
-        quickOpenedRows(rows, setOf("album", "artist", "playlist", "liked"))
         deviceRows(rows, "music")
+        quickOpenedRows(rows, setOf("album", "artist", "playlist", "liked"))
         quickMusic(rows)
         stripArtists(rows)
         suggestTracks(rows)
@@ -6213,6 +6236,59 @@ class MainActivity : AppCompatActivity() {
         bar.addView(sound, 0)
         fsButtons = listOf(sound, quality)
         fsButtons.forEach { it.isVisible = fullscreen }
+    }
+
+    // Bouton ▶ flottant : sur une page d'album, d'artiste ou de playlist, une fois l'en-tête passé
+    private var pagePlay: View? = null
+    private var pagePlayAction: (() -> Unit)? = null
+    private var pagePlayOn = false
+
+    private fun updatePagePlay(action: (() -> Unit)?, rv: RecyclerView) {
+        pagePlayAction = action
+        val first = (rv.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.findFirstVisibleItemPosition() ?: 0
+        val headView = rv.layoutManager?.findViewByPosition(0)
+        val gone = headView == null || first > 0 || headView.bottom < headView.height * 0.3f
+        val on = action != null && gone
+        if (on && pagePlay == null) {
+            val d = resources.displayMetrics.density
+            val shell = findViewById<FrameLayout>(R.id.shell)
+            val b = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonFilledStyle).apply {
+                setIconResource(R.drawable.ic_play)
+                iconSize = (24 * d).toInt()
+                iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+                iconPadding = 0
+                insetTop = 0; insetBottom = 0
+                minWidth = 0; minHeight = 0
+                setPadding(0, 0, 0, 0)
+                cornerRadius = if (Ui.square) 0 else (26 * d).toInt()
+                elevation = 6 * d
+                contentDescription = "Tout lire"
+                alpha = 0f
+                visibility = View.GONE
+                setOnClickListener { vibrate(); Fx.pop(this, 0.8f); pagePlayAction?.invoke() }
+            }
+            shell.addView(b, FrameLayout.LayoutParams((52 * d).toInt(), (52 * d).toInt(), android.view.Gravity.TOP or android.view.Gravity.END).apply {
+                marginEnd = (16 * d).toInt()
+            })
+            pagePlay = b
+        }
+        val b = pagePlay ?: return
+        if (on == pagePlayOn) return
+        pagePlayOn = on
+        val d = resources.displayMetrics.density
+        b.animate().cancel()
+        if (on) {
+            val loc = IntArray(2); val sh = IntArray(2)
+            pager.getLocationInWindow(loc); findViewById<View>(R.id.shell).getLocationInWindow(sh)
+            b.translationY = (loc[1] - sh[1]) + 10 * d
+            b.visibility = View.VISIBLE
+            b.scaleX = 0.5f; b.scaleY = 0.5f
+            b.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(if (Settings.moving) 280 else 0)
+                .setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
+        } else {
+            b.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(if (Settings.moving) 160 else 0)
+                .withEndAction { b.visibility = View.GONE }.start()
+        }
     }
 
     // Pastille « Haut de la liste » : apparaît quand on remonte après être descendu loin
