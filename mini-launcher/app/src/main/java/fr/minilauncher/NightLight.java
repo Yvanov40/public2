@@ -234,6 +234,8 @@ public final class NightLight extends Activity {
         private long nextFlicker;
         private final java.util.Random rnd = new java.util.Random();
         private boolean swiping, pinching, holdArmed;
+        private long lastTapAt;
+        private float lastTapX, lastTapY;
         private final Runnable hold = () -> {
             buzz(2);
             quit();
@@ -383,6 +385,21 @@ public final class NightLight extends Activity {
                 case MotionEvent.ACTION_UP: {
                     removeCallbacks(hold);
                     float dx = x - downX, dy = y - downY;
+                    // Double tap sur la lumière : la veilleuse s'éteint (comme le maintien).
+                    if (!pinching && !swiping && e.getEventTime() - e.getDownTime() < 300) {
+                        float r = Math.min(getWidth(), getHeight()) * 0.62f * 0.6f;
+                        boolean onLight = Math.hypot(x - getWidth() / 2f, y - getHeight() / 2f) < r;
+                        long now = e.getEventTime();
+                        if (onLight && now - lastTapAt < 380 && Math.hypot(x - lastTapX, y - lastTapY) < 90 * dp) {
+                            lastTapAt = 0;
+                            buzz(2);
+                            quit();
+                            return true;
+                        }
+                        lastTapAt = onLight ? now : 0;
+                        lastTapX = x;
+                        lastTapY = y;
+                    }
                     if (!pinching && swiping && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 60 * dp) {
                         prevColor = color;
                         color = (color + (dx < 0 ? 1 : COLORS.length - 1)) % COLORS.length;
