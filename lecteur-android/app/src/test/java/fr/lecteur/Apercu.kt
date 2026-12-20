@@ -200,6 +200,15 @@ class Apercu {
         // Barre des blocs : seule la deuxième section reste affichée
         a.apercu("music"); a.apercu("fold"); settle(20); shot(a, "$prefix-13-blocs")
         a.apercu("unfold"); a.apercu("home"); settle(10)
+        // Accès rapide (dernières pages ouvertes) + disposition « Rangées »
+        Store.savedAlbums().take(3).forEach { al -> Store.addOpened("album", al.url, al.title, al.artist, al.thumb) }
+        Store.addOpened("liked", "liked", "Titres likés", null, tracks.firstOrNull()?.thumb)
+        Store.podcasts().take(3).forEach { pc -> Store.addOpened("podcast", pc.feedUrl, pc.title, pc.author, pc.artwork) }
+        Settings.sectionLayout = "rows"
+        a.apercu("music"); settle(25); shot(a, "$prefix-14-rangees")
+        a.apercu("podcasts"); settle(25); shot(a, "$prefix-15-rangees-podcasts")
+        Settings.sectionLayout = "grid"
+        a.apercu("home"); settle(10)
         val all = mutableListOf<String>()
         texts(a.window.decorView, all)
         println("Textes visibles (accueil) : " + all.take(40).joinToString(" | "))
