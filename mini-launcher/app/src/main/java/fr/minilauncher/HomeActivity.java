@@ -52,13 +52,13 @@ public final class HomeActivity extends Activity
         // Le téléphone a pu repartir au maximum : on remet sa luminosité d'avant, plusieurs fois
         // pendant que l'écran est encore noir (certains systèmes la changent avec un temps de retard).
         NightLight.restoreBrightness(this);
-        for (long d : new long[]{250, 700, 1500, 3000}) home.postDelayed(() -> NightLight.restoreBrightness(this), d);
+        for (long d : new long[]{120, 350, 800, 1600, 2600}) home.postDelayed(() -> NightLight.restoreBrightness(this), d);
         wakeVeil.animate().cancel();
         wakeVeil.bringToFront();
         wakeVeil.setVisibility(View.VISIBLE);
         wakeVeil.setAlpha(1f);
         // Lent au début (les yeux sont habitués au noir), puis plus franc.
-        wakeVeil.animate().alpha(0f).setStartDelay(450).setDuration(2800)
+        wakeVeil.animate().alpha(0f).setStartDelay(150).setDuration(1100)
                 .setInterpolator(new android.view.animation.AccelerateInterpolator(1.8f))
                 .withEndAction(() -> wakeVeil.setVisibility(View.GONE)).start();
     }

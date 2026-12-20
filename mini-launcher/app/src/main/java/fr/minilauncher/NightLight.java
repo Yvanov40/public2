@@ -110,14 +110,21 @@ public final class NightLight extends Activity {
         a.startActivity(new android.content.Intent(a, NightLight.class));
     }
 
-    /** Remet la luminosité notée avant la veilleuse (si le launcher en a le droit). */
+    /**
+     * Remet la luminosité notée avant la veilleuse (si le launcher en a le droit). On écrit d'abord
+     * une valeur voisine puis la vraie : HyperOS ignore une écriture identique à la valeur
+     * enregistrée, alors qu'il a remis l'écran sur son propre réglage en quittant la veilleuse.
+     */
     static void restoreBrightness(Context c) {
         if (savedBright < 0 || !Brightness.allowed(c)) return;
         try {
             android.content.ContentResolver cr = c.getContentResolver();
-            if (savedMode >= 0) android.provider.Settings.System.putInt(cr,
-                    android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, savedMode);
-            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, savedBright);
+            String B = android.provider.Settings.System.SCREEN_BRIGHTNESS;
+            String M = android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE;
+            android.provider.Settings.System.putInt(cr, M, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+            android.provider.Settings.System.putInt(cr, B, savedBright > 1 ? savedBright - 1 : savedBright + 1);
+            android.provider.Settings.System.putInt(cr, B, savedBright);
+            if (savedMode >= 0) android.provider.Settings.System.putInt(cr, M, savedMode);
         } catch (RuntimeException ignored) {
         }
     }
@@ -154,7 +161,7 @@ public final class NightLight extends Activity {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
             getWindow().setAttributes(lp);
-        }, 750);
+        }, 400);
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
             try {
                 stopLockTask();
@@ -163,13 +170,13 @@ public final class NightLight extends Activity {
             leftAt = SystemClock.uptimeMillis();
             finish();
             overridePendingTransition(0, 0); // l'accueil apparaît noir, puis s'éclaire lentement
-        }, 1350);
+        }, 650);
     }
 
-    /** Part de lumière restante pendant l'extinction (1 → 0 en 0,7 s). */
+    /** Part de lumière restante pendant l'extinction (1 → 0 en 0,38 s). */
     float exitFactor(long now) {
         if (!quitting) return 1f;
-        float t = Math.min(1f, (now - quitAt) / 700f);
+        float t = Math.min(1f, (now - quitAt) / 380f);
         return (1f - t) * (1f - t);
     }
 
@@ -212,7 +219,7 @@ public final class NightLight extends Activity {
      * La lumière : un halo au centre, qui se fond dans le noir vers les bords. Aucun texte.
      * Glisser ↕ : intensité ; ↔ : couleur ; tourner deux doigts → : bougie, ← : sans ;
      * pincer / écarter : minuterie (vibrations : une longue
-     * = sans fin, 1 courte = 15 min, 2 = 30 min, 3 = 1 h, 4 = 2 h) ; maintenir 2 s : quitter.
+     * = sans fin, 1 courte = 15 min, 2 = 30 min, 3 = 1 h, 4 = 2 h) ; maintenir 1,2 s : quitter.
      */
     private final class Glow extends View {
         private final float dp;
@@ -325,7 +332,7 @@ public final class NightLight extends Activity {
                     swiping = false;
                     pinching = false;
                     holdArmed = true;
-                    postDelayed(hold, 2000);
+                    postDelayed(hold, 1200);
                     return true;
                 case MotionEvent.ACTION_POINTER_DOWN:
                     if (e.getPointerCount() == 2) {
