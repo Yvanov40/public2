@@ -1272,7 +1272,8 @@ app.retour = function () {
   if ($('#visionneuse').classList.contains('ouvert')) { lecteur.fermerImage(); return true; }
   if (app.fermables.length) { app.fermables.pop()(); if (!app.fermables.length) fermerFeuilles(); return true; }
   if (app.ecran === 'lecteur') {
-    if (lecteur.menusVisibles()) { lecteur.menus(false); return true; }
+    // retour : quitte directement le livre, même si les menus sont affichés
+    if (lecteur.menusVisibles()) lecteur.menus(false);
     fermerLivre();
     return true;
   }

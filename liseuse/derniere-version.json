@@ -1,5 +1,5 @@
 {
- "versionCode": 33,
- "versionName": "4.9",
- "notes": "Dictionnaire : sélectionnez un mot puis « Définition » (Wiktionnaire, connexion Internet nécessaire)."
+ "versionCode": 34,
+ "versionName": "5.0",
+ "notes": "La touche retour d'Android quitte directement le livre, même quand les menus sont ouverts."
 }

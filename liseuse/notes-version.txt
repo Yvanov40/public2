@@ -1,1 +1,1 @@
-Dictionnaire : sélectionnez un mot puis « Définition » (Wiktionnaire, connexion Internet nécessaire).
+La touche retour d'Android quitte directement le livre, même quand les menus sont ouverts.
