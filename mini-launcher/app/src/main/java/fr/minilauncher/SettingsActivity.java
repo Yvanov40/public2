@@ -796,6 +796,10 @@ public final class SettingsActivity extends Activity {
                 });
         toggle("Veille nocturne", "De 22 h à 6 h, l'accueil s'assombrit doucement et les icônes "
                 + "respirent lentement", store.flag("nightMode", true), on -> store.setFlag("nightMode", on));
+        toggle("Bords lumineux", "Une notification arrive sur l'accueil : la lumière fait le tour de "
+                + "l'écran, de la couleur de l'appli", store.flag("edgeLight", true), on -> store.setFlag("edgeLight", on));
+        toggle("Lumière au déverrouillage", "En déverrouillant sur l'accueil, la lumière fait le tour de "
+                + "l'écran", store.flag("unlockLight", true), on -> store.setFlag("unlockLight", on));
         toggle("Halo des notifications", "Un halo de la couleur de l'appli pulse autour de son icône "
                 + "tant qu'il y a une notification", store.flag("badgeGlow", true), on -> store.setFlag("badgeGlow", on));
         toggle("Dossiers en goutte liquide", "Le dossier fond en goutte qui s'étale jusqu'au cercle",

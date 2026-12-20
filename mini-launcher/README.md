@@ -30,6 +30,14 @@ Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini La
   coulent lentement dans les chiffres et la date) ou holographique (les reflets arc-en-ciel glissent
   dans les chiffres quand on incline le téléphone).
 
+## Bords lumineux
+
+- Une notification arrive pendant que l'accueil est affiché : deux traînées de lumière de la
+  couleur de l'appli partent du haut, font le tour de l'écran par ses coins arrondis et se
+  rejoignent en bas, puis tout le contour luit et s'éteint.
+- En déverrouillant sur l'accueil, la même lumière fait le tour, aux couleurs de l'accent.
+- Réglages > Apparence : « Bords lumineux » et « Lumière au déverrouillage ».
+
 ## Halo, veille, musique, goutte
 
 - Halo des notifications : tant qu'une appli a une notification, un halo de sa couleur dominante

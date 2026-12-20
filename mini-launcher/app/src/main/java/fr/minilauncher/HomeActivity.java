@@ -40,6 +40,7 @@ public final class HomeActivity extends Activity
     private boolean returning;
     private Aurora aurora;
     private ChargeFx chargeFx;
+    private EdgeLight edgeLight;
     private Sky sky;
     /** Voile noir du retour de la veilleuse : l'accueil s'éclaire lentement depuis le noir. */
     private View wakeVeil;
@@ -173,6 +174,15 @@ public final class HomeActivity extends Activity
     private final android.content.BroadcastReceiver powerReceiver = new android.content.BroadcastReceiver() {
         @Override
         public void onReceive(android.content.Context c, Intent i) {
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) {
+                // Déverrouillage : la lumière fait le tour de l'écran, aux couleurs de l'accent.
+                if (edgeLight != null && Store.get(HomeActivity.this).flag("unlockLight", true)) {
+                    home.postDelayed(() -> {
+                        if (hasWindowFocus()) edgeLight.play(Store.get(HomeActivity.this).accent());
+                    }, 280);
+                }
+                return;
+            }
             if (chargeFx == null) return;
             if (hasWindowFocus()) chargeFx.play();
             else chargePendingAt = android.os.SystemClock.uptimeMillis();
@@ -373,10 +383,14 @@ public final class HomeActivity extends Activity
         wakeVeil.setVisibility(View.GONE);
         home.addView(wakeVeil, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        edgeLight = new EdgeLight(this);
+        home.addView(edgeLight, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         chargeFx = new ChargeFx(this);
         home.addView(chargeFx, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
         android.content.IntentFilter pf = new android.content.IntentFilter(Intent.ACTION_POWER_CONNECTED);
+        pf.addAction(Intent.ACTION_USER_PRESENT);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(powerReceiver, pf, android.content.Context.RECEIVER_EXPORTED);
         else registerReceiver(powerReceiver, pf);
         preferFastestRefresh();
@@ -461,7 +475,20 @@ public final class HomeActivity extends Activity
         strip.invalidate();
         folderWheel.invalidate();
         // L'icône qui reçoit une notification frétille ; le temps que la pastille fasse son saut.
-        grid.wiggle(Badges.justPopped());
+        java.util.Set<String> popped = Badges.justPopped();
+        grid.wiggle(popped);
+        // Bords lumineux de la couleur de l'appli, si l'accueil est affiché.
+        if (!popped.isEmpty() && hasWindowFocus() && edgeLight != null) {
+            String pkg = popped.iterator().next();
+            int col = Store.get(this).accent();
+            for (AppRepository.AppEntry e : repository.cached()) {
+                if (e.component.getPackageName().equals(pkg)) {
+                    col = HomeGrid.dominant(e);
+                    break;
+                }
+            }
+            edgeLight.play(col);
+        }
         if (Store.get(this).speedFactor() != 0f) {
             android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
             a.setDuration(Badges.POP_MS + 60);
