@@ -2586,7 +2586,8 @@ class MainActivity : AppCompatActivity() {
         val live = searchOpen && text.length >= 2 && !Yt.looksLikeUrl(text)
         // Rien de tapé : les recherches récentes, dans une bulle à leur taille, juste au-dessus de la barre
         val recents = if (searchOpen && text.isEmpty()) Store.searches().take(8) else emptyList()
-        val show = live || recents.isNotEmpty() || (searchOpen && text.isEmpty() && Settings.quickAccess && Store.opened().size >= 2)
+        val show = live || recents.isNotEmpty() || (searchOpen && text.isEmpty() && Settings.quickAccess &&
+            openedHistory(setOf("album", "playlist", "podcast", "channel")).size >= 2)
         showingRecents = !live
         (panel.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             val h = if (live) 0 else LinearLayout.LayoutParams.WRAP_CONTENT
@@ -5783,8 +5784,34 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Éléments de l'accès rapide. [viaTab] : depuis la recherche, on ferme la bulle et on passe d'abord sur le bon onglet. */
+    /**
+     * Ce qu'on a ouvert explicitement, complété par l'historique déjà connu de l'appli
+     * (podcasts écoutés ou ouverts, chaînes ouvertes, albums récents, playlists) : la grille est remplie dès le départ.
+     */
+    private fun openedHistory(kinds: Set<String>): List<Store.Opened> {
+        val out = ArrayList(Store.opened().filter { it.kind in kinds })
+        if ("podcast" in kinds) {
+            val pods = Store.podcasts()
+            val byFeed = pods.associateBy { it.feedUrl }
+            // Derniers épisodes écoutés, puis dernières ouvertures
+            val listened = Store.recentEpisodes().mapNotNull { byFeed[it.feedUrl] }
+            val opened = pods.filter { Store.podOpened(it.feedUrl) > 0 }.sortedByDescending { Store.podOpened(it.feedUrl) }
+            (listened + opened).forEach { p -> out += Store.Opened("podcast", p.feedUrl, p.title, p.author, p.artwork) }
+        }
+        if ("channel" in kinds) {
+            Store.subs().filter { Store.chanOpened(it.url) > 0 }.sortedByDescending { Store.chanOpened(it.url) }
+                .forEach { c -> out += Store.Opened("channel", c.url, c.name, "Chaîne", c.avatar) }
+        }
+        if ("album" in kinds) Store.recentAlbums().forEach { a -> out += Store.Opened("album", a.url, a.title, a.artist, a.thumb) }
+        if ("playlist" in kinds) Store.playlists().filter { it.tracks.isNotEmpty() }.forEach { p ->
+            out += Store.Opened("playlist", p.id, p.name, "Playlist", p.tracks.firstOrNull()?.thumb)
+        }
+        val hidden = Store.openedHidden()
+        return out.distinctBy { it.kind + "|" + it.url }.filterNot { (it.kind + "|" + it.url) in hidden }
+    }
+
     private fun openedItems(kinds: Set<String>, viaTab: Boolean, max: Int = 6): List<Row.QuickItem> =
-        Store.opened().filter { it.kind in kinds }.mapNotNull { o ->
+        openedHistory(kinds).mapNotNull { o ->
             val icon = when (o.kind) {
                 "album" -> R.drawable.ic_library; "artist" -> R.drawable.ic_person; "playlist", "liked" -> R.drawable.ic_queue
                 "podcast" -> R.drawable.ic_podcast; else -> R.drawable.ic_subs

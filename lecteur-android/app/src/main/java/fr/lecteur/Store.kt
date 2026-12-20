@@ -400,11 +400,16 @@ object Store {
         (thumb ?: old?.thumb)?.let { o.put("i", it) }
         val rest = objects("opened").filterNot { it.optString("k") == kind && it.optString("u") == url }
         put("opened", JSONArray(listOf(o) + rest.take(39)))
+        if ("$kind|$url" in openedHidden()) put("openedHidden", JSONArray(strings("openedHidden").filterNot { it == "$kind|$url" }))
     }
 
     @Synchronized fun removeOpened(kind: String, url: String) {
         put("opened", JSONArray(objects("opened").filterNot { it.optString("k") == kind && it.optString("u") == url }))
+        // Retiré à la main : ne revient pas par l'historique (jusqu'à la prochaine ouverture)
+        put("openedHidden", JSONArray((listOf("$kind|$url") + strings("openedHidden")).distinct().take(200)))
     }
+
+    @Synchronized fun openedHidden(): Set<String> = strings("openedHidden").toSet()
 
     @Synchronized fun addRecentAlbum(a: Music.Album) =
         saveAlbums("recentAlbums", (listOf(a) + recentAlbums().filterNot { it.url == a.url }).take(20))
