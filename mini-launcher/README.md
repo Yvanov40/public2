@@ -6,6 +6,12 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Traînée lumineuse sur l'alphabet (17.0)
+
+Le doigt laisse sur l'alphabet des bords la même traînée que dans les dossiers : des points de lumière
+dans la couleur d'accent, avec un cœur blanc, qui s'éteignent en 0,38 s. Ils finissent de s'effacer
+après le lâcher.
+
 ## Sortie de veilleuse plus rapide (16.9)
 
 - La sortie est plus rapide : maintien de 1,2 s, extinction en 0,4 s, accueil revenu en 1,3 s environ.

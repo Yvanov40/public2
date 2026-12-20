@@ -452,6 +452,7 @@ final class AlphaStripView extends View {
                 return true;
 
             case MotionEvent.ACTION_MOVE:
+                if (phase != PHASE_IDLE) addTrail(x, y);
                 if (!moved && Math.hypot(x - downX, y - downY) > 8 * dp) {
                     moved = true;
                     if (Math.hypot(x - holdX, y - holdY) > 12 * dp) removeCallbacks(longPress);
@@ -587,12 +588,48 @@ final class AlphaStripView extends View {
             }
         } else {
             drawLeaving(canvas);
-            if (!store.alphaVisible() || !store.alphaOn()) return;
+            if (!store.alphaVisible() || !store.alphaOn()) {
+                drawTrail(canvas);
+                return;
+            }
         }
         int s = sides();
         if ((s & LEFT) != 0 && (!active || side == LEFT)) drawStrip(canvas, LEFT, active);
         if ((s & RIGHT) != 0 && (!active || side == RIGHT)) drawStrip(canvas, RIGHT, active);
         if (active) drawPanel(canvas);
+        drawTrail(canvas);
+    }
+
+    /** Traînée lumineuse du doigt, comme dans les dossiers : {x, y, heure} (anneau circulaire). */
+    private final float[][] trail = new float[18][3];
+    private int trailHead;
+    private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private void addTrail(float x, float y) {
+        trail[trailHead][0] = x;
+        trail[trailHead][1] = y;
+        trail[trailHead][2] = SystemClock.uptimeMillis();
+        trailHead = (trailHead + 1) % trail.length;
+    }
+
+    /** Points de lumière qui s'éteignent en 0,38 s ; ils finissent de s'effacer après le lâcher. */
+    private void drawTrail(Canvas canvas) {
+        if (store.speedFactor() == 0f) return;
+        long now = SystemClock.uptimeMillis();
+        boolean any = false;
+        for (float[] t : trail) {
+            float age = (now - t[2]) / 380f;
+            if (t[2] == 0 || age >= 1f) continue;
+            any = true;
+            float k = 1f - age;
+            trailPaint.setColor(accent);
+            trailPaint.setAlpha((int) (90 * k * k));
+            canvas.drawCircle(t[0], t[1], (10 + 6 * k) * dp * k, trailPaint);
+            trailPaint.setColor(Color.WHITE);
+            trailPaint.setAlpha((int) (200 * k * k));
+            canvas.drawCircle(t[0], t[1], 2.2f * dp * k, trailPaint);
+        }
+        if (any) postInvalidateOnAnimation();
     }
 
     /** Les applis d'une lettre qui repartent vers le bord après la fermeture. */
