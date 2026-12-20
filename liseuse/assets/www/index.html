@@ -3,10 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Lectio</title>
+<title>FlowReader</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+
+<!-- animation d'ouverture : le livre se dessine, les lignes coulent, le nom apparaît -->
+<div id="intro" class="intro" aria-hidden="true">
+  <div class="intro-centre">
+    <svg class="intro-livre" viewBox="0 0 120 92">
+      <path class="pg" d="M60 20C48 12 30 10 12 14v60c18-4 36-2 48 6z"/>
+      <path class="pg" d="M60 20c12-8 30-10 48-6v60c-18-4-36-2-48 6z"/>
+      <path class="dos" d="M60 20v60"/>
+      <path class="ln" style="--d:0" d="M21 27q9-3 16 0t16 0"/>
+      <path class="ln" style="--d:1" d="M21 37q9-3 16 0t16 0"/>
+      <path class="ln" style="--d:2" d="M21 47q9-3 16 0t16 0"/>
+      <path class="ln" style="--d:3" d="M21 57q9-3 16 0t12 0"/>
+      <path class="ln" style="--d:4" d="M67 27q9-3 16 0t16 0"/>
+      <path class="ln" style="--d:5" d="M67 37q9-3 16 0t16 0"/>
+      <path class="ln" style="--d:6" d="M67 47q9-3 16 0t16 0"/>
+      <path class="ln" style="--d:7" d="M67 57q9-3 16 0t10 0"/>
+      <path class="signet" d="M92 12h8v20l-4-3.5-4 3.5z"/>
+    </svg>
+    <div class="intro-nom"><span style="--i:0">F</span><span style="--i:1">l</span><span style="--i:2">o</span><span style="--i:3">w</span><span class="r" style="--i:4">R</span><span class="r" style="--i:5">e</span><span class="r" style="--i:6">a</span><span class="r" style="--i:7">d</span><span class="r" style="--i:8">e</span><span class="r" style="--i:9">r</span></div>
+    <div class="intro-trait"></div>
+  </div>
+</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -114,7 +136,7 @@
       <p class="note-reglage">Ces choix s'appliquent aux prochains documents. Pour un livre déjà ajouté, utilisez « Reconvertir » dans son menu.</p>
     </div>
     <div class="groupe">
-      <h3>Lectio Pro</h3>
+      <h3>FlowReader Pro</h3>
       <div id="etat-pro"></div>
     </div>
     <div class="groupe">
@@ -131,6 +153,7 @@
     </div>
     <div class="groupe">
       <h3>Apparence de la bibliothèque</h3>
+      <label class="ligne"><span>Animation d'ouverture<small>Au lancement de l'appli</small></span><input type="checkbox" class="interrupteur" id="o-intro"></label>
       <label class="ligne"><span>Thème</span>
         <select id="o-apparence">
           <option value="systeme">Comme le téléphone</option>
@@ -151,7 +174,7 @@
     </div>
     <div class="groupe">
       <h3>À propos</h3>
-      <p class="texte-reglage">Lectio <span id="version"></span> — convertit vos documents Word en livres EPUB et les affiche page par page. Tout reste sur le téléphone : aucun fichier n'est envoyé sur Internet.</p>
+      <p class="texte-reglage">FlowReader <span id="version"></span> — convertit vos documents Word en livres EPUB et les affiche page par page. Tout reste sur le téléphone : aucun fichier n'est envoyé sur Internet.</p>
       <p class="texte-reglage petit">Polices : Literata, EB Garamond, Crimson Pro, Libre Baskerville, Lora, Source Serif 4, Alegreya, Merriweather, Bitter, Nunito, Charis SIL, Gentium Book Plus, Atkinson Hyperlegible Next, Lexend, Andika, OpenDyslexic (licence SIL Open Font 1.1). Lecture des PDF : pdf.js, © Mozilla (licence Apache 2.0).</p>
     </div>
   </div>
@@ -300,6 +323,8 @@
   <div class="curseur-ligne"><span>Filtre chaud</span><input type="range" id="r-chaud" min="0" max="100" step="5"><output id="v-chaud"></output></div>
   <p class="aide">Réduit la lumière bleue pour lire le soir.</p>
   <label class="ligne"><span>Luminosité automatique du téléphone</span><input type="checkbox" class="interrupteur" id="c-lum-auto"></label>
+  <label class="ligne"><span>Lecture discrète<small>En mode nuit, les boutons d'Android ne s'allument pas avec les menus (glissez depuis le bas pour les voir)</small></span><input type="checkbox" class="interrupteur" id="c-discret"></label>
+  <label class="ligne"><span>Garder cette luminosité en quittant l'appli<small>Le téléphone reste aussi sombre que la lecture ; il retrouve sa luminosité à votre retour</small></span><input type="checkbox" class="interrupteur" id="c-garder-lum"></label>
 </div>
 
 <!-- note de bas de page -->

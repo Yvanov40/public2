@@ -450,3 +450,31 @@ html.rouge #lecteur svg, html.rouge .feuille svg { color: #b3281c; }
 html.rouge .theme { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.35); }
 html.rouge .b-surl .niv, html.rouge #lecteur input[type=range], html.rouge .toast, html.rouge .indic-lum { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.55); }
 html.rouge .b-surl, html.rouge .toast, html.rouge .indic-lum { background: #120201; }
+
+/* ---------------------------------------------------------------- animation d'ouverture */
+.intro { position: fixed; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center;
+  background: var(--intro-fond, var(--fond)); color: var(--intro-texte, var(--texte)); --ia: var(--intro-accent, var(--accent));
+  transition: opacity .55s ease, transform .55s ease, filter .55s ease; }
+.intro[hidden] { display: none; }
+.intro.fin { opacity: 0; transform: scale(1.08); filter: blur(6px); pointer-events: none; }
+.intro-centre { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.intro-livre { width: 132px; height: auto; overflow: visible; animation: intro-flotte 2.2s ease-in-out .9s both; }
+.intro-livre path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.intro-livre .pg { stroke: currentColor; stroke-width: 2.4; stroke-dasharray: 190; stroke-dashoffset: 190;
+  animation: intro-trace .7s cubic-bezier(.6,0,.3,1) forwards, intro-remplit .5s ease .55s forwards; }
+.intro-livre .dos { stroke: currentColor; stroke-width: 2.4; stroke-dasharray: 60; stroke-dashoffset: 60; animation: intro-trace .4s ease .35s forwards; }
+.intro-livre .ln { stroke: var(--ia); stroke-width: 2.6; stroke-dasharray: 40; stroke-dashoffset: 40; opacity: .9;
+  animation: intro-trace .45s ease-out calc(.55s + var(--d) * .07s) forwards; }
+.intro-livre .signet { fill: #4a7fd4; stroke: none; transform: translateY(-14px); opacity: 0; animation: intro-signet .45s cubic-bezier(.3,1.6,.5,1) 1.05s forwards; }
+.intro-nom { font-family: Georgia, 'Literata', serif; font-size: 2.3rem; font-weight: 700; letter-spacing: .01em; display: flex; }
+.intro-nom span { display: inline-block; opacity: 0; transform: translateY(14px); filter: blur(4px);
+  animation: intro-lettre .5s cubic-bezier(.2,.8,.2,1) calc(.75s + var(--i) * .045s) forwards; }
+.intro-nom span.r { color: var(--ia); }
+.intro-trait { width: 0; height: 3px; border-radius: 3px; background: var(--ia); animation: intro-trait .6s cubic-bezier(.6,0,.2,1) 1.2s forwards; }
+@keyframes intro-trace { to { stroke-dashoffset: 0; } }
+@keyframes intro-remplit { to { fill: var(--intro-page, rgba(128,128,128,.10)); } }
+@keyframes intro-signet { to { transform: none; opacity: 1; } }
+@keyframes intro-lettre { to { opacity: 1; transform: none; filter: none; } }
+@keyframes intro-trait { to { width: 64px; } }
+@keyframes intro-flotte { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .intro * { animation-duration: .01s !important; animation-delay: 0s !important; } }

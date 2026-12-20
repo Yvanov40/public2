@@ -111,7 +111,7 @@ final class MiseAJour {
         PackageInfo pi = activite.getPackageManager().getPackageArchiveInfo(tmp.getPath(), 0);
         if (pi == null || !activite.getPackageName().equals(pi.packageName)) {
             tmp.delete();
-            throw new IOException("le fichier téléchargé n'est pas une version de Lectio");
+            throw new IOException("le fichier téléchargé n'est pas une version de FlowReader");
         }
         if (pi.versionCode <= versionInstallee(activite)) {
             tmp.delete();

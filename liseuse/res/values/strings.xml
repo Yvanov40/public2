@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Lectio</string>
-    <string name="ouvrir_avec">Lire avec Lectio</string>
+    <string name="app_name">FlowReader</string>
+    <string name="ouvrir_avec">Lire avec FlowReader</string>
 </resources>

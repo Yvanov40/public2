@@ -18,7 +18,7 @@ function esc(s) {
 }
 
 const CONVERSION_DEFAUT = { niveauChapitre: 1, detecterChapitres: true, sautsDePage: true, compresserImages: true, couvertureImage: true };
-const APP_DEFAUT = { apparence: 'systeme', affichage: 'grille', reprendre: true, tri: 'recent', accent: '#b5543a', pdf: 'demander', majAuto: true, colonnes: 3 };
+const APP_DEFAUT = { intro: true, apparence: 'systeme', affichage: 'grille', reprendre: true, tri: 'recent', accent: '#b5543a', pdf: 'demander', majAuto: true, colonnes: 3 };
 
 const app = window.app = {
   livres: [],
@@ -35,6 +35,30 @@ const app = window.app = {
 };
 
 // ================================================================ démarrage
+
+/** Animation d'ouverture (au lancement seulement ; un toucher la passe). */
+function intro(reprise) {
+  const el = $('#intro');
+  if (!el) return;
+  if (app.prefs.intro === false) { el.hidden = true; return; }
+  // reprise d'un livre : l'animation prend les couleurs du thème de lecture (pas d'éblouissement la nuit)
+  if (reprise && window.lecteur && lecteur.couleurs) {
+    const t = lecteur.couleurs();
+    el.style.setProperty('--intro-fond', t.fond);
+    el.style.setProperty('--intro-texte', t.texte);
+    el.style.setProperty('--intro-accent', t.lien);
+    el.style.setProperty('--intro-page', t.menu);
+  }
+  let fini = false;
+  const finir = () => {
+    if (fini) return;
+    fini = true;
+    el.classList.add('fin');
+    setTimeout(() => { el.hidden = true; }, 600);
+  };
+  el.addEventListener('pointerdown', finir, { once: true });
+  setTimeout(finir, 2000);
+}
 
 function demarrer() {
   try {
@@ -55,6 +79,7 @@ function demarrer() {
   } else if (ouvert && app.prefs.reprendre && app.livres.some(l => l.id === ouvert)) {
     ouvrirLivre(ouvert);
   }
+  intro(app.ecran === 'lecteur');
   chargerPro();
   if (A) A.pret();
   // édition complète : recherche discrète d'une nouvelle version (au plus une fois par jour)
@@ -93,10 +118,10 @@ function majPro() {
   if (app.pro.edition === 'complete') {
     z.innerHTML = '<p class="texte-reglage">Édition complète : toutes les fonctions sont débloquées.</p>';
   } else if (app.pro.actif) {
-    z.innerHTML = '<p class="texte-reglage"><strong>Lectio Pro est activée.</strong> Merci pour votre soutien !</p>';
+    z.innerHTML = '<p class="texte-reglage"><strong>FlowReader Pro est activée.</strong> Merci pour votre soutien !</p>';
   } else {
     z.innerHTML = `<p class="texte-reglage">Débloquez les PDF, les dossiers, la sélection multiple et toute la personnalisation, en un seul achat.</p>
-      <div class="boutons-pro"><button class="bouton plein" id="b-pro">Découvrir Lectio Pro${app.pro.prix ? ' — ' + esc(app.pro.prix) : ''}</button>
+      <div class="boutons-pro"><button class="bouton plein" id="b-pro">Découvrir FlowReader Pro${app.pro.prix ? ' — ' + esc(app.pro.prix) : ''}</button>
       <button class="bouton lien" id="b-restaurer">Restaurer un achat</button></div>`;
     $('#b-pro').onclick = () => ecranPro(null);
     $('#b-restaurer').onclick = () => { if (A) A.restaurerPro(); };
@@ -106,7 +131,7 @@ function majPro() {
 /** Fenêtre de présentation de la version Pro. */
 async function ecranPro(raison) {
   const prix = app.pro.prix;
-  const v = await dialogue('Lectio Pro', `${raison ? `<p class="raison-pro"><strong>${esc(raison)}</strong> : c'est une fonction de Lectio Pro.</p>` : ''}
+  const v = await dialogue('FlowReader Pro', `${raison ? `<p class="raison-pro"><strong>${esc(raison)}</strong> : c'est une fonction de FlowReader Pro.</p>` : ''}
     <ul class="avantages-pro">
       <li><svg><use href="#i-livre"/></svg><span><strong>PDF</strong> convertis en livre ou lus tels quels, même très gros</span></li>
       <li><svg><use href="#i-dossier"/></svg><span><strong>Dossiers</strong> et sous-dossiers pour ranger la bibliothèque</span></li>
@@ -149,6 +174,8 @@ function afficherMaj() {
   }
   $('#maj-etat').textContent = `Version installée : ${v.nom || '?'} (édition complète). Les mises à jour viennent du dépôt GitHub de l'appli ; Android vous demande toujours confirmation avant d'installer.`;
   $('#o-maj-auto').checked = app.prefs.majAuto !== false;
+  $('#o-intro').checked = app.prefs.intro !== false;
+  $('#o-intro').onchange = e => { app.prefs.intro = e.target.checked; Store.set('app', app.prefs); };
   $('#o-maj-auto').onchange = e => { app.prefs.majAuto = e.target.checked; Store.set('app', app.prefs); };
   $('#b-maj').onclick = () => {
     $('#b-maj').disabled = true;
@@ -187,7 +214,7 @@ async function evenementMaj(e) {
   } else if (e.type === 'maj-autorisation') {
     $('#import').classList.remove('actif');
     const ok = await dialogue('Une autorisation est nécessaire',
-      `<p>Pour installer la mise à jour, Android demande d'autoriser Lectio à installer des applications.</p>
+      `<p>Pour installer la mise à jour, Android demande d'autoriser FlowReader à installer des applications.</p>
        <p>Touchez « Ouvrir le réglage », activez <strong>« Autoriser cette source »</strong>, puis revenez ici : l'installation reprendra.</p>`,
       [{ texte: 'Annuler', valeur: false }, { texte: 'Ouvrir le réglage', classe: 'plein', valeur: true }]);
     if (!ok) return;
@@ -255,7 +282,7 @@ async function raccourciPerso() {
   if (!exigerPro('Le raccourci personnalisé')) return;
   const nom = await dialogue('Raccourci personnalisé', `<label for="r-nom">Nom sous l'icône</label><input type="text" id="r-nom" value="Mes livres" maxlength="24">
     <p>Choisissez ensuite une image (photo, dessin…) : elle sera recadrée en carré.</p>`,
-    [{ texte: 'Annuler', valeur: null }, { texte: 'Choisir l\'image', classe: 'plein', valeur: () => $('#r-nom').value.trim() || 'Lectio' }]);
+    [{ texte: 'Annuler', valeur: null }, { texte: 'Choisir l\'image', classe: 'plein', valeur: () => $('#r-nom').value.trim() || 'FlowReader' }]);
   if (nom && A) A.raccourciPerso(nom);
 }
 

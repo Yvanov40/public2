@@ -1,5 +1,5 @@
 {
- "versionCode": 37,
- "versionName": "5.3",
- "notes": "L'appli s'appelle désormais Lectio. Nouveau mode révision dans « Mes révisions » : les passages sont cachés, touchez-les pour les révéler."
+ "versionCode": 38,
+ "versionName": "5.4",
+ "notes": "L'appli s'appelle FlowReader, avec une animation d'ouverture. Luminosité : barres d'Android assombries comme la page, lecture discrète, et option pour garder la luminosité en quittant l'appli."
 }

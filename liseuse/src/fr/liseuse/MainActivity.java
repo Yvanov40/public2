@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_IMPORT = 1, REQ_EXPORT = 2, REQ_IMAGE = 3, REQ_DOSSIER = 4, REQ_PDF = 5;
     private org.json.JSONArray exportIds;
     static final int NB_ICONES = 8;
-    private String nomRaccourci = "Lectio";
+    private String nomRaccourci = "FlowReader";
 
     private WebView web;
     private static final String URL_GOOGLE = "https://www.googleapis.com/books/v1/volumes?maxResults=3&printType=books&q=";
@@ -191,15 +191,65 @@ public final class MainActivity extends Activity {
         recevoir(intent);
     }
 
+    // ---------------------------------------------------------------- luminosité gardée hors de l'appli
+    // Pendant la lecture, si l'utilisateur l'a demandé (et autorisé « Modifier les paramètres système »),
+    // la luminosité du téléphone prend celle de la lecture quand on quitte l'appli ; elle est rendue au retour.
+
+    /** Luminosité (0..1) à garder en quittant l'appli, ou -1. */
+    private volatile float lumSortie = -1;
+
+    private boolean reglagesPermis() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        try {
+            return android.provider.Settings.System.canWrite(this);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void luminositeSysteme(float v) {
+        if (v < 0 || !reglagesPermis()) return;
+        try {
+            android.content.ContentResolver cr = getContentResolver();
+            android.content.SharedPreferences.Editor e = prefs.edit();
+            if (!prefs.contains("sysLumSauvee")) {
+                e.putInt("sysLumSauvee", android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128));
+                e.putInt("sysModeSauve", android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, 0));
+            }
+            int n = Math.max(1, Math.min(255, Math.round(v * 255)));
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, n);
+            e.putInt("sysLumMise", n).apply();
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /** Rend au téléphone sa luminosité, sauf si l'utilisateur l'a changée entre-temps. */
+    private void rendreLuminositeSysteme() {
+        if (!prefs.contains("sysLumSauvee")) return;
+        try {
+            android.content.ContentResolver cr = getContentResolver();
+            int actuelle = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, -1);
+            if (reglagesPermis() && actuelle == prefs.getInt("sysLumMise", -2)) {
+                android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, prefs.getInt("sysLumSauvee", 128));
+                android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, prefs.getInt("sysModeSauve", 0));
+            }
+        } catch (Throwable ignore) {
+        }
+        prefs.edit().remove("sysLumSauvee").remove("sysModeSauve").remove("sysLumMise").apply();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        rendreLuminositeSysteme();
         if (web != null) js("window.app && app.reprise && app.reprise()");
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        luminositeSysteme(lumSortie);
         js("window.app && app.pause && app.pause()");
     }
 
@@ -1434,6 +1484,32 @@ public final class MainActivity extends Activity {
             });
         }
 
+        /** Luminosité à garder quand on quitte l'appli pendant la lecture (-1 : aucune). */
+        @JavascriptInterface
+        public void luminositeSortie(float v) {
+            lumSortie = v;
+        }
+
+        @JavascriptInterface
+        public boolean reglagesSystemePermis() {
+            return reglagesPermis();
+        }
+
+        @JavascriptInterface
+        public void demanderReglagesSysteme() {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent i = new Intent("android.settings.action.MANAGE_WRITE_SETTINGS", Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                    } catch (Throwable t) {
+                        toast("Ouvrez Paramètres → Applications → FlowReader → Modifier les paramètres système.");
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void ecranAllume(final boolean oui) {
             ui.post(new Runnable() {
@@ -1859,7 +1935,7 @@ public final class MainActivity extends Activity {
             ui.post(new Runnable() {
                 @Override
                 public void run() {
-                    nomRaccourci = nom == null || nom.trim().isEmpty() ? "Lectio" : nom.trim();
+                    nomRaccourci = nom == null || nom.trim().isEmpty() ? "FlowReader" : nom.trim();
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     i.setType("image/*");
@@ -2009,7 +2085,7 @@ public final class MainActivity extends Activity {
                     try {
                         new MiseAJour(MainActivity.this).ouvrirAutorisation();
                     } catch (Exception e) {
-                        toast("Ouvrez Paramètres → Applications → Lectio → Installer des applis inconnues.");
+                        toast("Ouvrez Paramètres → Applications → FlowReader → Installer des applis inconnues.");
                     }
                 }
             });

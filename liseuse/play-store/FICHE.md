@@ -1,4 +1,4 @@
-# Publier Lectio sur le Google Play Store
+# Publier FlowReader sur le Google Play Store
 
 Tout ce qu'il faut pour la Play Console : textes de la fiche, réponses aux formulaires et étapes dans l'ordre.
 Les images sont dans ce dossier (`banniere.png`, `icone-512.png`, `captures/`).
@@ -7,8 +7,8 @@ Les images sont dans ce dossier (`banniere.png`, `icone-512.png`, `captures/`).
 
 ## 1. Avant de commencer
 
-- [ ] **Nom de l'appli** : **Lectio** (« lecture » en latin). Vérifier dans le Play Store qu'aucune appli ne porte déjà ce nom ;
-      sinon, variantes : *Lectio Liseuse*, *Lectio – Lire & réviser*.
+- [ ] **Nom de l'appli** : **FlowReader**. Vérifier dans le Play Store qu'aucune appli ne porte déjà ce nom ;
+      sinon, variantes : *FlowReader Liseuse*, *Flow Reader – Lire & réviser*.
 - [ ] **Identifiant** : `fr.liseuse.lecteur` (dans `build.gradle`). Il est **définitif** une fois publié.
 - [ ] **Adresse e-mail de contact** : à remplacer dans `confidentialite.html` (`ADRESSE@EXEMPLE.FR`).
 - [ ] **Politique de confidentialité en ligne** : publier `confidentialite.html`, par exemple avec GitHub Pages,
@@ -36,14 +36,14 @@ Les images sont dans ce dossier (`banniere.png`, `icone-512.png`, `captures/`).
 - Appli ou jeu : **Appli** — Gratuite ou payante : **Gratuite** (la version Pro est un achat intégré)
 - Catégorie : **Livres et références**
 
-## 4. Le produit « Lectio Pro »
+## 4. Le produit « FlowReader Pro »
 
 *Monétiser → Produits → Produits intégrés → Créer un produit*
 
 | Champ | Valeur |
 |---|---|
 | ID du produit | **`liseuse_pro`** (doit être exactement celui-ci, il est dans le code) |
-| Nom | Lectio Pro |
+| Nom | FlowReader Pro |
 | Description | Débloque les PDF, les dossiers, la sélection multiple et la personnalisation. Achat unique. |
 | Prix | 3,99 € (conseillé : entre 2,99 € et 4,99 €) |
 
@@ -54,14 +54,14 @@ Pour tester l'achat sans payer : *Paramètres → Test de licence*, ajouter votr
 
 ## 5. Fiche du Store
 
-**Nom** (30 car. max) : `Lectio – Liseuse & révisions`
+**Nom** (30 car. max) : `FlowReader – Lire & réviser`
 
 **Description courte** (80 car. max) :
 > Lisez vos documents Word et PDF comme de vrais livres, page par page.
 
 **Description complète** :
 
-> Vos documents méritent mieux qu'un zoom et un défilement sans fin. **Lectio** transforme vos fichiers Word (.docx), PDF et texte en véritables livres numériques, pour les lire confortablement sur votre téléphone, page par page.
+> Vos documents méritent mieux qu'un zoom et un défilement sans fin. **FlowReader** transforme vos fichiers Word (.docx), PDF et texte en véritables livres numériques, pour les lire confortablement sur votre téléphone, page par page.
 >
 > **Vos documents, enfin lisibles**
 > • Conversion Word fidèle : titres et chapitres, sommaire cliquable, images, notes de bas de page, listes, tableaux, gras, italique, couleurs.
@@ -75,7 +75,7 @@ Pour tester l'achat sans payer : *Paramètres → Test de licence*, ajouter votr
 > • Luminosité plus sombre que le minimum du téléphone et filtre anti-lumière bleue pour lire le soir.
 > • Marque-pages, recherche dans le livre, reprise automatique là où vous vous êtes arrêté.
 >
-> **Lectio Pro** (achat unique, sans abonnement)
+> **FlowReader Pro** (achat unique, sans abonnement)
 > • PDF : convertis en livre au texte adaptable, ou lus tels quels avec zoom, même très gros.
 > • Tableaux et graphiques des PDF conservés.
 > • Dossiers et sous-dossiers, sélection multiple.

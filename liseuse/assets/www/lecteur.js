@@ -7,7 +7,7 @@ const lecteur = window.lecteur = (() => {
     taille: 19, theme: 'creme', police: 'literata', interligne: 1.55, marges: 22,
     alignement: 'justifie', paragraphes: 'retrait', mode: 'pages', images: 'document', imagesSombre: 'attenuer',
     cesure: true, gras: false, reviser: true, couleursDoc: true, deuxPages: true, animation: true, uneMain: false,
-    volume: true, pleinEcran: true, ecranAllume: false, infos: true, luminosite: -1, liensExternes: true, bordLum: true, bordTaille: true, pinceInterligne: true,
+    volume: true, pleinEcran: true, ecranAllume: false, infos: true, luminosite: -1, liensExternes: true, bordLum: true, bordTaille: true, pinceInterligne: true, discret: true, garderLum: false,
     chaud: 0, persoFond: '#f3ece0', persoTexte: '#2b2b2b'
   };
 
@@ -112,12 +112,25 @@ const lecteur = window.lecteur = (() => {
   }
 
   // ---------------------------------------------------------------- luminosité (écran + voile extra-sombre + filtre chaud)
+  let opaciteVoile = 0;
+
+  /** Barres d'Android aux couleurs de la page, assombries comme elle sous le minimum du téléphone. */
+  function couleursBarres() {
+    if (!A || !document.body.classList.contains('lecture')) return;
+    const t = theme();
+    A.couleurs(opaciteVoile > 0 ? melange(t.fond, '#000000', opaciteVoile) : t.fond, t.sombre || opaciteVoile > 0.3);
+  }
+
+  /** Lecture discrète : sous le minimum du téléphone, les boutons d'Android ne reviennent pas avec les menus. */
+  function boutonsAndroidAvecMenus() { return !(R.discret && opaciteVoile > 0); }
+
   function appliquerLumiere(actif) {
     const voile = $('#voile-lumiere'), chaud = $('#filtre-chaud');
     document.body.classList.toggle('lecture', !!actif);
     document.documentElement.classList.toggle('rouge', !!actif && !!theme().rouge);
     if (!actif) {
-      try { if (A) A.luminosite(-1); } catch (e) { /* rien */ }
+      opaciteVoile = 0;
+      try { if (A) { A.luminosite(-1); if (A.luminositeSortie) A.luminositeSortie(-1); } } catch (e) { /* rien */ }
       voile.style.opacity = 0;
       chaud.style.opacity = 0;
       voile.style.display = 'none';
@@ -131,6 +144,10 @@ const lecteur = window.lecteur = (() => {
       else { ecranLum = 0.01; opacite = (20 - v) / 20 * 0.85; }
     }
     if (A) A.luminosite(ecranLum);
+    opaciteVoile = opacite;
+    // en quittant l'appli : le téléphone garde la luminosité de lecture (si demandé)
+    if (A && A.luminositeSortie) A.luminositeSortie(R.garderLum && ecranLum >= 0 ? ecranLum : -1);
+    couleursBarres();
     voile.style.opacity = opacite;
     voile.style.display = opacite > 0 ? 'block' : 'none';
     const oc = (R.chaud || 0) / 100 * 0.55;
@@ -1046,7 +1063,7 @@ const lecteur = window.lecteur = (() => {
   function menus(v) {
     menusOn = v;
     ecran.classList.toggle('menus', v);
-    if (A && A.barresSysteme && R.pleinEcran && livre) A.barresSysteme(v);
+    if (A && A.barresSysteme && R.pleinEcran && livre) A.barresSysteme(v && boutonsAndroidAvecMenus());
     if (v) majInfos();
   }
 
@@ -1643,6 +1660,7 @@ const lecteur = window.lecteur = (() => {
     document.documentElement.classList.toggle('sombre', t.sombre);
     document.documentElement.classList.toggle('rouge', !!t.rouge && document.body.classList.contains('lecture'));
     if (A) A.couleurs(t.fond, t.sombre);
+    couleursBarres();
   }
 
   function changer(cle, valeur) {
@@ -1724,6 +1742,19 @@ const lecteur = window.lecteur = (() => {
       appliquerLumiere(true);
     };
     $('#r-chaud').onchange = sauverReglages;
+    $('#c-discret').onchange = e => { R.discret = e.target.checked; sauverReglages(); };
+    $('#c-garder-lum').onchange = async e => {
+      R.garderLum = e.target.checked;
+      sauverReglages();
+      appliquerLumiere(true);
+      if (R.garderLum && A && A.reglagesSystemePermis && !A.reglagesSystemePermis()) {
+        const ok = await app.dialogue('Autorisation nécessaire', `<p>Pour garder la luminosité de lecture quand vous quittez l'appli, Android demande d'autoriser FlowReader à <strong>modifier les paramètres système</strong>.</p>
+          <p>Seule la luminosité est changée, et elle est rendue dès que vous revenez dans l'appli.</p>`,
+          [{ texte: 'Annuler', valeur: false }, { texte: 'Autoriser', classe: 'plein', valeur: true }]);
+        if (ok) A.demanderReglagesSysteme();
+        else { R.garderLum = false; e.target.checked = false; sauverReglages(); appliquerLumiere(true); }
+      }
+    };
     // thème personnalisé
     const PALETTE_FOND = ['#ffffff', '#f3ece0', '#efe3c8', '#e6efe0', '#dfe8f1', '#f3e1e6', '#e8e4f2', '#2a2622', '#1d2433', '#1f2a22', '#111111', '#000000'];
     const PALETTE_TEXTE = ['#111111', '#2b2b2b', '#3b2f22', '#1f3a2a', '#1c2e4a', '#4a2030', '#ece7df', '#d8d2c6', '#c9d6e6', '#d4e3c9', '#f2d9a0', '#b8b4ac'];
@@ -1753,6 +1784,8 @@ const lecteur = window.lecteur = (() => {
     $('#v-lum').textContent = texteLumiere();
     $('#c-lum-auto').checked = R.luminosite < 0;
     $('#r-chaud').value = R.chaud || 0;
+    $('#c-discret').checked = !!R.discret;
+    $('#c-garder-lum').checked = !!R.garderLum;
     $('#v-chaud').textContent = R.chaud ? R.chaud + ' %' : 'non';
     $('#bloc-perso').hidden = R.theme !== 'perso';
     $$('#perso-fond [data-c]').forEach(b => b.classList.toggle('actif', b.dataset.c.toLowerCase() === String(R.persoFond).toLowerCase()));
@@ -1819,6 +1852,7 @@ const lecteur = window.lecteur = (() => {
     },
     panneauLumiere: () => { majPanneau(); app.ouvrirFeuille($('#panneau-lum'), { sansVoile: true }); },
     menusVisibles: () => menusOn,
-    reglages: () => R
+    reglages: () => R,
+    couleurs: () => theme()
   };
 })();
