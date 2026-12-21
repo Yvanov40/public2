@@ -581,11 +581,14 @@ final class AppSearch {
                 s.content.addView(row);
             }
             AppRepository.AppEntry app = apps.get(i);
-            android.widget.LinearLayout cell = new android.widget.LinearLayout(a);
+            boolean first = i == 0 && highlightFirst;
+            boolean newLeader = first && !String.valueOf(app.component).equals(leader);
+            if (first) leader = String.valueOf(app.component);
+            android.widget.LinearLayout cell = first && Store.get(a).speedFactor() != 0f
+                    ? new Orbit(a, s.accent, s.px(1), newLeader) : new android.widget.LinearLayout(a);
             cell.setOrientation(android.widget.LinearLayout.VERTICAL);
             cell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             cell.setPadding(s.px(2), s.px(8), s.px(2), s.px(8));
-            boolean first = i == 0 && highlightFirst;
             cell.setBackground(first
                     ? pill(s, (s.accent & 0x00FFFFFF) | 0x2B000000, (s.accent & 0x00FFFFFF) | 0x66000000, 18)
                     : pill(s, 0, 0, 18));
@@ -623,6 +626,73 @@ final class AppSearch {
             for (int k = apps.size() % cols; k != 0 && k < cols; k++) {
                 row.addView(new View(a), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
             }
+        }
+    }
+
+    /**
+     * Case de l'appli la plus proche de ce qu'on tape (celle qu'Entrée ouvre) : comme dans les
+     * dossiers, un halo d'accent derrière l'icône, une onde qui jaillit quand elle prend la
+     * première place et deux arcs lumineux en orbite autour d'elle.
+     */
+    /** L'appli en tête des résultats la dernière fois (l'onde ne rejaillit que si elle change). */
+    private static String leader;
+
+    private static final class Orbit extends android.widget.LinearLayout {
+        private final int accent;
+        private final float dp;
+        private long born = android.os.SystemClock.uptimeMillis();
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF o = new android.graphics.RectF();
+
+        Orbit(android.content.Context c, int accent, float dp, boolean wave) {
+            super(c);
+            this.accent = accent;
+            this.dp = dp;
+            if (!wave) born = 0;
+            setWillNotDraw(false);
+        }
+
+        @Override
+        protected void dispatchDraw(android.graphics.Canvas c) {
+            View icon = getChildCount() > 0 ? getChildAt(0) : null;
+            if (icon == null) {
+                super.dispatchDraw(c);
+                return;
+            }
+            float x = icon.getLeft() + icon.getWidth() / 2f, y = icon.getTop() + icon.getHeight() / 2f;
+            float half = icon.getWidth() / 2f;
+            long now = android.os.SystemClock.uptimeMillis();
+            // Halo qui respire doucement derrière l'icône.
+            float breath = 0.5f + 0.5f * (float) Math.sin(now / 520.0);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setColor(accent);
+            p.setAlpha((int) (40 + 30 * breath));
+            c.drawCircle(x, y, half + (5 + 2 * breath) * dp, p);
+            super.dispatchDraw(c);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            // Onde : un anneau jaillit quand l'appli arrive en tête des résultats.
+            float pt = (now - born - 120) / 420f;
+            if (pt > 0f && pt < 1f) {
+                p.setColor(accent);
+                p.setAlpha((int) (210 * (1f - pt)));
+                p.setStrokeWidth(2.5f * dp * (1f - pt) + 0.5f * dp);
+                c.drawCircle(x, y, half + (4 + 16 * pt) * dp, p);
+            }
+            // Deux arcs blancs en orbite.
+            float orb = (now % 1600) / 1600f * 360f;
+            p.setColor(0xFFFFFFFF);
+            p.setAlpha(190);
+            p.setStrokeWidth(2 * dp);
+            p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            float r = half + 6 * dp;
+            o.set(x - r, y - r, x + r, y + r);
+            c.drawArc(o, orb, 70f, false, p);
+            c.drawArc(o, orb + 180f, 70f, false, p);
+            p.setColor(accent);
+            p.setAlpha(150);
+            c.drawArc(o, orb + 90f, 30f, false, p);
+            c.drawArc(o, orb + 270f, 30f, false, p);
+            if (isAttachedToWindow()) postInvalidateOnAnimation();
         }
     }
 

@@ -6,6 +6,14 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Orbite sur le meilleur résultat de recherche (17.3)
+
+Dans la recherche, l'appli la plus proche de ce qu'on tape (celle qu'Entrée ouvre) reçoit les effets
+des dossiers :
+- un halo d'accent qui respire derrière l'icône ;
+- deux arcs blancs et deux arcs d'accent en orbite autour d'elle ;
+- une onde qui jaillit quand une nouvelle appli prend la tête des résultats.
+
 ## Mosaïque aux effets des dossiers (17.2)
 
 La mosaïque ouverte reprend tous les effets du cercle des dossiers :
