@@ -130,8 +130,16 @@ final class HomeView extends FrameLayout {
     private SphereView sphere;
     private boolean sphereForwarding;
 
+    /** Case libre de la grille la plus proche (repère de l'accueil), pour poser une bulle. */
+    float[] snapBubble(float x, float y) {
+        float[] p = grid.snapSpot(x - grid.getLeft(), y - grid.getTop());
+        if (p == null) return null;
+        return new float[]{p[0] + grid.getLeft(), p[1] + grid.getTop()};
+    }
+
     void setSphere(SphereView s) {
         sphere = s;
+        s.setSnapper(this::snapBubble);
         addView(s, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
@@ -1149,6 +1157,7 @@ final class HomeView extends FrameLayout {
 
     void setPeople(SphereView p) {
         people = p;
+        p.setSnapper(this::snapBubble);
         addView(p, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 

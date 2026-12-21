@@ -37,6 +37,18 @@ final class SphereView extends View implements ModuleFx.Module {
     private final Rect safe = new Rect();
     private boolean moving;
     private long popAt;
+    /** Donne la case libre de la grille la plus proche (repère de l'accueil), ou null. */
+    interface Snapper {
+        float[] snap(float x, float y);
+    }
+
+    private Snapper snapper;
+    private float glideX, glideY; // décalage restant de la glissade vers la case
+    private long glideAt;
+
+    void setSnapper(Snapper s) {
+        snapper = s;
+    }
 
     /** Appui sur la bulle : elle s'enfonce puis rebondit. */
     void pop() {
@@ -79,7 +91,9 @@ final class SphereView extends View implements ModuleFx.Module {
 
     @Override
     public float corner(RectF s) {
-        return s.width() / 2f;
+        java.util.List<Store.Group> gs = store.groups();
+        boolean round = gs.isEmpty() || gs.get(0).shape == 1;
+        return round ? s.width() / 2f : s.width() / 2f * 0.45f;
     }
 
     @Override
@@ -101,20 +115,39 @@ final class SphereView extends View implements ModuleFx.Module {
 
     // ------------------------------------------------------------ position
 
+    /** Même taille qu'une icône de dossier. */
     float radius() {
-        return 27 * dp;
+        return Math.max(20, store.iconSize()) * dp / 2f;
     }
 
-    float bubbleX() {
+    private float glide() {
+        if (glideAt == 0) return 0f;
+        float t = (android.os.SystemClock.uptimeMillis() - glideAt) / (240f * Math.max(0.01f, store.speedFactor()));
+        if (t >= 1f || store.speedFactor() == 0f) {
+            glideAt = 0;
+            return 0f;
+        }
+        return (1f - t) * (1f - t) * (1f - t);
+    }
+
+    private float baseX() {
         float m = radius() + 8 * dp;
         float f = store.num(kX, people ? 500 : 820) / 1000f;
         return Math.max(m, Math.min(getWidth() - m, f * getWidth()));
     }
 
-    float bubbleY() {
+    float bubbleX() {
+        return baseX() + glideX * glide();
+    }
+
+    private float baseY() {
         float m = radius() + 8 * dp;
         float f = store.num(kY, people ? 690 : 780) / 1000f;
         return Math.max(safe.top + m, Math.min(getHeight() - safe.bottom - m, f * getHeight()));
+    }
+
+    float bubbleY() {
+        return baseY() + glideY * glide();
     }
 
     /** Un dossier ou l'alphabet s'ouvre : la bulle s'efface derrière (et revient ensuite). */
@@ -141,6 +174,16 @@ final class SphereView extends View implements ModuleFx.Module {
             store.setNum(kY, (int) (e.getY() / getHeight() * 1000));
         } else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             moving = false;
+            // Comme un dossier : elle se range dans la case libre la plus proche de la grille.
+            float[] p = snapper != null ? snapper.snap(e.getX(), e.getY()) : null;
+            if (p != null) {
+                float fromX = baseX(), fromY = baseY();
+                store.setNum(kX, Math.round(p[0] / getWidth() * 1000));
+                store.setNum(kY, Math.round(p[1] / getHeight() * 1000));
+                glideX = fromX - baseX();
+                glideY = fromY - baseY();
+                glideAt = android.os.SystemClock.uptimeMillis();
+            }
             pop(); // posée : elle rebondit
         }
         invalidate();
@@ -253,17 +296,44 @@ final class SphereView extends View implements ModuleFx.Module {
             r *= 1f - 0.16f * (float) Math.sin(t * Math.PI * 1.5f) * (1f - t);
             postInvalidateOnAnimation();
         }
+        if (glideAt != 0) postInvalidateOnAnimation();
         int accent = store.accent();
-        fill.setColor(0x33000000);
-        c.drawCircle(x, y + 2 * dp, r + 2 * dp, fill);
-        fill.setShader(new RadialGradient(x - r * 0.3f, y - r * 0.35f, r * 1.4f,
-                new int[]{0xE62C303C, 0xE6161820}, null, Shader.TileMode.CLAMP));
-        c.drawCircle(x, y, r, fill);
-        fill.setShader(null);
+        // Habillée comme les dossiers de l'accueil : même forme, fond, opacité et contour.
+        java.util.List<Store.Group> gs = store.groups();
+        Store.Group look = gs.isEmpty() ? null : gs.get(0);
+        int color = look != null ? look.color : accent;
+        float corner = look != null && look.shape == 1 ? r : r * 0.45f;
+        oval.set(x - r, y - r, x + r, y + r);
+        int tileAlpha = (int) (255 * store.folderTile() / 100f);
+        if (moving) { // soulevée : ombre portée, comme une icône qu'on déplace
+            fill.setColor(0x40000000);
+            c.drawRoundRect(x - r, y - r + 5 * dp, x + r, y + r + 5 * dp, corner, corner, fill);
+        }
+        fill.setColor(HomeGrid.tileTint(color));
+        fill.setAlpha(Math.max(tileAlpha, moving ? 200 : 0));
+        c.drawRoundRect(oval, corner, corner, fill);
+        if (store.folderBorder()) {
+            line.setColor(color);
+            line.setAlpha(255);
+            line.setStrokeWidth(2 * dp);
+            c.drawRoundRect(oval, corner, corner, line);
+        } else if (tileAlpha > 0) {
+            line.setColor(0x30FFFFFF);
+            line.setStrokeWidth(Math.max(1f, 0.8f * dp));
+            c.drawRoundRect(oval, corner, corner, line);
+        }
         line.setStrokeWidth(1.4f * dp);
-        line.setColor(accent);
-        line.setAlpha(170);
-        c.drawCircle(x, y, r, line);
+        // Nom dessous, comme un dossier (si les noms sont affichés).
+        if (store.labels() && !moving && !HomeView.arranging) {
+            android.graphics.Typeface bold = text.getTypeface();
+            text.setTypeface(Store.labelTypeface(store.labelFont()));
+            text.setTextSize(store.labelSize() * getResources().getDisplayMetrics().scaledDensity);
+            text.setColor(HomeGrid.darkText ? 0xFF15171C : Color.WHITE);
+            text.setShadowLayer(3 * dp, 0, dp, HomeGrid.darkText ? 0x88FFFFFF : 0xCC000000);
+            c.drawText(people ? "Contacts" : "Alphabet", x, y + r + 6 * dp + text.getTextSize(), text);
+            text.clearShadowLayer();
+            text.setTypeface(bold);
+        }
         line.setColor(Color.WHITE);
         line.setAlpha(200);
         float g = r * 0.5f;

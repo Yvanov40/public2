@@ -641,6 +641,31 @@ final class HomeGrid extends FrameLayout {
         return true;
     }
 
+    /**
+     * Case libre la plus proche de (x, y) (repère de la grille) : centre de l'icône qu'un dossier y
+     * aurait {x, y}, ou null s'il n'y en a pas.
+     */
+    float[] snapSpot(float x, float y) {
+        if (cellW <= 0 || cellH <= 0) return null;
+        float half = store.iconSize() * dp / 2f;
+        float block = 2 * half + (store.labels() ? 22 * dp + labelExtra(store, getResources().getDisplayMetrics().scaledDensity) : 0);
+        float best = Float.MAX_VALUE;
+        float[] out = null;
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                if (!fits(c, r, 1, 1, null)) continue;
+                float cx = left + (c + 0.5f) * cellW;
+                float cy = top + r * cellH + Math.max(4 * dp, (cellH - block) / 2f) + half;
+                float d = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+                if (d < best) {
+                    best = d;
+                    out = new float[]{cx, cy};
+                }
+            }
+        }
+        return out;
+    }
+
     int[] findFree(int w, int h, Store.HomeItem exclude) {
         for (int r = 0; r + h <= rows; r++) {
             for (int c = 0; c + w <= cols; c++) {
