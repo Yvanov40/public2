@@ -166,6 +166,17 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/dislike"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Je n'aime pas"
+            android:src="@drawable/ic_thumb_down"
+            android:alpha="0.75"
+            android:visibility="gone"
+            app:tint="#FFFFFF" />
+
+        <ImageButton
             android:id="@+id/like"
             android:layout_width="48dp"
             android:layout_height="48dp"

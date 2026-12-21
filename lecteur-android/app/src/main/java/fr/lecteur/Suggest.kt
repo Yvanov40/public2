@@ -54,13 +54,13 @@ object Suggest {
             .distinctBy { it.url }.take(24)
 
         var tracks = interleave(trackJobs.awaitAll())
-            .filter { it.url !in knownTracks && it.duration in 60..720 }
+            .filter { it.url !in knownTracks && it.duration in 60..720 && !Store.isDisliked(it) }
             .distinctBy { it.url }.take(24)
         // Pas assez de titres liés : d'autres titres des artistes écoutés
         if (tracks.size < 8) {
-            val artists = heard.mapNotNull { it.artist }.distinct().take(3)
+            val artists = heard.filter { !Store.isDisliked(it) }.mapNotNull { it.artist }.distinct().take(3)
             val more = artists.map { a -> async { runCatching { Music.songs(a).take(8) }.getOrDefault(emptyList()) } }.awaitAll()
-            tracks = (tracks + interleave(more).filter { it.url !in knownTracks }).distinctBy { it.url }.take(24)
+            tracks = (tracks + interleave(more).filter { it.url !in knownTracks && !Store.isDisliked(it) }).distinctBy { it.url }.take(24)
         }
 
         val r = Result(videos, tracks, podJob.await())

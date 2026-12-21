@@ -697,7 +697,18 @@ object Music {
             } catch (_: Exception) { emptyList() }
         }
         mix.ifEmpty { t.artist?.let { a -> searchRaw("$a", "music_songs").filterIsInstance<StreamInfoItem>().map(::track) }.orEmpty() }
-            .filter { it.url != t.url }
+            .filter { it.url != t.url && !Store.isDisliked(it) }
+    }
+
+    /** Radio en cours : on retire les titres à venir qui ont été écartés (« Je n'aime pas »). */
+    fun purgeDisliked() {
+        if (!active || !radio) return
+        val keep = tracks.filterIndexed { i, t -> i <= index || !Store.isDisliked(t) }
+        if (keep.size == tracks.size) return
+        tracks = keep
+        original = original.filter { !Store.isDisliked(it) || it == current }
+        resyncAfterCurrent()
+        prefetchNext()
     }
 
     /** Lance la radio de [t] : le titre, puis des morceaux proches, rallongée au fur et à mesure. */

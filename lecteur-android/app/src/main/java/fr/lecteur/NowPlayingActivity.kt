@@ -564,6 +564,11 @@ class NowPlayingActivity : AppCompatActivity() {
             Fx.pop(like, if (liked) 0.5f else 0.8f)
             if (liked) Fx.burst(like, 0xFFFF5277.toInt())
         }
+        findViewById<View>(R.id.dislike).setOnClickListener { v ->
+            val t = currentTrack() ?: return@setOnClickListener
+            Fx.pop(v, 0.7f)
+            Dislike.ask(this, t) { refresh() }
+        }
         findViewById<View>(R.id.addBtn).setOnClickListener { currentTrack()?.let { addToPlaylist(this, it) } }
         findViewById<View>(R.id.queue).setOnClickListener { showQueue() }
         findViewById<View>(R.id.shareBtn).setOnClickListener { shareCard() }
@@ -786,6 +791,8 @@ class NowPlayingActivity : AppCompatActivity() {
         updateLoop(playing)
         val t = currentTrack()
         like.setImageResource(if (t != null && Store.isLiked(t.url)) R.drawable.ic_heart else R.drawable.ic_heart_outline)
+        // « Je n'aime pas » : musique seulement (titres en ligne)
+        findViewById<View>(R.id.dislike).isVisible = Music.active && t != null && !t.local
         shuffle.isVisible = Music.active
         repeat.isVisible = Music.active
         findViewById<View>(R.id.back15).isVisible = !Music.active

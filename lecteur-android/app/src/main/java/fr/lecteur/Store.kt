@@ -20,7 +20,7 @@ object Store {
         positions = null
         played = null
         times = null
-        tails = null
+        tails = null; dislikeCache = null
     }
 
     class Download(
@@ -225,7 +225,7 @@ object Store {
         }
         // Limite la taille : on garde les 2000 dernières positions
         while (m.size > 2000) m.remove(m.keys.first())
-        tails = null
+        tails = null; dislikeCache = null
         savePositions(m)
         // La liste des écoutés est longue : réécrite seulement si elle a changé
         if (ms < 0 || set.size != before) savePlayed(set)
@@ -383,6 +383,46 @@ object Store {
     }
 
     @Synchronized fun recentAlbums() = albums("recentAlbums")
+    // ——— « Je n'aime pas » (musique) : titres et artistes écartés des suggestions, radios et mix ———
+    private fun artistKey(a: String?) = Music.clean(a)?.lowercase()
+
+    @Synchronized fun dislikedTracks(): List<JSONObject> = objects("dislikedTracks")
+    @Synchronized fun dislikedArtists(): List<String> = strings("dislikedArtists")
+
+    @Synchronized fun dislikeTrack(t: Track) {
+        val o = JSONObject().put("u", t.url).put("t", t.title)
+        t.artist?.let { o.put("a", it) }
+        put("dislikedTracks", JSONArray(listOf(o) + objects("dislikedTracks").filterNot { it.optString("u") == t.url }.take(499)))
+        dislikeCache = null
+    }
+
+    @Synchronized fun dislikeArtist(name: String) {
+        val k = artistKey(name) ?: return
+        put("dislikedArtists", JSONArray((listOf(k) + strings("dislikedArtists").filterNot { it == k }).take(300)))
+        dislikeCache = null
+    }
+
+    @Synchronized fun undislikeTrack(url: String) {
+        put("dislikedTracks", JSONArray(objects("dislikedTracks").filterNot { it.optString("u") == url }))
+        dislikeCache = null
+    }
+
+    @Synchronized fun undislikeArtist(key: String) {
+        put("dislikedArtists", JSONArray(strings("dislikedArtists").filterNot { it == key }))
+        dislikeCache = null
+    }
+
+    @Volatile private var dislikeCache: Pair<Set<String>, Set<String>>? = null
+
+    /** Titre écarté, ou de un artiste écarté. */
+    fun isDisliked(t: Track): Boolean {
+        val c = dislikeCache ?: synchronized(this) {
+            (objects("dislikedTracks").map { it.optString("u") }.toSet() to strings("dislikedArtists").toSet()).also { dislikeCache = it }
+        }
+        return t.url in c.first || (artistKey(t.artist)?.let { it in c.second } == true)
+    }
+
+
     // ——— Accès rapide : ce qu'on a ouvert dernièrement (albums, artistes, playlists, podcasts, chaînes) ———
     class Opened(val kind: String, val url: String, val title: String, val sub: String?, val thumb: String?)
 
@@ -683,7 +723,7 @@ object Store {
             }
             if (changed > 0) {
                 while (m.size > 2000) m.remove(m.keys.first())
-                tails = null
+                tails = null; dislikeCache = null
                 savePositions(m)
                 savePlayed(set)
                 n += changed

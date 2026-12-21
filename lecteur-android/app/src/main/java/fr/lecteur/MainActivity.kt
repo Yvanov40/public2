@@ -1096,7 +1096,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Onglet ouvert au démarrage (ou le premier affiché). */
-    private fun startTab() = Settings.startTab.takeIf { it in filters } ?: filters.first()
+    private fun startTab() = if (Settings.navMode == "single") "all" else Settings.startTab.takeIf { it in filters } ?: filters.first()
 
     /**
      * Plus d'onglet « Tout » : hors résultats de recherche, l'accueil affiche toujours un onglet
@@ -1956,7 +1956,9 @@ class MainActivity : AppCompatActivity() {
         Triple("videos", "Vidéos", R.drawable.ic_video),
         Triple("podcasts", "Podcasts", R.drawable.ic_podcast)
     )
-    private val filterIcons get() = allFilterIcons.filter { it.first in filters }
+    private val filterIcons get() =
+        if (Settings.navMode == "single") listOf(Triple("all", "Accueil", R.drawable.ic_home))
+        else allFilterIcons.filter { it.first in filters }
 
     /**
      * Bulle en logo (Tout, Musique, Vidéos, Podcasts) : rond comme la recherche,
@@ -1999,7 +2001,21 @@ class MainActivity : AppCompatActivity() {
             val n = filterIcons.size.coerceAtLeast(1)
             val avail = resources.configuration.screenWidthDp - 56 - 24 - 1 - 16 - n * 8
             val unit = minOf(if (n <= 2) 72f else 58f, avail / (n + 0.4f)).coerceAtLeast(40f)
-            val labelled = checked && Settings.bubbleLabels
+            val tabs = Settings.navMode == "tabs" || Settings.navMode == "single"
+            val labelled = !tabs && checked && Settings.bubbleLabels
+            if (tabs) {
+                // Onglet classique : le logo, et son nom dessous, pour chaque onglet
+                text = label
+                textSize = 11.5f
+                isAllCaps = false
+                setTextColor(fg)
+                iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TOP
+                iconPadding = (1 * d).toInt()
+                iconSize = (22 * d).toInt()
+                setPadding((6 * d).toInt(), (5 * d).toInt(), (6 * d).toInt(), (4 * d).toInt())
+                cornerRadius = if (square) 0 else (18 * d).toInt()
+                Ui.applyFont(this)
+            }
             if (labelled) {
                 text = label
                 textSize = 14f
@@ -2009,7 +2025,10 @@ class MainActivity : AppCompatActivity() {
                 isAllCaps = false
                 Ui.applyFont(this)
             }
-            layoutParams = LinearLayout.LayoutParams(
+            layoutParams = if (tabs) LinearLayout.LayoutParams(
+                ((if (n == 1) unit * 2f else unit * 1.25f) * d).toInt(), (56 * d).toInt()
+            ).apply { marginStart = (3 * d).toInt(); marginEnd = (3 * d).toInt() }
+            else LinearLayout.LayoutParams(
                 if (labelled) ViewGroup.LayoutParams.WRAP_CONTENT else ((if (checked) unit * 1.38f else unit) * d).toInt(), (48 * d).toInt()
             ).apply { marginStart = (4 * d).toInt(); marginEnd = (4 * d).toInt() }
             setOnClickListener { onClick() }
@@ -2092,7 +2111,7 @@ class MainActivity : AppCompatActivity() {
         val d = resources.displayMetrics.density
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean {
-                swipeBlocked = pager.currentItem != 0 || canGoBack() || searchOpen || startsOnSideScroller(e.rawX, e.rawY) ||
+                swipeBlocked = Settings.navMode == "single" || pager.currentItem != 0 || canGoBack() || searchOpen || startsOnSideScroller(e.rawX, e.rawY) ||
                     startsOnSwipeRow(e.rawX, e.rawY)
                 return false
             }
@@ -2163,7 +2182,7 @@ class MainActivity : AppCompatActivity() {
         val back = canGoBack()
         val searching = searchOpen || searchQuery != null || musicQuery != null || podQuery != null
         val counts = newCounts()
-        val key = "$phys|$homeFilter|$libFilter|$searching|$settingsOpen|$back|$counts"
+        val key = "$phys|$homeFilter|$libFilter|$searching|$settingsOpen|$back|$counts|${Settings.navMode}"
         val box = findViewById<LinearLayout>(R.id.bubbles)
         if (key == bubbleKey && box.childCount > 0) return
         bubbleKey = key
@@ -3624,6 +3643,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun allRows(rows: MutableList<Row>) {
         searchQuery?.let { searchAllRows(rows, it); return }
+        // Navigation « tout sur une page » : les trois univers en tête, à un toucher
+        if (Settings.navMode == "single") {
+            rows += Row.Quick(listOfNotNull(
+                Row.QuickItem("Musique", null, R.drawable.ic_music, { show(MUSIC) }),
+                Row.QuickItem("Vidéos", null, R.drawable.ic_video, { show(HOME) }),
+                Row.QuickItem("Podcasts", null, R.drawable.ic_podcast, { subsMode = "pod"; show(SUBS) }),
+                Row.QuickItem("Téléchargés", null, R.drawable.ic_download, { show(OFFLINE) })
+            ), compact = true)
+            quickOpenedRows(rows, setOf("album", "artist", "playlist", "liked", "podcast", "channel"))
+        }
         // Deux colonnes : à gauche albums, podcasts, chaînes ; à droite titres, épisodes, vidéos
         val qPods = Store.podcasts()
         if (podFeed == null && qPods.isNotEmpty()) loadPodFeed()
@@ -5630,6 +5659,24 @@ class MainActivity : AppCompatActivity() {
         sheet(a.name, "Artiste", opts)
     }
 
+    /** Ce qui a été écarté : un toucher le remet dans les propositions. */
+    private fun dislikesSheet() {
+        val opts = mutableListOf<Opt>()
+        Store.dislikedArtists().forEach { a ->
+            opts += Opt(R.drawable.ic_person, "Artiste : " + a.replaceFirstChar { it.uppercase() }) {
+                Store.undislikeArtist(a); snack("De nouveau proposé"); renderAll()
+            }
+        }
+        Store.dislikedTracks().forEach { o ->
+            val label = o.optString("t") + (o.optString("a").takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
+            opts += Opt(R.drawable.ic_music, label) {
+                Store.undislikeTrack(o.optString("u")); snack("De nouveau proposé"); renderAll()
+            }
+        }
+        if (opts.isEmpty()) { snack("Rien d'écarté pour l'instant"); return }
+        sheet("Je n'aime pas", "Toucher un élément pour qu'il soit de nouveau proposé", opts)
+    }
+
     private fun trackMenu(t: Track, playlistId: String?, index: Int) {
         val liked = Store.isLiked(t.url)
         val opts = mutableListOf(
@@ -5655,6 +5702,7 @@ class MainActivity : AppCompatActivity() {
                 snack("Radio de « ${t.title} »…")
                 Music.startRadio(t) { openNowPlayingSoon() }
             })
+            opts += Opt(R.drawable.ic_thumb_down, "Je n'aime pas…") { Dislike.ask(this, t) { renderAll() } }
             opts += Opt(R.drawable.ic_download, "Télécharger") { startDownload(t.url, false, t.title) }
             opts += Opt(R.drawable.ic_video, "Voir le clip") { play(t.url) }
             opts += Opt(R.drawable.ic_share, "Partager le lien") {
@@ -5750,7 +5798,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Mix : titres des artistes que tu aimes, mélangés. */
     private fun playMix() {
-        val seeds = (Store.likes() + Store.recentTracks()).filter { !it.local }
+        val seeds = (Store.likes() + Store.recentTracks()).filter { !it.local && !Store.isDisliked(it) }
         val artists = seeds.mapNotNull { it.artist }.distinct().shuffled().take(5)
         if (artists.isEmpty()) {
             snack("Like quelques titres d'abord (♥) pour créer ton mix")
@@ -5760,7 +5808,8 @@ class MainActivity : AppCompatActivity() {
             busy(true)
             try {
                 val found = artists.map { a -> async { runCatching { Music.songs(a).take(6) }.getOrDefault(emptyList()) } }.awaitAll()
-                val mix = (found.flatten() + Store.likes().filter { !it.local }.shuffled().take(10)).distinctBy { it.url }.shuffled()
+                val mix = (found.flatten() + Store.likes().filter { !it.local }.shuffled().take(10)).distinctBy { it.url }
+                    .filter { !Store.isDisliked(it) }.shuffled()
                 if (mix.isEmpty()) snack("Mix impossible pour l'instant") else {
                     Music.play(mix, 0)
                     openNowPlayingSoon()
@@ -6653,6 +6702,21 @@ class MainActivity : AppCompatActivity() {
             lists.forEach { it?.invalidateItemDecorations() }
         }
 
+        val navKeys = listOf("bubbles", "tabs", "single")
+        rows += Row.Choice(
+            "Navigation",
+            "Bulles : un logo rond par onglet · Onglets : chaque onglet avec son nom, plus lisible · " +
+                "Une page : tout sur un seul accueil (musique, vidéos, podcasts, accès rapide), la flèche retour ramène à l'accueil",
+            listOf("Bulles", "Onglets", "Une page"), navKeys.indexOf(Settings.navMode).coerceAtLeast(0)
+        ) { i ->
+            Settings.navMode = navKeys[i]
+            homeFilter = startTab()
+            bubbleKey = ""
+            selectFilter(homeFilter, 0)
+            updateBubbles()
+            settingsOpen = true
+            render(SETTINGS)
+        }
         rows += Row.Choice(
             "Disposition des pages",
             "Grille : chaque section en liste ou en tuiles · Rangées : une rangée de pochettes par section, qui défile de côté — tout tient sur un écran",
@@ -6737,6 +6801,15 @@ class MainActivity : AppCompatActivity() {
         rows += Row.Toggle(
             "Vibrations", "Petit retour au toucher : sélection, glisser, rangement", Settings.haptics
         ) { on -> Settings.haptics = on }
+
+        rows += Row.Header("Musique écartée")
+        val nd = Store.dislikedTracks().size + Store.dislikedArtists().size
+        rows += Row.Entry(
+            "Je n'aime pas" + if (nd > 0) " · $nd" else "",
+            if (nd > 0) "Titres et artistes que Wire ne propose plus (radios, mix, suggestions). Toucher pour en remettre."
+            else "Rien d'écarté. Sur un titre : 👎 dans l'écran de lecture, ou appui long → « Je n'aime pas… »",
+            null, R.drawable.ic_thumb_down, onClick = { dislikesSheet() }
+        )
 
         rows += Row.Header("Lecture")
         val qualities = heights

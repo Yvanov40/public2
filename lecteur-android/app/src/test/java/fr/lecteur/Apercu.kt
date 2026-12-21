@@ -208,6 +208,12 @@ class Apercu {
         a.apercu("music"); settle(25); shot(a, "$prefix-14-rangees")
         a.apercu("podcasts"); settle(25); shot(a, "$prefix-15-rangees-podcasts")
         Settings.sectionLayout = "grid"
+        // Autres navigations : onglets avec leur nom, puis tout sur une page
+        Settings.navMode = "tabs"
+        a.apercu("music"); settle(20); shot(a, "$prefix-16-onglets")
+        Settings.navMode = "single"
+        a.apercu("home"); settle(25); shot(a, "$prefix-17-une-page")
+        Settings.navMode = "bubbles"
         a.apercu("home"); settle(10)
         val all = mutableListOf<String>()
         texts(a.window.decorView, all)

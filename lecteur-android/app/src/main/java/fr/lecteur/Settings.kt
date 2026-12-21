@@ -207,6 +207,11 @@ object Settings {
         get() = str("tabs", "music,videos,podcasts").split(',').filter { it in listOf("music", "videos", "podcasts") }
         set(v) = put("tabs", v.joinToString(","))
 
+    /** Navigation : « bubbles » (logos ronds), « tabs » (onglets avec leur nom), « single » (tout sur une page d'accueil). */
+    var navMode: String
+        get() = p.getString("navMode", "bubbles") ?: "bubbles"
+        set(v) = p.edit().putString("navMode", v).apply()
+
     /** Disposition des pages d'accueil : « grid » (sections en grille) ou « rows » (une rangée qui défile par section). */
     var sectionLayout: String
         get() = p.getString("sectionLayout", "grid") ?: "grid"
