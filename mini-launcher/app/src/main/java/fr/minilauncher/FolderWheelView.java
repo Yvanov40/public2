@@ -56,6 +56,14 @@ final class FolderWheelView extends View {
     private static java.lang.ref.WeakReference<FolderWheelView> live;
 
     /** Inclinaison lissée du téléphone (−1..1) : le reflet glisse sur le cercle ouvert. */
+    static float tiltX() {
+        return tiltX;
+    }
+
+    static float tiltY() {
+        return tiltY;
+    }
+
     static void setTilt(float x, float y) {
         if (Math.abs(x - tiltX) < 0.004f && Math.abs(y - tiltY) < 0.004f) return;
         tiltX = x;

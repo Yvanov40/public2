@@ -6,6 +6,16 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Mosaïque aux effets des dossiers (17.2)
+
+La mosaïque ouverte reprend tous les effets du cercle des dossiers :
+- **Traînée lumineuse :** le doigt laisse une traînée en glissant.
+- **Reflets :** un éclat balaie la mosaïque à l'ouverture, puis une bande de reflet suit l'inclinaison
+  du téléphone (réglage « Reflets »).
+- **Survol :** l'onde et l'anneau en orbite autour de l'appli visée.
+- **Lancement :** l'appli lancée grossit et les autres s'envolent autour d'elle pendant que la
+  mosaïque s'efface.
+
 ## Mosaïque plein écran (17.1)
 
 - **Ouverture :** comme un dossier, la mosaïque naît du point touché et s'étend en cercle, avec un
