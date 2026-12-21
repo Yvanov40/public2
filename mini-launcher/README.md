@@ -6,6 +6,16 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Mosaïque plein écran (17.1)
+
+- **Ouverture :** comme un dossier, la mosaïque naît du point touché et s'étend en cercle, avec un
+  front lumineux, jusqu'à occuper tout l'écran. Les icônes surgissent en vague quand le cercle les
+  atteint. La grille plein écran est calculée pour avoir les plus grandes cases possibles.
+- **Inchangé :** la loupe, la bulle au-dessus du pouce et « lâcher ouvre ».
+- **Annuler :** doigt amené au bord de l'écran, le cadre devient rouge et « Lâcher pour annuler »
+  s'affiche ; lâcher là ne lance rien.
+- **Fermeture :** la mosaïque se referme dans la case, ou sur l'appli lancée.
+
 ## Traînée lumineuse sur l'alphabet (17.0)
 
 Le doigt laisse sur l'alphabet des bords la même traînée que dans les dossiers : des points de lumière

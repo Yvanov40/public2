@@ -22,10 +22,11 @@ import java.util.List;
 
 /**
  * Mosaïque : une petite case sous le pouce qui contient toutes les applis en miniature.
- * Appuyer et maintenir : elle s'agrandit depuis le doigt, une loupe grossit les applis autour
+ * Appuyer et maintenir : comme un dossier, elle naît du doigt et s'étend en cercle à tout
+ * l'écran ; une loupe grossit les applis autour
  * du doigt et une bulle au-dessus du pouce montre l'appli visée ; lâcher l'ouvre. Toujours
  * le même ordre (alphabétique) : la main apprend où sont les applis. Glisser la case tout de
- * suite (sans attendre) la déplace.
+ * suite (sans attendre) la déplace. Doigt amené au bord de l'écran : lâcher annule.
  */
 final class MosaicView extends View implements ModuleFx.Module {
 
@@ -46,7 +47,12 @@ final class MosaicView extends View implements ModuleFx.Module {
     private long openedAt, closedAt, downAt, hoverAt;
     private float downX, downY, fx, fy;
     private final RectF grid = new RectF();      // la mosaïque agrandie
-    private final RectF from = new RectF();      // la case, point de départ de l'agrandissement
+    private final RectF panel = new RectF();     // le fond plein écran de la mosaïque ouverte
+    private final android.graphics.Path clip = new android.graphics.Path();
+    private float ox, oy;                        // centre du cercle d'ouverture / de fermeture
+    private int gCols = 1, gRows = 1;            // grille plein écran
+    private float gCell = 1f;
+    private boolean outside;                     // doigt au bord de l'écran : lâcher annule
     private int hover = -1, launched = -1;
     private Runnable onOpen, onClose;
 
@@ -173,56 +179,76 @@ final class MosaicView extends View implements ModuleFx.Module {
         if (!enabled()) return;
         long now = SystemClock.uptimeMillis();
         float f = store.speedFactor();
-        float t = open ? (f == 0f ? 1f : Math.min(1f, (now - openedAt) / (260f * f)))
-                : (f == 0f ? 0f : Math.max(0f, 1f - (now - closedAt) / (200f * f)));
+        float t = open ? (f == 0f ? 1f : Math.min(1f, (now - openedAt) / (340f * f)))
+                : (f == 0f ? 0f : Math.max(0f, 1f - (now - closedAt) / (230f * f)));
         if (t <= 0f) {
             drawTile(c);
             return;
         }
         float e = open ? 1f - (1f - t) * (1f - t) * (1f - t) : t * t;
+        int accent = store.accent();
         c.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * e), 0, 0, 0));
-        // La mosaïque s'agrandit depuis la case (et y retourne à la fermeture).
-        RectF g = new RectF(from.left + (grid.left - from.left) * e, from.top + (grid.top - from.top) * e,
-                from.right + (grid.right - from.right) * e, from.bottom + (grid.bottom - from.bottom) * e);
-        fill.setShader(new RadialGradient(g.centerX(), g.top, g.width(),
-                new int[]{0xF02A2E3A, 0xF015171E}, null, Shader.TileMode.CLAMP));
-        fill.setAlpha((int) (255 * Math.min(1f, e * 1.4f)));
-        float rad = 26 * dp * e + 14 * dp * (1 - e);
-        c.drawRoundRect(g, rad, rad, fill);
-        fill.setShader(null);
-        line.setColor(Color.WHITE);
-        line.setAlpha((int) (46 * e));
-        line.setStrokeWidth(Math.max(1f, 0.8f * dp));
-        c.drawRoundRect(g, rad, rad, line);
 
-        float pad = 10 * dp * e + 6 * dp * (1 - e);
-        float cell = (g.width() - 2 * pad) / Math.max(cols, rows);
+        // Comme un dossier : la mosaïque naît du point touché et s'étend en cercle à tout l'écran
+        // (à la fermeture, le cercle se referme dans la case).
+        float maxR = 0f;
+        for (float[] k : new float[][]{{0, 0}, {getWidth(), 0}, {0, getHeight()}, {getWidth(), getHeight()}}) {
+            maxR = Math.max(maxR, (float) Math.hypot(k[0] - ox, k[1] - oy));
+        }
+        float rad = maxR * e;
+        c.save();
+        clip.reset();
+        clip.addCircle(ox, oy, Math.max(1f, rad), android.graphics.Path.Direction.CW);
+        c.clipPath(clip);
+        fill.setShader(new RadialGradient(ox, oy, Math.max(1f, maxR),
+                new int[]{0xF22E3240, 0xF2161820}, null, Shader.TileMode.CLAMP));
+        fill.setAlpha((int) (255 * Math.min(1f, e * 1.6f)));
+        float pr = 30 * dp;
+        c.drawRoundRect(panel, pr, pr, fill);
+        fill.setShader(null);
+        line.setColor(outside ? 0xFFFF6B6B : Color.WHITE);
+        line.setAlpha(outside ? 200 : (int) (46 * e));
+        line.setStrokeWidth(Math.max(1f, (outside ? 2f : 0.8f) * dp));
+        c.drawRoundRect(panel, pr, pr, line);
+        c.restore();
+        if (e < 1f && f != 0f) { // le front lumineux de l'ouverture
+            line.setColor(accent);
+            line.setAlpha((int) (170 * (1f - e)));
+            line.setStrokeWidth(3 * dp);
+            c.drawCircle(ox, oy, rad, line);
+        }
+
+        float cell = gCell;
         float zk = zoomK();
         float lens = cell * (2.2f + 0.6f * zk);
+        // Loupe : plus les cases sont grandes, moins elle grossit (les icônes restent raisonnables).
+        float amp = 1.25f * zk * Math.min(1f, 46 * dp / Math.max(1f, cell));
         boolean fish = open && e > 0.9f && hover >= 0 && !moving;
-        int accent = store.accent();
-        // Les icônes ; avec la loupe, celles autour du doigt grossissent et s'écartent.
-        int alpha = (int) (255 * Math.min(1f, e * 1.3f));
+        // Les icônes apparaissent quand le front du cercle les atteint (une vague depuis le doigt).
         for (int i = 0; i < apps.size(); i++) {
             if (fish && i == hover) continue; // dessinée à la fin, par-dessus
-            int col = i % cols, row = i / cols;
-            float bx = g.left + pad + (col + 0.5f) * cell, by = g.top + pad + (row + 0.5f) * cell;
-            float x = bx, y = by, scale = 1f;
+            float bx = cellX(i), by = cellY(i);
+            float dist = (float) Math.hypot(bx - ox, by - oy);
+            float p = Math.max(0f, Math.min(1f, (rad - dist) / (cell * 2.5f)));
+            if (p <= 0f) continue;
+            float pop = backOut(p);
+            float x = ox + (bx - ox) * (0.8f + 0.2f * p), y = oy + (by - oy) * (0.8f + 0.2f * p);
+            float scale = pop;
             if (fish) {
                 float dx = bx - fx, dy = by - fy, d = (float) Math.hypot(dx, dy);
                 float m = (float) Math.exp(-(d * d) / (lens * lens));
-                scale = 1f + 1.25f * zk * m;
-                x = fx + dx * (1f + 0.9f * zk * m);
-                y = fy + dy * (1f + 0.9f * zk * m);
+                scale = 1f + amp * m;
+                x = fx + dx * (1f + 0.7f * amp * m);
+                y = fy + dy * (1f + 0.7f * amp * m);
             }
-            float half = cell * 0.43f * scale;
-            if (launched == i && !open) half *= 1f + 0.8f * (1f - e); // l'appli lancée grossit
-            drawIcon(c, apps.get(i).icon, x, y, half, alpha);
+            float half = cell * 0.40f * scale;
+            if (launched == i && !open) half = cell * 0.40f * (1f + 0.8f * (1f - e)); // l'appli lancée grossit
+            drawIcon(c, apps.get(i).icon, x, y, half, (int) (255 * Math.min(1f, p * 1.5f)));
         }
         // Repères : la lettre de chaque nouveau groupe, en petit, au coin de sa première appli.
         if (e > 0.9f) {
             Paint lp = new Paint(Paint.ANTI_ALIAS_FLAG);
-            lp.setTextSize(Math.max(9 * dp, cell * 0.32f));
+            lp.setTextSize(Math.max(9 * dp, Math.min(13 * dp, cell * 0.28f)));
             lp.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
             lp.setTextAlign(Paint.Align.CENTER);
             String prev = null;
@@ -230,8 +256,7 @@ final class MosaicView extends View implements ModuleFx.Module {
                 String l = apps.get(i).letter;
                 if (l.equals(prev)) continue;
                 prev = l;
-                int col = i % cols, row = i / cols;
-                float bx = g.left + pad + col * cell + cell * 0.18f, by = g.top + pad + row * cell + cell * 0.2f;
+                float bx = cellX(i) - cell * 0.32f, by = cellY(i) - cell * 0.30f;
                 if (fish && Math.hypot(bx - fx, by - fy) < lens * 1.2f) continue; // pas sous la loupe
                 lp.setColor(0xE614161C);
                 c.drawCircle(bx, by, lp.getTextSize() * 0.75f, lp);
@@ -240,9 +265,8 @@ final class MosaicView extends View implements ModuleFx.Module {
             }
         }
         if (fish && hover < apps.size()) {
-            int col = hover % cols, row = hover / cols;
-            float x = g.left + pad + (col + 0.5f) * cell, y = g.top + pad + (row + 0.5f) * cell;
-            float half = cell * 0.43f * (1f + 1.25f * zk);
+            float x = cellX(hover), y = cellY(hover);
+            float half = cell * 0.40f * (1f + amp);
             fill.setColor(accent);
             fill.setAlpha(110);
             c.drawCircle(x, y, half + 6 * dp, fill);
@@ -281,8 +305,32 @@ final class MosaicView extends View implements ModuleFx.Module {
             c.drawText(nm, 0, nm.length(), bx, ty, text);
             if (pt < 1f) postInvalidateOnAnimation();
         }
+        // Doigt au bord de l'écran : lâcher annule.
+        if (open && outside) {
+            String msg = "Lâcher pour annuler";
+            float tw = text.measureText(msg);
+            float bx = Math.max(tw / 2 + 24 * dp, Math.min(getWidth() - tw / 2 - 24 * dp, fx));
+            float ty = Math.max(safe.top + 60 * dp, Math.min(getHeight() - safe.bottom - 40 * dp, fy - 70 * dp));
+            fill.setColor(0xF2301C20);
+            r.set(bx - tw / 2 - 14 * dp, ty - 20 * dp, bx + tw / 2 + 14 * dp, ty + 9 * dp);
+            c.drawRoundRect(r, 15 * dp, 15 * dp, fill);
+            c.drawText(msg, bx, ty, text);
+        }
         if (t < 1f || !open) postInvalidateOnAnimation();
         if (!open && t <= 0f) launched = -1;
+    }
+
+    private static float backOut(float p) {
+        float s = 1.6f, q = p - 1f;
+        return 1f + q * q * ((s + 1f) * q + s);
+    }
+
+    private float cellX(int i) {
+        return grid.left + (i % gCols + 0.5f) * gCell;
+    }
+
+    private float cellY(int i) {
+        return grid.top + (i / gCols + 0.5f) * gCell;
     }
 
     private static void drawIcon(Canvas c, Drawable d, float x, float y, float half, int alpha) {
@@ -336,15 +384,25 @@ final class MosaicView extends View implements ModuleFx.Module {
     private void openMosaic() {
         loadApps();
         if (apps.isEmpty()) return;
-        tileRect(from);
-        // Plus le zoom est fort, plus la mosaïque agrandie occupe l'écran.
-        float s = Math.min(getWidth() - 16 * dp, (getHeight() - safe.top - safe.bottom) * (0.55f + 0.12f * zoomK()));
-        // L'endroit touché dans la case reste sous le doigt dans la mosaïque agrandie.
-        float relX = (downX - from.left) / from.width(), relY = (downY - from.top) / from.height();
-        float left = downX - relX * s, top = downY - relY * s;
-        left = Math.max(12 * dp, Math.min(getWidth() - 12 * dp - s, left));
-        top = Math.max(safe.top + 12 * dp, Math.min(getHeight() - safe.bottom - 12 * dp - s, top));
-        grid.set(left, top, left + s, top + s);
+        // Plein écran : la grille qui donne les plus grandes cases.
+        panel.set(8 * dp, safe.top + 8 * dp, getWidth() - 8 * dp, getHeight() - safe.bottom - 8 * dp);
+        float w = panel.width() - 16 * dp, h = panel.height() - 16 * dp;
+        int n = apps.size();
+        gCell = 0f;
+        for (int cc = 1; cc <= n; cc++) {
+            int rr = (int) Math.ceil(n / (float) cc);
+            float cell = Math.min(w / cc, h / rr);
+            if (cell > gCell) {
+                gCell = cell;
+                gCols = cc;
+                gRows = rr;
+            }
+        }
+        float gw = gCols * gCell, gh = gRows * gCell;
+        grid.set(panel.centerX() - gw / 2, panel.centerY() - gh / 2, panel.centerX() + gw / 2, panel.centerY() + gh / 2);
+        ox = downX;
+        oy = downY;
+        outside = false;
         open = true;
         openedAt = SystemClock.uptimeMillis();
         hover = -1;
@@ -358,18 +416,38 @@ final class MosaicView extends View implements ModuleFx.Module {
         if (!open) return;
         open = false;
         closedAt = SystemClock.uptimeMillis();
-        if (!launchedSomething) launched = -1;
+        outside = false;
+        if (launchedSomething) {
+            ox = fx; // se referme sur l'appli lancée
+            oy = fy;
+        } else {
+            launched = -1;
+            ox = tileX(); // se referme dans la case
+            oy = tileY();
+        }
         if (onClose != null) onClose.run();
         invalidate();
     }
 
+    /** Doigt au bord (ou hors) de l'écran : rien n'est visé, lâcher annule. */
+    private boolean atEdge(float x, float y) {
+        float m = 6 * dp;
+        return x <= m || y <= m || x >= getWidth() - m || y >= getHeight() - m;
+    }
+
     private void pick(float x, float y) {
-        float pad = 10 * dp, cell = (grid.width() - 2 * pad) / Math.max(cols, rows);
-        int col = (int) Math.floor((x - grid.left - pad) / cell), row = (int) Math.floor((y - grid.top - pad) / cell);
+        boolean out = atEdge(x, y);
+        if (out != outside) {
+            outside = out;
+            haptic(out ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.CLOCK_TICK);
+        }
         int h = -1;
-        if (col >= 0 && col < cols && row >= 0 && row < rows) {
-            int i = row * cols + col;
-            if (i < apps.size()) h = i;
+        if (!out) {
+            int col = (int) Math.floor((x - grid.left) / gCell), row = (int) Math.floor((y - grid.top) / gCell);
+            if (col >= 0 && col < gCols && row >= 0 && row < gRows) {
+                int i = row * gCols + col;
+                if (i < apps.size()) h = i;
+            }
         }
         if (h != hover) {
             hover = h;
@@ -460,7 +538,8 @@ final class MosaicView extends View implements ModuleFx.Module {
                     invalidate();
                     return true;
                 }
-                if (open && e.getActionMasked() == MotionEvent.ACTION_UP && hover >= 0 && hover < apps.size()) {
+                if (open && e.getActionMasked() == MotionEvent.ACTION_UP && !outside && !atEdge(x, y)
+                        && hover >= 0 && hover < apps.size()) {
                     launch(hover);
                 } else {
                     close(false);
