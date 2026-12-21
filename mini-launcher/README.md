@@ -6,6 +6,15 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Mosaïque fermée habillée comme les dossiers (17.4)
+
+La case de la mosaïque reprend l'apparence du premier dossier de l'accueil :
+- même forme, ronde ou carrée arrondie ;
+- même fond teinté de sa couleur, avec la même opacité de fond ;
+- même contour : bord de couleur, ou liseré clair.
+
+Toutes les applis en miniature restent visibles dedans, découpées à la forme du dossier.
+
 ## Orbite sur le meilleur résultat de recherche (17.3)
 
 Dans la recherche, l'appli la plus proche de ce qu'on tape (celle qu'Entrée ouvre) reçoit les effets

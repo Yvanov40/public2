@@ -78,7 +78,7 @@ final class MosaicView extends View implements ModuleFx.Module {
 
     @Override
     public float corner(RectF s) {
-        return 16 * dp;
+        return tileCorner(s);
     }
 
     @Override
@@ -410,6 +410,22 @@ final class MosaicView extends View implements ModuleFx.Module {
         invalidate();
     }
 
+    /** Le dossier dont la case reprend l'apparence (le premier de l'accueil), ou null. */
+    private Store.Group look() {
+        java.util.List<Store.Group> gs = store.groups();
+        return gs.isEmpty() ? null : gs.get(0);
+    }
+
+    private float tileCorner(RectF rr) {
+        Store.Group g = look();
+        float half = Math.min(rr.width(), rr.height()) / 2f;
+        return g != null && g.shape == 1 ? half : half * 0.45f;
+    }
+
+    /**
+     * La case sur l'accueil, habillée comme les dossiers : même forme (ronde ou carrée arrondie),
+     * même fond teinté et même opacité, même contour ; dedans, toutes les applis en miniature.
+     */
     private void drawTile(Canvas c) {
         if (HomeView.arranging) {
             HomeView.moduleLabel(c, dp, "Mosaïque", tileX(), tileY() + side() / 2f + 10 * dp,
@@ -419,18 +435,37 @@ final class MosaicView extends View implements ModuleFx.Module {
         float k = moving ? 1.1f : pressed ? 0.94f : 1f;
         float cx = r.centerX(), cy = r.centerY();
         r.set(cx - r.width() / 2 * k, cy - r.height() / 2 * k, cx + r.width() / 2 * k, cy + r.height() / 2 * k);
-        fill.setColor(0x33000000);
-        c.drawRoundRect(r.left, r.top + 2 * dp, r.right, r.bottom + 2 * dp, 18 * dp, 18 * dp, fill);
-        fill.setShader(new RadialGradient(r.left + r.width() * 0.3f, r.top, r.width() * 1.3f,
-                new int[]{0xE62C303C, 0xE6161820}, null, Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, 16 * dp, 16 * dp, fill);
-        fill.setShader(null);
+        Store.Group g = look();
+        int color = g != null ? g.color : store.accent();
+        float corner = tileCorner(r);
+        int tileAlpha = (int) (255 * store.folderTile() / 100f);
+        fill.setStyle(Paint.Style.FILL);
+        fill.setColor(HomeGrid.tileTint(color));
+        fill.setAlpha(tileAlpha);
+        c.drawRoundRect(r, corner, corner, fill);
+        // Les miniatures, dans la forme du dossier (un peu en retrait du bord).
         Bitmap b = thumb();
-        c.drawBitmap(b, null, r, null);
-        line.setColor(store.accent());
-        line.setAlpha(170);
-        line.setStrokeWidth(1.4f * dp);
-        c.drawRoundRect(r, 16 * dp, 16 * dp, line);
+        c.save();
+        clip.reset();
+        RectF in = new RectF(r);
+        in.inset(3 * dp, 3 * dp);
+        float ic = Math.max(0f, corner - 3 * dp);
+        clip.addRoundRect(in, ic, ic, android.graphics.Path.Direction.CW);
+        c.clipPath(clip);
+        RectF img = new RectF(r);
+        if (g != null && g.shape == 1) img.inset(r.width() * 0.12f, r.height() * 0.12f); // tient dans le rond
+        c.drawBitmap(b, null, img, null);
+        c.restore();
+        if (store.folderBorder()) {
+            line.setColor(color);
+            line.setAlpha(255);
+            line.setStrokeWidth(2 * dp);
+            c.drawRoundRect(r, corner, corner, line);
+        } else if (tileAlpha > 0) {
+            line.setColor(0x30FFFFFF);
+            line.setStrokeWidth(Math.max(1f, 0.8f * dp));
+            c.drawRoundRect(r, corner, corner, line);
+        }
     }
 
     // ------------------------------------------------------------ toucher
