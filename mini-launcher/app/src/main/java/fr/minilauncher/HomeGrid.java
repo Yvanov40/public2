@@ -175,16 +175,16 @@ final class HomeGrid extends FrameLayout {
         }
         // Les bulles sont des éléments de la grille, comme les dossiers : on les y ajoute (près de
         // leur ancienne place flottante) si elles sont activées et pas encore posées.
-        for (String bk : new String[]{Store.BUBBLE_ALPHA, Store.BUBBLE_PEOPLE}) {
+        for (String bk : new String[]{Store.BUBBLE_ALPHA, Store.BUBBLE_PEOPLE, Store.BUBBLE_MOSAIC}) {
             if (!store.flag(Store.bubbleFlag(bk), true)) continue;
             boolean has = false;
             for (Store.HomeItem o : items) if (bk.equals(o.key) && o.folder == null && !o.widget) has = true;
             if (has) continue;
             Store.HomeItem b = new Store.HomeItem();
             b.key = bk;
-            boolean ppl = Store.BUBBLE_PEOPLE.equals(bk);
-            float fx = store.num(ppl ? "peopleBx" : "sphereBx", ppl ? 500 : 820) / 1000f * getWidth();
-            float fy = store.num(ppl ? "peopleBy" : "sphereBy", ppl ? 690 : 780) / 1000f * getHeight();
+            boolean ppl = Store.BUBBLE_PEOPLE.equals(bk), mos = Store.BUBBLE_MOSAIC.equals(bk);
+            float fx = (mos ? store.num("mosaicX", 180) : store.num(ppl ? "peopleBx" : "sphereBx", ppl ? 500 : 820)) / 1000f * getWidth();
+            float fy = (mos ? store.num("mosaicY", 780) : store.num(ppl ? "peopleBy" : "sphereBy", ppl ? 690 : 780)) / 1000f * getHeight();
             int c = (int) Math.floor((fx - left) / cellW), r = (int) Math.floor((fy - top) / cellH);
             if (fits(c, r, 1, 1, null)) {
                 b.col = c;
@@ -346,7 +346,10 @@ final class HomeGrid extends FrameLayout {
     }
 
     private View appView(Store.HomeItem it) {
-        if (Store.isBubble(it.key)) return new BubbleIconView(getContext(), Store.BUBBLE_PEOPLE.equals(it.key), store);
+        if (Store.isBubble(it.key)) {
+            int kind = Store.BUBBLE_PEOPLE.equals(it.key) ? 1 : Store.BUBBLE_MOSAIC.equals(it.key) ? 2 : 0;
+            return new BubbleIconView(getContext(), kind, store);
+        }
         AppRepository.AppEntry app = apps.get(it.key);
         if (app == null) return null;
         return new AppIconView(getContext(), app, store.iconSize(), store.labels());
@@ -1959,17 +1962,18 @@ final class HomeGrid extends FrameLayout {
      * (forme, fond, opacité et contour du premier dossier), son dessin au milieu, son nom dessous.
      */
     private static final class BubbleIconView extends View {
-        private final boolean people;
+        private final int kind; // 0 alphabet, 1 contacts, 2 mosaïque
         private final Store store;
         private final float dp;
+        private android.graphics.Bitmap thumb; // mosaïque : toutes les applis en miniature
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RectF r = new android.graphics.RectF();
         private final float labelExtra;
 
-        BubbleIconView(Context c, boolean people, Store store) {
+        BubbleIconView(Context c, int kind, Store store) {
             super(c);
-            this.people = people;
+            this.kind = kind;
             this.store = store;
             dp = getResources().getDisplayMetrics().density;
             label.setColor(darkText ? 0xFF15171C : Color.WHITE);
@@ -2007,11 +2011,41 @@ final class HomeGrid extends FrameLayout {
                 paint.setStrokeWidth(Math.max(1f, 0.8f * dp));
                 canvas.drawRoundRect(r, corner, corner, paint);
             }
-            SphereView.drawGlyph(canvas, dp, cx, iy, half, people, accent, 0.45f);
+            if (kind == 2) {
+                drawThumb(canvas, r, corner, look != null && look.shape == 1);
+            } else {
+                SphereView.drawGlyph(canvas, dp, cx, iy, half, kind == 1, accent, 0.45f);
+            }
             if (showLabel) {
-                drawLabel(canvas, label, people ? "Contacts" : "Alphabet", cx, iy + half + 6 * dp + label.getTextSize(),
+                drawLabel(canvas, label, kind == 1 ? "Contacts" : kind == 2 ? "Mosaïque" : "Alphabet", cx, iy + half + 6 * dp + label.getTextSize(),
                         getWidth() - 8 * dp, store.labelTwoLines());
             }
+        }
+
+        /** Les applis en miniature, découpées à la forme du dossier (dessinées une seule fois). */
+        private void drawThumb(Canvas canvas, android.graphics.RectF box, float corner, boolean round) {
+            int s = Math.max(1, (int) box.width());
+            if (thumb == null || thumb.getWidth() != s) {
+                List<AppRepository.AppEntry> all = AppRepository.get(getContext()).cached();
+                thumb = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
+                Canvas tc = new Canvas(thumb);
+                int n = Math.max(1, all.size()), cols = (int) Math.ceil(Math.sqrt(n));
+                float pad = s * (round ? 0.16f : 0.08f), cell = (s - 2 * pad) / cols;
+                for (int i = 0; i < all.size(); i++) {
+                    Drawable d = all.get(i).icon;
+                    if (d == null) continue;
+                    float x = pad + (i % cols) * cell, y = pad + (i / cols) * cell, g = cell * 0.06f;
+                    Drawable copy = Sheet.copy(d);
+                    copy.setBounds((int) (x + g), (int) (y + g), (int) (x + cell - g), (int) (y + cell - g));
+                    copy.draw(tc);
+                }
+            }
+            canvas.save();
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addRoundRect(box, corner, corner, android.graphics.Path.Direction.CW);
+            canvas.clipPath(clip);
+            canvas.drawBitmap(thumb, box.left, box.top, null);
+            canvas.restore();
         }
     }
 

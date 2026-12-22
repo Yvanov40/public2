@@ -421,10 +421,8 @@ public final class SettingsActivity extends Activity {
                 store.flag("arcOn", true), on -> store.setFlag("arcOn", on));
         choice("Arc du pouce : coin", new String[]{"En bas à droite", "En bas à gauche"},
                 store.num("arcSide", 0), i -> store.setNum("arcSide", i));
-        toggle("Mosaïque", "Une case sous le pouce avec toutes les applis : maintenir pour zoomer",
+        toggle("Mosaïque", "Une case de la grille avec toutes les applis : toucher pour l'ouvrir en plein écran",
                 store.flag("mosaicOn", true), on -> store.setFlag("mosaicOn", on));
-        slider("Mosaïque : taille de la case", 44, 160, store.num("mosaicSize", 64), "%d dp",
-                v -> store.setNum("mosaicSize", v));
         slider("Mosaïque : force du zoom", 60, 250, store.num("mosaicZoom", 160), "%d %%",
                 v -> store.setNum("mosaicZoom", v));
         toggle("Bulle alphabet", "Une bulle sur l'accueil : les lettres en cercle, comme un dossier",

@@ -911,6 +911,7 @@ public final class HomeActivity extends Activity
         Sheet.dismissAll();
         strip.close();
         folderWheel.close();
+        if (mosaic != null) mosaic.dismiss();
     }
 
     /** Un thème vient d'être choisi : tout se remet à jour, avec une onde et un éclat. */
@@ -1153,8 +1154,9 @@ public final class HomeActivity extends Activity
     @Override
     public void onHomeItemMenu(Store.HomeItem item) {
         if (item.folder == null && !item.widget && Store.isBubble(item.key)) {
-            boolean ppl = Store.BUBBLE_PEOPLE.equals(item.key);
-            Sheet.list(this, ppl ? "Bulle contacts" : "Bulle alphabet", new String[]{"Retirer de l'accueil"}, which -> {
+            String title = Store.BUBBLE_PEOPLE.equals(item.key) ? "Bulle contacts"
+                    : Store.BUBBLE_MOSAIC.equals(item.key) ? "Mosaïque" : "Bulle alphabet";
+            Sheet.list(this, title, new String[]{"Retirer de l'accueil"}, which -> {
                 Store.get(this).setFlag(Store.bubbleFlag(item.key), false);
                 grid.remove(item);
             });

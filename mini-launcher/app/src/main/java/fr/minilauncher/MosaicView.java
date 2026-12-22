@@ -70,8 +70,7 @@ final class MosaicView extends View implements ModuleFx.Module {
 
     @Override
     public boolean shape(RectF out) {
-        if (!enabled() || getWidth() == 0 || open || moving || pressed
-                || SystemClock.uptimeMillis() - closedAt < 260) return false;
+        if (true) return false; // la case est sur la grille
         tileRect(out);
         return true;
     }
@@ -138,7 +137,7 @@ final class MosaicView extends View implements ModuleFx.Module {
     }
 
     boolean hit(float x, float y) {
-        if (!enabled() || getWidth() == 0 || getAlpha() < 0.5f) return false;
+        if (true) return false; // la case est sur la grille (comme un dossier)
         tileRect(r);
         r.inset(-8 * dp, -8 * dp);
         return r.contains(x, y);
@@ -181,10 +180,7 @@ final class MosaicView extends View implements ModuleFx.Module {
         float f = store.speedFactor();
         float t = open ? (f == 0f ? 1f : Math.min(1f, (now - openedAt) / (340f * f)))
                 : (f == 0f ? 0f : Math.max(0f, 1f - (now - closedAt) / (230f * f)));
-        if (t <= 0f) {
-            drawTile(c);
-            return;
-        }
+        if (t <= 0f) return; // fermée : c'est sa case de la grille qui s'affiche
         float e = open ? 1f - (1f - t) * (1f - t) * (1f - t) : t * t;
         int accent = store.accent();
         c.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * e), 0, 0, 0));
@@ -495,8 +491,8 @@ final class MosaicView extends View implements ModuleFx.Module {
         }
         float gw = gCols * gCell, gh = gRows * gCell;
         grid.set(panel.centerX() - gw / 2, panel.centerY() - gh / 2, panel.centerX() + gw / 2, panel.centerY() + gh / 2);
-        ox = downX;
-        oy = downY;
+        ox = homeX;
+        oy = homeY;
         outside = false;
         open = true;
         openedAt = SystemClock.uptimeMillis();
@@ -517,8 +513,8 @@ final class MosaicView extends View implements ModuleFx.Module {
             oy = fy;
         } else {
             launched = -1;
-            ox = tileX(); // se referme dans la case
-            oy = tileY();
+            ox = homeX; // se referme dans sa case
+            oy = homeY;
         }
         if (onClose != null) onClose.run();
         invalidate();
@@ -570,54 +566,60 @@ final class MosaicView extends View implements ModuleFx.Module {
         animate().alpha(away ? 0f : 1f).scaleX(1f).setDuration((long) ((away ? 140 : 260) * Math.max(0.01f, f))).start();
     }
 
+    private boolean dragged, sticky;
+    private float homeX, homeY; // centre de la case de la grille (départ et retour du cercle)
+
+    boolean isOpen() {
+        return open;
+    }
+
+    /** Le doigt a glissé depuis l'appui (sinon, maintenir longtemps soulève la case). */
+    boolean hasMoved() {
+        return dragged;
+    }
+
+    /** Appui sur la case de la grille : la mosaïque s'ouvre tout de suite depuis (cx, cy). */
+    boolean openAt(float x, float y, float cx, float cy) {
+        downX = fx = x;
+        downY = fy = y;
+        homeX = cx;
+        homeY = cy;
+        dragged = false;
+        sticky = false;
+        pressed = true;
+        decided = true;
+        moving = false;
+        animate().cancel();
+        setAlpha(1f);
+        openMosaic();
+        return open;
+    }
+
+    /** Fermeture sans rien lancer (retour, case soulevée). */
+    void dismiss() {
+        pressed = false;
+        sticky = false;
+        close(false);
+    }
+
     boolean handleTouch(MotionEvent e) {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_POINTER_DOWN:
-                if (e.getPointerCount() == 2 && !open) {
-                    // Deux doigts sur la case : la déplacer et la redimensionner (pincer / écarter).
-                    removeCallbacks(zoom);
-                    decided = true;
-                    moving = true;
-                    resizing = true;
-                    spread0 = spread(e);
-                    size0 = side() / dp;
-                    haptic(HapticFeedbackConstants.VIRTUAL_KEY);
-                    invalidate();
-                }
-                return true;
             case MotionEvent.ACTION_DOWN:
-                resizing = false;
-                downX = fx = x;
-                downY = fy = y;
-                downAt = SystemClock.uptimeMillis();
-                pressed = true;
-                decided = false;
-                moving = false;
-                // Un court instant pour savoir si on veut déplacer la case (glissé immédiat).
-                postDelayed(zoom, 140);
+                // Mosaïque restée ouverte après un simple toucher : on vise directement.
+                fx = x;
+                fy = y;
+                downX = x;
+                downY = y;
+                dragged = true; // pas de soulèvement depuis la mosaïque ouverte
+                if (open) pick(x, y);
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE:
                 fx = x;
                 fy = y;
-                if (!decided && Math.hypot(x - downX, y - downY) > 10 * dp) {
-                    decided = true;
-                    moving = true; // glissé tout de suite : la case se déplace
-                    removeCallbacks(zoom);
-                }
-                if (moving) {
-                    float mx = x, my = y;
-                    if (resizing && e.getPointerCount() >= 2 && spread0 > 0) {
-                        mx = (e.getX(0) + e.getX(1)) / 2f;
-                        my = (e.getY(0) + e.getY(1)) / 2f;
-                        int size = Math.round(Math.max(44, Math.min(160, size0 * spread(e) / spread0)));
-                        store.setNum("mosaicSize", size);
-                        thumb = null; // redessinée à la nouvelle taille
-                    }
-                    store.setNum("mosaicX", (int) (mx / getWidth() * 1000));
-                    store.setNum("mosaicY", (int) (my / getHeight() * 1000));
-                } else if (open) {
+                if (!dragged && Math.hypot(x - downX, y - downY) > 10 * dp) dragged = true;
+                if (open) {
                     pick(x, y);
                     trail[trailHead][0] = x;
                     trail[trailHead][1] = y;
@@ -628,21 +630,22 @@ final class MosaicView extends View implements ModuleFx.Module {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                removeCallbacks(zoom);
                 pressed = false;
-                if (moving) {
-                    moving = false;
-                    resizing = false;
-                    thumb = null;
+                if (!open) return true;
+                if (e.getActionMasked() == MotionEvent.ACTION_UP && !dragged && !sticky) {
+                    // Simple toucher : comme un dossier, la mosaïque reste ouverte.
+                    sticky = true;
+                    hover = -1;
                     invalidate();
                     return true;
                 }
-                if (open && e.getActionMasked() == MotionEvent.ACTION_UP && !outside && !atEdge(x, y)
+                if (e.getActionMasked() == MotionEvent.ACTION_UP && !outside && !atEdge(x, y)
                         && hover >= 0 && hover < apps.size()) {
                     launch(hover);
                 } else {
                     close(false);
                 }
+                sticky = false;
                 invalidate();
                 return true;
         }

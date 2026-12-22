@@ -69,15 +69,16 @@ final class Store {
     }
 
     /** Bulles posées sur la grille comme des dossiers (clé d'élément d'accueil). */
-    static final String BUBBLE_ALPHA = "bubble:alpha", BUBBLE_PEOPLE = "bubble:people";
+    static final String BUBBLE_ALPHA = "bubble:alpha", BUBBLE_PEOPLE = "bubble:people",
+            BUBBLE_MOSAIC = "bubble:mosaic";
 
     static boolean isBubble(String key) {
-        return BUBBLE_ALPHA.equals(key) || BUBBLE_PEOPLE.equals(key);
+        return BUBBLE_ALPHA.equals(key) || BUBBLE_PEOPLE.equals(key) || BUBBLE_MOSAIC.equals(key);
     }
 
     /** Le réglage qui affiche la bulle. */
     static String bubbleFlag(String key) {
-        return BUBBLE_PEOPLE.equals(key) ? "peopleOn" : "sphereOn";
+        return BUBBLE_PEOPLE.equals(key) ? "peopleOn" : BUBBLE_MOSAIC.equals(key) ? "mosaicOn" : "sphereOn";
     }
 
     /** Lettre de la bulle alphabet, rangée dans le cercle comme un sous-dossier. */

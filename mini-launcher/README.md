@@ -6,6 +6,21 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Mosaïque dans la grille, comme un dossier (17.7)
+
+La mosaïque est une case de la grille, comme un dossier ou une bulle :
+- **Apparence :** l'apparence du premier dossier, avec toutes les applis en miniature et
+  « Mosaïque » dessous.
+- **Ouvrir :** un toucher l'ouvre tout de suite. Elle naît de sa case et s'étend à tout l'écran.
+- **Maintenir et glisser :** la loupe suit le doigt ; lâcher ouvre l'appli. Au bord de l'écran,
+  lâcher annule.
+- **Simple toucher sans glisser :** elle reste ouverte. On touche ensuite l'appli voulue ; toucher à
+  côté, au bord ou Retour la ferme.
+- **Déplacer :** un appui long sans bouger la referme et soulève sa case (menu « Retirer de
+  l'accueil »), qu'on déplace comme un dossier.
+
+Le réglage de taille de l'ancienne case flottante disparaît : elle a la taille d'une icône.
+
 ## Bulles = vrais éléments de la grille (17.6)
 
 Les bulles Alphabet et Contacts sont désormais des éléments de la grille d'accueil, exactement comme

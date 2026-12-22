@@ -271,7 +271,13 @@ final class HomeView extends FrameLayout {
     private Runnable onClockTap;
 
     private final Runnable longPress = () -> {
-        if (decided && !folderForwarding) return;
+        if (decided && !folderForwarding && !mosaicForwarding) return;
+        if (mosaicForwarding) {
+            // Mosaïque maintenue sans bouger : elle se referme et sa case se soulève.
+            if (mosaic.hasMoved()) return;
+            mosaicForwarding = false;
+            mosaic.dismiss();
+        }
         if (folderForwarding) {
             // Dossier maintenu sans bouger : on le déplace au lieu de l'ouvrir.
             if (folderWheel().hasMoved()) return;
@@ -701,11 +707,15 @@ final class HomeView extends FrameLayout {
             return r;
         }
         // Mosaïque : appui sur la case, tout le geste lui revient jusqu'au lever du doigt.
-        if (mosaic != null && (mosaicForwarding || (action == MotionEvent.ACTION_DOWN && !folderWheel.isOpen()
-                && mosaic.hit(e.getX(), e.getY())))) {
+        // (ouverte et restée affichée après un simple toucher : le toucher suivant lui revient aussi)
+        if (mosaic != null && (mosaicForwarding || (action == MotionEvent.ACTION_DOWN && mosaic.isOpen()))) {
             if (action == MotionEvent.ACTION_DOWN) mosaicForwarding = true;
             boolean r = mosaic.handleTouch(e);
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mosaicForwarding = false;
+            if (action == MotionEvent.ACTION_MOVE && mosaic.hasMoved()) removeCallbacks(longPress);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                mosaicForwarding = false;
+                removeCallbacks(longPress);
+            }
             return r;
         }
         // Bulles : déplacement en cours, ou appui qui ouvre leur cercle.
@@ -765,7 +775,14 @@ final class HomeView extends FrameLayout {
                     // Bulle : comme un dossier, son cercle s'ouvre tout de suite sous le doigt ;
                     // maintenue sans bouger, elle se soulève pour être déplacée.
                     float[] c = grid.centerOf(touchedItem);
-                    if (c != null && openBubble(touchedItem.key, c[0] + gl(), c[1] + gt(), e)) {
+                    if (c != null && Store.BUBBLE_MOSAIC.equals(touchedItem.key) && mosaic != null) {
+                        // Mosaïque : elle naît de sa case et s'étend à tout l'écran.
+                        if (mosaic.openAt(x, y, c[0] + gl(), c[1] + gt())) {
+                            mosaicForwarding = true;
+                            postDelayed(longPress, LONG_PRESS_MS);
+                            return true;
+                        }
+                    } else if (c != null && openBubble(touchedItem.key, c[0] + gl(), c[1] + gt(), e)) {
                         grid.unfold(touchedItem);
                         postDelayed(longPress, LONG_PRESS_MS);
                         return true;
