@@ -21,12 +21,12 @@ import android.view.ViewOutlineProvider;
 import android.widget.EditText;
 
 /**
- * Recherche vivante : des nappes de lumière dérivent dans le verre du panneau et prennent la
- * couleur de l'appli en tête, une lumière court sur son contour et sur celui du champ, un reflet
- * le balaie à l'ouverture puis suit l'inclinaison, et chaque lettre tapée lance une onde depuis
- * le curseur. Au lancement, l'appli choisie grossit et les autres s'envolent.
+ * Panneaux vivants (recherche, menus, choix) : des nappes de lumière dérivent dans le verre, une
+ * lumière court sur le contour, un reflet balaie le panneau à l'ouverture puis suit l'inclinaison.
+ * Dans la recherche, plus fort : la lumière prend la couleur de l'appli en tête, le champ
+ * s'illumine, chaque lettre lance une onde, et au lancement l'appli grossit, les autres s'envolent.
  */
-final class SearchFx {
+final class PanelFx {
 
     private static final long TINT_MS = 420, RIPPLE_MS = 750;
 
@@ -34,7 +34,7 @@ final class SearchFx {
     private final Store store;
     private final View box;
     private final EditText field;
-    private final float dp, speed;
+    private final float dp, speed, strength;
     private final long born = SystemClock.uptimeMillis();
     private final int glintMode;
 
@@ -50,22 +50,30 @@ final class SearchFx {
     }
 
     /** Pose les effets sur le panneau de recherche ; null s'ils sont coupés. */
-    static SearchFx attach(Sheet s, EditText field) {
+    static PanelFx attach(Sheet s, EditText field) {
         Store st = Store.get(s.activity);
-        return enabled(st) ? new SearchFx(s, field, st) : null;
+        return enabled(st) ? new PanelFx(s, field, st) : null;
     }
 
-    private SearchFx(Sheet s, EditText field, Store st) {
+    /** Pose les effets sur un panneau ordinaire (menu, liste), plus calmes, à sa couleur. */
+    static PanelFx attach(Sheet s) {
+        Store st = Store.get(s.activity);
+        return enabled(st) ? new PanelFx(s, null, st) : null;
+    }
+
+    private PanelFx(Sheet s, EditText field, Store st) {
         this.s = s;
         this.field = field;
         store = st;
-        box = (View) field.getParent();
+        box = field == null ? null : (View) field.getParent();
         dp = s.dp;
         speed = st.speedFactor();
         glintMode = st.num("glint", 1);
-        tintFrom = tintTo = s.accent;
+        strength = field == null ? 0.65f : 1f;
+        tintFrom = tintTo = s.tint;
         s.panel.setBackground(new LayerDrawable(new Drawable[]{s.panel.getBackground(), new Back()}));
         s.panel.setForeground(new Front());
+        if (field == null) return;
         box.setForeground(new Rim(24 * dp, 1.6f * dp, 2600));
         s.content.setClipChildren(false);
         openField();
@@ -245,7 +253,7 @@ final class SearchFx {
                 m.postTranslate(x, y);
                 glow[i].setLocalMatrix(m);
                 p.setShader(glow[i]);
-                p.setAlpha((int) (255 * in));
+                p.setAlpha((int) (255 * in * strength));
                 c.drawCircle(x, y, rad, p);
             }
             p.setShader(null);
@@ -356,10 +364,10 @@ final class SearchFx {
             sweep.setLocalMatrix(m);
             p.setStyle(Paint.Style.STROKE);
             p.setShader(sweep);
-            p.setAlpha(70);
+            p.setAlpha((int) (70 * strength));
             p.setStrokeWidth(stroke * 4f);
             c.drawPath(path, p);
-            p.setAlpha(235);
+            p.setAlpha((int) (235 * strength));
             p.setStrokeWidth(stroke);
             c.drawPath(path, p);
         }

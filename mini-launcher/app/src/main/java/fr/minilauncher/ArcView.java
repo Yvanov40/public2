@@ -46,6 +46,12 @@ final class ArcView extends View {
     private int favHover = -1, lastMarker = -1;
     private float fx, fy;
     private Runnable onOpen, onClose;
+    private final Fx.Trail trail = new Fx.Trail();
+    private final Fx.Shine shine = new Fx.Shine();
+    private AppRepository.AppEntry launched; // pendant la fermeture : elle grossit, les autres s'envolent
+    private float launchX, launchY;
+    private long nameAt;
+    private String lastName;
 
     private static final float MARK = 225f; // repère : le milieu de l'arc (en degrés, repère « droitier »)
 
@@ -189,6 +195,7 @@ final class ArcView extends View {
                     load();
                     if (all.isEmpty()) return true;
                     open = true;
+                    launched = null;
                     openedAt = SystemClock.uptimeMillis();
                     favHover = -1;
                     haptic(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -210,6 +217,7 @@ final class ArcView extends View {
             }
             case MotionEvent.ACTION_MOVE: {
                 if (!tracking) return true;
+                trail.add(x, y);
                 float r = (float) Math.hypot(x - ox(), y - oy());
                 float a = angleOf(x, y);
                 if (r > (r1() + r2()) / 2f) {
@@ -354,10 +362,14 @@ final class ArcView extends View {
         Rect b = new Rect((int) x - h + loc[0], (int) y - h + loc[1], (int) x + h + loc[0], (int) y + h + loc[1]);
         if (android.os.Build.VERSION.SDK_INT >= 30) haptic(HapticFeedbackConstants.CONFIRM);
         Launcher.launch(getContext(), app, b, this);
+        launched = app;
+        launchX = x;
+        launchY = y;
         close();
     }
 
     void dismiss() {
+        if (open) launched = null;
         close();
     }
 
@@ -380,14 +392,18 @@ final class ArcView extends View {
         if (!enabled()) return;
         long now = SystemClock.uptimeMillis();
         float f = store.speedFactor();
-        float t = open ? (f == 0f ? 1f : Math.min(1f, (now - openedAt) / (300f * f)))
-                : (f == 0f ? 0f : Math.max(0f, 1f - (now - closedAt) / (200f * f)));
+        float t = open ? (f == 0f ? 1f : Math.min(1f, (now - openedAt) / (Fx.OPEN_MS * f)))
+                : (f == 0f ? 0f : Math.max(0f, 1f - (now - closedAt) / (Fx.CLOSE_MS * f)));
         if (t <= 0f) {
             drawHint(c);
+            if (trail.draw(c, dp, store.accent(), f != 0f)) postInvalidateOnAnimation();
             return;
         }
-        float e = open ? (float) (1 - Math.pow(1 - t, 3)) : t * t;
-        float spring = open && t < 1f ? e + 0.08f * (float) Math.sin(t * Math.PI) : e;
+        float e = open ? Fx.easeOut(t) : t * t;
+        // Appli lancée : les arcs restent en place et s'effacent, au lieu de rentrer dans le coin.
+        boolean burst = !open && launched != null;
+        float out = burst ? 1f - e : 0f, grow = burst ? 1f : e;
+        float spring = open && t < 1f ? e + 0.08f * (float) Math.sin(t * Math.PI) : grow;
         // Élan de la molette, puis calage sur l'appli la plus proche.
         if (open && !tracking && coasting) {
             float dt = Math.max(1, now - lastMoveT);
@@ -412,6 +428,11 @@ final class ArcView extends View {
         }
         int accent = store.accent();
         c.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * e), 0, 0, 0));
+
+        if (open && t < 1f) {
+            Fx.wave(c, dp, ox(), oy(), (float) Math.hypot(getWidth(), getHeight()) * 0.5f * e, t, accent, openedAt);
+        }
+        shine.begin(c, store, getWidth(), getHeight(), openedAt, e);
 
         // Les deux bandes, qui se déploient depuis le coin.
         float b1 = r1() * spring, b2 = r2() * spring;
@@ -445,16 +466,18 @@ final class ArcView extends View {
             float fade = Math.max(0f, 1f - Math.max(0f, dist - 32f) / 18f);
             float near = Math.max(0f, 1f - dist / st);
             float pop = idx == lastMarker ? popAt(now) : 0f;
-            float half = (19 + 9 * near) * dp * (1f + 0.15f * pop) * e;
+            float half = (19 + 9 * near) * dp * (1f + 0.15f * pop) * grow;
             float x = px(a, b2), y = py(a, b2);
-            if (near > 0.5f) {
-                fill.setColor(accent);
-                fill.setAlpha((int) (110 * near * e));
-                c.drawCircle(x, y, half + 6 * dp, fill);
-                if (open && f != 0f && idx == lastMarker) {
-                    HomeView.hoverFx(c, dp, x, y, half, accent, (now - tickAt) / 300f, near > 0.8f);
-                    postInvalidateOnAnimation();
-                }
+            if (near > 0.5f && !burst) {
+                boolean on = idx == lastMarker;
+                Fx.hover(c, dp, x, y, half, accent, near * e, on ? Fx.ping(tickAt) : 1f, 10 * dp, open && f != 0f && on);
+                if (open && f != 0f) postInvalidateOnAnimation();
+            }
+            if (burst) {
+                boolean it = isLaunched(all.get(idx), x, y);
+                x = Fx.fly(x, launchX, it ? 0f : out);
+                y = Fx.fly(y, launchY, it ? 0f : out);
+                half *= it ? Fx.chosen(out) : Fx.others(out);
             }
             drawIcon(c, all.get(idx).icon, x, y, half, (int) (255 * fade * e));
         }
@@ -471,35 +494,44 @@ final class ArcView extends View {
         // L'arc intérieur : les applis les plus utilisées.
         for (int i = 0; i < favs.size(); i++) {
             float a = favAngle(i);
-            float k = Math.max(0f, Math.min(1f, e * 1.4f - 0.4f * i / Math.max(1, favs.size())));
+            float k = burst ? 1f : Math.max(0f, Math.min(1f, e * 1.4f - 0.4f * i / Math.max(1, favs.size())));
             float x = px(a, b1), y = py(a, b1);
             boolean h = i == favHover;
             float half = 22 * dp * (h ? 1.25f : 1f) * (0.6f + 0.4f * k);
-            if (h) {
-                fill.setColor(accent);
-                fill.setAlpha(120);
-                c.drawCircle(x, y, half + 6 * dp, fill);
-                if (f != 0f) {
-                    HomeView.hoverFx(c, dp, x, y, half, accent, (now - tickAt) / 300f, true);
-                    postInvalidateOnAnimation();
-                }
+            if (h && !burst) {
+                Fx.hover(c, dp, x, y, half, accent, e, Fx.ping(tickAt), 10 * dp, f != 0f);
+                if (f != 0f) postInvalidateOnAnimation();
             }
-            drawIcon(c, favs.get(i).icon, x, y, half, (int) (255 * k));
+            if (burst) {
+                boolean it = isLaunched(favs.get(i), x, y);
+                x = Fx.fly(x, launchX, it ? 0f : out);
+                y = Fx.fly(y, launchY, it ? 0f : out);
+                half *= it ? Fx.chosen(out) : Fx.others(out);
+            }
+            drawIcon(c, favs.get(i).icon, x, y, half, (int) (255 * k * (burst ? e : 1f)));
         }
+        if (shine.end(c, open ? 1f : 0f)) postInvalidateOnAnimation();
 
         // Le nom de l'appli choisie, au-dessus des arcs.
         AppRepository.AppEntry sel = favHover >= 0 ? favs.get(favHover) : m >= 0 && !(tracking && !dialing) ? all.get(m) : null;
         if (sel != null && open) {
             CharSequence nm = TextUtils.ellipsize(sel.label, text, 220 * dp, TextUtils.TruncateAt.END);
-            float tw = text.measureText(nm, 0, nm.length());
             float cx = left() ? ox() + r2() * 0.62f : ox() - r2() * 0.62f;
             float cy = oy() - r2() - 64 * dp;
-            fill.setColor(0xF21B1D26);
-            oval.set(cx - tw / 2 - 14 * dp, cy - 20 * dp, cx + tw / 2 + 14 * dp, cy + 9 * dp);
-            c.drawRoundRect(oval, 15 * dp, 15 * dp, fill);
-            c.drawText(nm, 0, nm.length(), cx, cy, text);
+            if (!sel.label.equals(lastName)) {
+                lastName = sel.label;
+                nameAt = now;
+            }
+            Fx.tag(c, dp, nm, cx, cy, Fx.pop(nameAt, f != 0f), text);
+            if (now - nameAt < 260) postInvalidateOnAnimation();
         }
+        if (trail.draw(c, dp, accent, f != 0f)) postInvalidateOnAnimation();
         if (t < 1f || !open || now - tickAt < 200) postInvalidateOnAnimation();
+    }
+
+    /** Cette icône est-elle celle qu'on vient de lancer (l'appli peut figurer sur les deux arcs) ? */
+    private boolean isLaunched(AppRepository.AppEntry a, float x, float y) {
+        return a == launched && Math.hypot(x - launchX, y - launchY) < 20 * dp;
     }
 
     private float popAt(long now) {

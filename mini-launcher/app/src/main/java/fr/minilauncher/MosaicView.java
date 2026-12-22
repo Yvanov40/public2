@@ -178,10 +178,13 @@ final class MosaicView extends View implements ModuleFx.Module {
         if (!enabled()) return;
         long now = SystemClock.uptimeMillis();
         float f = store.speedFactor();
-        float t = open ? (f == 0f ? 1f : Math.min(1f, (now - openedAt) / (340f * f)))
-                : (f == 0f ? 0f : Math.max(0f, 1f - (now - closedAt) / (230f * f)));
-        if (t <= 0f) return; // fermée : c'est sa case de la grille qui s'affiche
-        float e = open ? 1f - (1f - t) * (1f - t) * (1f - t) : t * t;
+        float t = open ? (f == 0f ? 1f : Math.min(1f, (now - openedAt) / (Fx.OPEN_MS * f)))
+                : (f == 0f ? 0f : Math.max(0f, 1f - (now - closedAt) / (Fx.CLOSE_MS * f)));
+        if (t <= 0f) { // fermée : c'est sa case de la grille qui s'affiche (la traînée finit de s'éteindre)
+            if (trail.draw(c, dp, store.accent(), f != 0f)) postInvalidateOnAnimation();
+            return;
+        }
+        float e = open ? Fx.easeOut(t) : t * t;
         int accent = store.accent();
         c.drawColor(Color.argb((int) (255 * store.dimPercent() / 100f * e), 0, 0, 0));
 
@@ -197,19 +200,16 @@ final class MosaicView extends View implements ModuleFx.Module {
         float fade = burst ? e : 1f;
         // Reflets comme dans les dossiers : un éclat balaie la mosaïque à l'ouverture, puis la
         // bande suit l'inclinaison du téléphone (calque : ne se pose que sur la mosaïque).
-        int gm = store.num("glint", 1);
-        float sw = gm == 0 || f == 0f || !open ? 2f : Math.max(0f, (now - openedAt - 140) / (750f * f));
-        float gx = FolderWheelView.tiltX(), gy = FolderWheelView.tiltY();
-        float shown = gm == 0 ? 0f : Math.min(1f, (float) Math.hypot(gx, gy) * 2.2f) * e;
-        boolean glintLayer = sw < 1f || shown > 0.02f;
-        int layer = glintLayer ? c.saveLayer(0, 0, getWidth(), getHeight(), null) : -1;
+        shine.begin(c, store, getWidth(), getHeight(), openedAt, e);
         c.save();
         clip.reset();
         clip.addCircle(ox, oy, Math.max(1f, rad), android.graphics.Path.Direction.CW);
         c.clipPath(clip);
+        // Le verre des dossiers : même couleur et même opacité (Réglages > Dossiers).
+        int glass = 0xFF000000 | store.folderBg();
         fill.setShader(new RadialGradient(ox, oy, Math.max(1f, maxR),
-                new int[]{0xF22E3240, 0xF2161820}, null, Shader.TileMode.CLAMP));
-        fill.setAlpha((int) (255 * Math.min(1f, e * 1.6f) * fade));
+                new int[]{Tools.blend(glass, accent, 0.16f), glass}, null, Shader.TileMode.CLAMP));
+        fill.setAlpha((int) (255 * store.folderBgAlpha() / 100f * Math.min(1f, e * 1.6f) * fade));
         float pr = 30 * dp;
         c.drawRoundRect(panel, pr, pr, fill);
         fill.setShader(null);
@@ -218,12 +218,7 @@ final class MosaicView extends View implements ModuleFx.Module {
         line.setStrokeWidth(Math.max(1f, (outside ? 2f : 0.8f) * dp));
         c.drawRoundRect(panel, pr, pr, line);
         c.restore();
-        if (e < 1f && f != 0f && !burst) { // le front lumineux de l'ouverture
-            line.setColor(accent);
-            line.setAlpha((int) (170 * (1f - e)));
-            line.setStrokeWidth(3 * dp);
-            c.drawCircle(ox, oy, rad, line);
-        }
+        if (t < 1f && f != 0f && !burst) Fx.wave(c, dp, ox, oy, rad, open ? t : 1f - t, accent, openedAt);
 
         float cell = gCell;
         float zk = zoomK();
@@ -253,28 +248,18 @@ final class MosaicView extends View implements ModuleFx.Module {
             if (burst) {
                 float out = 1f - e;
                 if (launched == i) {
-                    half = cell * 0.40f * (1f + 1.2f * out); // l'appli lancée grossit vers l'utilisateur
+                    half = cell * 0.40f * Fx.chosen(out); // l'appli lancée grossit vers l'utilisateur
                 } else {
                     float lx = cellX(launched), ly = cellY(launched);
-                    x = lx + (bx - lx) * (1f + 0.8f * out); // les autres s'envolent
-                    y = ly + (by - ly) * (1f + 0.8f * out);
-                    half *= 1f - 0.3f * out;
+                    x = Fx.fly(bx, lx, out); // les autres s'envolent
+                    y = Fx.fly(by, ly, out);
+                    half *= Fx.others(out);
                     alpha = (int) (alpha * e);
                 }
             }
             drawIcon(c, apps.get(i).icon, x, y, half, alpha);
         }
-        if (glintLayer) {
-            if (shown > 0.02f) {
-                HomeGrid.glint(c, glintPaint, getWidth(), getHeight(), gm, 0.5f + gx * 0.75f + gy * 0.55f, shown * 0.85f);
-            }
-            if (sw < 1f) {
-                float k = 1f - (1f - sw) * (1f - sw);
-                HomeGrid.glint(c, glintPaint, getWidth(), getHeight(), gm, -0.35f + 1.7f * k, 0.8f);
-                postInvalidateOnAnimation();
-            }
-            c.restoreToCount(layer);
-        }
+        if (shine.end(c, open ? 1f : 0f)) postInvalidateOnAnimation();
         // Repères : la lettre de chaque nouveau groupe, en petit, au coin de sa première appli.
         if (e > 0.9f) {
             Paint lp = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -297,14 +282,9 @@ final class MosaicView extends View implements ModuleFx.Module {
         if (fish && hover < apps.size()) {
             float x = cellX(hover), y = cellY(hover);
             float half = cell * 0.40f * (1f + amp);
-            fill.setColor(accent);
-            fill.setAlpha(110);
-            c.drawCircle(x, y, half + 6 * dp, fill);
+            Fx.hover(c, dp, x, y, half, accent, 1f, Fx.ping(hoverAt), 10 * dp, f != 0f);
             drawIcon(c, apps.get(hover).icon, x, y, half, 255);
-            if (store.speedFactor() != 0f) {
-                HomeView.hoverFx(c, dp, x, y, half, accent, (now - hoverAt) / 300f, true);
-                postInvalidateOnAnimation();
-            }
+            if (f != 0f) postInvalidateOnAnimation();
         }
 
         // Bulle au-dessus du pouce : l'appli visée en grand et son nom.
@@ -327,12 +307,7 @@ final class MosaicView extends View implements ModuleFx.Module {
                 d.draw(c);
             }
             CharSequence nm = TextUtils.ellipsize(a.label, text, 200 * dp, TextUtils.TruncateAt.END);
-            float tw = text.measureText(nm, 0, nm.length());
-            float ty = by + br + 24 * dp;
-            fill.setColor(0xF21B1D26);
-            r.set(bx - tw / 2 - 12 * dp, ty - 19 * dp, bx + tw / 2 + 12 * dp, ty + 8 * dp);
-            c.drawRoundRect(r, 14 * dp, 14 * dp, fill);
-            c.drawText(nm, 0, nm.length(), bx, ty, text);
+            Fx.tag(c, dp, nm, bx, by + br + 26 * dp, Fx.pop(hoverAt, f != 0f), text);
             if (pt < 1f) postInvalidateOnAnimation();
         }
         // Doigt au bord de l'écran : lâcher annule.
@@ -346,35 +321,13 @@ final class MosaicView extends View implements ModuleFx.Module {
             c.drawRoundRect(r, 15 * dp, 15 * dp, fill);
             c.drawText(msg, bx, ty, text);
         }
-        drawTrail(c, accent);
+        if (trail.draw(c, dp, accent, f != 0f)) postInvalidateOnAnimation();
         if (t < 1f || !open) postInvalidateOnAnimation();
         if (!open && t <= 0f) launched = -1;
     }
 
-    /** Traînée lumineuse du doigt, comme dans les dossiers : {x, y, heure} (anneau circulaire). */
-    private final float[][] trail = new float[18][3];
-    private int trailHead;
-    private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glintPaint = new Paint();
-
-    private void drawTrail(Canvas c, int accent) {
-        if (store.speedFactor() == 0f) return;
-        long now = SystemClock.uptimeMillis();
-        boolean any = false;
-        for (float[] t : trail) {
-            float age = (now - t[2]) / 380f;
-            if (t[2] == 0 || age >= 1f) continue;
-            any = true;
-            float k = 1f - age;
-            trailPaint.setColor(accent);
-            trailPaint.setAlpha((int) (90 * k * k));
-            c.drawCircle(t[0], t[1], (10 + 6 * k) * dp * k, trailPaint);
-            trailPaint.setColor(Color.WHITE);
-            trailPaint.setAlpha((int) (200 * k * k));
-            c.drawCircle(t[0], t[1], 2.2f * dp * k, trailPaint);
-        }
-        if (any) postInvalidateOnAnimation();
-    }
+    private final Fx.Trail trail = new Fx.Trail();
+    private final Fx.Shine shine = new Fx.Shine();
 
     private static float backOut(float p) {
         float s = 1.6f, q = p - 1f;
@@ -621,10 +574,7 @@ final class MosaicView extends View implements ModuleFx.Module {
                 if (!dragged && Math.hypot(x - downX, y - downY) > 10 * dp) dragged = true;
                 if (open) {
                     pick(x, y);
-                    trail[trailHead][0] = x;
-                    trail[trailHead][1] = y;
-                    trail[trailHead][2] = SystemClock.uptimeMillis();
-                    trailHead = (trailHead + 1) % trail.length;
+                    trail.add(x, y);
                 }
                 invalidate();
                 return true;

@@ -6,6 +6,17 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Une seule signature visuelle (18.0)
+
+Dossiers, bulles, alphabet, mosaïque, arc et recherche partagent les mêmes effets (`Fx.java`) :
+mêmes durées, onde d'ouverture avec étincelles, éclat puis reflet d'inclinaison, traînée du doigt,
+halo et orbite de l'appli visée, étiquette du nom, et envol des autres applis au lancement.
+La mosaïque prend le verre des dossiers (couleur et opacité réglées pour eux).
+
+Tous les panneaux (`PanelFx.java`) ont la lumière de la recherche, en plus calme : à la couleur de
+l'appli dans son menu, du dossier dans le sien, d'accent ailleurs. Les champs de saisie sont tous des
+capsules. Le réglage « Recherche vivante » devient « Panneaux vivants ».
+
 ## Recherche vivante (17.8)
 
 - **Ouverture :** le champ s'ouvre depuis son centre, l'invite s'écrit lettre par lettre et un reflet

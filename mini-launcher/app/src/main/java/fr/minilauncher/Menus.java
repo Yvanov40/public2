@@ -58,6 +58,9 @@ final class Menus {
         Store store = Store.get(a);
         String key = Store.key(cn);
         Sheet s = new Sheet(a, null);
+        for (AppRepository.AppEntry e : AppRepository.get(a).cached()) {
+            if (cn.equals(e.component)) s.tint = HomeGrid.dominant(e); // la lumière du panneau : couleur de l'appli
+        }
 
         // En-tête compact : icône, nom, infos
         android.widget.LinearLayout head = new android.widget.LinearLayout(a);
@@ -515,6 +518,7 @@ final class Menus {
             gd.setCornerRadius(s.px(14));
             gd.setColor(dot);
             lead.setBackground(gd);
+            s.tint = 0xFF000000 | dot; // la lumière du panneau : couleur du dossier
         }
         android.widget.LinearLayout.LayoutParams ll = new android.widget.LinearLayout.LayoutParams(s.px(48), s.px(48));
         ll.rightMargin = s.px(16);

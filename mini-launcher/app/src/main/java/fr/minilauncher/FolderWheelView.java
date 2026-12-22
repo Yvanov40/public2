@@ -49,7 +49,6 @@ final class FolderWheelView extends View {
     private final TextPaint rowText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);  // liseré clair, effet verre
     private final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);  // assombrissement en halo
-    private final Paint glintPaint = new Paint();
     private final android.graphics.Path liquid = new android.graphics.Path();
     private final Paint liquidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static float tiltX, tiltY;
@@ -807,10 +806,7 @@ final class FolderWheelView extends View {
                 // Un doigt qui glisse ne soulève jamais d'appli : seul l'appui long commencé
                 // directement sur l'appli (cercle resté ouvert) le fait. Au lâcher, l'appli s'ouvre.
                 if (Math.hypot(x - holdX, y - holdY) > 12 * dp) removeCallbacks(longPress);
-                trail[trailHead][0] = x;
-                trail[trailHead][1] = y;
-                trail[trailHead][2] = SystemClock.uptimeMillis();
-                trailHead = (trailHead + 1) % trail.length;
+                trail.add(x, y);
                 invalidate(); // l'effet loupe suit le doigt
                 return true;
 
@@ -886,15 +882,16 @@ final class FolderWheelView extends View {
     protected void onDraw(Canvas canvas) {
         if (!open) {
             drawClosing(canvas);
+            if (trail.draw(canvas, dp, store.accent(), store.speedFactor() != 0f)) postInvalidateOnAnimation();
             return;
         }
         closing = null;
         float f = store.speedFactor();
         long now = SystemClock.uptimeMillis();
-        float t = f == 0f ? 1f : Math.min(1f, (now - openedAt) / (280f * f));
+        float t = f == 0f ? 1f : Math.min(1f, (now - openedAt) / (Fx.OPEN_MS * f));
         // Courbe « ressort » : part vite, dépasse un peu, se pose.
         // Part très vite (impression de vitesse), se pose en douceur.
-        float ease = t >= 1f ? 1f : (float) (1 - Math.pow(1 - t, 4));
+        float ease = Fx.easeOut(t);
         float td = f == 0f ? 1f : Math.min(1f, (now - dimAt) / (200f * f));
         // Assombrissement en halo : un peu plus clair autour du dossier, plus dense au loin.
         float dim = store.dimPercent() / 100f * (1f - (1f - td) * (1f - td));
@@ -950,23 +947,8 @@ final class FolderWheelView extends View {
         }
         // Onde qui part du centre à l'ouverture.
         if (t < 1f && parents.isEmpty()) {
-            float wr = (float) Math.hypot(getWidth(), getHeight()) * 0.5f * ease;
-            edge.setColor(store.accent());
-            edge.setAlpha((int) (90 * (1f - t)));
-            edge.setStrokeWidth(3 * dp * (1f - t) + dp);
-            canvas.drawCircle(cx, cy, wr, edge);
-            edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
-            // Étincelles emportées par l'onde, chacune à sa vitesse.
-            fill.setColor(store.accent());
-            for (int i = 0; i < 18; i++) {
-                double seed = Math.sin(i * 12.9898 + openedAt * 0.001) * 43758.5453;
-                float rnd = (float) (seed - Math.floor(seed));
-                double ang = i * Math.PI * 2 / 18 + rnd * 0.6;
-                float pr = wr * (0.45f + 0.5f * rnd);
-                fill.setAlpha((int) (220 * (1f - t) * (1f - t)));
-                canvas.drawCircle(cx + (float) Math.cos(ang) * pr, cy + (float) Math.sin(ang) * pr,
-                        (1.5f + 2f * rnd) * dp * (1f - t * 0.7f), fill);
-            }
+            Fx.wave(canvas, dp, cx, cy, (float) Math.hypot(getWidth(), getHeight()) * 0.5f * ease, t,
+                    store.accent(), openedAt);
         }
         // Ouverture liquide : l'icône du dossier fond en goutte qui s'étale en tremblant jusqu'à
         // l'anneau, puis s'efface quand les icônes arrivent.
@@ -1001,25 +983,10 @@ final class FolderWheelView extends View {
 
         // Reflets (comme sur l'accueil) : un éclat balaie le cercle à l'ouverture, puis la bande
         // suit l'inclinaison du téléphone. Ils ne se posent que sur le cercle et ses icônes.
-        int gm = store.num("glint", 1);
-        float sw = gm == 0 || f == 0f ? 2f : Math.max(0f, (now - openedAt - 120) / (750f * f));
-        float shown = gm == 0 ? 0f : Math.min(1f, (float) Math.hypot(tiltX, tiltY) * 2.2f);
-        boolean glintLayer = sw < 1f || shown > 0.02f;
-        int sc = glintLayer ? canvas.saveLayer(0, 0, getWidth(), getHeight(), null) : -1;
+        shine.begin(canvas, store, getWidth(), getHeight(), openedAt, 1f);
         drawLevel(canvas, ease, outgoing != null ? 0.28f + 0.72f * back : 1f, true);
-        if (glintLayer) {
-            if (shown > 0.02f) {
-                HomeGrid.glint(canvas, glintPaint, getWidth(), getHeight(), gm,
-                        0.5f + tiltX * 0.75f + tiltY * 0.55f, shown * 0.85f);
-            }
-            if (sw < 1f) {
-                float k = 1f - (1f - sw) * (1f - sw);
-                HomeGrid.glint(canvas, glintPaint, getWidth(), getHeight(), gm, -0.35f + 1.7f * k, 0.8f);
-                animating = true;
-            }
-            canvas.restoreToCount(sc);
-        }
-        drawTrail(canvas);
+        if (shine.end(canvas, 1f)) animating = true;
+        if (trail.draw(canvas, dp, store.accent(), f != 0f)) animating = true;
         if (animating || glowMoving) postInvalidateOnAnimation();
     }
 
@@ -1027,7 +994,7 @@ final class FolderWheelView extends View {
     private void drawClosing(Canvas canvas) {
         if (closing == null) return;
         float f = store.speedFactor();
-        float t = Math.min(1f, (SystemClock.uptimeMillis() - closingAt) / (170f * Math.max(0.1f, f)));
+        float t = Math.min(1f, (SystemClock.uptimeMillis() - closingAt) / (Fx.CLOSE_MS * Math.max(0.1f, f)));
         if (t >= 1f) {
             closing = null;
             burst = -1;
@@ -1099,30 +1066,8 @@ final class FolderWheelView extends View {
 
     /** Dessine le niveau courant : déploiement {@code ease}, opacité {@code a}. */
     private String lastKey; // dernière appli ouverte depuis le dossier affiché
-    /** Traînée lumineuse du doigt : {x, y, heure} (anneau circulaire). */
-    private final float[][] trail = new float[18][3];
-    private int trailHead;
-
-    private void drawTrail(Canvas canvas) {
-        if (!tracking || store.speedFactor() == 0f) return;
-        long now = SystemClock.uptimeMillis();
-        int accent = store.accent();
-        boolean any = false;
-        for (int i = 0; i < trail.length; i++) {
-            float[] t = trail[i];
-            float age = (now - t[2]) / 380f;
-            if (t[2] == 0 || age >= 1f) continue;
-            any = true;
-            float k = 1f - age;
-            shadow.setColor(accent);
-            shadow.setAlpha((int) (90 * k * k));
-            canvas.drawCircle(t[0], t[1], (10 + 6 * k) * dp * k, shadow);
-            shadow.setColor(Color.WHITE);
-            shadow.setAlpha((int) (200 * k * k));
-            canvas.drawCircle(t[0], t[1], 2.2f * dp * k, shadow);
-        }
-        if (any) glowMoving = true;
-    }
+    private final Fx.Trail trail = new Fx.Trail();
+    private final Fx.Shine shine = new Fx.Shine();
 
     private void drawLevel(Canvas canvas, float ease, float a, boolean full) {
         if (full) lastKey = realFolder && folder != null ? store.text("lastIn_" + folder) : null;
@@ -1265,51 +1210,27 @@ final class FolderWheelView extends View {
                 }
             }
             // Onde de survol : un anneau jaillit de l'icône quand le doigt arrive dessus.
-            if (full && s.pingAt > 0 && store.speedFactor() != 0f) {
-                float pt = (SystemClock.uptimeMillis() - s.pingAt) / 300f;
-                if (pt < 1f) {
-                    edge.setColor(store.accent());
-                    edge.setAlpha((int) (200 * (1f - pt) * a));
-                    edge.setStrokeWidth(2.5f * dp * (1f - pt) + 0.5f * dp);
-                    canvas.drawCircle(x, y, hh + (6 + 22 * pt) * dp, edge);
-                    edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
-                    glowMoving = true;
-                } else s.pingAt = 0;
-            }
-            if (burst >= 0 && closing != null && !full) {
+            float ping = full ? Fx.ping(s.pingAt) : 1f;
+            if (ping < 1f) glowMoving = true;
+            if (burst >= 0 && burst < spots.size() && closing != null && !full) {
                 float out = 1f - burstE;
                 if (i == burst) {
-                    hh *= 1f + 0.7f * out;            // l'appli lancée grossit vers l'utilisateur
+                    hh *= Fx.chosen(out);            // l'appli lancée grossit vers l'utilisateur
                 } else {
-                    x = cx + (x - cx) * (1f + 0.8f * out); // les autres s'envolent
-                    y = cy + (y - cy) * (1f + 0.8f * out);
-                    hh *= 1f - 0.3f * out;
+                    x = Fx.fly(x, spots.get(burst).x, out); // les autres s'envolent autour d'elle
+                    y = Fx.fly(y, spots.get(burst).y, out);
+                    hh *= Fx.others(out);
                 }
             }
-            if (gl > 0.01f) {
+            if (gl > 0.01f && (style == LIST || style == GRID)) {
                 fill.setColor(store.accent());
-                if (style == LIST || style == GRID) {
-                    fill.setAlpha((int) (105 * gl * a));
-                    oval.set(s.l + 3 * dp, s.t + 3 * dp, s.r - 3 * dp, s.b - 3 * dp);
-                    canvas.drawRoundRect(oval, 14 * dp, 14 * dp, fill);
-                } else {
-                    fill.setAlpha((int) (45 * gl * a));
-                    canvas.drawCircle(x, y, hh + 13 * dp * gl, fill);
-                    fill.setAlpha((int) (120 * gl * a));
-                    canvas.drawCircle(x, y, hh + 6 * dp, fill);
-                    // Anneau en orbite : deux arcs lumineux qui tournent autour de l'icône.
-                    float orb = (SystemClock.uptimeMillis() % 1600) / 1600f * 360f;
-                    edge.setColor(Color.WHITE);
-                    edge.setAlpha((int) (190 * gl * a));
-                    edge.setStrokeWidth(2 * dp);
-                    edge.setStrokeCap(Paint.Cap.ROUND);
-                    oval.set(x - hh - 10 * dp, y - hh - 10 * dp, x + hh + 10 * dp, y + hh + 10 * dp);
-                    canvas.drawArc(oval, orb, 70f, false, edge);
-                    canvas.drawArc(oval, orb + 180f, 70f, false, edge);
-                    edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
-                    edge.setStrokeCap(Paint.Cap.BUTT);
-                    glowMoving = true;
-                }
+                fill.setAlpha((int) (105 * gl * a));
+                oval.set(s.l + 3 * dp, s.t + 3 * dp, s.r - 3 * dp, s.b - 3 * dp);
+                canvas.drawRoundRect(oval, 14 * dp, 14 * dp, fill);
+                Fx.hover(canvas, dp, x, y, hh, store.accent(), 0f, ping, 10 * dp, store.speedFactor() != 0f);
+            } else if (gl > 0.01f || ping < 1f) {
+                Fx.hover(canvas, dp, x, y, hh, store.accent(), gl * a, ping, 10 * dp, store.speedFactor() != 0f);
+                if (store.speedFactor() != 0f) glowMoving = true;
             }
             Drawable icon = s.app.icon;
             if (icon != null && full) {
@@ -1406,25 +1327,11 @@ final class FolderWheelView extends View {
             lastTitle = title;
             titleAt = SystemClock.uptimeMillis();
         }
-        float pt = Math.min(1f, (SystemClock.uptimeMillis() - titleAt) / 260f);
-        float pop = store.speedFactor() == 0f ? 1f : 1f + 0.14f * (float) Math.sin(pt * Math.PI) * (1f - pt * 0.3f);
-        if (pt < 1f) glowMoving = true;
-        float tw = text.measureText(s, 0, s.length());
+        float pop = Fx.pop(titleAt, store.speedFactor() != 0f);
+        if (SystemClock.uptimeMillis() - titleAt < 260) glowMoving = true;
         float ty = cy - 40 * dp;
         if (style != CIRCLE) ty = panelUp ? cy + 52 * dp : cy - 40 * dp;
         else if (ty < Math.max(safe.top, 24 * dp) + 30 * dp) ty = cy + 52 * dp;
-        fill.setColor(0xF01B1D26);
-        fill.setAlpha((int) (0xF0 * a));
-        canvas.save();
-        canvas.scale(pop, pop, cx, ty - 5 * dp);
-        oval.set(cx - tw / 2 - 14 * dp, ty - 20 * dp, cx + tw / 2 + 14 * dp, ty + 9 * dp);
-        canvas.drawRoundRect(oval, 15 * dp, 15 * dp, fill);
-        edge.setColor(Color.WHITE);
-        edge.setAlpha((int) (40 * a));
-        canvas.drawRoundRect(oval, 15 * dp, 15 * dp, edge);
-        text.setAlpha((int) (255 * a));
-        canvas.drawText(s, 0, s.length(), cx, ty, text);
-        text.setAlpha(255);
-        canvas.restore();
+        Fx.tag(canvas, dp, s, cx, ty, pop, text);
     }
 }

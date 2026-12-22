@@ -452,7 +452,7 @@ final class AlphaStripView extends View {
                 return true;
 
             case MotionEvent.ACTION_MOVE:
-                if (phase != PHASE_IDLE) addTrail(x, y);
+                if (phase != PHASE_IDLE) trail.add(x, y);
                 if (!moved && Math.hypot(x - downX, y - downY) > 8 * dp) {
                     moved = true;
                     if (Math.hypot(x - holdX, y - holdY) > 12 * dp) removeCallbacks(longPress);
@@ -535,7 +535,7 @@ final class AlphaStripView extends View {
     private void startLetters(float x, float y) {
         if (phase == PHASE_IDLE && listener != null) listener.onStripOpened();
         if (phase == PHASE_IDLE && store.speedFactor() != 0f) {
-            rippleAt = SystemClock.uptimeMillis();
+            rippleAt = openedAt = SystemClock.uptimeMillis();
             rippleY = y;
         }
         leaving.clear();
@@ -596,46 +596,33 @@ final class AlphaStripView extends View {
         int s = sides();
         if ((s & LEFT) != 0 && (!active || side == LEFT)) drawStrip(canvas, LEFT, active);
         if ((s & RIGHT) != 0 && (!active || side == RIGHT)) drawStrip(canvas, RIGHT, active);
-        if (active) drawPanel(canvas);
+        if (active) {
+            float f = store.speedFactor();
+            float wt = f == 0f ? 1f : Math.min(1f, (SystemClock.uptimeMillis() - openedAt) / (Fx.OPEN_MS * f));
+            if (wt < 1f) { // la même onde que les dossiers, depuis la lettre touchée
+                Fx.wave(canvas, dp, stripX(side), rippleY, (float) Math.hypot(getWidth(), getHeight()) * 0.5f
+                        * Fx.easeOut(wt), wt, accent, openedAt);
+                postInvalidateOnAnimation();
+            }
+            shine.begin(canvas, store, getWidth(), getHeight(), openedAt, 1f);
+            drawPanel(canvas);
+            if (shine.end(canvas, 1f)) postInvalidateOnAnimation();
+        }
         drawTrail(canvas);
     }
 
-    /** Traînée lumineuse du doigt, comme dans les dossiers : {x, y, heure} (anneau circulaire). */
-    private final float[][] trail = new float[18][3];
-    private int trailHead;
-    private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Fx.Trail trail = new Fx.Trail();
+    private final Fx.Shine shine = new Fx.Shine();
+    private long openedAt; // premier contact : onde d'ouverture et éclat
 
-    private void addTrail(float x, float y) {
-        trail[trailHead][0] = x;
-        trail[trailHead][1] = y;
-        trail[trailHead][2] = SystemClock.uptimeMillis();
-        trailHead = (trailHead + 1) % trail.length;
-    }
-
-    /** Points de lumière qui s'éteignent en 0,38 s ; ils finissent de s'effacer après le lâcher. */
     private void drawTrail(Canvas canvas) {
-        if (store.speedFactor() == 0f) return;
-        long now = SystemClock.uptimeMillis();
-        boolean any = false;
-        for (float[] t : trail) {
-            float age = (now - t[2]) / 380f;
-            if (t[2] == 0 || age >= 1f) continue;
-            any = true;
-            float k = 1f - age;
-            trailPaint.setColor(accent);
-            trailPaint.setAlpha((int) (90 * k * k));
-            canvas.drawCircle(t[0], t[1], (10 + 6 * k) * dp * k, trailPaint);
-            trailPaint.setColor(Color.WHITE);
-            trailPaint.setAlpha((int) (200 * k * k));
-            canvas.drawCircle(t[0], t[1], 2.2f * dp * k, trailPaint);
-        }
-        if (any) postInvalidateOnAnimation();
+        if (trail.draw(canvas, dp, accent, store.speedFactor() != 0f)) postInvalidateOnAnimation();
     }
 
     /** Les applis d'une lettre qui repartent vers le bord après la fermeture. */
     private void drawLeaving(Canvas canvas) {
         if (leaving.isEmpty()) return;
-        float t = (SystemClock.uptimeMillis() - leavingAt) / (170f * Math.max(0.1f, store.speedFactor()));
+        float t = (SystemClock.uptimeMillis() - leavingAt) / (Fx.CLOSE_MS * Math.max(0.1f, store.speedFactor()));
         if (t >= 1f) {
             leaving.clear();
             leavingLaunched = null;
@@ -646,11 +633,20 @@ final class AlphaStripView extends View {
         float half = 23 * dp;
         for (Cell c : leaving) {
             boolean picked = c == leavingLaunched;
-            float x = picked ? c.x : c.x + (leavingSide == LEFT ? -1 : 1) * t * 46 * dp;
-            float hh = half * (picked ? 1f + 0.7f * t : 1f - 0.35f * t);
+            float x = c.x, y = c.y - 8 * dp, hh = half;
+            if (picked) {
+                hh *= Fx.chosen(t);
+            } else if (leavingLaunched != null) { // les autres s'envolent autour de l'appli lancée
+                x = Fx.fly(x, leavingLaunched.x, t);
+                y = Fx.fly(y, leavingLaunched.y - 8 * dp, t);
+                hh *= Fx.others(t);
+            } else { // rien de lancé : elles rentrent dans l'alphabet
+                x += (leavingSide == LEFT ? -1 : 1) * t * 46 * dp;
+                hh *= 1f - 0.35f * t;
+            }
             Drawable icon = c.app.icon;
             if (icon == null) continue;
-            icon.setBounds((int) (x - hh), (int) (c.y - 8 * dp - hh), (int) (x + hh), (int) (c.y - 8 * dp + hh));
+            icon.setBounds((int) (x - hh), (int) (y - hh), (int) (x + hh), (int) (y + hh));
             icon.setAlpha((int) (255 * e));
             icon.draw(canvas);
             icon.setAlpha(255);
@@ -783,7 +779,7 @@ final class AlphaStripView extends View {
     private void drawPanel(Canvas canvas) {
         if (current < 0) return;
         Entry e = entries.get(current);
-        float t = Math.min(1f, (SystemClock.uptimeMillis() - animStart) / Math.max(1f, 260f * store.speedFactor()));
+        float t = Math.min(1f, (SystemClock.uptimeMillis() - animStart) / Math.max(1f, Fx.OPEN_MS * store.speedFactor()));
         if (store.speedFactor() == 0f) t = 1f;
 
         // La bulle de la lettre, comme dans les Contacts.
@@ -820,7 +816,7 @@ final class AlphaStripView extends View {
                 tp = Math.min(tp, c.y);
                 b = Math.max(b, c.y);
             }
-            float ease = 1f - (1f - t) * (1f - t);
+            float ease = Fx.easeOut(t);
             card.set(l - 38 * dp, tp - 42 * dp, r + 38 * dp, b + 44 * dp);
             // La carte sort de la lettre touchée : elle part de son point et s'ouvre.
             if (ease < 1f && current >= 0) {
@@ -859,38 +855,11 @@ final class AlphaStripView extends View {
                 cx0 += (touchX - cx0) * 0.2f * c.glow;
                 iy += (touchY - iy) * 0.2f * c.glow;
             }
-            // Onde de survol.
-            if (c.pingAt > 0 && store.speedFactor() != 0f) {
-                float pt = (SystemClock.uptimeMillis() - c.pingAt) / 300f;
-                if (pt < 1f) {
-                    edge.setColor(accent);
-                    edge.setAlpha((int) (200 * (1f - pt)));
-                    edge.setStrokeWidth(2.5f * dp * (1f - pt) + 0.5f * dp);
-                    canvas.drawCircle(cx0, iy, hh + (6 + 22 * pt) * dp, edge);
-                    edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
-                    edge.setColor(Color.WHITE);
-                    moving = true;
-                } else c.pingAt = 0;
-            }
-            if (c.glow > 0.5f && store.speedFactor() != 0f) {
-                // Anneau en orbite autour de l'appli survolée.
-                float orb = (SystemClock.uptimeMillis() % 1600) / 1600f * 360f;
-                edge.setAlpha((int) (190 * c.glow));
-                edge.setStrokeWidth(2 * dp);
-                edge.setStrokeCap(Paint.Cap.ROUND);
-                RectF o = new RectF(cx0 - hh - 10 * dp, iy - hh - 10 * dp, cx0 + hh + 10 * dp, iy + hh + 10 * dp);
-                canvas.drawArc(o, orb, 70f, false, edge);
-                canvas.drawArc(o, orb + 180f, 70f, false, edge);
-                edge.setStrokeWidth(Math.max(1f, dp * 0.8f));
-                edge.setStrokeCap(Paint.Cap.BUTT);
-                moving = true;
-            }
-            if (c.glow > 0.01f) {
-                fill.setColor(accent);
-                fill.setAlpha((int) (45 * c.glow));
-                canvas.drawCircle(cx0, iy, hh + 14 * dp * c.glow, fill);
-                fill.setAlpha((int) (115 * c.glow));
-                canvas.drawCircle(cx0, iy, hh + 7 * dp, fill);
+            // Appli visée : halo, onde et orbite, les mêmes partout.
+            float ping = Fx.ping(c.pingAt);
+            if (c.glow > 0.01f || ping < 1f) {
+                Fx.hover(canvas, dp, cx0, iy, hh, accent, c.glow, ping, 10 * dp, store.speedFactor() != 0f);
+                if (store.speedFactor() != 0f) moving = true;
             }
             if (h) {
                 // rien de plus : le halo suffit

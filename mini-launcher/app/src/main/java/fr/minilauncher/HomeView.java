@@ -464,29 +464,6 @@ final class HomeView extends FrameLayout {
      * Effets de survol communs à tous les modules : onde qui jaillit (pingT de 0 à 1, < 0 :
      * aucune) et anneau en orbite autour de l'appli visée.
      */
-    static void hoverFx(android.graphics.Canvas c, float dp, float x, float y, float half, int accent,
-                        float pingT, boolean orbit) {
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(android.graphics.Paint.Style.STROKE);
-        if (pingT >= 0f && pingT < 1f) {
-            p.setColor(accent);
-            p.setAlpha((int) (200 * (1f - pingT)));
-            p.setStrokeWidth(2.5f * dp * (1f - pingT) + 0.5f * dp);
-            c.drawCircle(x, y, half + (6 + 22 * pingT) * dp, p);
-        }
-        if (orbit) {
-            float orb = (android.os.SystemClock.uptimeMillis() % 1600) / 1600f * 360f;
-            p.setColor(0xFFFFFFFF);
-            p.setAlpha(190);
-            p.setStrokeWidth(2 * dp);
-            p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-            android.graphics.RectF o = new android.graphics.RectF(x - half - 10 * dp, y - half - 10 * dp,
-                    x + half + 10 * dp, y + half + 10 * dp);
-            c.drawArc(o, orb, 70f, false, p);
-            c.drawArc(o, orb + 180f, 70f, false, p);
-        }
-    }
-
     /** Nom d'un module, dans une pastille sous lui (mode « Disposer les modules »). */
     static void moduleLabel(android.graphics.Canvas c, float dp, String label, float cx, float top, int accent) {
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);

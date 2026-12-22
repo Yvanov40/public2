@@ -109,6 +109,9 @@ final class Sheet {
     final Dialog dialog;
     final float dp;
     final int accent;
+    /** Couleur de la lumière du panneau (celle de l'appli ou du dossier concerné) ; accent sinon. */
+    int tint;
+    PanelFx fx;
     final LinearLayout panel;
     final LinearLayout content;
     private final ScrollView scroll;
@@ -157,7 +160,7 @@ final class Sheet {
         dp = a.getResources().getDisplayMetrics().density;
         Store st = Store.get(a);
         applyTheme(st);
-        accent = st.accent();
+        accent = tint = st.accent();
         dialog = new Dialog(a) {
             private boolean leaving;
 
@@ -258,7 +261,8 @@ final class Sheet {
         e.setInputType(InputType.TYPE_CLASS_TEXT);
         GradientDrawable g = new GradientDrawable();
         g.setColor(FIELD);
-        g.setCornerRadius(px(14));
+        g.setCornerRadius(px(24)); // la capsule de la recherche
+        g.setStroke(Math.max(1, px(1.2f)), (accent & 0x00FFFFFF) | 0x88000000);
         e.setBackground(g);
         e.setPadding(px(16), px(12), px(16), px(12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
@@ -457,6 +461,7 @@ final class Sheet {
     }
 
     void show() {
+        if (fx == null) fx = PanelFx.attach(this);
         FrameLayout root = new DragRoot();
         int screenW = activity.getResources().getDisplayMetrics().widthPixels;
         int cardW = Math.min(screenW - px(32), px(420));
@@ -634,7 +639,8 @@ final class Sheet {
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         GradientDrawable g = new GradientDrawable();
         g.setColor(FIELD);
-        g.setCornerRadius(s.px(14));
+        g.setCornerRadius(s.px(24));
+        g.setStroke(Math.max(1, s.px(1.2f)), (s.accent & 0x00FFFFFF) | 0x88000000);
         input.setBackground(g);
         input.setPadding(s.px(16), s.px(14), s.px(16), s.px(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,

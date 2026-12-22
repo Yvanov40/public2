@@ -38,7 +38,8 @@ final class AppSearch {
         Sheet s = new Sheet(a, null, pos);
         android.widget.TextView[] clear = {null};
         EditText q = field(a, s, clear);
-        SearchFx fx = SearchFx.attach(s, q);
+        PanelFx fx = PanelFx.attach(s, q);
+        s.fx = fx;
         int max = grid ? (pos == Sheet.CENTER ? 8 : 12) : MAX;
         // Une seule appli trouvée : elle s'ouvre après une courte pause dans la frappe.
         Runnable[] autoOpen = {null};
@@ -544,7 +545,10 @@ final class AppSearch {
 
     /** Ligne de la liste : icône, nom (partie tapée en couleur), « ↵ » sur celle qu'Entrée ouvre. */
     private static View listRow(Activity a, Sheet s, AppRepository.AppEntry app, String query, boolean first) {
-        android.widget.LinearLayout r = new android.widget.LinearLayout(a);
+        boolean newLeader = first && !String.valueOf(app.component).equals(leader);
+        if (first) leader = String.valueOf(app.component);
+        android.widget.LinearLayout r = first && Store.get(a).speedFactor() != 0f
+                ? new Orbit(a, s.accent, s.dp, newLeader) : new android.widget.LinearLayout(a);
         r.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         r.setGravity(android.view.Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(s.px(54));
@@ -573,7 +577,7 @@ final class AppSearch {
 
     /** Grille d'icônes (4 par ligne), la première mise en avant quand on a tapé quelque chose. */
     private static void grid(Activity a, Sheet s, List<AppRepository.AppEntry> apps, boolean highlightFirst,
-                             String query, SearchFx fx) {
+                             String query, PanelFx fx) {
         int cols = 4;
         android.widget.LinearLayout row = null;
         for (int i = 0; i < apps.size(); i++) {
@@ -590,7 +594,7 @@ final class AppSearch {
             boolean newLeader = first && !String.valueOf(app.component).equals(leader);
             if (first) leader = String.valueOf(app.component);
             android.widget.LinearLayout cell = first && Store.get(a).speedFactor() != 0f
-                    ? new Orbit(a, s.accent, s.px(1), newLeader) : new android.widget.LinearLayout(a);
+                    ? new Orbit(a, s.accent, s.dp, newLeader) : new android.widget.LinearLayout(a);
             cell.setOrientation(android.widget.LinearLayout.VERTICAL);
             cell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             cell.setPadding(s.px(2), s.px(8), s.px(2), s.px(8));
@@ -609,7 +613,7 @@ final class AppSearch {
             cell.addView(name, new android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
-            cell.setTag(app); // retrouvée au lancement (SearchFx.burst)
+            cell.setTag(app); // retrouvée au lancement (PanelFx.burst)
             cell.setOnClickListener(v -> open(a, s, app, v, fx));
             cell.setOnLongClickListener(v -> place(a, s, app));
             // Chaque résultat apparaît en grandissant, l'un après l'autre.
@@ -647,8 +651,6 @@ final class AppSearch {
         private final int accent;
         private final float dp;
         private long born = android.os.SystemClock.uptimeMillis();
-        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.RectF o = new android.graphics.RectF();
 
         Orbit(android.content.Context c, int accent, float dp, boolean wave) {
             super(c);
@@ -666,38 +668,9 @@ final class AppSearch {
                 return;
             }
             float x = icon.getLeft() + icon.getWidth() / 2f, y = icon.getTop() + icon.getHeight() / 2f;
-            float half = icon.getWidth() / 2f;
-            long now = android.os.SystemClock.uptimeMillis();
-            // Halo qui respire doucement derrière l'icône.
-            float breath = 0.5f + 0.5f * (float) Math.sin(now / 520.0);
-            p.setStyle(android.graphics.Paint.Style.FILL);
-            p.setColor(accent);
-            p.setAlpha((int) (40 + 30 * breath));
-            c.drawCircle(x, y, half + (5 + 2 * breath) * dp, p);
+            // Le même halo, la même onde et la même orbite que dans les dossiers.
+            Fx.hover(c, dp, x, y, icon.getWidth() / 2f, accent, 1f, Fx.ping(born), 6 * dp, true);
             super.dispatchDraw(c);
-            p.setStyle(android.graphics.Paint.Style.STROKE);
-            // Onde : un anneau jaillit quand l'appli arrive en tête des résultats.
-            float pt = (now - born - 120) / 420f;
-            if (pt > 0f && pt < 1f) {
-                p.setColor(accent);
-                p.setAlpha((int) (210 * (1f - pt)));
-                p.setStrokeWidth(2.5f * dp * (1f - pt) + 0.5f * dp);
-                c.drawCircle(x, y, half + (4 + 16 * pt) * dp, p);
-            }
-            // Deux arcs blancs en orbite.
-            float orb = (now % 1600) / 1600f * 360f;
-            p.setColor(0xFFFFFFFF);
-            p.setAlpha(190);
-            p.setStrokeWidth(2 * dp);
-            p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-            float r = half + 6 * dp;
-            o.set(x - r, y - r, x + r, y + r);
-            c.drawArc(o, orb, 70f, false, p);
-            c.drawArc(o, orb + 180f, 70f, false, p);
-            p.setColor(accent);
-            p.setAlpha(150);
-            c.drawArc(o, orb + 90f, 30f, false, p);
-            c.drawArc(o, orb + 270f, 30f, false, p);
             if (isAttachedToWindow()) postInvalidateOnAnimation();
         }
     }
@@ -723,7 +696,7 @@ final class AppSearch {
 
     /** Ouvre l'appli ; touchée dans la liste, elle s'agrandit depuis son icône. */
     private static void open(Activity a, Sheet s, AppRepository.AppEntry app, View from,
-                             SearchFx fx) {
+                             PanelFx fx) {
         android.graphics.Rect bounds = null;
         if (from != null) {
             int[] loc = new int[2];
