@@ -42,6 +42,7 @@ public final class HomeActivity extends Activity
     private ChargeFx chargeFx;
     private EdgeLight edgeLight;
     private Sky sky;
+    private Relief relief; // fond en 3D
     /** Voile noir du retour de la veilleuse : l'accueil s'éclaire lentement depuis le noir. */
     private View wakeVeil;
 
@@ -359,6 +360,9 @@ public final class HomeActivity extends Activity
         sky = new Sky(this);
         home.addView(sky, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        relief = new Relief(this);
+        home.addView(relief, 1, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT)); // devant le ciel, derrière tout le reste
         // Effets de saison : juste au-dessus de l'aurore, sous les icônes.
         season = new Season(this);
         season.grid = grid;
@@ -406,6 +410,7 @@ public final class HomeActivity extends Activity
 
     /** Le fond d'écran est-il clair (texte foncé conseillé) ? D'après les couleurs qu'Android en extrait. */
     private boolean wallpaperIsLight() {
+        if (Relief.covers(this)) return Store.get(this).flag("reliefLight", false);
         if (Build.VERSION.SDK_INT < 27) return false;
         try {
             android.app.WallpaperColors wc = android.app.WallpaperManager.getInstance(this)
@@ -762,6 +767,7 @@ public final class HomeActivity extends Activity
         sphere.invalidate(); // bulle affichée ou masquée selon les réglages
         aurora.invalidate(); // l'aurore reprend son mouvement
         sky.invalidate(); // le ciel se remet à l'heure
+        relief.reload();
         home.removeCallbacks(nightTick);
         home.post(nightTick); // veille nocturne
         season.invalidate();
@@ -861,6 +867,7 @@ public final class HomeActivity extends Activity
                 ModuleFx.tilt(x, y);
                 FolderWheelView.setTilt(x, y);
                 if (sky != null) sky.tilt(x, y);
+                if (relief != null) relief.tilt(x, y);
                 if (season != null) season.tilt(x, y);
                 if (ink != null) ink.tilt(x, y);
             };
@@ -868,7 +875,7 @@ public final class HomeActivity extends Activity
         Store st = Store.get(this);
         grid.reloadGlint();
         depth.move = st.flag("depth", true);
-        boolean holo = st.num("clockInk", 0) == 4 || Sky.enabled(this) || st.flag("icons3d", true)
+        boolean holo = st.num("clockInk", 0) == 4 || Sky.enabled(this) || Relief.enabled(this) || st.flag("icons3d", true)
                 || st.num("season", 0) != 5;
         shaker.start();
         if (MusicBeat.enabled(this)) {

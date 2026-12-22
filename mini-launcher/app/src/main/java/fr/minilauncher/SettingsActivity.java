@@ -808,6 +808,26 @@ public final class SettingsActivity extends Activity {
             recreate();
         });
 
+        // ---------------------------------------------------------- fond en 3D
+        section("Fond d'écran en 3D");
+        choice("Effet", Relief.NAMES, store.num("relief", 1), i -> {
+            store.setNum("relief", i);
+            if (i >= 2 && !Relief.hasPhoto(this)) pickRelief();
+        });
+        slider("Force du relief", 30, 200, store.num("reliefForce", 100), "%d %%", v -> store.setNum("reliefForce", v));
+        action("Choisir la photo", "Un sujet bien détaché du fond donne le plus de relief", v -> pickRelief());
+        action("Mettre aussi la photo en fond du téléphone", "Remplace le fond actuel : la même image reste "
+                + "visible quand une appli s'ouvre", v -> {
+            if (!Relief.hasPhoto(this)) {
+                Toast.makeText(this, "Choisis d'abord une photo", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Relief.toSystem(this, ok -> Toast.makeText(this, ok ? "Fond du téléphone changé"
+                    : "Le téléphone a refusé le changement", Toast.LENGTH_SHORT).show());
+        });
+        note("Incline le téléphone : le proche glisse devant le lointain. Les lumières flottent sur ton fond "
+                + "actuel. La photo reste sur le téléphone.");
+
         // ---------------------------------------------------------- effets
         section("Effets");
         accentChoice();
@@ -869,6 +889,32 @@ public final class SettingsActivity extends Activity {
                 + "au retour sur l'accueil.");
         toggle("Flou derrière les panneaux", "Menus et recherche façon verre dépoli (Android 12+, "
                 + "si le téléphone l'autorise)", store.blur(), on -> store.setFlag("blur", on));
+    }
+
+    private static final int PICK_RELIEF = 92;
+
+    private void pickRelief() {
+        Intent i = android.os.Build.VERSION.SDK_INT >= 33 ? new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
+                : new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        try {
+            startActivityForResult(i, PICK_RELIEF);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Aucune galerie trouvée", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_RELIEF || result != RESULT_OK || data == null || data.getData() == null) return;
+        Toast.makeText(this, "Calcul du relief…", Toast.LENGTH_SHORT).show();
+        Relief.importPhoto(this, data.getData(), ok -> {
+            if (ok && store.num("relief", 1) < 2) store.setNum("relief", 2);
+            Toast.makeText(this, ok ? "Photo en relief prête sur l'accueil" : "Cette image n'a pas pu être lue",
+                    Toast.LENGTH_SHORT).show();
+            if (ok && !isDestroyed()) recreate();
+        });
     }
 
     private void pagePanneaux() {

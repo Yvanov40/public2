@@ -305,6 +305,10 @@ final class Store {
 
     /** Relit la couleur du système (Android 12+ : palette tirée du fond d'écran). */
     static void updateAutoAccent(Context c) {
+        if (Relief.covers(c)) { // la photo en relief remplace le fond du téléphone
+            autoAccent = get(c).num("reliefTone", autoAccent);
+            return;
+        }
         try {
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 autoAccent = c.getColor(android.R.color.system_accent1_200);
