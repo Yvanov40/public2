@@ -6,7 +6,7 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
-## Fond d'écran en 3D (18.3)
+## Fond d'écran en 3D (18.4)
 
 Réglages > Apparence > Fond d'écran en 3D (`Relief.java`, `DepthMap.java`) : le fond suit
 l'inclinaison. Au choix, des lumières qui flottent à plusieurs distances devant le fond actuel, et

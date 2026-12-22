@@ -42,7 +42,10 @@ final class Store {
     private static Store instance;
 
     static synchronized Store get(Context context) {
-        if (instance == null) instance = new Store(context.getApplicationContext());
+        if (instance == null) {
+            instance = new Store(context.getApplicationContext());
+            updateAutoAccent(context); // après : elle relit Store
+        }
         return instance;
     }
 
@@ -50,7 +53,6 @@ final class Store {
 
     private Store(Context context) {
         prefs = context.getSharedPreferences("roue", Context.MODE_PRIVATE);
-        updateAutoAccent(context);
     }
 
     static String key(ComponentName cn) {
