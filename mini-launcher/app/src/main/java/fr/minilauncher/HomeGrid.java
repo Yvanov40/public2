@@ -163,10 +163,35 @@ final class HomeGrid extends FrameLayout {
                     items.remove(i);
                     changed = true;
                 }
+            } else if (Store.isBubble(it.key)) {
+                if (!store.flag(Store.bubbleFlag(it.key), true)) {
+                    items.remove(i);
+                    changed = true;
+                }
             } else if (appsLoaded && !apps.containsKey(it.key)) {
                 items.remove(i);
                 changed = true;
             }
+        }
+        // Les bulles sont des éléments de la grille, comme les dossiers : on les y ajoute (près de
+        // leur ancienne place flottante) si elles sont activées et pas encore posées.
+        for (String bk : new String[]{Store.BUBBLE_ALPHA, Store.BUBBLE_PEOPLE}) {
+            if (!store.flag(Store.bubbleFlag(bk), true)) continue;
+            boolean has = false;
+            for (Store.HomeItem o : items) if (bk.equals(o.key) && o.folder == null && !o.widget) has = true;
+            if (has) continue;
+            Store.HomeItem b = new Store.HomeItem();
+            b.key = bk;
+            boolean ppl = Store.BUBBLE_PEOPLE.equals(bk);
+            float fx = store.num(ppl ? "peopleBx" : "sphereBx", ppl ? 500 : 820) / 1000f * getWidth();
+            float fy = store.num(ppl ? "peopleBy" : "sphereBy", ppl ? 690 : 780) / 1000f * getHeight();
+            int c = (int) Math.floor((fx - left) / cellW), r = (int) Math.floor((fy - top) / cellH);
+            if (fits(c, r, 1, 1, null)) {
+                b.col = c;
+                b.row = r;
+            }
+            items.add(b);
+            changed = true;
         }
         // Placement des nouveaux et de ceux qui ne tiennent plus (écran plus petit).
         for (Store.HomeItem it : items) {
@@ -321,6 +346,7 @@ final class HomeGrid extends FrameLayout {
     }
 
     private View appView(Store.HomeItem it) {
+        if (Store.isBubble(it.key)) return new BubbleIconView(getContext(), Store.BUBBLE_PEOPLE.equals(it.key), store);
         AppRepository.AppEntry app = apps.get(it.key);
         if (app == null) return null;
         return new AppIconView(getContext(), app, store.iconSize(), store.labels());
@@ -809,6 +835,7 @@ final class HomeGrid extends FrameLayout {
                 View v = e.getKey();
                 Store.HomeItem o = e.getValue();
                 if (o == it || o.widget) continue;
+                if (Store.isBubble(it.key) || Store.isBubble(o.key)) continue; // une bulle ne se mélange pas
                 if (it.folder != null && o.folder == null) continue; // un dossier ne va que dans un dossier
                 if (fx >= v.getLeft() && fx < v.getRight() && fy >= v.getTop() && fy < v.getBottom()) target = o;
             }
@@ -1333,6 +1360,7 @@ final class HomeGrid extends FrameLayout {
         if (target != null) {
             Store.HomeItem t = same(target);
             if (t == null || t.widget) return "Impossible de déposer sur un widget";
+            if (Store.isBubble(t.key)) return "Dépose-la à côté de la bulle";
             if (t.folder != null) {
                 if (t.folder.equals(fromFolder)) return null; // même dossier : rien à faire
                 store.addToFolder(t.folder, key);
@@ -1925,6 +1953,67 @@ final class HomeGrid extends FrameLayout {
     }
 
     // (méthodes de FolderIconView plus bas)
+
+    /**
+     * Bulle Alphabet ou Contacts posée sur la grille : une icône habillée comme les dossiers
+     * (forme, fond, opacité et contour du premier dossier), son dessin au milieu, son nom dessous.
+     */
+    private static final class BubbleIconView extends View {
+        private final boolean people;
+        private final Store store;
+        private final float dp;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF r = new android.graphics.RectF();
+        private final float labelExtra;
+
+        BubbleIconView(Context c, boolean people, Store store) {
+            super(c);
+            this.people = people;
+            this.store = store;
+            dp = getResources().getDisplayMetrics().density;
+            label.setColor(darkText ? 0xFF15171C : Color.WHITE);
+            label.setTextAlign(Paint.Align.CENTER);
+            label.setTextSize(store.labelSize() * getResources().getDisplayMetrics().scaledDensity);
+            label.setTypeface(Store.labelTypeface(store.labelFont()));
+            label.setShadowLayer(3 * dp, 0, dp, darkText ? 0x88FFFFFF : 0xCC000000);
+            labelExtra = labelExtra(store, getResources().getDisplayMetrics().scaledDensity);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            boolean showLabel = store.labels();
+            float half = store.iconSize() * dp / 2f;
+            float block = 2 * half + (showLabel ? 22 * dp + labelExtra : 0);
+            float cx = getWidth() / 2f, iy = Math.max(4 * dp, (getHeight() - block) / 2f) + half;
+            java.util.List<Store.Group> gs = store.groups();
+            Store.Group look = gs.isEmpty() ? null : gs.get(0);
+            int accent = store.accent();
+            int color = look != null ? look.color : accent;
+            float corner = look != null && look.shape == 1 ? half : half * 0.45f;
+            r.set(cx - half, iy - half, cx + half, iy + half);
+            int tileAlpha = (int) (255 * store.folderTile() / 100f);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(tileTint(color));
+            paint.setAlpha(tileAlpha);
+            canvas.drawRoundRect(r, corner, corner, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            if (store.folderBorder()) {
+                paint.setColor(color);
+                paint.setStrokeWidth(2 * dp);
+                canvas.drawRoundRect(r, corner, corner, paint);
+            } else if (tileAlpha > 0) {
+                paint.setColor(0x30FFFFFF);
+                paint.setStrokeWidth(Math.max(1f, 0.8f * dp));
+                canvas.drawRoundRect(r, corner, corner, paint);
+            }
+            SphereView.drawGlyph(canvas, dp, cx, iy, half, people, accent, 0.45f);
+            if (showLabel) {
+                drawLabel(canvas, label, people ? "Contacts" : "Alphabet", cx, iy + half + 6 * dp + label.getTextSize(),
+                        getWidth() - 8 * dp, store.labelTwoLines());
+            }
+        }
+    }
 
     /** Icône d'appli avec son nom. */
     private static final Map<String, Integer> DOMINANT = new HashMap<>();

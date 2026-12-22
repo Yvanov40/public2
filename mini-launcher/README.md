@@ -6,15 +6,18 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
-## Bulles rangées comme des dossiers (17.5)
+## Bulles = vrais éléments de la grille (17.6)
 
-Les bulles Alphabet et Contacts se comportent comme des dossiers :
-- **Apparence :** même taille qu'une icône, même forme, fond, opacité et contour que le premier
-  dossier de l'accueil, et leur nom dessous si les noms sont affichés.
-- **Position fixe :** posée, une bulle glisse dans la case libre la plus proche de la grille, alignée
-  avec les icônes.
-- **Ouvrir :** un toucher ouvre le cercle.
-- **Déplacer :** maintenir la bulle la soulève (ombre portée) pour la déplacer.
+Les bulles Alphabet et Contacts sont désormais des éléments de la grille d'accueil, exactement comme
+un dossier :
+- **Position fixe :** elles occupent une case, comme une icône ou un dossier.
+- **Ouvrir :** le cercle s'ouvre dès le toucher, sous le doigt ; en glissant, on va jusqu'à la lettre
+  puis à l'appli, et on lâche.
+- **Déplacer :** un appui long sans bouger referme le cercle et soulève la bulle. Le menu
+  « Retirer de l'accueil » s'affiche ; en glissant, on la déplace de case en case, comme un dossier.
+- **Apparence :** la forme, le fond, l'opacité et le contour du premier dossier, avec le nom dessous.
+- **Garde-fous :** aucune appli ne peut être déposée sur une bulle, et une bulle ne crée jamais de
+  dossier.
 
 ## Mosaïque fermée habillée comme les dossiers (17.4)
 

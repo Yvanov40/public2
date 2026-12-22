@@ -1152,6 +1152,14 @@ public final class HomeActivity extends Activity
 
     @Override
     public void onHomeItemMenu(Store.HomeItem item) {
+        if (item.folder == null && !item.widget && Store.isBubble(item.key)) {
+            boolean ppl = Store.BUBBLE_PEOPLE.equals(item.key);
+            Sheet.list(this, ppl ? "Bulle contacts" : "Bulle alphabet", new String[]{"Retirer de l'accueil"}, which -> {
+                Store.get(this).setFlag(Store.bubbleFlag(item.key), false);
+                grid.remove(item);
+            });
+            return;
+        }
         if (item.folder != null) {
             Menus.folderMenu(this, item.folder, grid.appsWithFolders(item.folder), this::refreshAll,
                     Store.get(this).homeLocked() ? null : () -> startResize(item), grid.folderVisibleCount(item));

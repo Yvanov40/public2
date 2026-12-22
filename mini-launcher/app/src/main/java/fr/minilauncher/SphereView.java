@@ -83,10 +83,7 @@ final class SphereView extends View implements ModuleFx.Module {
 
     @Override
     public boolean shape(RectF out) {
-        if (!enabled() || getWidth() == 0 || moving) return false;
-        float x = bubbleX(), y = bubbleY(), r = radius();
-        out.set(x - r, y - r, x + r, y + r);
-        return true;
+        return false; // la bulle est sur la grille
     }
 
     @Override
@@ -157,8 +154,9 @@ final class SphereView extends View implements ModuleFx.Module {
         animate().alpha(away ? 0f : 1f).setDuration((long) ((away ? 140 : 260) * Math.max(0.01f, f))).start();
     }
 
+    /** Posée sur la grille (comme un dossier) : la vue flottante ne se touche plus. */
     boolean hitBubble(float x, float y) {
-        return enabled() && getWidth() > 0 && Math.hypot(x - bubbleX(), y - bubbleY()) < radius() + 10 * dp;
+        return false;
     }
 
     /** Bulle maintenue : elle suit le doigt jusqu'au lâcher. */
@@ -281,64 +279,25 @@ final class SphereView extends View implements ModuleFx.Module {
 
     // ------------------------------------------------------------ dessin
 
-    /** La bulle sur l'accueil : verre sombre, petit globe dessiné, liseré d'accent. */
+    /**
+     * La bulle n'est plus dessinée en flottant : elle est posée sur la grille comme un dossier
+     * (HomeGrid), et cette vue ne sert plus qu'à préparer ses lettres.
+     */
     @Override
     protected void onDraw(Canvas c) {
-        if (!enabled()) return;
-        if (HomeView.arranging) {
-            HomeView.moduleLabel(c, dp, people ? "Bulle contacts" : "Bulle alphabet", bubbleX(),
-                    bubbleY() + radius() + 10 * dp, store.accent());
-        }
-        float x = bubbleX(), y = bubbleY(), r = radius() * (moving ? 1.15f : 1f);
-        long since = android.os.SystemClock.uptimeMillis() - popAt;
-        if (since < 360 && store.speedFactor() != 0f) {
-            float t = since / 360f;
-            r *= 1f - 0.16f * (float) Math.sin(t * Math.PI * 1.5f) * (1f - t);
-            postInvalidateOnAnimation();
-        }
-        if (glideAt != 0) postInvalidateOnAnimation();
-        int accent = store.accent();
-        // Habillée comme les dossiers de l'accueil : même forme, fond, opacité et contour.
-        java.util.List<Store.Group> gs = store.groups();
-        Store.Group look = gs.isEmpty() ? null : gs.get(0);
-        int color = look != null ? look.color : accent;
-        float corner = look != null && look.shape == 1 ? r : r * 0.45f;
-        oval.set(x - r, y - r, x + r, y + r);
-        int tileAlpha = (int) (255 * store.folderTile() / 100f);
-        if (moving) { // soulevée : ombre portée, comme une icône qu'on déplace
-            fill.setColor(0x40000000);
-            c.drawRoundRect(x - r, y - r + 5 * dp, x + r, y + r + 5 * dp, corner, corner, fill);
-        }
-        fill.setColor(HomeGrid.tileTint(color));
-        fill.setAlpha(Math.max(tileAlpha, moving ? 200 : 0));
-        c.drawRoundRect(oval, corner, corner, fill);
-        if (store.folderBorder()) {
-            line.setColor(color);
-            line.setAlpha(255);
-            line.setStrokeWidth(2 * dp);
-            c.drawRoundRect(oval, corner, corner, line);
-        } else if (tileAlpha > 0) {
-            line.setColor(0x30FFFFFF);
-            line.setStrokeWidth(Math.max(1f, 0.8f * dp));
-            c.drawRoundRect(oval, corner, corner, line);
-        }
+    }
+
+    /** Le dessin de la bulle : un globe A–Z, ou une silhouette avec un cœur (contacts). */
+    static void drawGlyph(Canvas c, float dp, float x, float y, float r, boolean people, int accent, float spin) {
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(1.4f * dp);
-        // Nom dessous, comme un dossier (si les noms sont affichés).
-        if (store.labels() && !moving && !HomeView.arranging) {
-            android.graphics.Typeface bold = text.getTypeface();
-            text.setTypeface(Store.labelTypeface(store.labelFont()));
-            text.setTextSize(store.labelSize() * getResources().getDisplayMetrics().scaledDensity);
-            text.setColor(HomeGrid.darkText ? 0xFF15171C : Color.WHITE);
-            text.setShadowLayer(3 * dp, 0, dp, HomeGrid.darkText ? 0x88FFFFFF : 0xCC000000);
-            c.drawText(people ? "Contacts" : "Alphabet", x, y + r + 6 * dp + text.getTextSize(), text);
-            text.clearShadowLayer();
-            text.setTypeface(bold);
-        }
         line.setColor(Color.WHITE);
         line.setAlpha(200);
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RectF oval = new RectF();
         float g = r * 0.5f;
         if (people) {
-            // Silhouette : une tête et des épaules, avec un petit cœur d'accent.
             c.drawCircle(x, y - g * 0.38f, g * 0.38f, line);
             oval.set(x - g * 0.78f, y + g * 0.12f, x + g * 0.78f, y + g * 1.3f);
             c.drawArc(oval, 180f, 180f, false, line);
@@ -355,17 +314,13 @@ final class SphereView extends View implements ModuleFx.Module {
             return;
         }
         c.drawCircle(x, y, g, line);
-        // Le méridien tourne : un tour complet de globe après chaque rebond.
-        float spin = 0.45f;
-        long ss = android.os.SystemClock.uptimeMillis() - popAt;
-        if (ss < 1100 && store.speedFactor() != 0f) {
-            spin = 0.45f * (float) Math.cos(ss / 1100.0 * Math.PI * 2);
-            postInvalidateOnAnimation();
-        }
         oval.set(x - g * Math.abs(spin), y - g, x + g * Math.abs(spin), y + g);
         c.drawOval(oval, line);
         c.drawLine(x - g, y, x + g, y, line);
-        text.setTextSize(9 * dp);
+        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+        text.setTextSize(Math.max(8 * dp, r * 0.34f));
         text.setColor(accent);
         text.setAlpha(230);
         c.drawText("A", x - g * 0.9f, y - g * 0.75f, text);

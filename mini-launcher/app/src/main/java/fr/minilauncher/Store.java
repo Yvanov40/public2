@@ -68,6 +68,18 @@ final class Store {
         return key(subComponent(folder));
     }
 
+    /** Bulles posées sur la grille comme des dossiers (clé d'élément d'accueil). */
+    static final String BUBBLE_ALPHA = "bubble:alpha", BUBBLE_PEOPLE = "bubble:people";
+
+    static boolean isBubble(String key) {
+        return BUBBLE_ALPHA.equals(key) || BUBBLE_PEOPLE.equals(key);
+    }
+
+    /** Le réglage qui affiche la bulle. */
+    static String bubbleFlag(String key) {
+        return BUBBLE_PEOPLE.equals(key) ? "peopleOn" : "sphereOn";
+    }
+
     /** Lettre de la bulle alphabet, rangée dans le cercle comme un sous-dossier. */
     static final String LETTER_PKG = "fr.minilauncher.lettre";
 

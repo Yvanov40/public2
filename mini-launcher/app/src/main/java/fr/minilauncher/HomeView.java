@@ -761,6 +761,16 @@ final class HomeView extends FrameLayout {
                 toChildren = touchedItem != null && touchedItem.widget;
                 boolean inBand = x < bandWidth() || x > getWidth() - bandWidth();
 
+                if (touchedItem != null && Store.isBubble(touchedItem.key)) {
+                    // Bulle : comme un dossier, son cercle s'ouvre tout de suite sous le doigt ;
+                    // maintenue sans bouger, elle se soulève pour être déplacée.
+                    float[] c = grid.centerOf(touchedItem);
+                    if (c != null && openBubble(touchedItem.key, c[0] + gl(), c[1] + gt(), e)) {
+                        grid.unfold(touchedItem);
+                        postDelayed(longPress, LONG_PRESS_MS);
+                        return true;
+                    }
+                }
                 if (touchedItem != null && touchedItem.folder != null && !grid.folderDirect(touchedItem)) {
                     // Dossier : il s'ouvre en cercle tout de suite, sous le doigt.
                     float[] c = grid.centerOf(touchedItem);
@@ -1129,6 +1139,31 @@ final class HomeView extends FrameLayout {
     /** Applis d'une lettre de la bulle, autour de la lettre (comme un sous-dossier). */
     void openLetterAt(String letter, float x, float y) {
         folderWheel.open(letter, Store.get(getContext()).accent(), sphere.appsOf(letter), x, y, false);
+    }
+
+    /** Ouvre le cercle d'une bulle de la grille en (x, y) ; false si elle n'a rien à montrer. */
+    private boolean openBubble(String key, float x, float y, MotionEvent e) {
+        int accent = Store.get(getContext()).accent();
+        if (Store.BUBBLE_PEOPLE.equals(key)) {
+            if (!Contacts.allowed(getContext())) {
+                host.onNeedContacts();
+                return false;
+            }
+            List<AppRepository.AppEntry> list = Contacts.favorites(getContext());
+            if (list.isEmpty()) {
+                android.widget.Toast.makeText(getContext(), "Mets des contacts en favoris (étoile) dans l'appli "
+                        + "Contacts : ils apparaîtront ici", android.widget.Toast.LENGTH_LONG).show();
+                return false;
+            }
+            folderWheel.open("Favoris", accent, list, x, y, false);
+        } else {
+            List<AppRepository.AppEntry> letters = sphere.letters();
+            if (letters.isEmpty()) return false;
+            folderWheel.openCompact("Alphabet", accent, letters, x, y);
+        }
+        folderForwarding = true;
+        folderWheel.handleTouch(e);
+        return true;
     }
 
     /** Bulle alphabet touchée : les lettres en cercle autour d'elle ; le doigt continue dedans. */
