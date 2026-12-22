@@ -615,6 +615,33 @@ final class AlphaStripView extends View {
     private final Fx.Shine shine = new Fx.Shine();
     private long openedAt; // premier contact : onde d'ouverture et éclat
 
+    private Glass living;
+    private long glassFor = -1;
+    private int glassLetter = -1, glassCell = -1;
+    private final android.graphics.Path glassShape = new android.graphics.Path();
+
+    /** Le verre vivant de la recherche dans la carte : une onde par lettre, la couleur de l'appli visée. */
+    private void drawGlass(Canvas canvas, Entry e, float ease) {
+        if (living == null) living = new Glass(dp);
+        int base = e.group ? e.color : accent;
+        if (glassFor != openedAt) {
+            glassFor = openedAt;
+            glassLetter = glassCell = -1;
+            living.reset(base);
+        }
+        boolean on = hoverCell >= 0 && hoverCell < cells.size();
+        living.tint(on ? Glass.tone(cells.get(hoverCell).app, base) : base);
+        if (current != glassLetter) living.ripple(stripX(side), entryY(current)); // la frappe d'une lettre
+        else if (on && hoverCell != glassCell) living.ripple(cells.get(hoverCell).x, cells.get(hoverCell).y - 8 * dp);
+        glassLetter = current;
+        glassCell = hoverCell;
+        glassShape.reset();
+        glassShape.addRoundRect(card, 24 * dp, 24 * dp, android.graphics.Path.Direction.CW);
+        living.back(canvas, glassShape, card.left, card.top, card.width(), card.height(), 0.8f * ease, store.speedFactor());
+        living.rim(canvas, glassShape, card.centerX(), card.centerY(), 0.8f * ease);
+        postInvalidateOnAnimation();
+    }
+
     private void drawTrail(Canvas canvas) {
         if (trail.draw(canvas, dp, accent, store.speedFactor() != 0f)) postInvalidateOnAnimation();
     }
@@ -830,6 +857,7 @@ final class AlphaStripView extends View {
             canvas.drawRoundRect(card, 24 * dp, 24 * dp, fill);
             edge.setAlpha((int) (46 * ease));
             canvas.drawRoundRect(card, 24 * dp, 24 * dp, edge);
+            if (PanelFx.enabled(store)) drawGlass(canvas, e, ease);
         }
         boolean moving = false;
         for (int i = 0; i < cells.size(); i++) {

@@ -1,16 +1,12 @@
 package fr.minilauncher;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorFilter;
-import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.SystemClock;
@@ -27,8 +23,6 @@ import android.widget.EditText;
  */
 final class PanelFx {
 
-    private static final long TINT_MS = 420, RIPPLE_MS = 750;
-
     private final Sheet s;
     private final Store store;
     private final View box;
@@ -37,12 +31,7 @@ final class PanelFx {
     private final long born = SystemClock.uptimeMillis();
     private final int glintMode;
 
-    private int tintFrom, tintTo;
-    private long tintAt;
-    /** Ondes de frappe : {x, y, heure}. */
-    private final long[] rippleAt = new long[4];
-    private final float[] rippleX = new float[4], rippleY = new float[4];
-    private int rippleHead;
+    private final Glass glass;
 
     static boolean enabled(Store st) {
         return st.flag("searchFx", true) && st.speedFactor() != 0f;
@@ -57,19 +46,21 @@ final class PanelFx {
     /** Pose les effets sur un panneau ordinaire (menu, liste), plus calmes, à sa couleur. */
     static PanelFx attach(Sheet s) {
         Store st = Store.get(s.activity);
-        return enabled(st) ? new PanelFx(s, null, st) : null;
+        return enabled(st) ? new PanelFx(s, s.field, st) : null;
     }
 
     private PanelFx(Sheet s, EditText field, Store st) {
         this.s = s;
         this.field = field;
         store = st;
-        box = field == null ? null : (View) field.getParent();
+        // Recherche d'applis : la capsule contient la loupe et le champ ; ailleurs, le champ seul.
+        box = field == null ? null : field == s.field ? field : (View) field.getParent();
         dp = s.dp;
         speed = st.speedFactor();
         glintMode = st.num("glint", 1);
         strength = field == null ? 0.65f : 1f;
-        tintFrom = tintTo = s.tint;
+        glass = new Glass(dp);
+        glass.reset(s.tint);
         s.panel.setBackground(new LayerDrawable(new Drawable[]{s.panel.getBackground(), new Back()}));
         s.panel.setForeground(new Front());
         if (field == null) return;
@@ -108,6 +99,7 @@ final class PanelFx {
         });
         an.start();
 
+        if (field.getHint() == null) return;
         String hint = String.valueOf(field.getHint());
         field.setHint("");
         for (int i = 1; i <= hint.length(); i++) {
@@ -120,29 +112,36 @@ final class PanelFx {
 
     /** Résultats à jour : la lumière prend la couleur de l'appli en tête (accent si rien). */
     void lead(AppRepository.AppEntry app) {
-        int c = app == null ? s.accent : HomeGrid.dominant(app);
-        if (c == tintTo) return;
-        tintFrom = tint();
-        tintTo = c;
-        tintAt = SystemClock.uptimeMillis();
+        glass.tint(app == null ? s.accent : HomeGrid.dominant(app));
     }
+
+    /** Listes filtrées : l'orbite entoure l'icône de la première ligne trouvée (null : aucune). */
+    void leadRow(View row) {
+        if (row == led) return;
+        if (led != null) led.setForeground(null);
+        led = row;
+        if (row != null) row.setForeground(new Mark(row));
+    }
+
+    private View led;
 
     /** Une lettre tapée ou effacée : une onde part du curseur, la loupe tressaille. */
     void key() {
-        float x = field.getLeft() + field.getTotalPaddingLeft();
+        int[] at = new int[2], o = new int[2];
+        field.getLocationInWindow(at);
+        s.panel.getLocationInWindow(o);
+        float x = at[0] - o[0] + field.getTotalPaddingLeft();
         android.text.Layout l = field.getLayout();
         int sel = field.getSelectionEnd();
         if (l != null && sel >= 0 && sel <= l.getText().length()) x += l.getPrimaryHorizontal(sel) - field.getScrollX();
-        rippleX[rippleHead] = box.getLeft() + x;
-        rippleY[rippleHead] = box.getTop() + box.getHeight() / 2f;
-        rippleAt[rippleHead] = SystemClock.uptimeMillis();
-        rippleHead = (rippleHead + 1) % rippleAt.length;
-        View glass = ((ViewGroup) box).getChildAt(0);
-        glass.animate().cancel();
-        glass.setRotation(-22f);
-        glass.setScaleX(1.25f);
-        glass.setScaleY(1.25f);
-        glass.animate().rotation(0f).scaleX(1f).scaleY(1f).setDuration((long) (380 * speed))
+        glass.ripple(x, at[1] - o[1] + field.getHeight() / 2f);
+        if (box == field) return;
+        View lens = ((ViewGroup) box).getChildAt(0);
+        lens.animate().cancel();
+        lens.setRotation(-22f);
+        lens.setScaleX(1.25f);
+        lens.setScaleY(1.25f);
+        lens.animate().rotation(0f).scaleX(1f).scaleY(1f).setDuration((long) (380 * speed))
                 .setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start();
     }
 
@@ -174,17 +173,10 @@ final class PanelFx {
         }
     }
 
-    private int tint() {
-        float t = Math.min(1f, (SystemClock.uptimeMillis() - tintAt) / (float) TINT_MS);
-        return 0xFF000000 | Tools.blend(tintFrom, tintTo, t);
-    }
-
     // ------------------------------------------------------------ dessin
 
     /** Base des calques : transparents, redessinés à chaque image tant que le panneau est affiché. */
     private abstract static class Layer extends Drawable {
-        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final Matrix m = new Matrix();
 
         @Override
         public void setAlpha(int a) {
@@ -217,62 +209,46 @@ final class PanelFx {
     private final class Back extends Layer {
         private final Path clip = new Path();
         private final RectF r = new RectF();
-        private final RadialGradient[] glow = new RadialGradient[3];
-        private int glowFor;
 
         @Override
         public void draw(Canvas c) {
             float w = getBounds().width(), h = getBounds().height();
             if (w == 0 || h == 0) return;
-            long now = SystemClock.uptimeMillis();
-            int col = tint();
-            if (glow[0] == null || glowFor != col) {
-                glowFor = col;
-                float[] hsv = new float[3];
-                for (int i = 0; i < 3; i++) { // la couleur et ses deux voisines
-                    Color.colorToHSV(col, hsv);
-                    hsv[0] = (hsv[0] + (i == 1 ? 32 : i == 2 ? 328 : 0)) % 360f;
-                    int k = Color.HSVToColor(hsv);
-                    glow[i] = new RadialGradient(0, 0, 1f, new int[]{Tools.withAlpha(k, 105),
-                            Tools.withAlpha(k, 38), Tools.withAlpha(k, 0)}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
-                }
-            }
-            c.save();
             r.set(0, 0, w, h);
             shape(clip, r);
-            c.clipPath(clip);
-            double t = (now - born) / 1000.0;
-            float in = Math.min(1f, (now - born) / 600f);
-            p.setStyle(Paint.Style.FILL);
-            for (int i = 0; i < 3; i++) {
-                float x = w * (0.5f + 0.46f * (float) Math.sin(t * (0.42 + 0.11 * i) + i * 2.1));
-                float y = h * (0.5f + 0.5f * (float) Math.cos(t * (0.33 + 0.09 * i) + i * 1.7));
-                float rad = w * (0.52f + 0.07f * (float) Math.sin(t * 0.8 + i));
-                m.setScale(rad, rad);
-                m.postTranslate(x, y);
-                glow[i].setLocalMatrix(m);
-                p.setShader(glow[i]);
-                p.setAlpha((int) (255 * in * strength));
-                c.drawCircle(x, y, rad, p);
-            }
-            p.setShader(null);
-            // Ondes de frappe : un anneau de lumière traverse le panneau depuis le curseur.
-            p.setStyle(Paint.Style.STROKE);
-            for (int i = 0; i < rippleAt.length; i++) {
-                float a = (now - rippleAt[i]) / (RIPPLE_MS * speed);
-                if (rippleAt[i] == 0 || a >= 1f) continue;
-                float e = 1f - (1f - a) * (1f - a), rad = 20 * dp + w * 0.8f * e;
-                p.setColor(col);
-                p.setAlpha((int) (70 * (1f - a)));
-                p.setStrokeWidth(26 * dp * (1f - 0.5f * a));
-                c.drawCircle(rippleX[i], rippleY[i], rad, p);
-                p.setColor(Color.WHITE);
-                p.setAlpha((int) (90 * (1f - a)));
-                p.setStrokeWidth(1.4f * dp);
-                c.drawCircle(rippleX[i], rippleY[i], rad, p);
-            }
-            c.restore();
+            glass.back(c, clip, 0, 0, w, h, strength, speed);
             s.panel.postInvalidateOnAnimation();
+        }
+    }
+
+    /** Orbite autour de l'icône d'une ligne. */
+    private final class Mark extends Layer {
+        private final View row, icon;
+        private final long since = SystemClock.uptimeMillis();
+        private final int[] at = new int[2], o = new int[2];
+
+        Mark(View row) {
+            this.row = row;
+            icon = image(row);
+        }
+
+        private View image(View v) {
+            if (v instanceof android.widget.ImageView) return v;
+            if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+                View f = image(((ViewGroup) v).getChildAt(i));
+                if (f != null) return f;
+            }
+            return null;
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            if (icon == null) return;
+            icon.getLocationInWindow(at);
+            row.getLocationInWindow(o);
+            Fx.orbit(c, dp, at[0] - o[0] + icon.getWidth() / 2f, at[1] - o[1] + icon.getHeight() / 2f,
+                    icon.getWidth() / 2f, s.accent, 1f, Fx.ping(since), 5 * dp);
+            row.postInvalidateOnAnimation();
         }
     }
 
@@ -280,7 +256,6 @@ final class PanelFx {
     private final class Front extends Layer {
         private final Path path = new Path();
         private final RectF r = new RectF();
-        private final Fx.Comet comet = new Fx.Comet();
         private final Paint glint = new Paint();
 
         @Override
@@ -309,9 +284,7 @@ final class PanelFx {
             float in = 1.2f * dp;
             r.set(in, in, w - in, h - in);
             shape(path, r);
-            // Un tour rapide à l'ouverture, puis lentement.
-            float t = (now - born) / 1000f;
-            comet.draw(c, path, w / 2f, h / 2f, 50f * t + 300f * (1f - (float) Math.exp(-2.2f * t)), 2 * dp, tint(), strength);
+            glass.rim(c, path, w / 2f, h / 2f, strength);
         }
     }
 
@@ -337,7 +310,7 @@ final class PanelFx {
             path.reset();
             path.addRoundRect(r, radius - stroke, radius - stroke, Path.Direction.CW);
             float turn = ((SystemClock.uptimeMillis() - born) % turnMs) / (float) turnMs * 360f;
-            comet.draw(c, path, w / 2f, h / 2f, -turn, stroke, tint(), strength);
+            comet.draw(c, path, w / 2f, h / 2f, -turn, stroke, glass.color(), strength);
             box.postInvalidateOnAnimation();
         }
     }

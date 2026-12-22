@@ -79,6 +79,17 @@ final class SearchPill extends View implements ModuleFx.Module {
         return r.contains(x, y);
     }
 
+    /** Retour sur l'accueil : la lumière fait un tour, l'invite s'écrit, la loupe tressaille. */
+    void wake() {
+        if (!PanelFx.enabled(store)) return;
+        wakeAt = SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    private long wakeAt;
+    private final Fx.Comet comet = new Fx.Comet();
+    private final android.graphics.Path rim = new android.graphics.Path();
+
     void press(boolean down) {
         pressed = down;
         pressAt = SystemClock.uptimeMillis();
@@ -114,15 +125,30 @@ final class SearchPill extends View implements ModuleFx.Module {
         p.setStrokeWidth(1.2f * dp);
         p.setColor((accent & 0x00FFFFFF) | 0x99000000);
         c.drawRoundRect(r, rad, rad, p);
+        float w = wakeAt == 0 ? 1f : Math.min(1f, (SystemClock.uptimeMillis() - wakeAt) / 1500f);
+        if (w < 1f) {
+            rim.reset();
+            rim.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW);
+            comet.draw(c, rim, r.centerX(), r.centerY(), 200f + 400f * Fx.easeOut(w), 1.6f * dp, accent,
+                    (float) Math.sin(Math.PI * w));
+            p.setStyle(Paint.Style.STROKE);
+            postInvalidateOnAnimation();
+        }
         // Loupe dessinée, texte, micro à droite.
         float lx = r.left + 24 * dp, ly = r.centerY();
         p.setColor(accent);
         p.setStrokeWidth(2 * dp);
         p.setStrokeCap(Paint.Cap.ROUND);
+        float lt = Math.min(1f, w * 3f), ls = 1f + 0.25f * (1f - lt);
+        c.save();
+        c.rotate(-22f * (float) Math.cos(lt * Math.PI * 2.5) * (1f - lt), lx, ly);
+        c.scale(ls, ls, lx, ly);
         c.drawCircle(lx - 1.5f * dp, ly - 1.5f * dp, 6.5f * dp, p);
         c.drawLine(lx + 3.5f * dp, ly + 3.5f * dp, lx + 7.5f * dp, ly + 7.5f * dp, p);
+        c.restore();
         t.setColor(0xCCFFFFFF);
-        c.drawText("Rechercher", lx + 18 * dp, ly + 5 * dp, t);
+        String hint = "Rechercher";
+        c.drawText(hint.substring(0, Math.min(hint.length(), (int) (w * 1500f / 45f))), lx + 18 * dp, ly + 5 * dp, t);
         float mx = r.right - 24 * dp;
         p.setColor(0xAAFFFFFF);
         c.drawRoundRect(mx - 3.5f * dp, ly - 8 * dp, mx + 3.5f * dp, ly + 2.5f * dp, 3.5f * dp, 3.5f * dp, p);

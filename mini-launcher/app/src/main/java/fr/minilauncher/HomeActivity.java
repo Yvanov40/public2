@@ -777,6 +777,7 @@ public final class HomeActivity extends Activity
                 grid.animateIn();
                 grid.postDelayed(grid::sweep, 180); // un éclat balaie les icônes
                 ModuleFx.sweep(); // … et les modules, dans la même lumière
+                pill.wake();
                 // Onde d'arrivée depuis le bas de l'écran, avec la vague des icônes.
                 if (lp != null) startWave(lp[0] + grid.getLeft() + grid.getTranslationX(),
                         lp[1] + grid.getTop() + grid.getTranslationY(), 900);
@@ -934,6 +935,7 @@ public final class HomeActivity extends Activity
             grid.animateIn();
             grid.sweep();
             ModuleFx.sweep();
+            pill.wake();
         });
     }
 

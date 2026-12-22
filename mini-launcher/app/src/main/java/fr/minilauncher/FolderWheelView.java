@@ -1069,6 +1069,68 @@ final class FolderWheelView extends View {
     private final Fx.Trail trail = new Fx.Trail();
     private final Fx.Shine shine = new Fx.Shine();
 
+    private Glass glass;
+    private long glassFor = -1;
+    private int glassHover = -1;
+    private final android.graphics.Path glassShape = new android.graphics.Path(), glassRim = new android.graphics.Path(),
+            glassArc = new android.graphics.Path(), glassLine = new android.graphics.Path();
+
+    /** Le verre vivant de la recherche, dans l'anneau ou le panneau, à la couleur de l'appli visée. */
+    private void drawGlass(Canvas canvas, float ease, float a) {
+        if (glass == null) glass = new Glass(dp);
+        int base = (color & 0xFFFFFF) == 0 ? store.accent() : color;
+        if (glassFor != openedAt) {
+            glassFor = openedAt;
+            glassHover = -1;
+            glass.reset(base);
+        }
+        boolean on = hover >= 0 && hover < spots.size();
+        if (open) glass.tint(on ? Glass.tone(spots.get(hover).app, base) : base);
+        if (hover != glassHover) {
+            glassHover = hover;
+            if (on) glass.ripple(spots.get(hover).x, spots.get(hover).y);
+        }
+        glassShape.reset();
+        glassRim.reset();
+        float l, t, w, h;
+        if (style != CIRCLE) {
+            if (spots.isEmpty()) return;
+            glassShape.addRoundRect(panel, 22 * dp, 22 * dp, android.graphics.Path.Direction.CW);
+            glassRim.set(glassShape);
+            l = panel.left;
+            t = panel.top;
+            w = panel.width();
+            h = panel.height();
+        } else {
+            glassShape.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+            float hw = band.getStrokeWidth() / 2f, reach = 0f;
+            for (float[] arc : arcs) {
+                float r = arc[0] * (0.5f + 0.5f * ease);
+                reach = Math.max(reach, r + hw);
+                if (arc[2] >= 360f) {
+                    glassShape.addCircle(cx, cy, r + hw, android.graphics.Path.Direction.CW);
+                    if (r > hw) glassShape.addCircle(cx, cy, r - hw, android.graphics.Path.Direction.CW);
+                    glassRim.addCircle(cx, cy, r + hw, android.graphics.Path.Direction.CW);
+                } else {
+                    oval.set(cx - r, cy - r, cx + r, cy + r);
+                    glassLine.reset();
+                    glassLine.addArc(oval, arc[1], arc[2]);
+                    glassArc.reset();
+                    band.getFillPath(glassLine, glassArc);
+                    glassShape.addPath(glassArc);
+                    glassRim.addPath(glassArc);
+                }
+            }
+            if (reach == 0f) return;
+            l = cx - reach;
+            t = cy - reach;
+            w = h = 2 * reach;
+        }
+        glass.back(canvas, glassShape, l, t, w, h, 0.8f * ease * a, store.speedFactor());
+        glass.rim(canvas, glassRim, l + w / 2f, t + h / 2f, 0.8f * ease * a);
+        glowMoving = true;
+    }
+
     private void drawLevel(Canvas canvas, float ease, float a, boolean full) {
         if (full) lastKey = realFolder && folder != null ? store.text("lastIn_" + folder) : null;
         boolean labels = store.folderLabels();
@@ -1109,6 +1171,8 @@ final class FolderWheelView extends View {
                 canvas.drawArc(oval, arc[1], arc[2], false, edge);
             }
         }
+
+        if ((full || !open) && PanelFx.enabled(store)) drawGlass(canvas, ease, a);
 
         // Reflet : une lueur fait lentement le tour de l'anneau tant que le cercle est ouvert.
         if (full && ease >= 1f && style == CIRCLE && !arcs.isEmpty() && store.speedFactor() != 0f) {

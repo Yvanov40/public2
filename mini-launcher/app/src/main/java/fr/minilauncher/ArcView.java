@@ -443,6 +443,30 @@ final class ArcView extends View {
         drawBand(c, b1, 184f, 268f);
         line.setStrokeWidth(76 * dp);
         drawBand(c, b2, 182f, 268f);
+        if (PanelFx.enabled(store) && b1 > 1f) {
+            if (glass == null) glass = new Glass(dp);
+            if (glassFor != openedAt) {
+                glassFor = openedAt;
+                glassFav = -1;
+                glass.reset(accent);
+            }
+            if (open) {
+                AppRepository.AppEntry aim = favHover >= 0 && favHover < favs.size() ? favs.get(favHover)
+                        : lastMarker >= 0 && lastMarker < all.size() ? all.get(lastMarker) : null;
+                glass.tint(Glass.tone(aim, accent));
+                if (favHover != glassFav && favHover >= 0) glass.ripple(fx, fy);
+                glassFav = favHover;
+            }
+            glassShape.reset();
+            line.setStrokeWidth(64 * dp);
+            addBand(b1, 184f, 268f);
+            line.setStrokeWidth(76 * dp);
+            addBand(b2, 182f, 268f);
+            float reach = b2 + 38 * dp;
+            glass.back(c, glassShape, left() ? ox() : ox() - reach, oy() - reach, reach, reach, 0.8f * e, f);
+            glass.rim(c, glassShape, ox(), oy(), 0.8f * e);
+            postInvalidateOnAnimation();
+        }
         line.setStrokeCap(Paint.Cap.BUTT);
         line.setColor(Color.WHITE);
         line.setStrokeWidth(Math.max(1f, 0.8f * dp));
@@ -537,6 +561,22 @@ final class ArcView extends View {
     private float popAt(long now) {
         float t = (now - tickAt) / 180f;
         return t >= 1f ? 0f : (float) Math.sin(t * Math.PI);
+    }
+
+    private Glass glass;
+    private long glassFor = -1;
+    private int glassFav = -1;
+    private final android.graphics.Path glassShape = new android.graphics.Path(), glassLine = new android.graphics.Path(),
+            glassBand = new android.graphics.Path();
+
+    /** Ajoute le contour d'une bande à la forme de verre (épaisseur : celle de {@code line}). */
+    private void addBand(float r, float from, float to) {
+        oval.set(ox() - r, oy() - r, ox() + r, oy() + r);
+        glassLine.reset();
+        glassLine.addArc(oval, left() ? 180f - to : from, to - from);
+        glassBand.reset();
+        line.getFillPath(glassLine, glassBand);
+        glassShape.addPath(glassBand);
     }
 
     private void drawBand(Canvas c, float r, float from, float to) {

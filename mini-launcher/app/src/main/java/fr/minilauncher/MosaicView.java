@@ -213,6 +213,25 @@ final class MosaicView extends View implements ModuleFx.Module {
         float pr = 30 * dp;
         c.drawRoundRect(panel, pr, pr, fill);
         fill.setShader(null);
+        if (PanelFx.enabled(store)) {
+            if (living == null) living = new Glass(dp);
+            if (glassFor != openedAt) {
+                glassFor = openedAt;
+                glassLetter = null;
+                living.reset(accent);
+            }
+            boolean on = open && hover >= 0 && hover < apps.size();
+            if (open) living.tint(on ? Glass.tone(apps.get(hover), accent) : accent);
+            if (on && !apps.get(hover).letter.equals(glassLetter)) { // nouvelle lettre : une onde
+                glassLetter = apps.get(hover).letter;
+                living.ripple(fx, fy);
+            }
+            glassShape.reset();
+            glassShape.addRoundRect(panel, pr, pr, android.graphics.Path.Direction.CW);
+            living.back(c, glassShape, panel.left, panel.top, panel.width(), panel.height(), 0.8f * e * fade, f);
+            living.rim(c, glassShape, panel.centerX(), panel.centerY(), outside ? 0f : 0.8f * e * fade);
+            postInvalidateOnAnimation();
+        }
         line.setColor(outside ? 0xFFFF6B6B : Color.WHITE);
         line.setAlpha(outside ? 200 : (int) (46 * e));
         line.setStrokeWidth(Math.max(1f, (outside ? 2f : 0.8f) * dp));
@@ -326,6 +345,10 @@ final class MosaicView extends View implements ModuleFx.Module {
         if (!open && t <= 0f) launched = -1;
     }
 
+    private Glass living;
+    private long glassFor = -1;
+    private String glassLetter;
+    private final android.graphics.Path glassShape = new android.graphics.Path();
     private final Fx.Trail trail = new Fx.Trail();
     private final Fx.Shine shine = new Fx.Shine();
 

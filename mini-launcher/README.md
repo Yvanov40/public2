@@ -6,6 +6,14 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Verre vivant partout (18.2)
+
+Les animations de la recherche (`Glass.java`) vont aussi dans les dossiers et bulles, la carte de
+l'alphabet, la mosaïque et l'arc : nappes de lumière dans le verre, lumière qui court sur le contour,
+ondes, couleur de l'appli visée. Tous les champs de saisie s'ouvrent en capsule et ondulent à la
+frappe ; dans les listes filtrées, l'orbite entoure la première trouvée. La barre de recherche de
+l'accueil s'anime à chaque retour. Tout se coupe avec « Panneaux vivants ».
+
 ## Déplacement et Réglages lumineux (18.1)
 
 Déplacer une icône ou un widget (`DragLight.java`) : la grille s'éclaire autour du doigt, un cadre

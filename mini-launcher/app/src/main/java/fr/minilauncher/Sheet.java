@@ -112,6 +112,25 @@ final class Sheet {
     /** Couleur de la lumière du panneau (celle de l'appli ou du dossier concerné) ; accent sinon. */
     int tint;
     PanelFx fx;
+    EditText field; // champ de saisie du panneau : il a les mêmes lumières que la recherche
+
+    private void live(EditText e) {
+        field = e;
+        e.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int st, int c, int a) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int st, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (fx != null) fx.key();
+            }
+        });
+    }
     final LinearLayout panel;
     final LinearLayout content;
     private final ScrollView scroll;
@@ -269,6 +288,7 @@ final class Sheet {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(px(18), 0, px(18), px(10));
         panel.addView(e, panel.indexOfChild(scroll), lp);
+        live(e);
         return e;
     }
 
@@ -597,7 +617,7 @@ final class Sheet {
             rows.add(r);
             s.content.addView(r);
         }
-        filterOn(search, rows);
+        s.filterOn(search, rows, apps);
         s.show();
     }
 
@@ -618,7 +638,7 @@ final class Sheet {
             rows.add(r);
             s.content.addView(r);
         }
-        filterOn(search, rows);
+        s.filterOn(search, rows, apps);
         s.addButtons("OK", () -> {
             List<String> keys = new ArrayList<>();
             for (int i = 0; i < apps.size(); i++) if (items.get(i).checked) keys.add(Store.key(apps.get(i).component));
@@ -647,6 +667,7 @@ final class Sheet {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(s.px(18), s.px(4), s.px(18), s.px(4));
         s.content.addView(input, lp);
+        s.live(input);
         s.addButtons("OK", () -> {
             String name = input.getText().toString().trim();
             if (!name.isEmpty()) ok.onName(name);
@@ -660,7 +681,7 @@ final class Sheet {
     }
 
     /** Filtre les lignes (étiquette = texte sans accents en minuscules) selon la recherche. */
-    static void filterOn(EditText search, List<View> rows) {
+    void filterOn(EditText search, List<View> rows, List<AppRepository.AppEntry> apps) {
         search.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int st, int c, int a) {
@@ -673,11 +694,19 @@ final class Sheet {
             @Override
             public void afterTextChanged(Editable s) {
                 String q = fold(s.toString());
-                for (View r : rows) {
+                int first = -1;
+                for (int i = 0; i < rows.size(); i++) {
+                    View r = rows.get(i);
                     Object tag = r.getTag();
-                    r.setVisibility(q.isEmpty() || (tag instanceof String && ((String) tag).contains(q))
-                            ? View.VISIBLE : View.GONE);
+                    boolean ok = q.isEmpty() || (tag instanceof String && ((String) tag).contains(q));
+                    r.setVisibility(ok ? View.VISIBLE : View.GONE);
+                    if (ok && first < 0) first = i;
                 }
+                if (fx == null) return;
+                // La première trouvée donne sa couleur au panneau, l'orbite l'entoure.
+                boolean lead = !q.isEmpty() && first >= 0;
+                fx.lead(lead ? apps.get(first) : null);
+                fx.leadRow(lead ? rows.get(first) : null);
             }
         });
     }

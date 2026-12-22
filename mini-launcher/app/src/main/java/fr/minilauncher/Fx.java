@@ -45,7 +45,11 @@ final class Fx {
             P.setAlpha((int) (115 * glow));
             c.drawCircle(x, y, half + gap * 0.6f, P);
         }
-        if (!animated) return;
+        if (animated) orbit(c, dp, x, y, half, accent, glow, ping, gap);
+    }
+
+    /** L'onde et les arcs en orbite, sans le halo (se pose aussi par-dessus une icône). */
+    static void orbit(Canvas c, float dp, float x, float y, float half, int accent, float glow, float ping, float gap) {
         P.setStyle(Paint.Style.STROKE);
         if (ping >= 0f && ping < 1f) {
             P.setColor(accent);

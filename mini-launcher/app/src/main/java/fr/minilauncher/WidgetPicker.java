@@ -115,7 +115,15 @@ final class WidgetPicker {
             t.setPadding(s.px(22), s.px(16), s.px(22), s.px(16));
             s.content.addView(t);
         }
-        Sheet.filterOn(search, blocks);
+        List<AppRepository.AppEntry> owners = new ArrayList<>(); // pour la couleur du panneau
+        for (String pkg : byApp.keySet()) {
+            AppRepository.AppEntry owner = null;
+            for (AppRepository.AppEntry e : AppRepository.get(a).cached()) {
+                if (e.component.getPackageName().equals(pkg)) owner = e;
+            }
+            owners.add(owner);
+        }
+        s.filterOn(search, blocks, owners);
         s.show();
     }
 
