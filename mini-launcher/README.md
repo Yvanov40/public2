@@ -6,6 +6,17 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Recherche vivante (17.8)
+
+- **Ouverture :** le champ s'ouvre depuis son centre, l'invite s'écrit lettre par lettre et un reflet
+  balaie le panneau, puis suit l'inclinaison du téléphone (réglage « Reflets »).
+- **Lumières :** des nappes de couleur dérivent dans le verre et prennent la couleur de l'appli en
+  tête des résultats. Deux traits de lumière courent sur le contour du panneau et du champ.
+- **Frappe :** chaque lettre lance une onde depuis le curseur et la loupe tressaille.
+- **Lancement (grille) :** l'appli choisie grossit, les autres s'envolent.
+
+Réglages > Panneaux et recherche > « Recherche vivante » pour couper ces effets.
+
 ## Mosaïque dans la grille, comme un dossier (17.7)
 
 La mosaïque est une case de la grille, comme un dossier ou une bulle :

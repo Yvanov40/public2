@@ -836,6 +836,8 @@ public final class SettingsActivity extends Activity {
                 store.searchAutoOpen(), on -> store.setFlag(Store.SEARCH_AUTO, on));
         choice("Recherche : affichage", new String[]{"Liste", "Grille d'icônes"}, store.searchGrid() ? 1 : 0,
                 i -> store.setFlag(Store.SEARCH_GRID, i == 1));
+        toggle("Recherche vivante", "Lumières, reflets et ondes de frappe, à la couleur de l'appli trouvée",
+                store.flag("searchFx", true), on -> store.setFlag("searchFx", on));
         note("Les panneaux : recherche, menus d'appui long, choix d'applis, de couleurs, de widgets. "
                 + "Le bouton Accueil ou Retour les ferme.");
     }

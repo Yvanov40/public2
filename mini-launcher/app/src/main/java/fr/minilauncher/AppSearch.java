@@ -38,6 +38,7 @@ final class AppSearch {
         Sheet s = new Sheet(a, null, pos);
         android.widget.TextView[] clear = {null};
         EditText q = field(a, s, clear);
+        SearchFx fx = SearchFx.attach(s, q);
         int max = grid ? (pos == Sheet.CENTER ? 8 : 12) : MAX;
         // Une seule appli trouvée : elle s'ouvre après une courte pause dans la frappe.
         Runnable[] autoOpen = {null};
@@ -68,13 +69,13 @@ final class AppSearch {
                     AppRepository.AppEntry only = found.get(0);
                     String typed = q.getText().toString();
                     autoOpen[0] = () -> {
-                        if (s.dialog.isShowing() && q.getText().toString().equals(typed)) open(a, s, only);
+                        if (s.dialog.isShowing() && q.getText().toString().equals(typed)) open(a, s, only, null, fx);
                     };
                     q.postDelayed(autoOpen[0], 450);
                 }
             }
             if (grid) {
-                grid(a, s, shown, !query.isEmpty(), query);
+                grid(a, s, shown, !query.isEmpty(), query, fx);
             } else for (int i = 0; i < shown.size(); i++) {
                 AppRepository.AppEntry app = shown.get(i);
                 View row = listRow(a, s, app, query, i == 0 && !query.isEmpty());
@@ -86,10 +87,11 @@ final class AppSearch {
                             .setDuration((long) (240 * fl))
                             .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
                 }
-                row.setOnClickListener(v -> open(a, s, app, v));
+                row.setOnClickListener(v -> open(a, s, app, v, fx));
                 row.setOnLongClickListener(v -> place(a, s, app));
                 s.content.addView(row);
             }
+            if (fx != null) fx.lead(query.isEmpty() || shown.isEmpty() ? null : shown.get(0));
             // Outils du launcher qui correspondent (mètre, niveau, veilleuse…).
             boolean people = !query.isEmpty() && tools(a, s, query);
             if (people && autoOpen[0] != null) q.removeCallbacks(autoOpen[0]);
@@ -142,6 +144,7 @@ final class AppSearch {
 
             @Override
             public void afterTextChanged(Editable e) {
+                if (fx != null) fx.key();
                 update.run();
             }
         });
@@ -151,7 +154,7 @@ final class AppSearch {
                     && event.getAction() == KeyEvent.ACTION_DOWN);
             if (!enter) return false;
             String text = q.getText().toString().trim();
-            if (!shown.isEmpty() && !text.isEmpty()) open(a, s, shown.get(0));
+            if (!shown.isEmpty() && !text.isEmpty()) open(a, s, shown.get(0), null, fx);
             else if (!text.isEmpty()) web(a, s, text);
             return true;
         });
@@ -570,7 +573,7 @@ final class AppSearch {
 
     /** Grille d'icônes (4 par ligne), la première mise en avant quand on a tapé quelque chose. */
     private static void grid(Activity a, Sheet s, List<AppRepository.AppEntry> apps, boolean highlightFirst,
-                             String query) {
+                             String query, SearchFx fx) {
         int cols = 4;
         android.widget.LinearLayout row = null;
         for (int i = 0; i < apps.size(); i++) {
@@ -578,6 +581,8 @@ final class AppSearch {
                 row = new android.widget.LinearLayout(a);
                 row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                 row.setPadding(s.px(10), 0, s.px(10), 0);
+                row.setClipChildren(false);
+                row.setClipToPadding(false);
                 s.content.addView(row);
             }
             AppRepository.AppEntry app = apps.get(i);
@@ -604,7 +609,8 @@ final class AppSearch {
             cell.addView(name, new android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
-            cell.setOnClickListener(v -> open(a, s, app, v));
+            cell.setTag(app); // retrouvée au lancement (SearchFx.burst)
+            cell.setOnClickListener(v -> open(a, s, app, v, fx));
             cell.setOnLongClickListener(v -> place(a, s, app));
             // Chaque résultat apparaît en grandissant, l'un après l'autre.
             float f = Store.get(a).speedFactor();
@@ -715,18 +721,16 @@ final class AppSearch {
         return true;
     }
 
-    private static void open(Activity a, Sheet s, AppRepository.AppEntry app) {
-        open(a, s, app, null);
-    }
-
     /** Ouvre l'appli ; touchée dans la liste, elle s'agrandit depuis son icône. */
-    private static void open(Activity a, Sheet s, AppRepository.AppEntry app, View from) {
+    private static void open(Activity a, Sheet s, AppRepository.AppEntry app, View from,
+                             SearchFx fx) {
         android.graphics.Rect bounds = null;
         if (from != null) {
             int[] loc = new int[2];
             from.getLocationOnScreen(loc);
             bounds = new android.graphics.Rect(loc[0], loc[1], loc[0] + from.getWidth(), loc[1] + from.getHeight());
         }
+        if (fx != null) fx.burst(app);
         s.dialog.dismiss();
         View root = a.getWindow().getDecorView();
         Launcher.launch(a, app, bounds, bounds == null ? null : root);
