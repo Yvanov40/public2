@@ -187,6 +187,7 @@ final class HomeView extends FrameLayout {
         ghostX = getWidth() / 2f;
         ghostY = getHeight() * 0.55f;
         grid.setExternalDrag(true);
+        aimGhost();
         invalidate();
     }
 
@@ -198,6 +199,11 @@ final class HomeView extends FrameLayout {
         invalidate();
     }
 
+    /** On vise avec l'icône, dessinée au-dessus du doigt. */
+    private void aimGhost() {
+        grid.aimExternal(ghostApp, ghostX - gl(), ghostY - 46 * dp - gt());
+    }
+
     private boolean placeTouch(MotionEvent e) {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
@@ -205,6 +211,7 @@ final class HomeView extends FrameLayout {
             case MotionEvent.ACTION_MOVE:
                 ghostX = x;
                 ghostY = y;
+                aimGhost();
                 invalidate();
                 return true;
             case MotionEvent.ACTION_UP: {
@@ -240,6 +247,7 @@ final class HomeView extends FrameLayout {
                         grid.setExternalDrag(true);
                     }
                 }
+                aimGhost();
                 invalidate();
                 return true;
             case MotionEvent.ACTION_UP: {

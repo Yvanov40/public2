@@ -216,4 +216,88 @@ final class Fx {
             return sweep < 1f;
         }
     }
+
+    // ------------------------------------------------------------ contours
+
+    /** Deux traits de lumière opposés qui courent sur un contour, avec leur halo. */
+    static final class Comet {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Matrix m = new android.graphics.Matrix();
+        private android.graphics.SweepGradient sweep;
+        private int sweepFor;
+
+        void draw(Canvas c, android.graphics.Path path, float cx, float cy, float deg, float stroke, int col, float strength) {
+            if (sweep == null || sweepFor != col) {
+                sweepFor = col;
+                int none = Tools.withAlpha(col, 0), hot = Color.WHITE;
+                sweep = new android.graphics.SweepGradient(0, 0,
+                        new int[]{none, col, hot, col, none, none, col, hot, col, none, none},
+                        new float[]{0f, 0.08f, 0.12f, 0.16f, 0.24f, 0.5f, 0.58f, 0.62f, 0.66f, 0.74f, 1f});
+            }
+            m.setRotate(deg);
+            m.postTranslate(cx, cy);
+            sweep.setLocalMatrix(m);
+            p.setStyle(Paint.Style.STROKE);
+            p.setShader(sweep);
+            p.setAlpha((int) (70 * strength));
+            p.setStrokeWidth(stroke * 4f);
+            c.drawPath(path, p);
+            p.setAlpha((int) (235 * strength));
+            p.setStrokeWidth(stroke);
+            c.drawPath(path, p);
+        }
+    }
+
+    /** Lumière qui fait un tour de carte puis s'éteint (à l'arrivée, à un changement). */
+    static final class EdgeLight extends android.graphics.drawable.Drawable {
+        private final android.view.View host;
+        private final float dp, radius;
+        private final int color;
+        private final Comet comet = new Comet();
+        private final android.graphics.Path path = new android.graphics.Path();
+        private final RectF r = new RectF();
+        private long start;
+
+        EdgeLight(android.view.View host, float dp, float radius, int color) {
+            this.host = host;
+            this.dp = dp;
+            this.radius = radius;
+            this.color = 0xFF000000 | color;
+        }
+
+        void play(long delay) {
+            start = SystemClock.uptimeMillis() + delay;
+            host.postInvalidateDelayed(delay);
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            float t = (SystemClock.uptimeMillis() - start) / 1300f;
+            if (start == 0 || t >= 1f) return;
+            if (t < 0f) { // pas encore son tour
+                host.postInvalidateDelayed(Math.max(1, start - SystemClock.uptimeMillis()));
+                return;
+            }
+            float in = 1.2f * dp;
+            r.set(in, in, getBounds().width() - in, getBounds().height() - in);
+            path.reset();
+            path.addRoundRect(r, radius - in, radius - in, android.graphics.Path.Direction.CW);
+            comet.draw(c, path, r.centerX(), r.centerY(), 200f + 300f * easeOut(t), 1.8f * dp, color,
+                    (float) Math.sin(Math.PI * t));
+            host.postInvalidateOnAnimation();
+        }
+
+        @Override
+        public void setAlpha(int a) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter f) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
 }

@@ -11,7 +11,6 @@ import android.graphics.PixelFormat;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.SweepGradient;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.SystemClock;
@@ -281,7 +280,7 @@ final class PanelFx {
     private final class Front extends Layer {
         private final Path path = new Path();
         private final RectF r = new RectF();
-        private final Comet comet = new Comet();
+        private final Fx.Comet comet = new Fx.Comet();
         private final Paint glint = new Paint();
 
         @Override
@@ -312,7 +311,7 @@ final class PanelFx {
             shape(path, r);
             // Un tour rapide à l'ouverture, puis lentement.
             float t = (now - born) / 1000f;
-            comet.draw(c, path, w / 2f, h / 2f, 50f * t + 300f * (1f - (float) Math.exp(-2.2f * t)), 2 * dp);
+            comet.draw(c, path, w / 2f, h / 2f, 50f * t + 300f * (1f - (float) Math.exp(-2.2f * t)), 2 * dp, tint(), strength);
         }
     }
 
@@ -322,7 +321,7 @@ final class PanelFx {
         private final int turnMs;
         private final Path path = new Path();
         private final RectF r = new RectF();
-        private final Comet comet = new Comet();
+        private final Fx.Comet comet = new Fx.Comet();
 
         Rim(float radius, float stroke, int turnMs) {
             this.radius = radius;
@@ -338,38 +337,8 @@ final class PanelFx {
             path.reset();
             path.addRoundRect(r, radius - stroke, radius - stroke, Path.Direction.CW);
             float turn = ((SystemClock.uptimeMillis() - born) % turnMs) / (float) turnMs * 360f;
-            comet.draw(c, path, w / 2f, h / 2f, -turn, stroke);
+            comet.draw(c, path, w / 2f, h / 2f, -turn, stroke, tint(), strength);
             box.postInvalidateOnAnimation();
-        }
-    }
-
-    /** Deux traits de lumière opposés sur un contour, avec leur halo. */
-    private final class Comet {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Matrix m = new Matrix();
-        private SweepGradient sweep;
-        private int sweepFor;
-
-        void draw(Canvas c, Path path, float cx, float cy, float deg, float stroke) {
-            int col = tint();
-            if (sweep == null || sweepFor != col) {
-                sweepFor = col;
-                int none = Tools.withAlpha(col, 0), hot = Color.WHITE;
-                sweep = new SweepGradient(0, 0,
-                        new int[]{none, col, hot, col, none, none, col, hot, col, none, none},
-                        new float[]{0f, 0.08f, 0.12f, 0.16f, 0.24f, 0.5f, 0.58f, 0.62f, 0.66f, 0.74f, 1f});
-            }
-            m.setRotate(deg);
-            m.postTranslate(cx, cy);
-            sweep.setLocalMatrix(m);
-            p.setStyle(Paint.Style.STROKE);
-            p.setShader(sweep);
-            p.setAlpha((int) (70 * strength));
-            p.setStrokeWidth(stroke * 4f);
-            c.drawPath(path, p);
-            p.setAlpha((int) (235 * strength));
-            p.setStrokeWidth(stroke);
-            c.drawPath(path, p);
         }
     }
 }

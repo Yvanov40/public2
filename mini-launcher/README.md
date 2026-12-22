@@ -6,6 +6,15 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Déplacement et Réglages lumineux (18.1)
+
+Déplacer une icône ou un widget (`DragLight.java`) : la grille s'éclaire autour du doigt, un cadre
+lumineux glisse jusqu'à la case visée (rouge si la place est prise), le dossier visé gonfle. Au
+lâcher, l'élément glisse dans sa case et une onde bouscule ses voisines.
+
+Réglages (`LiveGlow.java`) : lueur qui dérive, page qui s'ouvre en cercle depuis sa tuile, lumière
+autour des cartes à l'arrivée et quand on allume un réglage (coupé avec « Panneaux vivants »).
+
 ## Une seule signature visuelle (18.0)
 
 Dossiers, bulles, alphabet, mosaïque, arc et recherche partagent les mêmes effets (`Fx.java`) :

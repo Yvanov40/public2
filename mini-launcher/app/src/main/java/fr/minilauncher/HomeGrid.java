@@ -797,6 +797,9 @@ final class HomeGrid extends FrameLayout {
             if (e.getValue() == it) {
                 dragView = e.getKey();
                 dragItem = it;
+                dragView.animate().cancel(); // elle finissait peut-être de se poser
+                dragView.setTranslationX(0f);
+                dragView.setTranslationY(0f);
                 dragStartX = x;
                 dragStartY = y;
                 lastDragX = x;
@@ -823,6 +826,109 @@ final class HomeGrid extends FrameLayout {
         lastDragX = x;
         tilt += (Math.max(-14f, Math.min(14f, vx * 0.9f)) - tilt) * 0.25f;
         if (store.speedFactor() != 0f) dragView.setRotation(tilt);
+        aimDrag(x - getLeft() - getTranslationX(), y - getTop() - getTranslationY());
+    }
+
+    // ------------------------------------------------------------ lumière du déplacement
+
+    private final DragLight light = new DragLight();
+    private View swollen; // dossier ou appli qui s'apprête à avaler l'élément
+    private long landAt;
+    private float landX, landY;
+
+    /** Où l'élément tenu se poserait : les mêmes règles que endDrag. */
+    private void aimDrag(float fx, float fy) {
+        View into = null;
+        if (!dragItem.widget) {
+            for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+                View v = e.getKey();
+                Store.HomeItem o = e.getValue();
+                if (o == dragItem || o.widget || Store.isBubble(dragItem.key) || Store.isBubble(o.key)) continue;
+                if (dragItem.folder != null && o.folder == null) continue;
+                if (fx >= v.getLeft() && fx < v.getRight() && fy >= v.getTop() && fy < v.getBottom()) into = v;
+            }
+        }
+        int col = Math.round((dragView.getLeft() + dragView.getTranslationX() - left) / cellW);
+        int row = Math.round((dragView.getTop() + dragView.getTranslationY() - top) / cellH);
+        aim(fx, fy, into, col, row, dragItem.w, dragItem.h, dragItem);
+    }
+
+    /** Appli venue d'un dossier ou de la recherche : les mêmes règles que dropApp et dropFolder. */
+    void aimExternal(AppRepository.AppEntry app, float x, float y) {
+        if (!externalDrag || app == null || cellW <= 0) return;
+        boolean sub = Store.isSub(app.component);
+        Store.HomeItem existing = null;
+        for (Store.HomeItem o : items) {
+            if (sub ? app.label.equals(o.folder) : !o.widget && o.folder == null && Store.key(app.component).equals(o.key)) existing = o;
+        }
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            View v = e.getKey();
+            if (x < v.getLeft() || x >= v.getRight() || y < v.getTop() || y >= v.getBottom()) continue;
+            Store.HomeItem o = e.getValue();
+            boolean ok = sub ? o.folder != null : !o.widget && !Store.isBubble(o.key);
+            aim(x, y, ok ? v : null, o.col, o.row, o.w, o.h, ok ? o : null);
+            return;
+        }
+        int w = sub && existing != null ? existing.w : 1, h = sub && existing != null ? existing.h : 1;
+        aim(x, y, null, (int) Math.floor((x - left) / cellW), (int) Math.floor((y - top) / cellH), w, h, existing);
+    }
+
+    private void aim(float x, float y, View into, int col, int row, int w, int h, Store.HomeItem self) {
+        int state = into != null ? DragLight.INTO : fits(col, row, w, h, self) ? DragLight.FREE : DragLight.TAKEN;
+        col = Math.max(0, Math.min(cols - w, col));
+        row = Math.max(0, Math.min(rows - h, row));
+        float in = 4 * dp, l = left + col * cellW, t = top + row * cellH;
+        boolean changed = into != null
+                ? light.aim(x, y, into.getLeft() + in, into.getTop() + in, into.getRight() - in, into.getBottom() - in, state)
+                : light.aim(x, y, l + in, t + in, l + w * cellW - in, t + h * cellH - in, state);
+        if (changed) Haptics.play(this, android.view.HapticFeedbackConstants.CLOCK_TICK);
+        if (into != swollen) {
+            swell(swollen, 1f);
+            swell(into, 1.12f);
+            swollen = into;
+        }
+        invalidate();
+    }
+
+    private void swell(View v, float to) {
+        if (v == null || store.speedFactor() == 0f) return;
+        v.animate().scaleX(to).scaleY(to).setDuration(200)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();
+    }
+
+    private void stopLight() {
+        light.stop();
+        swell(swollen, 1f);
+        swollen = null;
+        invalidate();
+    }
+
+    /** L'élément se pose : une onde part de sa case et bouscule ses voisines. */
+    private void land(Store.HomeItem it) {
+        if (it == null || it.col < 0 || store.speedFactor() == 0f) return;
+        landX = left + (it.col + it.w / 2f) * cellW;
+        landY = top + (it.row + it.h / 2f) * cellH;
+        landAt = android.os.SystemClock.uptimeMillis();
+        if (glintMode() != 0) { // la lumière allume les icônes au passage
+            flashX = landX;
+            flashY = landY;
+            flashStart = landAt;
+        }
+        float reach = 2.3f * Math.max(cellW, cellH);
+        for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
+            Store.HomeItem o = e.getValue();
+            if (o == it || o.widget || o.col < 0) continue;
+            float dx = left + (o.col + o.w / 2f) * cellW - landX, dy = top + (o.row + o.h / 2f) * cellH - landY;
+            float d = (float) Math.hypot(dx, dy);
+            if (d < 1f || d > reach) continue;
+            float push = 9 * dp * (1f - d / reach);
+            View v = e.getKey();
+            v.animate().translationX(dx / d * push).translationY(dy / d * push).setStartDelay((long) (70 * d / reach))
+                    .setDuration(90).withEndAction(() -> v.animate().translationX(0f).translationY(0f).setStartDelay(0)
+                            .setDuration(340).setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start())
+                    .start();
+        }
+        invalidate();
     }
 
     /**
@@ -830,6 +936,7 @@ final class HomeGrid extends FrameLayout {
      * elle y entre. Sinon : la case la plus proche, si elle est libre.
      */
     void endDrag(float fx, float fy) {
+        stopLight();
         if (dragView == null) return;
         Store.HomeItem it = dragItem;
         Store.HomeItem target = null;
@@ -896,6 +1003,14 @@ final class HomeGrid extends FrameLayout {
             store.setHomeItems(items);
         }
         rebuild();
+        View v = viewOf(it);
+        if (v == null || store.speedFactor() == 0f) return;
+        // Elle glisse de là où on l'a lâchée jusqu'à sa case.
+        v.setTranslationX(nx - (left + it.col * cellW));
+        v.setTranslationY(ny - (top + it.row * cellH));
+        v.animate().translationX(0f).translationY(0f).setDuration(260)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+        land(it);
     }
 
     private static final int R_FLYING = 0x7f0b1001; // repère : l'élément est en train de s'engouffrer
@@ -1076,6 +1191,14 @@ final class HomeGrid extends FrameLayout {
     }
 
     private View unfolded, lifted;
+
+    private Store.HomeItem itemInCell(float x, float y) {
+        int c = (int) Math.floor((x - left) / cellW), r = (int) Math.floor((y - top) / cellH);
+        for (Store.HomeItem o : items) {
+            if (o.col >= 0 && c >= o.col && c < o.col + o.w && r >= o.row && r < o.row + o.h) return o;
+        }
+        return null;
+    }
 
     private View viewOf(Store.HomeItem it) {
         for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) if (e.getValue() == it) return e.getKey();
@@ -1303,6 +1426,7 @@ final class HomeGrid extends FrameLayout {
     /** Une appli sortie d'un dossier est en cours de glisser : on montre la grille. */
     void setExternalDrag(boolean on) {
         externalDrag = on;
+        if (!on) stopLight();
         invalidateIcons();
         invalidate();
     }
@@ -1347,6 +1471,8 @@ final class HomeGrid extends FrameLayout {
         List<Store.Group> gs = store.groups();
         Store.Group from = Store.find(gs, fromFolder);
         if (from != null && from.apps.remove(Store.subKey(name))) store.setGroups(gs);
+        float lx = x, ly = y;
+        post(() -> land(itemInCell(lx, ly)));
         items = store.homeItems();
         rebuild();
         return null;
@@ -1398,6 +1524,8 @@ final class HomeGrid extends FrameLayout {
         List<Store.Group> gs = store.groups();
         Store.Group from = Store.find(gs, fromFolder);
         if (from != null && from.apps.remove(key)) store.setGroups(gs);
+        float lx = x, ly = y;
+        post(() -> land(itemInCell(lx, ly))); // après le rafraîchissement de l'accueil
         items = store.homeItems();
         rebuild();
         return null;
@@ -1655,6 +1783,10 @@ final class HomeGrid extends FrameLayout {
                 sweepPos = -0.35f + 1.7f * (1f - (1f - k) * (1f - k));
             }
         }
+        // Déplacement : la grille s'éclaire autour du doigt, sous les icônes.
+        if (dragView != null || externalDrag || resizeItem != null) {
+            light.under(canvas, dp, left, top, cellW, cellH, cols, rows, store.accent());
+        }
         boolean calm = dragView == null && !editing && resizeItem == null && !externalDrag && glintMode() != 0;
         float flash = -1f;
         if (flashStart >= 0) {
@@ -1693,26 +1825,18 @@ final class HomeGrid extends FrameLayout {
         drawSnow(canvas);
         drawBadges(canvas);
         if (resizeItem != null) drawResize(canvas);
-        if (dragView == null && !externalDrag && resizeItem == null) return;
-        // Pendant un déplacement : la grille en pointillés discrets.
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        // Repères en petites croix aux coins des cases, et le contour discret de chaque case.
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(1.4f * dp);
-        float arm = 4 * dp;
-        for (int r = 0; r <= rows; r++) {
-            for (int c = 0; c <= cols; c++) {
-                float x = left + c * cellW, y = top + r * cellH;
-                p.setColor(0x55FFFFFF);
-                canvas.drawLine(x - arm, y, x + arm, y, p);
-                canvas.drawLine(x, y - arm, x, y + arm, p);
-                if (r < rows && c < cols) {
-                    p.setColor(0x12FFFFFF);
-                    canvas.drawRoundRect(x + 5 * dp, y + 5 * dp, x + cellW - 5 * dp, y + cellH - 5 * dp,
-                            14 * dp, 14 * dp, p);
-                }
+        boolean anim = store.speedFactor() != 0f;
+        if (landAt > 0) {
+            float t = (android.os.SystemClock.uptimeMillis() - landAt) / 480f;
+            if (t >= 1f) landAt = 0;
+            else {
+                Fx.wave(canvas, dp, landX, landY, 24 * dp + 130 * dp * Fx.easeOut(t), t, store.accent(), landAt);
+                postInvalidateOnAnimation();
             }
+        }
+        if (dragView != null || externalDrag) {
+            light.over(canvas, dp, store.accent(), anim);
+            if (anim) postInvalidateOnAnimation();
         }
     }
 

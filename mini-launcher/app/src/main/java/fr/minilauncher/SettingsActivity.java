@@ -218,28 +218,69 @@ public final class SettingsActivity extends Activity {
                 new android.graphics.drawable.Drawable[]{new ColorDrawable(BG), light});
         bg.setLayerHeight(1, px(360));
         bg.setLayerGravity(1, Gravity.TOP);
-        scroll.setBackground(bg);
+        float f = store.speedFactor();
+        boolean live = PanelFx.enabled(store);
+        boolean changed = shownPage != currentPage;
+        boolean born = changed && live && currentPage >= 0 && shownPage != -2 && !Float.isNaN(touchX);
+        float ox = touchX, oy = touchY;
+        touchX = Float.NaN;
+        scroll.setBackground(live ? new LiveGlow(scroll, BG, glow, dp, f, born ? ox : Float.NaN, oy) : bg);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(page);
         setContentView(scroll);
 
         // Changement de page : l'ensemble glisse, puis les cartes arrivent en cascade.
-        float f = store.speedFactor();
-        boolean changed = shownPage != currentPage;
         int dir = shownPage == -2 ? 0 : currentPage >= 0 ? 1 : -1;
         shownPage = currentPage;
         if (!changed || f == 0f) return;
         android.view.animation.Interpolator ease = new android.view.animation.DecelerateInterpolator(1.8f);
-        page.setTranslationX(dir * px(36));
-        page.setAlpha(0f);
-        page.animate().translationX(0f).alpha(1f).setDuration((long) (240 * f)).setInterpolator(ease).start();
+        if (live) lightCards();
+        if (born) {
+            // La page s'ouvre en cercle depuis la tuile touchée, comme un dossier.
+            View p = page;
+            p.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    p.getViewTreeObserver().removeOnPreDrawListener(this);
+                    if (!p.isAttachedToWindow()) return true;
+                    android.animation.Animator a = android.view.ViewAnimationUtils.createCircularReveal(p, (int) ox,
+                            (int) oy, px(30), (float) Math.hypot(scroll.getWidth(), scroll.getHeight()));
+                    a.setDuration((long) (420 * f));
+                    a.setInterpolator(ease);
+                    a.start();
+                    return true;
+                }
+            });
+        } else {
+            page.setTranslationX(dir * px(36));
+            page.setAlpha(0f);
+            page.animate().translationX(0f).alpha(1f).setDuration((long) (240 * f)).setInterpolator(ease).start();
+        }
         int n = Math.min(page.getChildCount(), 14);
         for (int i = 0; i < n; i++) {
             View v = page.getChildAt(i);
             v.setTranslationY(px(14));
             v.animate().translationY(0f).setStartDelay((long) (18 * i * f)).setDuration((long) (260 * f))
                     .setInterpolator(ease).start();
+        }
+    }
+
+    /** Dernier toucher sur une tuile, dans la fenêtre : la page en naît. */
+    private float touchX = Float.NaN, touchY;
+
+    /** À l'arrivée, une lumière fait le tour de chaque carte, l'une après l'autre. */
+    private void lightCards() {
+        int n = 0;
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View v = page.getChildAt(i);
+            if (v.getForeground() instanceof Fx.EdgeLight) ((Fx.EdgeLight) v.getForeground()).play(120 + 90L * n++);
+            else if (v instanceof LinearLayout) {
+                for (int j = 0; j < ((LinearLayout) v).getChildCount(); j++) {
+                    android.graphics.drawable.Drawable d = ((LinearLayout) v).getChildAt(j).getForeground();
+                    if (d instanceof Fx.EdgeLight) ((Fx.EdgeLight) d).play(120 + 90L * n++);
+                }
+            }
         }
     }
 
@@ -328,8 +369,16 @@ public final class SettingsActivity extends Activity {
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(px(22));
         c.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE), bg, mask));
-        c.setOnClickListener(l);
+        c.setOnClickListener(v -> {
+            int[] at = new int[2], in = new int[2];
+            v.getLocationInWindow(at);
+            findViewById(android.R.id.content).getLocationInWindow(in);
+            touchX = at[0] - in[0] + v.getWidth() / 2f;
+            touchY = at[1] - in[1] + v.getHeight() / 2f;
+            l.onClick(v);
+        });
         pressScale(c);
+        c.setForeground(new Fx.EdgeLight(c, dp, px(22), color));
 
         c.addView(glyph(t.icon, color, 44));
 
@@ -836,7 +885,7 @@ public final class SettingsActivity extends Activity {
                 store.searchAutoOpen(), on -> store.setFlag(Store.SEARCH_AUTO, on));
         choice("Recherche : affichage", new String[]{"Liste", "Grille d'icônes"}, store.searchGrid() ? 1 : 0,
                 i -> store.setFlag(Store.SEARCH_GRID, i == 1));
-        toggle("Panneaux vivants", "Recherche et menus : lumières et reflets, à la couleur de l'appli",
+        toggle("Panneaux vivants", "Recherche, menus et réglages : lumières et reflets",
                 store.flag("searchFx", true), on -> store.setFlag("searchFx", on));
         note("Les panneaux : recherche, menus d'appui long, choix d'applis, de couleurs, de widgets. "
                 + "Le bouton Accueil ou Retour les ferme.");
@@ -988,6 +1037,7 @@ public final class SettingsActivity extends Activity {
         bg.setStroke(Math.max(1, px(0.8f)), STROKE);
         card.setBackground(bg);
         card.setClipToOutline(true);
+        card.setForeground(new Fx.EdgeLight(card, dp, px(22), currentPage >= 0 ? tileColor(currentPage) : accent));
         page.addView(card);
 
         footer = new LinearLayout(this);
@@ -1122,7 +1172,12 @@ public final class SettingsActivity extends Activity {
         s.setThumbTintList(null);
         s.setTrackTintList(null);
         s.setSwitchMinWidth(px(50));
-        s.setOnCheckedChangeListener((b, on) -> onChange.set(on));
+        LinearLayout mine = card;
+        s.setOnCheckedChangeListener((b, on) -> {
+            onChange.set(on);
+            // Réglage allumé : la lumière fait le tour de sa carte.
+            if (on && PanelFx.enabled(store)) ((Fx.EdgeLight) mine.getForeground()).play(0);
+        });
         r.addView(s);
         clickable(r, v -> s.toggle());
         addRow(r);
