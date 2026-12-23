@@ -1,1 +1,1 @@
-Nouveau logo FlowReader : livre ouvert aux lignes qui ondulent, assorti à l'animation d'ouverture (et aux 8 icônes au choix).
+Verrou : maintenez 2 s au milieu de la page pour bloquer le tactile ; les pages se tournent avec les touches de volume. Même geste pour déverrouiller.

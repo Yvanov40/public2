@@ -1,5 +1,5 @@
 {
- "versionCode": 39,
- "versionName": "5.5",
- "notes": "Nouveau logo FlowReader : livre ouvert aux lignes qui ondulent, assorti à l'animation d'ouverture (et aux 8 icônes au choix)."
+ "versionCode": 40,
+ "versionName": "5.6",
+ "notes": "Verrou : maintenez 2 s au milieu de la page pour bloquer le tactile ; les pages se tournent avec les touches de volume. Même geste pour déverrouiller."
 }
