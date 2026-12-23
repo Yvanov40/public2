@@ -39,6 +39,8 @@
     <symbol id="i-aa" viewBox="0 0 24 24"><path d="M3 19l5-13 5 13M4.8 14.5h6.4M14 19l3.5-9 3.5 9M15.2 16h4.6"/></symbol>
     <symbol id="i-oeil" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-oeil-barre" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20L20 4"/></symbol>
+    <symbol id="i-cadenas" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-cadenas-ouvert" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5"/></symbol>
     <symbol id="i-signet" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
     <symbol id="i-cherche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
     <symbol id="i-reglages" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
@@ -184,6 +186,7 @@
 <section id="lecteur" class="ecran">
   <div id="entete" class="entete"><span id="e-chap"></span><span id="e-heure"></span></div>
   <div id="cadre"><iframe id="page" title="Page du livre" sandbox="allow-same-origin"></iframe></div>
+  <div id="marque-verrou" class="marque-verrou"><svg><use href="#i-cadenas"/></svg></div>
   <div id="pied" class="pied"><span id="p-gauche"></span><span id="p-droite"></span></div>
   <div id="chargement" class="chargement"><div class="rond"></div></div>
   <div id="b-surl" class="b-surl" hidden>
@@ -199,6 +202,7 @@
     <div class="menu-titre"><strong id="l-titre"></strong><small id="l-auteur"></small></div>
     <button class="ico" id="l-reviser" aria-label="Mode révision : cacher les passages" hidden><svg><use href="#i-oeil-barre"/></svg></button>
     <button class="ico" id="l-cherche" aria-label="Rechercher"><svg><use href="#i-cherche"/></svg></button>
+    <button class="ico" id="l-verrou" aria-label="Verrouiller l'écran (pages avec les touches de volume)"><svg><use href="#i-cadenas"/></svg></button>
     <button class="ico" id="l-signet" aria-label="Marque-page"><svg><use href="#i-signet"/></svg></button>
   </div>
   <div id="menu-bas" class="menu-bas">
@@ -349,6 +353,7 @@
 
 <!-- ============================================================ FEUILLES ET DIALOGUES -->
 <div id="voile" class="voile"></div>
+<div id="anneau-verrou" class="anneau-verrou"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34"/></svg><svg class="cad"><use href="#i-cadenas"/></svg></div>
 <div id="indic-lum" class="indic-lum"><svg><use href="#i-soleil"/></svg><span></span></div>
 <div id="filtre-chaud" class="filtre-lumiere"></div>
 <div id="voile-lumiere" class="filtre-lumiere"></div>

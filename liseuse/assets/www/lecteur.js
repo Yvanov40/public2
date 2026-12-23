@@ -236,6 +236,8 @@ const lecteur = window.lecteur = (() => {
   }
 
   function fermer() {
+    if (verrou) { verrou = false; ecran.classList.remove('verrouille'); }
+    finAppui();
     sauver();
     $('#b-surl').hidden = true;
     systeme(false);
@@ -262,7 +264,7 @@ const lecteur = window.lecteur = (() => {
       document.documentElement.style.setProperty('--encoche', (plein ? (t.encoche || 0) : 0) + 'px');
     } else A.pleinEcran(plein);
     A.ecranAllume(actif && R.ecranAllume);
-    A.volume(actif && R.volume);
+    A.volume(actif && (R.volume || verrou));
     appliquerLumiere(actif);
   }
 
@@ -614,6 +616,13 @@ const lecteur = window.lecteur = (() => {
   // ================================================================ gestes dans la page
 
   function brancherDoc() {
+    // verrou : capté avant tous les autres gestes ; verrouillé, plus rien ne passe
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+      doc.addEventListener(type, e => gesteVerrou(e), { capture: true, passive: false });
+    }
+    for (const type of ['click', 'contextmenu', 'dblclick']) {
+      doc.addEventListener(type, e => { if (verrou) { e.preventDefault(); e.stopPropagation(); } }, true);
+    }
     let t0 = null;
     // glisser verticalement le long du bord gauche : luminosité
     let lum = null;
@@ -779,6 +788,73 @@ const lecteur = window.lecteur = (() => {
         majInfos();
       }, 600);
     }
+  }
+
+  // ================================================================ verrou du tactile
+  // Maintenir 2 s au milieu de la page : le tactile est verrouillé, seules les touches de volume
+  // tournent les pages. Même geste pour déverrouiller.
+
+  let verrou = false, appui = null;
+  const DUREE_VERROU = 2000;
+
+  function anneau(x, y, visible, progres) {
+    const a = $('#anneau-verrou');
+    if (!visible) { a.classList.remove('actif', 'plein'); return; }
+    const r = iframe.getBoundingClientRect();
+    a.style.left = (r.left + x) + 'px';
+    a.style.top = (r.top + y) + 'px';
+    a.querySelector('use').setAttribute('href', verrou ? '#i-cadenas-ouvert' : '#i-cadenas');
+    a.classList.add('actif');
+    a.classList.toggle('plein', !!progres);
+  }
+
+  function finAppui() {
+    if (!appui) return;
+    clearTimeout(appui.t1);
+    clearTimeout(appui.t2);
+    anneau(0, 0, false);
+    appui = null;
+  }
+
+  function gesteVerrou(e) {
+    if (e.type === 'touchstart') {
+      finAppui();
+      if (e.touches.length !== 1 || !livre) { if (verrou) { e.preventDefault(); e.stopPropagation(); } return; }
+      const t = e.touches[0];
+      const l = win.innerWidth || W, h = win.innerHeight || H;
+      const auMilieu = t.clientX > l * 0.25 && t.clientX < l * 0.75 && t.clientY > h * 0.2 && t.clientY < h * 0.8;
+      if (auMilieu && !menusOn && !document.querySelector('.feuille.ouvert, .tiroir.ouvert, .dialogue.ouvert')) {
+        const x = t.clientX, y = t.clientY;
+        appui = { x, y };
+        // l'anneau n'apparaît qu'après un instant : un toucher normal ne le montre pas
+        appui.t1 = setTimeout(() => { if (appui) { anneau(x, y, true, false); requestAnimationFrame(() => anneau(x, y, true, true)); } }, 450);
+        appui.t2 = setTimeout(() => { finAppui(); basculerVerrou(); }, DUREE_VERROU);
+      }
+      if (verrou) { e.preventDefault(); e.stopPropagation(); }
+      return;
+    }
+    if (e.type === 'touchmove') {
+      if (appui && e.touches[0] && Math.hypot(e.touches[0].clientX - appui.x, e.touches[0].clientY - appui.y) > 12) finAppui();
+    } else finAppui(); // touchend / touchcancel
+    if (verrou) { e.preventDefault(); e.stopPropagation(); }
+  }
+
+  function basculerVerrou(force) {
+    verrou = typeof force === 'boolean' ? force : !verrou;
+    ecran.classList.toggle('verrouille', verrou);
+    if (doc && doc.body) doc.body.style.webkitUserSelect = doc.body.style.userSelect = verrou ? 'none' : '';
+    if (verrou) {
+      const sel = win && win.getSelection();
+      if (sel) sel.removeAllRanges();
+      $('#b-surl').hidden = true;
+      if (menusOn) menus(false);
+      app.fermerFeuilles();
+    }
+    // verrouillé : les touches de volume tournent toujours les pages
+    if (A) A.volume(livre ? (verrou || R.volume) : false);
+    try { if (navigator.vibrate) navigator.vibrate(verrou ? [30, 60, 30] : 40); } catch (x) { /* rien */ }
+    app.toast(verrou ? '🔒 Écran verrouillé · pages avec les touches de volume · maintenez 2 s au milieu pour déverrouiller'
+      : '🔓 Écran déverrouillé', verrou ? 4000 : 1800);
   }
 
   function clavier(e) {
@@ -1805,6 +1881,7 @@ const lecteur = window.lecteur = (() => {
     $('#l-toc').onclick = () => ouvrirTiroir('toc');
     $('#l-cherche').onclick = () => ouvrirTiroir('cherche');
     $('#l-signet').onclick = basculerSignet;
+    $('#l-verrou').onclick = () => basculerVerrou(true);
     $('#l-reviser').onclick = basculerReviser;
     // pointerdown : agir avant que le toucher n'efface la sélection
     $('#b-surl').addEventListener('pointerdown', e => {
@@ -1852,6 +1929,8 @@ const lecteur = window.lecteur = (() => {
     },
     panneauLumiere: () => { majPanneau(); app.ouvrirFeuille($('#panneau-lum'), { sansVoile: true }); },
     menusVisibles: () => menusOn,
+    verrouille: () => verrou,
+    verrouiller: () => basculerVerrou(true),
     reglages: () => R,
     couleurs: () => theme()
   };

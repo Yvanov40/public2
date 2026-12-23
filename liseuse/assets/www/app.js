@@ -1297,6 +1297,10 @@ app.reprise = function () {
 app.retour = function () {
   if ($('#visionneuse').classList.contains('ouvert')) { lecteur.fermerImage(); return true; }
   if (app.fermables.length) { app.fermables.pop()(); if (!app.fermables.length) fermerFeuilles(); return true; }
+  if (app.ecran === 'lecteur' && lecteur.verrouille && lecteur.verrouille() && !app.fermables.length) {
+    toast('🔒 Écran verrouillé : maintenez 2 s au milieu de la page pour déverrouiller');
+    return true;
+  }
   if (app.ecran === 'lecteur') {
     // retour : quitte directement le livre, même si les menus sont affichés
     if (lecteur.menusVisibles()) lecteur.menus(false);
