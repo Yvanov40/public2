@@ -6,6 +6,14 @@ bords de l'écran, et les dossiers de l'accueil s'ouvrent en cercle.
 Pour l'activer : Paramètres > Applis par défaut > Écran d'accueil > **Mini Launcher**
 (ou bouton dans les réglages de l'appli).
 
+## Clavier du launcher (18.5)
+
+`Keys.java` : un clavier AZERTY posé sous la recherche et les panneaux à champ de saisie, dans le même
+verre que le reste. Ondes qui soulèvent les touches, goutte au-dessus du doigt, accents à l'appui
+long, curseur en glissant sur l'espace. Dans la recherche, la touche qui mène à la première appli
+brille et celles qui ne mènent à rien s'estompent. C'est une simple vue du launcher, pas un clavier
+Android : aucune autorisation, rien d'enregistré. La touche ⌨ rend la main au clavier du téléphone.
+
 ## Fond d'écran en 3D (18.4)
 
 Réglages > Apparence > Fond d'écran en 3D (`Relief.java`, `DepthMap.java`) : le fond suit

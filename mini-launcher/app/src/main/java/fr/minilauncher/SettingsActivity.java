@@ -935,6 +935,13 @@ public final class SettingsActivity extends Activity {
                 store.flag("searchFx", true), on -> store.setFlag("searchFx", on));
         note("Les panneaux : recherche, menus d'appui long, choix d'applis, de couleurs, de widgets. "
                 + "Le bouton Accueil ou Retour les ferme.");
+        section("Clavier du launcher");
+        toggle("Clavier du launcher", "Dans la recherche et les panneaux : le même verre, les mêmes lumières",
+                store.flag("keysOn", true), on -> store.setFlag("keysOn", on));
+        slider("Hauteur des touches", 42, 64, store.num("keysHeight", 52), "%d dp", v -> store.setNum("keysHeight", v));
+        note("Il ne sert que dans le launcher et n'enregistre rien. Appui long sur une lettre : accents et "
+                + "chiffres. Glisser sur la barre d'espace déplace le curseur. La touche ⌨ passe au clavier du "
+                + "téléphone (emoji, dictée).");
     }
 
 

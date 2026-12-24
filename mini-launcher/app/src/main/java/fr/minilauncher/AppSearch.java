@@ -40,6 +40,7 @@ final class AppSearch {
         EditText q = field(a, s, clear);
         PanelFx fx = PanelFx.attach(s, q);
         s.fx = fx;
+        s.input = q;
         int max = grid ? (pos == Sheet.CENTER ? 8 : 12) : MAX;
         // Une seule appli trouvée : elle s'ouvre après une courte pause dans la frappe.
         Runnable[] autoOpen = {null};
@@ -147,6 +148,7 @@ final class AppSearch {
             public void afterTextChanged(Editable e) {
                 if (fx != null) fx.key();
                 update.run();
+                if (s.keys != null) guide(s, apps, Sheet.fold(q.getText().toString().trim()), shown);
             }
         });
         q.setOnEditorActionListener((v, actionId, event) -> {
@@ -161,13 +163,40 @@ final class AppSearch {
         });
 
         update.run();
+        s.onSystemKeys = () -> closeWithKeyboard(s);
         s.show();
-        if (s.dialog.getWindow() != null) {
-            s.dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        s.typeNow();
+    }
+
+    /** Le clavier montre la suite : lettres qui mènent à une appli, et celle de la première trouvée. */
+    private static void guide(Sheet s, List<AppRepository.AppEntry> apps, String query, List<AppRepository.AppEntry> shown) {
+        if (query.isEmpty() || shown.isEmpty()) {
+            s.keys.guide(null, (char) 0, s.accent);
+            return;
         }
-        q.requestFocus();
-        closeWithKeyboard(s);
+        List<String> names = new ArrayList<>();
+        for (AppRepository.AppEntry e : apps) {
+            String n = Sheet.fold(e.label);
+            if (matches(n, query)) names.add(n);
+        }
+        StringBuilder b = new StringBuilder();
+        for (char c = 'a'; c <= 'z'; c++) {
+            for (String n : names) {
+                if (matches(n, query + c)) {
+                    b.append(c);
+                    break;
+                }
+            }
+        }
+        String first = Sheet.fold(shown.get(0).label);
+        int at = first.indexOf(query);
+        char next = at >= 0 && at + query.length() < first.length() ? first.charAt(at + query.length()) : 0;
+        s.keys.guide(b.length() == 0 ? null : b.toString(), next >= 'a' && next <= 'z' ? next : 0,
+                HomeGrid.dominant(shown.get(0)));
+    }
+
+    private static boolean matches(String label, String query) {
+        return label.contains(query) || initials(label).startsWith(query);
     }
 
     /** Le clavier redescend (Retour, flèche du clavier, glissé) : la recherche se ferme aussi. */

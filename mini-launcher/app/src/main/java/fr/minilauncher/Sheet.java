@@ -114,8 +114,114 @@ final class Sheet {
     PanelFx fx;
     EditText field; // champ de saisie du panneau : il a les mêmes lumières que la recherche
 
+    // ------------------------------------------------------------ clavier du launcher
+
+    EditText input;          // champ que le clavier du launcher remplit (aussi celui de la recherche)
+    Keys keys;
+    Runnable enter;          // touche « valider » ; sinon l'action du champ, sinon le clavier se range
+    Runnable onSystemKeys;   // passage au clavier du téléphone
+    private boolean ownKeys; // ce panneau a la place pour le clavier du launcher
+
+    /** Le clavier du launcher sort sous le panneau, qui se pose dessus. */
+    void openKeys() {
+        if (!ownKeys || keys != null || panel.getParent() == null) return;
+        FrameLayout root = (FrameLayout) panel.getParent();
+        keys = new Keys(activity, input, tint, top || center, new Keys.Host() {
+            @Override
+            public void onEnter() {
+                if (enter != null) enter.run();
+                else if ((input.getImeOptions() & android.view.inputmethod.EditorInfo.IME_MASK_ACTION)
+                        == android.view.inputmethod.EditorInfo.IME_ACTION_GO) {
+                    input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+                } else closeKeys();
+            }
+
+            @Override
+            public void onSystem() {
+                systemKeys();
+            }
+        });
+        int h = Keys.height(activity);
+        root.addView(keys, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, h, Gravity.BOTTOM));
+        seat(h);
+        float f = Store.get(activity).speedFactor();
+        if (f == 0f) return;
+        android.view.animation.Interpolator ease = new android.view.animation.DecelerateInterpolator(2f);
+        keys.setTranslationY(h);
+        keys.animate().translationY(0f).setDuration((long) (Fx.OPEN_MS * f)).setInterpolator(ease).start();
+        if (!top && dialog.isShowing()) { // panneau déjà affiché : il monte avec le clavier
+            panel.setTranslationY(center ? h / 2f : h);
+            panel.animate().translationY(0f).setDuration((long) (Fx.OPEN_MS * f)).setInterpolator(ease).start();
+        }
+    }
+
+    /** Le clavier se range, le panneau redescend. */
+    void closeKeys() {
+        if (keys == null) return;
+        Keys k = keys;
+        keys = null;
+        int h = k.getHeight();
+        float f = Store.get(activity).speedFactor();
+        seat(0);
+        if (f == 0f) {
+            ((ViewGroup) k.getParent()).removeView(k);
+            return;
+        }
+        k.animate().translationY(h).setDuration((long) (Fx.CLOSE_MS * f)).withEndAction(() -> {
+            if (k.getParent() != null) ((ViewGroup) k.getParent()).removeView(k);
+        }).start();
+        if (!top) {
+            panel.setTranslationY(center ? -h / 2f : -h);
+            panel.animate().translationY(0f).setDuration((long) (Fx.CLOSE_MS * f)).start();
+        }
+    }
+
+    /** Place laissée au clavier sous le panneau. */
+    private void seat(int h) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        lp.bottomMargin = h;
+        panel.setLayoutParams(lp);
+        MaxScroll ms = (MaxScroll) scroll;
+        int screen = activity.getResources().getDisplayMetrics().heightPixels;
+        ms.max = Math.max(px(90), Math.min((int) (screen * 0.80f) - px(150), screen - h - px(top ? 210 : 230)));
+        ms.requestLayout();
+    }
+
+    /** Clavier du téléphone à la place (emoji, dictée, glissé), pour cette fois. */
+    private void systemKeys() {
+        closeKeys();
+        ownKeys = false;
+        input.setShowSoftInputOnFocus(true);
+        input.setOnClickListener(null);
+        Window w = dialog.getWindow();
+        if (w == null) return;
+        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (onSystemKeys != null) onSystemKeys.run();
+        input.requestFocus();
+        input.postDelayed(() -> {
+            android.view.inputmethod.InputMethodManager im =
+                    activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (im != null) im.showSoftInput(input, 0);
+        }, 120);
+    }
+
+    /** Champ prêt pour la frappe dès l'ouverture : clavier du launcher, sinon celui du téléphone. */
+    void typeNow() {
+        input.requestFocus();
+        if (ownKeys) {
+            openKeys();
+            return;
+        }
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        if (onSystemKeys != null) onSystemKeys.run();
+    }
+
     private void live(EditText e) {
-        field = e;
+        field = input = e;
         e.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int st, int c, int a) {
@@ -194,8 +300,10 @@ final class Sheet {
                 leaving = true;
                 android.view.ViewPropertyAnimator an = panel.animate().setDuration((long) (190 * f))
                         .setInterpolator(new android.view.animation.AccelerateInterpolator(1.6f));
+                if (keys != null) keys.animate().translationY(keys.getHeight()).setDuration((long) (190 * f)).start();
                 if (Sheet.this.center) an.alpha(0f).scaleX(0.92f).scaleY(0.92f);
-                else an.translationY(Sheet.this.top ? -panel.getHeight() : panel.getHeight());
+                else an.translationY(Sheet.this.top ? -panel.getHeight()
+                        : panel.getHeight() + (keys != null ? keys.getHeight() : 0));
                 an.withEndAction(() -> {
                     try {
                         super.dismiss();
@@ -411,7 +519,7 @@ final class Sheet {
         private float downY, lastY;
         private long lastT;
         private float vel;
-        private boolean dragging;
+        private boolean dragging, onKeys;
         private final float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
 
         DragRoot() {
@@ -424,7 +532,10 @@ final class Sheet {
 
         @Override
         public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
-            if (center) return false;
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                onKeys = keys != null && e.getY() >= keys.getTop();
+            }
+            if (center || onKeys) return false; // les doigts du clavier restent au clavier
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     downY = lastY = e.getRawY();
@@ -448,7 +559,13 @@ final class Sheet {
 
         @Override
         public boolean onTouchEvent(android.view.MotionEvent e) {
-            if (!dragging) return false;
+            if (!dragging) {
+                // Toucher à côté du panneau : il se ferme (la fenêtre couvre l'écran, à cause du clavier).
+                boolean out = ownKeys && !onKeys && (e.getY() < panel.getTop() || e.getY() > panel.getBottom()
+                        || e.getX() < panel.getLeft() || e.getX() > panel.getRight());
+                if (out && e.getActionMasked() == android.view.MotionEvent.ACTION_UP) dialog.dismiss();
+                return out;
+            }
             float y = e.getRawY();
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_MOVE: {
@@ -494,7 +611,20 @@ final class Sheet {
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ownKeys = input != null && Keys.enabled(activity);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ownKeys ? ViewGroup.LayoutParams.MATCH_PARENT
+                    : ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (ownKeys) {
+                root.setClipChildren(false); // la goutte de la touche déborde au-dessus du clavier
+                input.setShowSoftInputOnFocus(false);
+                input.setOnClickListener(v -> openKeys());
+                w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                // Si la fenêtre passe sous la barre de navigation, le clavier reste au-dessus.
+                root.setOnApplyWindowInsetsListener((v, in) -> {
+                    v.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
+                    return in;
+                });
+            }
             w.setGravity(center ? Gravity.CENTER : top ? Gravity.TOP : Gravity.BOTTOM);
             boolean spring = Store.get(activity).speedFactor() != 0f;
             if (spring) w.setWindowAnimations(0); // notre propre arrivée, avec ressort (voir springIn)
@@ -672,12 +802,14 @@ final class Sheet {
             String name = input.getText().toString().trim();
             if (!name.isEmpty()) ok.onName(name);
         });
+        s.enter = () -> {
+            String name = input.getText().toString().trim();
+            if (name.isEmpty()) return;
+            s.dialog.dismiss();
+            ok.onName(name);
+        };
         s.show();
-        if (s.dialog.getWindow() != null) {
-            s.dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
-        input.requestFocus();
+        s.typeNow();
     }
 
     /** Filtre les lignes (étiquette = texte sans accents en minuscules) selon la recherche. */
@@ -701,6 +833,18 @@ final class Sheet {
                     boolean ok = q.isEmpty() || (tag instanceof String && ((String) tag).contains(q));
                     r.setVisibility(ok ? View.VISIBLE : View.GONE);
                     if (ok && first < 0) first = i;
+                }
+                if (keys != null) {
+                    String all = null;
+                    if (!q.isEmpty()) {
+                        StringBuilder b = new StringBuilder();
+                        for (View r : rows) if (r.getTag() instanceof String) b.append(r.getTag()).append('\n');
+                        String hay = b.toString();
+                        b.setLength(0);
+                        for (char c = 'a'; c <= 'z'; c++) if (hay.contains(q + c)) b.append(c);
+                        all = b.length() == 0 ? null : b.toString();
+                    }
+                    keys.guide(all, (char) 0, q.isEmpty() || first < 0 ? accent : Glass.tone(apps.get(first), accent));
                 }
                 if (fx == null) return;
                 // La première trouvée donne sa couleur au panneau, l'orbite l'entoure.
