@@ -14,6 +14,8 @@ long, curseur en glissant sur l'espace. Dans la recherche, la touche qui mène �
 brille et celles qui ne mènent à rien s'estompent. C'est une simple vue du launcher, pas un clavier
 Android : aucune autorisation, rien d'enregistré. La touche ⌨ rend la main au clavier du téléphone.
 
+18.6 : au milieu, la carte se centre entre le haut de l'écran et le clavier et ne déborde plus.
+
 ## Fond d'écran en 3D (18.4)
 
 Réglages > Apparence > Fond d'écran en 3D (`Relief.java`, `DepthMap.java`) : le fond suit

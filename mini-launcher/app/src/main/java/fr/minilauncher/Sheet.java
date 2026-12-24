@@ -179,7 +179,7 @@ final class Sheet {
     /** Place laissée au clavier sous le panneau. */
     private void seat(int h) {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
-        lp.bottomMargin = h;
+        lp.bottomMargin = center ? h / 2 : h; // au milieu, la carte se centre dans la place restante
         panel.setLayoutParams(lp);
         MaxScroll ms = (MaxScroll) scroll;
         int screen = activity.getResources().getDisplayMetrics().heightPixels;
@@ -243,7 +243,7 @@ final class Sheet {
 
     /** Défilement limité en hauteur : le panneau ne dépasse jamais ~80 % de l'écran. */
     private static final class MaxScroll extends ScrollView {
-        int max;
+        int max, fit = Integer.MAX_VALUE; // fit : place réelle quand le clavier est ouvert
 
         MaxScroll(android.content.Context c) {
             super(c);
@@ -251,7 +251,7 @@ final class Sheet {
 
         @Override
         protected void onMeasure(int w, int h) {
-            super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST));
+            super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(Math.min(max, fit), View.MeasureSpec.AT_MOST));
         }
     }
 
@@ -524,6 +524,27 @@ final class Sheet {
 
         DragRoot() {
             super(activity);
+        }
+
+        /** Le panneau tient toujours entre le haut de l'écran et le clavier : au besoin, sa liste défile. */
+        @Override
+        protected void onMeasure(int w, int h) {
+            MaxScroll ms = (MaxScroll) scroll;
+            if (ms.fit != Integer.MAX_VALUE) refit(ms, Integer.MAX_VALUE);
+            super.onMeasure(w, h);
+            if (keys == null) return;
+            // Mesuré sans limite : le panneau seul, pour connaître sa vraie hauteur.
+            panel.measure(View.MeasureSpec.makeMeasureSpec(panel.getMeasuredWidth(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int room = getMeasuredHeight() - getPaddingTop() - getPaddingBottom() - Keys.height(activity) - px(top ? 8 : 16);
+            int over = panel.getMeasuredHeight() - room;
+            if (over > 0) refit(ms, Math.max(px(60), ms.getMeasuredHeight() - over));
+            super.onMeasure(w, h);
+        }
+
+        private void refit(MaxScroll ms, int fit) {
+            ms.fit = fit;
+            for (View v = ms; v != this; v = (View) v.getParent()) v.forceLayout();
         }
 
         private float dir() {
