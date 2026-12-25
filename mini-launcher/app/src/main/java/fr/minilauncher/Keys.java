@@ -58,12 +58,17 @@ final class Keys extends View {
 
         /** Passer au clavier du téléphone. */
         void onSystem();
+
+        /** La hauteur du clavier a changé : le panneau se replace. */
+        void onResize();
     }
 
     private final Store store;
     private final EditText field;
     private final Host host;
-    private final float dp, rowH, corner;
+    private final float dp, corner;
+    private float rowH, bl, br, bt, bb; // hauteur d'une rangée ; cadre du clavier dans la vue
+    private float cell, gap, letter;
     private final int accent;
     private final boolean live, rounded;
     private final List<Key> keys = new ArrayList<>();
@@ -146,7 +151,7 @@ final class Keys extends View {
         dp = getResources().getDisplayMetrics().density;
         accent = store.accent();
         leadColor = accent;
-        rowH = store.num("keysHeight", 52) * dp;
+        reload(0);
         corner = store.panelRadius() * dp;
         live = PanelFx.enabled(store);
         lights = Math.max(0, Math.min(2, store.num("keysLight", 0)));
@@ -183,9 +188,194 @@ final class Keys extends View {
         return m.heightPixels > 540 * m.density && Store.get(c).flag("keysOn", true) && (am == null || !am.isTouchExplorationEnabled());
     }
 
+    // ------------------------------------------------------------ taille et place
+
+    static final int ROW_MIN = 36, ROW_MAX = 70, WIDE_MIN = 600, LIFT_MAX = 120;
+
+    /** Largeur en millièmes de l'écran. */
+    static int wide(Store st) {
+        return Math.max(WIDE_MIN, Math.min(1000, st.num("keysWide", 920)));
+    }
+
+    /** Détaché des bords : coins ronds et un peu d'air autour. */
+    private static boolean floats(Store st) {
+        return wide(st) < 1000 || st.num("keysLift", 0) > 0;
+    }
+
+    /** En dp : rangée, air au-dessus, air en dessous. */
+    private static int[] sizes(Context c) {
+        Store st = Store.get(c);
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        int row = Math.max(ROW_MIN, Math.min(ROW_MAX, st.num("keysHeight", 52))), air = floats(st) ? 6 : 0;
+        // Surélevé, il laisse toujours près de la moitié de l'écran au panneau.
+        int room = (int) (m.heightPixels / m.density * 0.55f) - 4 * row - 16 - 2 * air;
+        return new int[]{row, air, air + Math.max(0, Math.min(room, Math.min(LIFT_MAX, st.num("keysLift", 0))))};
+    }
+
     static int height(Context c) {
-        float dp = c.getResources().getDisplayMetrics().density;
-        return (int) ((4 * Store.get(c).num("keysHeight", 52) + 16) * dp);
+        int[] s = sizes(c);
+        return (int) ((4 * s[0] + 16 + s[1] + s[2]) * c.getResources().getDisplayMetrics().density);
+    }
+
+    /** Taille d'origine. */
+    static void resetSize(Store st) {
+        st.setNum("keysWide", 920);
+        st.setNum("keysSide", 500);
+        st.setNum("keysHeight", 52);
+        st.setNum("keysLift", 0);
+        st.setNum("keysGap", 5);
+        st.setNum("keysText", 21);
+    }
+
+    /** Relit la taille choisie et recalcule le cadre pour une vue de largeur w. */
+    private void reload(int w) {
+        int[] s = sizes(getContext());
+        rowH = s[0] * dp;
+        gap = store.num("keysGap", 5);
+        letter = store.num("keysText", 21);
+        float body = w * wide(store) / 1000f;
+        bl = (w - body) * Math.max(0, Math.min(1000, store.num("keysSide", 500))) / 1000f;
+        br = bl + body;
+        bt = s[1] * dp;
+        bb = bt + 4 * rowH + 16 * dp;
+        cell = (body - 10 * dp) / 10f;
+    }
+
+    private boolean edit;          // réglage au doigt : les bords s'étirent, le milieu déplace
+    private int grip;              // bords tenus
+    private static final int LEFT = 1, RIGHT = 2, TOP = 4, MOVE = 8;
+    private float gripX, gripY, startL, startR, startRow, startLift;
+    private boolean centered;
+    private final RectF okBox = new RectF(), resetBox = new RectF();
+
+    private final Runnable startEdit = this::edit;
+
+    void edit() {
+        letGo(false);
+        edit = true;
+        grip = 0;
+        Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
+        wake();
+    }
+
+    private void resized() {
+        layout(getWidth());
+        host.onResize();
+        requestLayout();
+        wake();
+    }
+
+    private boolean editTouch(MotionEvent e) {
+        float px = e.getX(), py = e.getY();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                grip = 0;
+                if (okBox.contains(px, py)) {
+                    edit = false;
+                    Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
+                    wave(px, py);
+                    wake();
+                    return true;
+                }
+                if (resetBox.contains(px, py)) {
+                    resetSize(store);
+                    Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
+                    resized();
+                    return true;
+                }
+                if (px < bl + 34 * dp) grip |= LEFT;
+                else if (px > br - 34 * dp) grip |= RIGHT;
+                if (py < bt + 34 * dp) grip |= TOP;
+                if (grip == 0) grip = MOVE;
+                gripX = e.getRawX(); // repère de l'écran : la vue change de hauteur sous le doigt
+                gripY = e.getRawY();
+                startL = bl;
+                startR = br;
+                startRow = rowH / dp;
+                startLift = sizes(getContext())[2] - sizes(getContext())[1];
+                wake();
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                if (grip == 0) return true;
+                float dx = e.getRawX() - gripX, dy = e.getRawY() - gripY, w = getWidth(), min = w * WIDE_MIN / 1000f;
+                float l = startL, r = startR;
+                if ((grip & LEFT) != 0) l = Math.max(0, Math.min(startR - min, startL + dx));
+                if ((grip & RIGHT) != 0) r = Math.min(w, Math.max(startL + min, startR + dx));
+                if (grip == MOVE) {
+                    float body = r - l;
+                    l = Math.max(0, Math.min(w - body, l + dx));
+                    boolean mid = body < w - 1 && Math.abs(l + body / 2f - w / 2f) < 7 * dp; // il s'aimante au milieu
+                    if (mid) l = (w - body) / 2f;
+                    if (mid && !centered) Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
+                    centered = mid;
+                    r = l + body;
+                    store.setNum("keysLift", Math.round(Math.max(0, Math.min(LIFT_MAX, startLift - dy / dp))));
+                }
+                if ((grip & TOP) != 0) {
+                    int row = Math.round(Math.max(ROW_MIN, Math.min(ROW_MAX, startRow - dy / 4f / dp)));
+                    if (row != store.num("keysHeight", 52)) Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
+                    store.setNum("keysHeight", row);
+                }
+                if (grip != TOP) {
+                    float body = r - l;
+                    if (body > w - 5 * dp) body = w;
+                    store.setNum("keysWide", Math.round(body / w * 1000));
+                    if (w - body > 1) store.setNum("keysSide", Math.round(Math.min(1f, l / (w - body)) * 1000));
+                }
+                resized();
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                grip = 0;
+                wake();
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    /** Les poignées et les deux boutons, par-dessus les touches estompées. */
+    private void drawEdit(Canvas c) {
+        float cr = Math.max(corner, 14 * dp), mx = (bl + br) / 2f, my = (bt + bb) / 2f;
+        r.set(bl + dp, bt + dp, br - dp, bb - dp);
+        fill.setColor(Tools.withAlpha(Sheet.CARD | 0xFF000000, 205));
+        c.drawRoundRect(r, cr, cr, fill);
+        line.setStrokeWidth(6 * dp);
+        line.setColor(Tools.withAlpha(accent, 60));
+        c.drawRoundRect(r, cr, cr, line);
+        line.setStrokeWidth(2 * dp);
+        line.setColor(accent);
+        c.drawRoundRect(r, cr, cr, line);
+        float[][] hs = {{bl + 9 * dp, my, 0, LEFT}, {br - 9 * dp, my, 0, RIGHT}, {mx, bt + 9 * dp, 1, TOP}};
+        for (float[] h : hs) {
+            boolean on = (grip & (int) h[3]) != 0;
+            float a = (on ? 28 : 21) * dp, b = (on ? 4 : 3) * dp;
+            if (h[2] == 0) r.set(h[0] - b, h[1] - a, h[0] + b, h[1] + a);
+            else r.set(h[0] - a, h[1] - b, h[0] + a, h[1] + b);
+            fill.setColor(on ? 0xFFFFFFFF : accent);
+            c.drawRoundRect(r, b, b, fill);
+        }
+        text.setTypeface(MEDIUM);
+        text.setColor(Sheet.TEXT);
+        text.setTextSize(20 * dp);
+        float h = bb - bt;
+        c.drawText(Math.round(wide(store) / 10f) + " %  ×  " + Math.round(rowH / dp) + " dp", mx, bt + h * 0.33f, text);
+        text.setColor(Sheet.MUTED);
+        text.setTextSize(Math.min(13 * dp, (br - bl) / 24f));
+        c.drawText("Étire les bords, glisse au milieu pour déplacer", mx, bt + h * 0.33f + 22 * dp, text);
+        float bw = Math.min(118 * dp, (br - bl - 90 * dp) / 2f), by = bt + h * 0.72f;
+        resetBox.set(mx - bw - 6 * dp, by - 21 * dp, mx - 6 * dp, by + 21 * dp);
+        okBox.set(mx + 6 * dp, by - 21 * dp, mx + bw + 6 * dp, by + 21 * dp);
+        fill.setColor(Sheet.FIELD | 0xFF000000);
+        c.drawRoundRect(resetBox, 21 * dp, 21 * dp, fill);
+        fill.setColor(accent);
+        c.drawRoundRect(okBox, 21 * dp, 21 * dp, fill);
+        text.setTextSize(Math.min(15 * dp, bw / 6.2f));
+        text.setColor(Sheet.TEXT);
+        c.drawText("D'origine", resetBox.centerX(), by + 5 * dp, text);
+        text.setColor(onColor(accent));
+        c.drawText("Terminé", okBox.centerX(), by + 5 * dp, text);
     }
 
     @Override
@@ -219,7 +409,8 @@ final class Keys extends View {
 
     private void layout(int w) {
         if (w == 0) return;
-        float side = 5 * dp, cell = (w - 2 * side) / 10f, top = 8 * dp;
+        reload(w);
+        float side = bl + 5 * dp, top = bt + 8 * dp;
         int i = 0;
         for (int row = 0; row < 2; row++) {
             for (int k = 0; k < 10; k++) place(keys.get(i++), side + k * cell, cell, top + row * rowH);
@@ -245,8 +436,10 @@ final class Keys extends View {
 
     /** La touche sous le doigt : celle dont la case contient le point, sans zone morte aux bords. */
     private Key at(float px, float py) {
-        px = Math.max(6 * dp, Math.min(getWidth() - 6 * dp, px));
-        py = Math.max(9 * dp, Math.min(getHeight() - 9 * dp, py));
+        // À côté du clavier réduit : rien (mais un doigt qui déborde un peu compte encore).
+        if (px < bl - 14 * dp || px > br + 14 * dp || py > bb + 14 * dp) return null;
+        px = Math.max(bl + 6 * dp, Math.min(br - 6 * dp, px));
+        py = Math.max(bt + 9 * dp, Math.min(bb - 9 * dp, py));
         for (Key k : keys) if (k.r.contains(px, py)) return k;
         return null;
     }
@@ -418,7 +611,7 @@ final class Keys extends View {
             case PAGE:
                 signs = !signs;
                 build();
-                wave(getWidth() * 0.1f, getHeight() * 0.85f);
+                wave(bl + (br - bl) * 0.1f, bt + (bb - bt) * 0.85f);
                 break;
             case ENTER:
                 host.onEnter();
@@ -496,6 +689,8 @@ final class Keys extends View {
         k.upAt = 0;
         removeCallbacks(open);
         removeCallbacks(repeat);
+        removeCallbacks(startEdit);
+        if (k.type == SYSTEM) postDelayed(startEdit, 420);
         if (k.type == BACK) {
             erase();
             postDelayed(repeat, 380);
@@ -507,6 +702,7 @@ final class Keys extends View {
     private void letGo(boolean commit) {
         removeCallbacks(open);
         removeCallbacks(repeat);
+        removeCallbacks(startEdit);
         Key k = held;
         held = null;
         pointer = -1;
@@ -525,6 +721,7 @@ final class Keys extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (gone && e.getActionMasked() != MotionEvent.ACTION_CANCEL) return true;
+        if (edit) return editTouch(e);
         int i = e.getActionIndex();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -616,13 +813,14 @@ final class Keys extends View {
         heatNow = heat();
         toneNow = glass.color();
         // Le verre du panneau, prolongé sous ses touches.
-        float cr = rounded ? corner : 0f;
-        r.set(0, 0, w, h);
+        boolean free = floats(store);
+        float cr = rounded || free ? corner : 0f, low = free ? corner : 0f, bw = br - bl, bh = bb - bt;
+        r.set(bl, bt, br, bb);
         shape.reset();
-        shape.addRoundRect(r, new float[]{cr, cr, cr, cr, 0, 0, 0, 0}, Path.Direction.CW);
+        shape.addRoundRect(r, new float[]{cr, cr, cr, cr, low, low, low, low}, Path.Direction.CW);
         fill.setColor(Sheet.CARD);
         c.drawPath(shape, fill);
-        if (live) glass.back(c, shape, 0, 0, w, h, 0.75f, f);
+        if (live) glass.back(c, shape, bl, bt, bw, bh, 0.75f, f);
         for (Key k : keys) if (k != held) drawKey(c, k, now, f);
         if (held != null) drawKey(c, held, now, f); // par-dessus ses voisines
         float sweep = anim ? (now - bornAt - 120) / (750f * f) : 1f;
@@ -634,11 +832,12 @@ final class Keys extends View {
         }
         if (live) {
             float in = 1.2f * dp;
-            r.set(in, in, w - in, h - in);
+            r.set(bl + in, bt + in, br - in, bb - in);
             shape.reset();
-            shape.addRoundRect(r, new float[]{cr, cr, cr, cr, 0, 0, 0, 0}, Path.Direction.CW);
-            glass.rim(c, shape, w / 2f, h / 2f, 0.6f);
+            shape.addRoundRect(r, new float[]{cr, cr, cr, cr, low, low, low, low}, Path.Direction.CW);
+            glass.rim(c, shape, (bl + br) / 2f, (bt + bb) / 2f, 0.6f);
         }
+        if (edit) drawEdit(c);
         boolean light = trail.draw(c, dp, toneNow, anim && (sliding || moved || more != null || wiped));
         // Pleine cadence pendant une animation ; au repos, les nappes dérivent bien assez lentement.
         if (light || anim && busy(now)) {
@@ -747,7 +946,7 @@ final class Keys extends View {
         boolean leads = ch != 0 && ch == lead && !signs;
         if (likely != null && ch != 0 && Character.isLetter(ch) && likely.indexOf(ch) < 0) alpha *= 0.38f;
 
-        float hw = (k.r.width() / 2f - 2.6f * dp) * scale, hh = (k.r.height() / 2f - 3.4f * dp) * scale, rad = 11 * dp;
+        float hw = (k.r.width() / 2f - gap * 0.52f * dp) * scale, hh = (k.r.height() / 2f - gap * 0.68f * dp) * scale, rad = Math.min(11 * dp, hw);
         int tone = tone(k, now);
         float back = lights == 1 ? 1f : lights == 0 ? heatNow : 0f; // rétroéclairage permanent
         int base = strong || active ? tone : special ? Tools.blend(Sheet.FIELD | 0xFF000000, Sheet.CARD | 0xFF000000, 0.45f)
@@ -788,7 +987,7 @@ final class Keys extends View {
         line.setStrokeWidth(1.9f * dp);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
-        float u = 7.5f * dp * scale;
+        float u = Math.min(7.5f * dp, cell * 0.22f) * scale;
         drop.reset();
         switch (k.type) { // symboles dessinés : les mêmes sur tous les téléphones
             case SHIFT:
@@ -844,8 +1043,9 @@ final class Keys extends View {
                 boolean small = k.type == PAGE;
                 text.setColor(ink);
                 text.setTypeface(small ? MEDIUM : PLAIN);
-                text.setTextSize((small ? 14 : 21) * dp * scale);
-                c.drawText(shown(k), kx, ky + (small ? 5 : 7.2f) * dp * scale, text);
+                float ts = Math.min((small ? letter * 2 / 3f : letter) * dp, Math.min(rowH * 0.6f, cell * (small ? 0.42f : 0.8f)));
+                text.setTextSize(ts * scale);
+                c.drawText(shown(k), kx, ky + ts * (small ? 0.36f : 0.343f) * scale, text);
                 break;
         }
     }

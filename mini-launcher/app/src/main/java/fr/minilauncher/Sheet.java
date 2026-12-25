@@ -119,6 +119,7 @@ final class Sheet {
     EditText input;          // champ que le clavier du launcher remplit (aussi celui de la recherche)
     Keys keys;
     Runnable enter;          // touche « valider » ; sinon l'action du champ, sinon le clavier se range
+    Runnable closed;         // panneau fermé
     Runnable onSystemKeys;   // passage au clavier du téléphone
     private boolean ownKeys; // ce panneau a la place pour le clavier du launcher
 
@@ -139,6 +140,15 @@ final class Sheet {
             @Override
             public void onSystem() {
                 systemKeys();
+            }
+
+            @Override
+            public void onResize() {
+                if (keys == null) return;
+                int now = Keys.height(activity);
+                if (now == keys.getLayoutParams().height) return;
+                keys.getLayoutParams().height = now;
+                seat(now);
             }
         });
         int h = Keys.height(activity);
@@ -694,6 +704,7 @@ final class Sheet {
         dialog.setOnDismissListener(d -> {
             freeze(false);
             for (int i = OPEN.size() - 1; i >= 0; i--) if (OPEN.get(i).get() == this) OPEN.remove(i);
+            if (closed != null) closed.run();
         });
         dialog.show();
     }

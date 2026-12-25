@@ -25,6 +25,10 @@ vide le champ.
 l'autre, accueil figé derrière le flou pendant la frappe (`Sheet.typing`), effets volants dans un calque
 à part, et allègement automatique si le téléphone ne suit pas (`Keys.watch`).
 
+19.0, taille au choix : maintenir la touche ⌨ (ou Réglages > Panneaux > Régler la taille au doigt) puis
+étirer les bords ; glisser au milieu déplace le clavier. Largeur 60 à 100 %, hauteur, place, espace entre
+les touches et taille des lettres se règlent aussi par curseurs. Largeur d'origine : 92 %.
+
 ## Widgets du launcher (18.9)
 
 Appui long dans le vide > Widget : 21 widgets dessinés par le launcher (`Minis.java`, `MiniView.java`,

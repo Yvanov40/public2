@@ -941,13 +941,47 @@ public final class SettingsActivity extends Activity {
         choice("Lumière des touches", Keys.LIGHTS, store.num("keysLight", 0), i -> store.setNum("keysLight", i));
         toggle("Effets de frappe", "Lettres qui s'envolent, étincelles, combo quand tu tapes vite",
                 store.flag("keysFx", true), on -> store.setFlag("keysFx", on));
-        slider("Hauteur des touches", 42, 64, store.num("keysHeight", 52), "%d dp", v -> store.setNum("keysHeight", v));
-        note("Il ne sert que dans le launcher et n'enregistre rien. Appui long sur une lettre : accents et "
+        action("Régler la taille au doigt", "Étire les bords du clavier, déplace-le, essaie-le", v -> tryKeys());
+        slider("Largeur", Keys.WIDE_MIN / 10, 100, Keys.wide(store) / 10, "%d %%", v -> store.setNum("keysWide", v * 10));
+        slider("Hauteur des touches", Keys.ROW_MIN, Keys.ROW_MAX, store.num("keysHeight", 52), "%d dp", v -> store.setNum("keysHeight", v));
+        slider("Hauteur au-dessus du bas", 0, Keys.LIFT_MAX, store.num("keysLift", 0), "%d dp", v -> store.setNum("keysLift", v));
+        slider("Espace entre les touches", 1, 10, store.num("keysGap", 5), "%d dp", v -> store.setNum("keysGap", v));
+        slider("Taille des lettres", 14, 28, store.num("keysText", 21), "%d dp", v -> store.setNum("keysText", v));
+        int side = store.num("keysSide", 500);
+        choice("Côté (clavier réduit)", new String[]{"À gauche", "Au milieu", "À droite"}, side < 250 ? 0 : side > 750 ? 2 : 1,
+                i -> store.setNum("keysSide", i * 500));
+        note("Dans la recherche, maintiens la touche ⌨ pour régler la taille directement. "
+                + "Il ne sert que dans le launcher et n'enregistre rien. Appui long sur une lettre : accents et "
                 + "chiffres. Glisser sur la barre d'espace déplace le curseur, glisser à gauche depuis « effacer » "
                 + "vide le champ. La touche ⌨ passe au clavier du "
                 + "téléphone (emoji, dictée).");
     }
 
+    private ScrollView pageScroll() {
+        android.view.ViewParent p = page == null ? null : page.getParent();
+        while (p != null && !(p instanceof ScrollView)) p = p.getParent();
+        return (ScrollView) p;
+    }
+
+    /** Un champ d'essai, avec le clavier prêt à être étiré. */
+    private void tryKeys() {
+        if (!Keys.enabled(this)) {
+            android.widget.Toast.makeText(this, "Active d'abord le clavier du launcher", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Sheet s = new Sheet(this, "Taille du clavier");
+        s.addSearch("Essaie-le ici");
+        s.closed = () -> { // les curseurs de la page reprennent la taille réglée au doigt
+            if (isFinishing() || currentPage < 0) return;
+            int at = pageScroll() == null ? 0 : pageScroll().getScrollY();
+            showPage(currentPage);
+            ScrollView now = pageScroll();
+            if (now != null) now.post(() -> now.scrollTo(0, at));
+        };
+        s.show();
+        s.typeNow();
+        if (s.keys != null) s.keys.edit();
+    }
 
     // ------------------------------------------------------------ structure
 
