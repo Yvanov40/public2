@@ -300,7 +300,11 @@ final class Sheet {
                 leaving = true;
                 android.view.ViewPropertyAnimator an = panel.animate().setDuration((long) (190 * f))
                         .setInterpolator(new android.view.animation.AccelerateInterpolator(1.6f));
-                if (keys != null) keys.animate().translationY(keys.getHeight()).setDuration((long) (190 * f)).start();
+                if (keys != null) {
+                    keys.leave();
+                    keys.animate().translationY(keys.getHeight()).setDuration((long) (190 * f))
+                            .setInterpolator(new android.view.animation.AccelerateInterpolator(1.8f)).start();
+                }
                 if (Sheet.this.center) an.alpha(0f).scaleX(0.92f).scaleY(0.92f);
                 else an.translationY(Sheet.this.top ? -panel.getHeight()
                         : panel.getHeight() + (keys != null ? keys.getHeight() : 0));

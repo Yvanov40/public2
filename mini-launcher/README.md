@@ -16,6 +16,11 @@ Android : aucune autorisation, rien d'enregistré. La touche ⌨ rend la main au
 
 18.6 : au milieu, la carte se centre entre le haut de l'écran et le clavier et ne déborde plus.
 
+18.7, côté gamer : les lettres s'envolent jusqu'au champ, étincelles, compteur de combo sur la barre
+d'espace (la couleur de l'appli s'ouvre alors en arc-en-ciel), « non » en rouge quand rien ne
+correspond, touches aspirées à la fermeture, trois éclairages. Glisser à gauche depuis « effacer »
+vide le champ.
+
 ## Fond d'écran en 3D (18.4)
 
 Réglages > Apparence > Fond d'écran en 3D (`Relief.java`, `DepthMap.java`) : le fond suit

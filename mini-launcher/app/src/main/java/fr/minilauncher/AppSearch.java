@@ -109,7 +109,8 @@ final class AppSearch {
                 none.setGravity(android.view.Gravity.CENTER);
                 none.setPadding(s.px(22), s.px(10), s.px(22), s.px(10));
                 s.content.addView(none);
-                // Rien trouvé : le message secoue la tête.
+                // Rien trouvé : le message secoue la tête, le clavier aussi.
+                if (s.keys != null) s.keys.miss();
                 if (store.speedFactor() != 0f) {
                     android.animation.ObjectAnimator no = android.animation.ObjectAnimator.ofFloat(none,
                             View.TRANSLATION_X, 0f, -s.px(10), s.px(9), -s.px(6), s.px(4), -s.px(2), 0f);

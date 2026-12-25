@@ -938,9 +938,13 @@ public final class SettingsActivity extends Activity {
         section("Clavier du launcher");
         toggle("Clavier du launcher", "Dans la recherche et les panneaux : le même verre, les mêmes lumières",
                 store.flag("keysOn", true), on -> store.setFlag("keysOn", on));
+        choice("Lumière des touches", Keys.LIGHTS, store.num("keysLight", 0), i -> store.setNum("keysLight", i));
+        toggle("Effets de frappe", "Lettres qui s'envolent, étincelles, combo quand tu tapes vite",
+                store.flag("keysFx", true), on -> store.setFlag("keysFx", on));
         slider("Hauteur des touches", 42, 64, store.num("keysHeight", 52), "%d dp", v -> store.setNum("keysHeight", v));
         note("Il ne sert que dans le launcher et n'enregistre rien. Appui long sur une lettre : accents et "
-                + "chiffres. Glisser sur la barre d'espace déplace le curseur. La touche ⌨ passe au clavier du "
+                + "chiffres. Glisser sur la barre d'espace déplace le curseur, glisser à gauche depuis « effacer » "
+                + "vide le champ. La touche ⌨ passe au clavier du "
                 + "téléphone (emoji, dictée).");
     }
 
