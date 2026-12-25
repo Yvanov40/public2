@@ -42,6 +42,7 @@ final class HomeGrid extends FrameLayout {
     private final AppWidgetHost widgetHost;
     private final AppWidgetManager widgetManager;
     private final Map<Integer, AppWidgetHostView> widgetViews = new HashMap<>();
+    private final Map<String, MiniView> miniViews = new HashMap<>(); // widgets du launcher
     private final Map<View, Store.HomeItem> viewItems = new HashMap<>();
     private final Rect safe = new Rect();
 
@@ -143,7 +144,7 @@ final class HomeGrid extends FrameLayout {
         if (dragItem != null) return; // pas pendant un déplacement
         // Les widgets déjà affichés restent en place (pas de rechargement) ; le reste est recréé.
         for (int i = getChildCount() - 1; i >= 0; i--) {
-            if (!(getChildAt(i) instanceof AppWidgetHostView)) removeViewAt(i);
+            if (!stays(getChildAt(i))) removeViewAt(i);
         }
         viewItems.clear();
         boolean changed = false;
@@ -160,6 +161,11 @@ final class HomeGrid extends FrameLayout {
                 }
             } else if (it.folder != null) {
                 if (Store.find(store.groups(), it.folder) == null) {
+                    items.remove(i);
+                    changed = true;
+                }
+            } else if (Minis.is(it.key)) {
+                if (!Minis.known(it.key)) {
                     items.remove(i);
                     changed = true;
                 }
@@ -227,7 +233,7 @@ final class HomeGrid extends FrameLayout {
             kept.add(v);
             viewItems.put(v, it);
             // Transparence réglable (Réglages > Accueil > Grille).
-            v.setAlpha((it.widget ? store.widgetAlpha() : store.iconAlpha()) / 100f);
+            v.setAlpha((it.widget || Minis.is(it.key) ? store.widgetAlpha() : store.iconAlpha()) / 100f);
             if (it.widget) {
                 styleWidget(v);
                 sizeWidget((AppWidgetHostView) v, it);
@@ -265,7 +271,7 @@ final class HomeGrid extends FrameLayout {
         java.util.Random rnd = new java.util.Random();
         for (View v : viewItems.keySet()) {
             if (jiggles.containsKey(v) || v == dragView) continue;
-            float amp = viewItems.get(v).widget ? 0.8f : 2.2f;
+            float amp = panel(viewItems.get(v)) ? 0.8f : 2.2f;
             android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(v, View.ROTATION,
                     -amp, amp);
             a.setDuration(120 + rnd.nextInt(40));
@@ -295,8 +301,8 @@ final class HomeGrid extends FrameLayout {
         if (it.folder != null) return null;
         float r = 11 * dp;
         float iconHalf = store.iconSize() * dp / 2f;
-        float cx = it.widget ? v.getLeft() + 12 * dp : v.getLeft() + v.getWidth() / 2f - iconHalf + 2 * dp;
-        float cy = it.widget ? v.getTop() + 12 * dp : v.getTop() + Math.max(4 * dp, (v.getHeight()
+        float cx = panel(it) ? v.getLeft() + 12 * dp : v.getLeft() + v.getWidth() / 2f - iconHalf + 2 * dp;
+        float cy = panel(it) ? v.getTop() + 12 * dp : v.getTop() + Math.max(4 * dp, (v.getHeight()
                 - (2 * iconHalf + (store.labels() ? 22 * dp : 0))) / 2f) + 2 * dp;
         return new float[]{cx, cy, r};
     }
@@ -345,7 +351,55 @@ final class HomeGrid extends FrameLayout {
         postInvalidateOnAnimation();
     }
 
+    /** Vue gardée d'un rafraîchissement à l'autre : elle a son propre état. */
+    private static boolean stays(View v) {
+        return v instanceof AppWidgetHostView || v instanceof MiniView;
+    }
+
+    /** Un widget, d'Android ou du launcher. */
+    private static boolean panel(Store.HomeItem it) {
+        return it.widget || Minis.is(it.key);
+    }
+
+    /** Le widget du launcher de cet élément, ou null. */
+    MiniView miniOf(Store.HomeItem it) {
+        return it == null || it.widget || it.folder != null || !Minis.is(it.key) ? null : miniViews.get(it.key);
+    }
+
+    /** Pose un widget du launcher à la première place libre ; false s'il n'y en a pas. */
+    boolean addMini(String type, int w, int h) {
+        items = store.homeItems();
+        computeGrid();
+        w = Math.min(cols, w);
+        h = Math.min(Math.max(1, rows), h);
+        int[] free = findFree(w, h, null);
+        // Pas la place voulue : on essaie plus petit, il pourra être agrandi ensuite.
+        while (free == null && (w > 2 || h > 1)) {
+            if (h > 1 && h >= w) h--;
+            else if (w > 2) w--;
+            else h--;
+            free = findFree(w, h, null);
+        }
+        if (free == null) return false;
+        Store.HomeItem it = new Store.HomeItem();
+        it.key = Minis.fresh(store, type);
+        it.w = w;
+        it.h = h;
+        it.col = free[0];
+        it.row = free[1];
+        items.add(it);
+        store.setHomeItems(items);
+        rebuild();
+        post(() -> land(itemInCell(left + (it.col + 0.5f) * cellW, top + (it.row + 0.5f) * cellH)));
+        return true;
+    }
+
     private View appView(Store.HomeItem it) {
+        if (Minis.is(it.key)) {
+            MiniView v = miniViews.get(it.key);
+            if (v == null) miniViews.put(it.key, v = new MiniView(getContext(), it.key, false));
+            return v;
+        }
         if (Store.isBubble(it.key)) {
             int kind = Store.BUBBLE_PEOPLE.equals(it.key) ? 1 : Store.BUBBLE_MOSAIC.equals(it.key) ? 2 : 0;
             return new BubbleIconView(getContext(), kind, store);
@@ -843,7 +897,7 @@ final class HomeGrid extends FrameLayout {
             for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
                 View v = e.getKey();
                 Store.HomeItem o = e.getValue();
-                if (o == dragItem || o.widget || Store.isBubble(dragItem.key) || Store.isBubble(o.key)) continue;
+                if (o == dragItem || o.widget || Store.isFixed(dragItem.key) || Store.isFixed(o.key)) continue;
                 if (dragItem.folder != null && o.folder == null) continue;
                 if (fx >= v.getLeft() && fx < v.getRight() && fy >= v.getTop() && fy < v.getBottom()) into = v;
             }
@@ -865,7 +919,7 @@ final class HomeGrid extends FrameLayout {
             View v = e.getKey();
             if (x < v.getLeft() || x >= v.getRight() || y < v.getTop() || y >= v.getBottom()) continue;
             Store.HomeItem o = e.getValue();
-            boolean ok = sub ? o.folder != null : !o.widget && !Store.isBubble(o.key);
+            boolean ok = sub ? o.folder != null : !o.widget && !Store.isFixed(o.key);
             aim(x, y, ok ? v : null, o.col, o.row, o.w, o.h, ok ? o : null);
             return;
         }
@@ -917,7 +971,7 @@ final class HomeGrid extends FrameLayout {
         float reach = 2.3f * Math.max(cellW, cellH);
         for (Map.Entry<View, Store.HomeItem> e : viewItems.entrySet()) {
             Store.HomeItem o = e.getValue();
-            if (o == it || o.widget || o.col < 0) continue;
+            if (o == it || panel(o) || o.col < 0) continue;
             float dx = left + (o.col + o.w / 2f) * cellW - landX, dy = top + (o.row + o.h / 2f) * cellH - landY;
             float d = (float) Math.hypot(dx, dy);
             if (d < 1f || d > reach) continue;
@@ -945,7 +999,7 @@ final class HomeGrid extends FrameLayout {
                 View v = e.getKey();
                 Store.HomeItem o = e.getValue();
                 if (o == it || o.widget) continue;
-                if (Store.isBubble(it.key) || Store.isBubble(o.key)) continue; // une bulle ne se mélange pas
+                if (Store.isFixed(it.key) || Store.isFixed(o.key)) continue; // bulles et widgets ne se mélangent pas
                 if (it.folder != null && o.folder == null) continue; // un dossier ne va que dans un dossier
                 if (fx >= v.getLeft() && fx < v.getRight() && fy >= v.getTop() && fy < v.getBottom()) target = o;
             }
@@ -1241,7 +1295,8 @@ final class HomeGrid extends FrameLayout {
         lifted = v;
         v.animate().cancel();
         v.setTranslationZ(0f);
-        v.animate().scaleX(1.14f).scaleY(1.14f).translationZ(14 * dp).setDuration(180)
+        float up = Minis.is(it.key) ? 1.04f : 1.14f;
+        v.animate().scaleX(up).scaleY(up).translationZ(14 * dp).setDuration(180)
                 .setInterpolator(new android.view.animation.OvershootInterpolator(1.8f)).start();
     }
 
@@ -1266,7 +1321,8 @@ final class HomeGrid extends FrameLayout {
                 pressedView = e.getKey();
                 if (snowCaps.containsKey(pressedView)) dropSnow(pressedView); // la neige tombe sous le doigt
                 // Gelée : l'icône s'écrase sous le doigt (plus large que haute).
-                pressedView.animate().scaleX(0.95f).scaleY(0.84f).setDuration(90).start();
+                boolean mini = Minis.is(it.key); // grande surface : elle s'enfonce à peine
+                pressedView.animate().scaleX(mini ? 0.98f : 0.95f).scaleY(mini ? 0.97f : 0.84f).setDuration(90).start();
                 return;
             }
         }
@@ -1277,11 +1333,12 @@ final class HomeGrid extends FrameLayout {
         View v = pressedView;
         pressedView = null;
         if (v == dragView) return; // le déplacement gère sa propre taille
+        boolean mini = v instanceof MiniView;
         // Rebond de gelée : elle s'étire en hauteur, puis se pose.
         android.animation.PropertyValuesHolder sx = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,
-                v.getScaleX(), 0.9f, 1.05f, 0.98f, 1f);
+                v.getScaleX(), mini ? 1.01f : 0.9f, mini ? 0.996f : 1.05f, mini ? 1f : 0.98f, 1f);
         android.animation.PropertyValuesHolder sy = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,
-                v.getScaleY(), 1.12f, 0.95f, 1.02f, 1f);
+                v.getScaleY(), mini ? 1.015f : 1.12f, mini ? 0.996f : 0.95f, mini ? 1f : 1.02f, 1f);
         android.animation.ObjectAnimator jelly = android.animation.ObjectAnimator.ofPropertyValuesHolder(v, sx, sy);
         jelly.setDuration(420);
         jelly.start();
@@ -1290,7 +1347,7 @@ final class HomeGrid extends FrameLayout {
     void invalidateIcons() {
         for (int i = 0; i < getChildCount(); i++) {
             View c = getChildAt(i);
-            if (!(c instanceof AppWidgetHostView)) c.invalidate();
+            if (!stays(c)) c.invalidate();
         }
     }
 
@@ -1488,7 +1545,7 @@ final class HomeGrid extends FrameLayout {
         }
         if (target != null) {
             Store.HomeItem t = same(target);
-            if (t == null || t.widget) return "Impossible de déposer sur un widget";
+            if (t == null || panel(t)) return "Impossible de déposer sur un widget";
             if (Store.isBubble(t.key)) return "Dépose-la à côté de la bulle";
             if (t.folder != null) {
                 if (t.folder.equals(fromFolder)) return null; // même dossier : rien à faire
@@ -1584,7 +1641,7 @@ final class HomeGrid extends FrameLayout {
 
     /** Haut de l'icône d'une case 1×1 (repère de la grille), ou NaN si pas d'icône à cet endroit. */
     private float iconTop(View v, Store.HomeItem it) {
-        if (it.widget || it.w > 1 || it.h > 1) return Float.NaN;
+        if (panel(it) || it.w > 1 || it.h > 1) return Float.NaN;
         float half = store.iconSize() * dp / 2f;
         float block = 2 * half + (store.labels() ? 22 * dp + labelExtra(store, getResources().getDisplayMetrics().scaledDensity) : 0);
         return v.getTop() + Math.max(4 * dp, (v.getHeight() - block) / 2f);

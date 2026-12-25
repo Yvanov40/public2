@@ -843,6 +843,7 @@ public final class HomeActivity extends Activity
     /** Le clavier de la recherche est parti : l'accueil reprend vie. */
     void thaw() {
         for (View v : new View[]{relief, aurora, season}) if (v != null) v.invalidate();
+        MiniView.wakeAll(null);
     }
 
     @Override
@@ -1182,6 +1183,13 @@ public final class HomeActivity extends Activity
             });
             return;
         }
+        if (grid.miniOf(item) != null) {
+            Minis.menu(this, item.key, () -> {
+                if (Store.get(this).homeLocked()) Toast.makeText(this, "Accueil verrouillé", Toast.LENGTH_SHORT).show();
+                else startResize(item);
+            }, () -> grid.remove(item));
+            return;
+        }
         if (item.folder != null) {
             Menus.folderMenu(this, item.folder, grid.appsWithFolders(item.folder), this::refreshAll,
                     Store.get(this).homeLocked() ? null : () -> startResize(item), grid.folderVisibleCount(item));
@@ -1242,7 +1250,11 @@ public final class HomeActivity extends Activity
     // ------------------------------------------------------------ widgets
 
     private void pickWidget() {
-        WidgetPicker.show(this, widgetManager.getInstalledProviders(), grid::spanFor, this::bindWidget);
+        Minis.gallery(this, (type, w, h) -> {
+            if (!grid.addMini(type, w, h)) {
+                Toast.makeText(this, "Plus de place sur l'accueil pour ce widget", Toast.LENGTH_LONG).show();
+            }
+        }, () -> WidgetPicker.show(this, widgetManager.getInstalledProviders(), grid::spanFor, this::bindWidget));
     }
 
     private void bindWidget(AppWidgetProviderInfo info) {

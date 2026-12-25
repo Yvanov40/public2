@@ -78,6 +78,11 @@ final class Store {
         return BUBBLE_ALPHA.equals(key) || BUBBLE_PEOPLE.equals(key) || BUBBLE_MOSAIC.equals(key);
     }
 
+    /** Ni appli ni dossier : une bulle ou un widget du launcher, qui ne se range dans rien. */
+    static boolean isFixed(String key) {
+        return isBubble(key) || Minis.is(key);
+    }
+
     /** Le réglage qui affiche la bulle. */
     static String bubbleFlag(String key) {
         return BUBBLE_PEOPLE.equals(key) ? "peopleOn" : BUBBLE_MOSAIC.equals(key) ? "mosaicOn" : "sphereOn";

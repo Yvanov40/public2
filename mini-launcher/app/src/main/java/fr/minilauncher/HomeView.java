@@ -314,6 +314,7 @@ final class HomeView extends FrameLayout {
     };
 
     // Redimensionnement : poignée tenue, ou toucher à côté qui termine (et ne fait rien d'autre).
+    private MiniView dial; // molette tenue
     private int resizeHandle = -1;
     private boolean resizeConsume;
 
@@ -720,7 +721,7 @@ final class HomeView extends FrameLayout {
         }
         // Deux doigts qui glissent ensemble vers le haut ou le bas : luminosité du téléphone.
         if (brightOn || (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2
-                && !folderWheel.isOpen() && !draggingItem && !stripForwarding && !toChildren
+                && !folderWheel.isOpen() && !draggingItem && !stripForwarding && !toChildren && dial == null
                 && !strip.isActive() && !mosaicForwarding && !arcForwarding && Store.get(getContext()).flag("twoFingerBright", true))) {
             return brightTouch(e);
         }
@@ -739,6 +740,14 @@ final class HomeView extends FrameLayout {
             return r;
         }
         if (draggingItem) return dragTouch(e);
+        if (dial != null) { // la molette d'un widget suit le doigt
+            if (action == MotionEvent.ACTION_MOVE) dial.drag(e.getX() - gl() - dial.getLeft(), e.getY() - gt() - dial.getTop());
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                dial.drop();
+                dial = null;
+            }
+            return true;
+        }
         if (stripForwarding || (strip.isActive() && action == MotionEvent.ACTION_DOWN)) {
             stripForwarding = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
             return strip.handleTouch(e);
@@ -831,6 +840,12 @@ final class HomeView extends FrameLayout {
                 removeCallbacks(longPress);
                 removeCallbacks(homeMenu);
                 lastTapTime = 0;
+                MiniView mini = grid.miniOf(touchedItem);
+                if (mini != null && mini.grab(downX - gl() - mini.getLeft(), downY - gt() - mini.getTop())) {
+                    dial = mini;
+                    dial.drag(x - gl() - mini.getLeft(), y - gt() - mini.getTop());
+                    return true;
+                }
                 if (touchedItem != null && touchedItem.folder == null && openLinked(e)) return true;
                 if (touchedItem == null && dy < 0 && -dy > 1.3f * Math.abs(dx)
                         && Actions.actionFor(getContext(), "gUp") == Actions.RECENTS) {
@@ -895,6 +910,11 @@ final class HomeView extends FrameLayout {
                                 folderWheel.handleTouch(down); // simple toucher : le cercle reste ouvert
                                 down.recycle();
                             }
+                        }
+                    } else if (grid.miniOf(touchedItem) != null) {
+                        MiniView mini = grid.miniOf(touchedItem);
+                        if (getContext() instanceof android.app.Activity) {
+                            mini.tap((android.app.Activity) getContext(), downX - gl() - mini.getLeft(), downY - gt() - mini.getTop());
                         }
                     } else if (touchedItem != null) {
                         AppRepository.AppEntry app = grid.appOf(touchedItem);

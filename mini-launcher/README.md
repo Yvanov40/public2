@@ -25,6 +25,17 @@ vide le champ.
 l'autre, accueil figé derrière le flou pendant la frappe (`Sheet.typing`), effets volants dans un calque
 à part, et allègement automatique si le téléphone ne suit pas (`Keys.watch`).
 
+## Widgets du launcher (18.9)
+
+Appui long dans le vide > Widget : 21 widgets dessinés par le launcher (`Minis.java`, `MiniView.java`,
+`MiniData.java`), vrais éléments de la grille (déplacer, étirer, retirer, couleur et fond au choix) :
+horloge, heure, date, calendrier, météo, soleil, lune, musique, batterie, luminosité, volume,
+interrupteurs, minuteur, chronomètre, tâches, note, compte à rebours, heures du monde, boussole,
+stockage, temps qui passe. Ils s'animent quelques secondes au retour sur l'accueil ou au toucher, puis
+ne se redessinent que si leur contenu change. Météo : Open-Meteo, sans compte ; seules la ville tapée et
+ses coordonnées sont envoyées, la position du téléphone n'est jamais lue. Musique : demande l'accès aux
+notifications. Minuteur : la sonnerie est celle de l'appli Horloge.
+
 ## Fond d'écran en 3D (18.4)
 
 Réglages > Apparence > Fond d'écran en 3D (`Relief.java`, `DepthMap.java`) : le fond suit
