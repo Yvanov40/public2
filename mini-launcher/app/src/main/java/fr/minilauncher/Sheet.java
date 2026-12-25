@@ -143,6 +143,9 @@ final class Sheet {
         });
         int h = Keys.height(activity);
         root.addView(keys, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, h, Gravity.BOTTOM));
+        root.addView(keys.over, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        freeze(true);
         seat(h);
         float f = Store.get(activity).speedFactor();
         if (f == 0f) return;
@@ -155,11 +158,22 @@ final class Sheet {
         }
     }
 
+    /** On tape : l'accueil, caché derrière le flou, s'arrête de bouger (sinon tout est recalculé). */
+    static boolean typing;
+
+    private void freeze(boolean on) {
+        if (!(activity instanceof HomeActivity) || typing == on) return;
+        typing = on;
+        if (!on) ((HomeActivity) activity).thaw();
+    }
+
     /** Le clavier se range, le panneau redescend. */
     void closeKeys() {
         if (keys == null) return;
         Keys k = keys;
         keys = null;
+        freeze(false);
+        ((ViewGroup) k.getParent()).removeView(k.over);
         int h = k.getHeight();
         float f = Store.get(activity).speedFactor();
         seat(0);
@@ -292,6 +306,7 @@ final class Sheet {
             /** Fermeture : le panneau repart vers son bord (ou rétrécit au centre), puis disparaît. */
             @Override
             public void dismiss() {
+                freeze(false);
                 float f = Store.get(activity).speedFactor();
                 if (leaving || f == 0f || !isShowing() || panel.getHeight() == 0) {
                     super.dismiss();
@@ -640,7 +655,6 @@ final class Sheet {
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ownKeys ? ViewGroup.LayoutParams.MATCH_PARENT
                     : ViewGroup.LayoutParams.WRAP_CONTENT);
             if (ownKeys) {
-                root.setClipChildren(false); // la goutte de la touche déborde au-dessus du clavier
                 input.setShowSoftInputOnFocus(false);
                 input.setOnClickListener(v -> openKeys());
                 w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -678,6 +692,7 @@ final class Sheet {
         springIn();
         OPEN.add(new java.lang.ref.WeakReference<>(this));
         dialog.setOnDismissListener(d -> {
+            freeze(false);
             for (int i = OPEN.size() - 1; i >= 0; i--) if (OPEN.get(i).get() == this) OPEN.remove(i);
         });
         dialog.show();

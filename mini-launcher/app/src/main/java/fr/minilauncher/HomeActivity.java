@@ -840,9 +840,18 @@ public final class HomeActivity extends Activity
         music.stop();
     }
 
+    /** Le clavier de la recherche est parti : l'accueil reprend vie. */
+    void thaw() {
+        for (View v : new View[]{relief, aurora, season}) if (v != null) v.invalidate();
+    }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && Sheet.typing) {
+            Sheet.typing = false;
+            thaw();
+        }
         // Branché écran éteint ou dans une appli : l'animation joue en revenant (dans la minute).
         if (hasFocus && chargePendingAt > 0) {
             boolean recent = android.os.SystemClock.uptimeMillis() - chargePendingAt < 60_000;
@@ -879,7 +888,9 @@ public final class HomeActivity extends Activity
                 || st.num("season", 0) != 5;
         shaker.start();
         if (MusicBeat.enabled(this)) {
-            music.start(this, level -> aurora.setBeat(level));
+            music.start(this, level -> {
+                if (!Sheet.typing) aurora.setBeat(level);
+            });
         } else {
             music.stop();
             aurora.setBeat(-1f);

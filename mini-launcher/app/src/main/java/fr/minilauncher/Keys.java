@@ -42,11 +42,13 @@ final class Keys extends View {
         final int type;
         final String text;
         final RectF r = new RectF();
+        final String up; // en majuscule
         long downAt, upAt;
 
         Key(int type, String text) {
             this.type = type;
             this.text = text;
+            up = type == CHAR ? Keys.up(text) : text;
         }
     }
 
@@ -78,7 +80,7 @@ final class Keys extends View {
 
     private String likely;            // lettres qui mènent à un résultat ; null = toutes
     private char lead;                // la suite de la première appli ; 0 = aucune
-    private long leadAt;
+    private long leadAt, guideAt;
     private int leadColor;
 
     // Jeu de lumière : couleur des touches, combo, étincelles, lettres qui s'envolent.
@@ -114,7 +116,25 @@ final class Keys extends View {
     private final RectF r = new RectF();
     private final Glass glass;
     private final Fx.Trail trail = new Fx.Trail();
-    private final Fx.Shine shine = new Fx.Shine();
+    private final Paint glint = new Paint();
+    private static final Typeface PLAIN = Typeface.create("sans-serif", Typeface.NORMAL),
+            MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL),
+            BLACK = Typeface.create("sans-serif-black", Typeface.ITALIC);
+    private final float speed;       // vitesse des animations, 0 = aucune
+    private float heatNow;           // ardeur et couleur, calculées une fois par image
+    private int toneNow;
+
+    /** Téléphone qui ne suit pas : effets allégés, jusqu'au prochain démarrage du launcher. */
+    private static boolean lite;
+    private long drawnAt;            // image précédente, si elle demandait la suivante aussitôt
+    private float pace = 12f;        // durée moyenne d'une image, en ms
+    private int paced;
+
+    /**
+     * Ce qui sort du clavier (goutte, accents, lettres en vol, étincelles) : une vue à part, qui ne
+     * se redessine que quand il s'y passe quelque chose. Le reste de l'écran n'a pas à suivre.
+     */
+    final View over;
 
     /** rounded : coins arrondis en haut (panneau détaché du clavier). */
     Keys(Context c, EditText field, int tint, boolean rounded, Host host) {
@@ -135,6 +155,18 @@ final class Keys extends View {
         setOutlineProvider(null);
         glass = new Glass(dp);
         glass.reset(tint);
+        speed = store.speedFactor();
+        toneNow = glass.color();
+        over = new View(c) {
+            @Override
+            protected void onDraw(Canvas canvas) {
+                canvas.translate(0, Keys.this.getTop() + Keys.this.getTranslationY());
+                if (drawOver(canvas)) postInvalidateOnAnimation();
+            }
+        };
+        over.setElevation(14 * dp);
+        over.setOutlineProvider(null);
+        over.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         line.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
         autoShift();
@@ -220,7 +252,7 @@ final class Keys extends View {
     }
 
     private String shown(Key k) {
-        return k.type == CHAR && (shift || lock) ? up(k.text) : k.text;
+        return shift || lock ? k.up : k.text;
     }
 
     private static String up(String s) {
@@ -246,6 +278,8 @@ final class Keys extends View {
     /** La lettre s'envole de sa touche jusqu'au champ ; des étincelles jaillissent de la touche. */
     private void fly(String s, Key k) {
         float kx = k.r.centerX(), ky = k.r.top + 6 * dp;
+        heatNow = heat();
+        toneNow = glass.color();
         int col = tone(k, SystemClock.uptimeMillis());
         burst(kx, ky, 4 + (int) (8 * heat()), 210, col);
         caret();
@@ -274,10 +308,12 @@ final class Keys extends View {
         there[1] += field.getHeight() / 2 - here[1];
     }
 
-    private void burst(float bx, float by, int n, float speed, int col) {
+    private void burst(float bx, float by, int n, float push, int col) {
+        if (lite) n = (n + 1) / 2;
+        over.invalidate();
         for (int i = 0; i < n; i++) {
             double a = -Math.PI / 2 + (dice.nextFloat() - 0.5f) * 2.4;
-            float v = speed * (0.45f + 0.75f * dice.nextFloat());
+            float v = push * (0.45f + 0.75f * dice.nextFloat());
             float[] p = spark[sparkHead];
             p[0] = bx;
             p[1] = by;
@@ -298,7 +334,7 @@ final class Keys extends View {
 
     /** Rien trouvé : le clavier secoue la tête en rougissant, avec le message. */
     void miss() {
-        if (!show || store.speedFactor() == 0f) return;
+        if (!show || speed == 0f) return;
         missAt = SystemClock.uptimeMillis();
         combo = 0;
         Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
@@ -403,12 +439,18 @@ final class Keys extends View {
         likely = letters;
         if (next != lead) leadAt = SystemClock.uptimeMillis();
         lead = next;
+        guideAt = SystemClock.uptimeMillis();
         leadColor = color;
         glass.tint(color);
         invalidate();
     }
 
     // ------------------------------------------------------------ doigts
+
+    private void wake() {
+        invalidate();
+        over.invalidate();
+    }
 
     private final Runnable repeat = new Runnable() {
         @Override
@@ -433,7 +475,7 @@ final class Keys extends View {
             moreBox.set(l, held.r.top - 58 * dp, l + total, held.r.top - 6 * dp);
             pickMore();
             Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
-            invalidate();
+            wake();
             return;
         }
     }
@@ -472,7 +514,7 @@ final class Keys extends View {
         more = null;
         if (k == null) return;
         k.upAt = SystemClock.uptimeMillis();
-        invalidate();
+        wake();
         if (!commit || moved) return;
         if (extra != null) type(shift || lock ? up(extra.substring(morePick, morePick + 1))
                 : extra.substring(morePick, morePick + 1));
@@ -499,7 +541,7 @@ final class Keys extends View {
                 wave(x, y);
                 trail.clear();
                 Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
-                invalidate();
+                wake();
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
@@ -531,7 +573,7 @@ final class Keys extends View {
                         Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
                     }
                 }
-                invalidate();
+                wake();
                 return true;
             }
             case MotionEvent.ACTION_POINTER_UP:
@@ -568,8 +610,11 @@ final class Keys extends View {
     protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
         long now = SystemClock.uptimeMillis();
-        float f = store.speedFactor();
+        float f = speed;
         boolean anim = f != 0f;
+        watch(now);
+        heatNow = heat();
+        toneNow = glass.color();
         // Le verre du panneau, prolongé sous ses touches.
         float cr = rounded ? corner : 0f;
         r.set(0, 0, w, h);
@@ -577,11 +622,16 @@ final class Keys extends View {
         shape.addRoundRect(r, new float[]{cr, cr, cr, cr, 0, 0, 0, 0}, Path.Direction.CW);
         fill.setColor(Sheet.CARD);
         c.drawPath(shape, fill);
-        shine.begin(c, store, w, h, bornAt, 0.6f);
         if (live) glass.back(c, shape, 0, 0, w, h, 0.75f, f);
         for (Key k : keys) if (k != held) drawKey(c, k, now, f);
         if (held != null) drawKey(c, held, now, f); // par-dessus ses voisines
-        shine.end(c, 0.7f);
+        float sweep = anim ? (now - bornAt - 120) / (750f * f) : 1f;
+        if (live && sweep > 0f && sweep < 1f) { // reflet qui balaie le clavier à l'ouverture
+            c.save();
+            c.clipPath(shape);
+            HomeGrid.glint(c, glint, w, h, 1, -0.35f + 1.7f * (1f - (1f - sweep) * (1f - sweep)), 0.55f, false);
+            c.restore();
+        }
         if (live) {
             float in = 1.2f * dp;
             r.set(in, in, w - in, h - in);
@@ -589,29 +639,55 @@ final class Keys extends View {
             shape.addRoundRect(r, new float[]{cr, cr, cr, cr, 0, 0, 0, 0}, Path.Direction.CW);
             glass.rim(c, shape, w / 2f, h / 2f, 0.6f);
         }
-        boolean light = trail.draw(c, dp, glass.color(), anim && (sliding || moved || more != null || wiped));
+        boolean light = trail.draw(c, dp, toneNow, anim && (sliding || moved || more != null || wiped));
+        // Pleine cadence pendant une animation ; au repos, les nappes dérivent bien assez lentement.
+        if (light || anim && busy(now)) {
+            drawnAt = now;
+            postInvalidateOnAnimation();
+        } else {
+            drawnAt = 0;
+            if (live && !lite) postInvalidateDelayed(33);
+        }
+    }
+
+    /** Mesure la cadence réelle ; si le téléphone ne suit pas, les effets s'allègent d'eux-mêmes. */
+    private void watch(long now) {
+        if (drawnAt == 0 || lite) return;
+        pace += (Math.min(60, now - drawnAt) - pace) * 0.08f;
+        if (++paced > 40 && pace > 22f) lite = true;
+    }
+
+    /** Dessine le calque du dessus ; true s'il faut continuer. */
+    private boolean drawOver(Canvas c) {
+        long now = SystemClock.uptimeMillis();
+        boolean anim = speed != 0f, go = false;
+        heatNow = heat();
+        toneNow = glass.color();
         if (more != null) drawMore(c);
-        else if (held != null && held.type == CHAR) drawDrop(c, held, now, anim);
-        if (show && anim) drawSparks(c, now);
-        if (live || light || anim && busy(now)) postInvalidateOnAnimation();
+        else if (held != null && held.type == CHAR) {
+            drawDrop(c, held, now, anim);
+            go = anim && now - held.downAt < 130;
+        }
+        return show && anim && drawSparks(c, now) || go;
     }
 
     /** Sans les lumières permanentes : ne redessiner que pendant une animation. */
     private boolean busy(long now) {
         if (now - bornAt < 900 || lights == 2 && strikeAt != null && now - strikeAt.upAt < 1600) return true;
-        for (long t : waveAt) if (now - t < 600) return true;
+        if (heatNow > 0f || now - missAt < 440 || leaveAt != 0 || now - guideAt < 460) return true;
+        for (long t : waveAt) if (now - t < 760 * speed) return true;
         for (Key k : keys) if (now - k.downAt < 300 || now - k.upAt < 420) return true;
-        return now - leadAt < 400;
+        return false;
     }
 
     /** Lumière d'une touche : la couleur de l'appli, qui s'ouvre en arc-en-ciel quand le combo monte. */
     private int tone(Key k, long now) {
-        int base = glass.color();
+        int base = toneNow;
         if (missAt != 0 && now - missAt < 420) return 0xFFFF3B4E;
-        float h = heat();
+        float h = heatNow;
         if (lights == 0 && h == 0f) return base;
         float at = k.r.centerX() / Math.max(1f, getWidth()) * 300 + k.r.centerY() / Math.max(1f, getHeight()) * 70;
-        float spin = store.speedFactor() == 0f || !live ? 0f : now % 7200 / 20f;
+        float spin = speed == 0f || !live ? 0f : now % 7200 / 20f;
         hsv[0] = (at - spin + 720f) % 360f;
         hsv[1] = 0.72f;
         hsv[2] = 1f;
@@ -673,17 +749,15 @@ final class Keys extends View {
 
         float hw = (k.r.width() / 2f - 2.6f * dp) * scale, hh = (k.r.height() / 2f - 3.4f * dp) * scale, rad = 11 * dp;
         int tone = tone(k, now);
-        float back = lights == 1 ? 1f : lights == 0 ? heat() : 0f; // rétroéclairage permanent
+        float back = lights == 1 ? 1f : lights == 0 ? heatNow : 0f; // rétroéclairage permanent
         int base = strong || active ? tone : special ? Tools.blend(Sheet.FIELD | 0xFF000000, Sheet.CARD | 0xFF000000, 0.45f)
                 : Sheet.FIELD;
         float hot = Math.min(1f, on * 0.75f + heat);
-        if (show && (back > 0f || hot > 0.05f)) { // halo qui déborde entre les touches, comme un clavier éclairé
+        if (show && !lite && (back > 0f || hot > 0.05f)) { // halo qui déborde entre les touches, comme un clavier éclairé
             float g = Math.max(0.55f * back, hot);
-            for (int i = 2; i >= 1; i--) {
-                r.set(kx - hw - i * 1.3f * dp, ky - hh - i * 1.7f * dp, kx + hw + i * 1.3f * dp, ky + hh + i * 1.7f * dp);
-                fill.setColor(Tools.withAlpha(tone, (int) (62 * g * alpha)));
-                c.drawRoundRect(r, rad + i * 1.5f * dp, rad + i * 1.5f * dp, fill);
-            }
+            r.set(kx - hw - 2 * dp, ky - hh - 2.6f * dp, kx + hw + 2 * dp, ky + hh + 2.6f * dp);
+            fill.setColor(Tools.withAlpha(tone, (int) (80 * g * alpha)));
+            c.drawRoundRect(r, rad + 2.2f * dp, rad + 2.2f * dp, fill);
         }
         r.set(kx - hw, ky - hh, kx + hw, ky + hh);
         fill.setColor(Tools.withAlpha(Tools.blend(base | 0xFF000000, tone, hot), (int) ((strong || active ? 235 : 200) * alpha)));
@@ -756,9 +830,9 @@ final class Keys extends View {
                 c.drawLine(kx - u * 0.5f, ky + u * 0.32f, kx + u * 0.5f, ky + u * 0.32f, line);
                 break;
             case SPACE:
-                if (heat() > 0f && combo > 4) { // la barre d'espace compte les touches enchaînées
+                if (heatNow > 0f && combo > 4) { // la barre d'espace compte les touches enchaînées
                     float pop = 1f + 0.35f * Math.max(0f, 1f - (SystemClock.uptimeMillis() - comboAt) / 160f);
-                    text.setTypeface(Typeface.create("sans-serif-black", Typeface.ITALIC));
+                    text.setTypeface(BLACK);
                     text.setTextSize(17 * dp * pop);
                     text.setColor(Tools.withAlpha(tone(k, SystemClock.uptimeMillis()), 255));
                     c.drawText("COMBO ×" + combo, kx, ky + 6 * dp, text);
@@ -769,7 +843,7 @@ final class Keys extends View {
             default:
                 boolean small = k.type == PAGE;
                 text.setColor(ink);
-                text.setTypeface(Typeface.create(small ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+                text.setTypeface(small ? MEDIUM : PLAIN);
                 text.setTextSize((small ? 14 : 21) * dp * scale);
                 c.drawText(shown(k), kx, ky + (small ? 5 : 7.2f) * dp * scale, text);
                 break;
@@ -777,18 +851,20 @@ final class Keys extends View {
     }
 
     /** Lettres en vol et étincelles, par-dessus tout (elles sortent du clavier). */
-    private void drawSparks(Canvas c, long now) {
-        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+    private boolean drawSparks(Canvas c, long now) {
+        boolean any = false;
+        text.setTypeface(MEDIUM);
         for (int i = 0; i < GHOSTS; i++) {
             float t = (now - ghostAt[i]) / 300f;
             if (ghostAt[i] == 0) continue;
+            any = true;
             float[] g = ghostPos[i];
             if (t >= 1f) { // arrivée : elle éclate dans le champ
                 ghostAt[i] = 0;
                 burst(g[2], g[3], 5, 110, ghostCol[i]);
                 continue;
             }
-            for (int tail = 5; tail >= 0; tail--) {
+            for (int tail = lite ? 0 : 5; tail >= 0; tail--) {
                 float u = t - tail * 0.045f;
                 if (u < 0f) continue;
                 float e = u * u * (3f - 2f * u), arc = (float) Math.sin(e * Math.PI) * 26 * dp;
@@ -806,6 +882,7 @@ final class Keys extends View {
         for (int i = 0; i < SPARKS; i++) {
             float s = (now - sparkAt[i]) / 1000f, k = 1f - s / 0.6f;
             if (sparkAt[i] == 0 || k <= 0f) continue;
+            any = true;
             float[] p = spark[i];
             float sx = p[0] + p[2] * s * dp, sy = p[1] + (p[3] * s + 340 * s * s) * dp;
             float bx = p[2] * 0.03f * dp, by = (p[3] + 680 * s) * 0.03f * dp;
@@ -816,6 +893,7 @@ final class Keys extends View {
             fill.setColor(Tools.withAlpha(0xFFFFFFFF, (int) (220 * k)));
             c.drawCircle(sx, sy, 1.1f * dp * k, fill);
         }
+        return any;
     }
 
     private boolean search() {
@@ -843,7 +921,7 @@ final class Keys extends View {
         line.setColor(0x66FFFFFF);
         c.drawCircle(cx, cy, half - dp, line);
         text.setColor(onColor(tone));
-        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setTypeface(MEDIUM);
         text.setTextSize(28 * dp * s);
         c.drawText(shown(k), cx, cy + 10 * dp * s, text);
     }
@@ -855,7 +933,7 @@ final class Keys extends View {
         line.setStrokeWidth(1.2f * dp);
         line.setColor(Tools.withAlpha(tone, 200));
         c.drawRoundRect(moreBox, 18 * dp, 18 * dp, line);
-        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setTypeface(MEDIUM);
         for (int i = 0; i < more.length(); i++) {
             float mx = moreBox.left + 6 * dp + (i + 0.5f) * 40 * dp, my = moreBox.centerY();
             boolean on = i == morePick;

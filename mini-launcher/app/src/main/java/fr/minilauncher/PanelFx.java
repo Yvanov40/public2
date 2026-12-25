@@ -197,6 +197,12 @@ final class PanelFx {
         }
     }
 
+    /** Image suivante : pleine cadence quand il se passe quelque chose, 60 par seconde au plus sinon. */
+    private void next(View v) {
+        if (glass.busy()) v.postInvalidateOnAnimation();
+        else v.postInvalidateDelayed(16);
+    }
+
     /** Forme du panneau (coins arrondis selon sa position). */
     private void shape(Path out, RectF r) {
         float c = Math.max(0f, store.panelRadius() * dp - r.left);
@@ -217,7 +223,7 @@ final class PanelFx {
             r.set(0, 0, w, h);
             shape(clip, r);
             glass.back(c, clip, 0, 0, w, h, strength, speed);
-            s.panel.postInvalidateOnAnimation();
+            next(s.panel);
         }
     }
 
@@ -311,7 +317,7 @@ final class PanelFx {
             path.addRoundRect(r, radius - stroke, radius - stroke, Path.Direction.CW);
             float turn = ((SystemClock.uptimeMillis() - born) % turnMs) / (float) turnMs * 360f;
             comet.draw(c, path, w / 2f, h / 2f, -turn, stroke, glass.color(), strength);
-            box.postInvalidateOnAnimation();
+            next(box);
         }
     }
 }

@@ -213,7 +213,7 @@ final class Season extends View {
         }
         paint.setShader(null);
         if (kind == SNOW) drawDrift(c, w, h);
-        postInvalidateOnAnimation();
+        if (!Sheet.typing) postInvalidateOnAnimation();
     }
 
     /** Congère du bas : un bourrelet de neige lissé, légèrement bleuté dessous. */

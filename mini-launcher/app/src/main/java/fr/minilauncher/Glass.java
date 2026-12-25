@@ -55,8 +55,18 @@ final class Glass {
         tintAt = SystemClock.uptimeMillis();
     }
 
+    /** Des ondes, une couleur ou l'ouverture sont en cours : pleine cadence. */
+    boolean busy() {
+        long now = SystemClock.uptimeMillis();
+        if (now - born < 1400 || now - tintAt < TINT_MS + 40) return true;
+        for (long r : rippleAt) if (now - r < 2 * RIPPLE_MS) return true;
+        return false;
+    }
+
+    /** Couleur du moment, par paliers : chaque nouvelle couleur refait des dégradés, c'est coûteux. */
     int color() {
         float t = Math.min(1f, (SystemClock.uptimeMillis() - tintAt) / (float) TINT_MS);
+        t = (float) Math.ceil(t * 7f) / 7f;
         return 0xFF000000 | Tools.blend(from, to, t);
     }
 

@@ -129,6 +129,7 @@ final class Aurora extends View {
                 return;
             }
         }
+        if (Sheet.typing) return;
         if (music) postInvalidateOnAnimation();
         else postInvalidateDelayed(33);
     }

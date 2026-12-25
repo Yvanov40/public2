@@ -92,6 +92,10 @@ final class Depth implements SensorEventListener {
         float tx = clamp((roll - baseR) / 0.35f), ty = clamp((pitch - baseP) / 0.35f);
         curX += (tx - curX) * 0.2f;
         curY += (ty - curY) * 0.2f;
+        if (Sheet.typing) { // l'accueil est caché : seul le reflet du panneau suit
+            FolderWheelView.setTilt(curX, curY);
+            return;
+        }
         if (tilt != null) tilt.onTilt(curX, curY);
         if (!move) return;
         for (View v : near) {

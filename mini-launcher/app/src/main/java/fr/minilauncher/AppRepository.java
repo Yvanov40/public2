@@ -36,6 +36,19 @@ final class AppRepository {
         volatile Drawable icon;
         volatile boolean diskIcon; // icône provisoire lue sur le disque (à remplacer par la vraie)
 
+        private String plain, initials;
+
+        /** Nom sans accents ni majuscules (calculé une fois : la recherche le lit à chaque lettre). */
+        String plain() {
+            if (plain == null) plain = Sheet.fold(label);
+            return plain;
+        }
+
+        String initials() {
+            if (initials == null) initials = AppSearch.initials(plain());
+            return initials;
+        }
+
         AppEntry(String label, ComponentName component, ResolveInfo info, Drawable icon) {
             this.label = label;
             this.letter = letterOf(label);

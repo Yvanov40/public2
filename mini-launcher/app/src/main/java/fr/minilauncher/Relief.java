@@ -145,6 +145,7 @@ final class Relief extends View {
             c.drawBitmapMesh(photo, NX, NY, verts, 0, null, 0, photoPaint);
         }
         if (mode != 2) drawOrbs(c, force, still);
+        if (Sheet.typing) return;
         if (!still && (Math.abs(goalX - x) > 0.002f || Math.abs(goalY - y) > 0.002f)) postInvalidateOnAnimation();
         else if (mode != 2 && !still) postInvalidateDelayed(33);
     }

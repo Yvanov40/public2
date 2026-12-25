@@ -47,16 +47,23 @@ final class AppSearch {
         q.setImeOptions(EditorInfo.IME_ACTION_GO);
         List<AppRepository.AppEntry> shown = new ArrayList<>();
 
+        List<AppRepository.AppEntry> before = new ArrayList<>(); // déjà à l'écran : ils ne réapparaissent pas
+        Map<AppRepository.AppEntry, Orbit> cells = new HashMap<>();
+        List<AppRepository.AppEntry> recents = new ArrayList<>();
+        for (Object[] r : Recents.load(a, apps)) if (recents.size() < max) recents.add((AppRepository.AppEntry) r[0]);
+        List<Person> people = new ArrayList<>(); // derniers contacts trouvés
+        int[] ask = {0, 0};                       // recherche de contacts : demandée, terminée
+
         Runnable update = () -> {
             s.content.removeAllViews();
+            before.clear();
+            before.addAll(shown);
             shown.clear();
+            ask[1] = ++ask[0];
             String query = Sheet.fold(q.getText().toString().trim());
             clear[0].setVisibility(q.getText().length() > 0 ? View.VISIBLE : View.INVISIBLE);
             if (query.isEmpty()) {
-                for (Object[] r : Recents.load(a, apps)) {
-                    if (shown.size() >= max) break;
-                    shown.add((AppRepository.AppEntry) r[0]);
-                }
+                shown.addAll(recents);
                 if (!shown.isEmpty()) {
                     android.widget.TextView head = s.text("RÉCENTES", 11, Sheet.MUTED);
                     head.setLetterSpacing(0.12f);
@@ -71,18 +78,19 @@ final class AppSearch {
                     AppRepository.AppEntry only = found.get(0);
                     String typed = q.getText().toString();
                     autoOpen[0] = () -> {
-                        if (s.dialog.isShowing() && q.getText().toString().equals(typed)) open(a, s, only, null, fx);
+                        if (ask[0] != ask[1]) q.postDelayed(autoOpen[0], 120); // contacts encore en recherche
+                        else if (s.dialog.isShowing() && q.getText().toString().equals(typed)) open(a, s, only, null, fx);
                     };
                     q.postDelayed(autoOpen[0], 450);
                 }
             }
             if (grid) {
-                grid(a, s, shown, !query.isEmpty(), query, fx);
+                grid(a, s, shown, !query.isEmpty(), query, fx, before, cells);
             } else for (int i = 0; i < shown.size(); i++) {
                 AppRepository.AppEntry app = shown.get(i);
                 View row = listRow(a, s, app, query, i == 0 && !query.isEmpty());
                 float fl = store.speedFactor();
-                if (fl != 0f) { // les lignes arrivent en glissant, l'une après l'autre
+                if (fl != 0f && !before.contains(app)) { // les lignes arrivent en glissant, l'une après l'autre
                     row.setAlpha(0f);
                     row.setTranslationX(s.px(22));
                     row.animate().alpha(1f).translationX(0f).setStartDelay((long) (i * 30 * fl))
@@ -95,45 +103,52 @@ final class AppSearch {
             }
             if (fx != null) fx.lead(query.isEmpty() || shown.isEmpty() ? null : shown.get(0));
             // Outils du launcher qui correspondent (mètre, niveau, veilleuse…).
-            boolean people = !query.isEmpty() && tools(a, s, query);
-            if (people && autoOpen[0] != null) q.removeCallbacks(autoOpen[0]);
-            // Contacts dont le nom correspond, sous les applis.
-            if (!query.isEmpty() && store.searchContacts()) {
-                people |= contacts(a, s, q.getText().toString().trim(), query);
-                // Un contact trouvé : on n'ouvre pas tout seul l'unique appli, on laisse choisir.
-                if (people && autoOpen[0] != null) q.removeCallbacks(autoOpen[0]);
+            boolean tool = !query.isEmpty() && tools(a, s, query);
+            if (tool && autoOpen[0] != null) q.removeCallbacks(autoOpen[0]);
+            String text = q.getText().toString().trim();
+            Runnable nothing = () -> {
+                if (!query.isEmpty() && shown.isEmpty() && !tool) nothing(a, s, text);
+            };
+            if (query.isEmpty() || text.length() < 2 || !store.searchContacts() || !mayReadContacts(a, s)) {
+                people.clear();
+                nothing.run();
+                return;
             }
-            if (!query.isEmpty() && shown.isEmpty() && !people) {
-                String typed = q.getText().toString().trim();
-                android.widget.TextView none = s.text("Aucune appli pour « " + typed + " »", 14, Sheet.MUTED);
-                none.setGravity(android.view.Gravity.CENTER);
-                none.setPadding(s.px(22), s.px(10), s.px(22), s.px(10));
-                s.content.addView(none);
-                // Rien trouvé : le message secoue la tête, le clavier aussi.
-                if (s.keys != null) s.keys.miss();
-                if (store.speedFactor() != 0f) {
-                    android.animation.ObjectAnimator no = android.animation.ObjectAnimator.ofFloat(none,
-                            View.TRANSLATION_X, 0f, -s.px(10), s.px(9), -s.px(6), s.px(4), -s.px(2), 0f);
-                    no.setDuration(420);
-                    no.start();
-                }
-                android.widget.TextView web = s.text("Chercher sur le web   ↵", 15, s.accent);
-                web.setGravity(android.view.Gravity.CENTER);
-                web.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-                web.setPadding(s.px(16), s.px(12), s.px(16), s.px(12));
-                web.setBackground(pill(s, (s.accent & 0x00FFFFFF) | 0x26000000, (s.accent & 0x00FFFFFF) | 0x66000000, 18));
-                web.setOnClickListener(v -> web(a, s, typed));
-                android.widget.LinearLayout.LayoutParams wl = new android.widget.LinearLayout.LayoutParams(
-                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
-                wl.setMargins(s.px(18), 0, s.px(18), s.px(6));
-                s.content.addView(web, wl);
-            }
-            // Les résultats changent en fondu, sans à-coup.
-            if (store.speedFactor() != 0f && s.dialog.isShowing()) {
-                s.content.setAlpha(0.55f);
-                s.content.animate().alpha(1f).setDuration(130).start();
-            }
+            // Contacts dont le nom correspond, sous les applis. Cherchés à part, pour ne pas figer la
+            // frappe ; en attendant, ceux d'avant qui conviennent encore restent affichés.
+            people.removeIf(p -> !Sheet.fold(p.name).contains(query));
+            android.widget.LinearLayout zone = new android.widget.LinearLayout(a);
+            zone.setOrientation(android.widget.LinearLayout.VERTICAL);
+            s.content.addView(zone);
+            contactRows(a, s, zone, people, query);
+            int mine = ask[0];
+            ask[1] = 0;
+            SEEKER.execute(() -> {
+                if (ask[0] != mine) return; // une lettre de plus entre-temps
+                List<Person> found = contacts(a, text, query);
+                q.post(() -> {
+                    if (ask[0] != mine || !s.dialog.isShowing()) return;
+                    ask[1] = mine;
+                    if (!found.equals(people)) {
+                        people.clear();
+                        people.addAll(found);
+                        contactRows(a, s, zone, people, query);
+                    }
+                    // Un contact trouvé : on n'ouvre pas tout seul l'unique appli, on laisse choisir.
+                    if (people.isEmpty()) nothing.run();
+                    else if (autoOpen[0] != null) q.removeCallbacks(autoOpen[0]);
+                });
+            });
+        };
+
+        Runnable refresh = () -> {
+            update.run();
+            if (s.keys != null) guide(s, apps, Sheet.fold(q.getText().toString().trim()), shown);
+        };
+        boolean[] late = {false};
+        Runnable soon = () -> {
+            late[0] = false;
+            refresh.run();
         };
 
         q.addTextChangedListener(new TextWatcher() {
@@ -148,8 +163,10 @@ final class AppSearch {
             @Override
             public void afterTextChanged(Editable e) {
                 if (fx != null) fx.key();
-                update.run();
-                if (s.keys != null) guide(s, apps, Sheet.fold(q.getText().toString().trim()), shown);
+                // La touche s'anime d'abord ; les résultats suivent à l'image d'après.
+                late[0] = true;
+                q.removeCallbacks(soon);
+                q.postDelayed(soon, 20);
             }
         });
         q.setOnEditorActionListener((v, actionId, event) -> {
@@ -157,6 +174,10 @@ final class AppSearch {
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
                     && event.getAction() == KeyEvent.ACTION_DOWN);
             if (!enter) return false;
+            if (late[0]) {
+                q.removeCallbacks(soon);
+                soon.run();
+            }
             String text = q.getText().toString().trim();
             if (!shown.isEmpty() && !text.isEmpty()) open(a, s, shown.get(0), null, fx);
             else if (!text.isEmpty()) web(a, s, text);
@@ -169,35 +190,56 @@ final class AppSearch {
         s.typeNow();
     }
 
+    /** Rien trouvé : un mot, et la recherche sur le web. */
+    private static void nothing(Activity a, Sheet s, String typed) {
+        android.widget.TextView none = s.text("Aucune appli pour « " + typed + " »", 14, Sheet.MUTED);
+        none.setGravity(android.view.Gravity.CENTER);
+        none.setPadding(s.px(22), s.px(10), s.px(22), s.px(10));
+        s.content.addView(none);
+        // Rien trouvé : le message secoue la tête, le clavier aussi.
+        if (s.keys != null) s.keys.miss();
+        if (Store.get(a).speedFactor() != 0f) {
+            android.animation.ObjectAnimator no = android.animation.ObjectAnimator.ofFloat(none,
+                    View.TRANSLATION_X, 0f, -s.px(10), s.px(9), -s.px(6), s.px(4), -s.px(2), 0f);
+            no.setDuration(420);
+            no.start();
+        }
+        android.widget.TextView web = s.text("Chercher sur le web   ↵", 15, s.accent);
+        web.setGravity(android.view.Gravity.CENTER);
+        web.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        web.setPadding(s.px(16), s.px(12), s.px(16), s.px(12));
+        web.setBackground(pill(s, (s.accent & 0x00FFFFFF) | 0x26000000, (s.accent & 0x00FFFFFF) | 0x66000000, 18));
+        web.setOnClickListener(v -> web(a, s, typed));
+        android.widget.LinearLayout.LayoutParams wl = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        wl.setMargins(s.px(18), 0, s.px(18), s.px(6));
+        s.content.addView(web, wl);
+        }
+
     /** Le clavier montre la suite : lettres qui mènent à une appli, et celle de la première trouvée. */
     private static void guide(Sheet s, List<AppRepository.AppEntry> apps, String query, List<AppRepository.AppEntry> shown) {
         if (query.isEmpty() || shown.isEmpty()) {
             s.keys.guide(null, (char) 0, s.accent);
             return;
         }
-        List<String> names = new ArrayList<>();
-        for (AppRepository.AppEntry e : apps) {
-            String n = Sheet.fold(e.label);
-            if (matches(n, query)) names.add(n);
+        boolean[] on = new boolean[26];
+        for (AppRepository.AppEntry e : apps) { // chaque lettre qui suit la recherche dans un nom
+            String n = e.plain();
+            for (int at = n.indexOf(query); at >= 0; at = n.indexOf(query, at + 1)) follow(on, n, at + query.length());
+            if (e.initials().startsWith(query)) follow(on, e.initials(), query.length());
         }
         StringBuilder b = new StringBuilder();
-        for (char c = 'a'; c <= 'z'; c++) {
-            for (String n : names) {
-                if (matches(n, query + c)) {
-                    b.append(c);
-                    break;
-                }
-            }
-        }
-        String first = Sheet.fold(shown.get(0).label);
+        for (int i = 0; i < 26; i++) if (on[i]) b.append((char) ('a' + i));
+        String first = shown.get(0).plain();
         int at = first.indexOf(query);
         char next = at >= 0 && at + query.length() < first.length() ? first.charAt(at + query.length()) : 0;
         s.keys.guide(b.length() == 0 ? null : b.toString(), next >= 'a' && next <= 'z' ? next : 0,
                 HomeGrid.dominant(shown.get(0)));
     }
 
-    private static boolean matches(String label, String query) {
-        return label.contains(query) || initials(label).startsWith(query);
+    private static void follow(boolean[] on, String s, int at) {
+        if (at < s.length() && s.charAt(at) >= 'a' && s.charAt(at) <= 'z') on[s.charAt(at) - 'a'] = true;
     }
 
     /** Le clavier redescend (Retour, flèche du clavier, glissé) : la recherche se ferme aussi. */
@@ -232,11 +274,11 @@ final class AppSearch {
                                              Map<String, Integer> usage) {
         List<Object[]> scored = new ArrayList<>();
         for (AppRepository.AppEntry e : apps) {
-            String label = Sheet.fold(e.label);
+            String label = e.plain();
             int score;
             if (label.startsWith(query)) score = 0;
             else if (wordStarts(label, query)) score = 1;
-            else if (initials(label).startsWith(query)) score = 2;
+            else if (e.initials().startsWith(query)) score = 2;
             else if (label.contains(query)) score = 3;
             else continue;
             Integer u = usage.get(Store.key(e.component));
@@ -319,55 +361,90 @@ final class AppSearch {
         return row != null;
     }
 
-    private static boolean contacts(Activity a, Sheet s, String typed, String query) {
-        if (typed.length() < 2) return false;
+    private static boolean mayReadContacts(Activity a, Sheet s) {
         if (a.checkSelfPermission(android.Manifest.permission.READ_CONTACTS)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            android.widget.TextView ask = s.text("Chercher aussi dans les contacts  ›", 13, s.accent);
-            ask.setGravity(android.view.Gravity.CENTER);
-            ask.setPadding(s.px(16), s.px(10), s.px(16), s.px(10));
-            ask.setBackground(pill(s, 0, 0, 16));
-            ask.setOnClickListener(v -> a.requestPermissions(
-                    new String[]{android.Manifest.permission.READ_CONTACTS}, REQ_CONTACTS));
-            s.content.addView(ask);
-            return false;
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
+        android.widget.TextView ask = s.text("Chercher aussi dans les contacts  ›", 13, s.accent);
+        ask.setGravity(android.view.Gravity.CENTER);
+        ask.setPadding(s.px(16), s.px(10), s.px(16), s.px(10));
+        ask.setBackground(pill(s, 0, 0, 16));
+        ask.setOnClickListener(v -> a.requestPermissions(
+                new String[]{android.Manifest.permission.READ_CONTACTS}, REQ_CONTACTS));
+        s.content.addView(ask);
+        return false;
+    }
+
+    private static final java.util.concurrent.ExecutorService SEEKER =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** Un contact trouvé, avec tout ce qu'il faut pour l'afficher sans attendre. */
+    private static final class Person {
+        String id, key, name, number;
+        android.graphics.Bitmap face;
+        Intent whatsApp;
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Person && id.equals(((Person) o).id)
+                    && java.util.Objects.equals(number, ((Person) o).number);
         }
-        List<String[]> found = new ArrayList<>(); // {id, clé, nom, numéro, photo}
-        android.database.Cursor c = null;
-        try {
-            android.net.Uri uri = android.net.Uri.withAppendedPath(
-                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
-                    android.net.Uri.encode(typed));
-            c = a.getContentResolver().query(uri, new String[]{
-                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
-                    android.provider.ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
-                    android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                    android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
-                    android.provider.ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI},
-                    null, null, android.provider.ContactsContract.CommonDataKinds.Phone.STARRED + " DESC, "
-                            + android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+
+        @Override
+        public int hashCode() {
+            return id.hashCode();
+        }
+    }
+
+    /** Cherche les contacts, hors du fil d'affichage : le carnet peut être lent à répondre. */
+    private static List<Person> contacts(Activity a, String typed, String query) {
+        List<Person> found = new ArrayList<>();
+        android.net.Uri uri = android.net.Uri.withAppendedPath(
+                android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
+                android.net.Uri.encode(typed));
+        try (android.database.Cursor c = a.getContentResolver().query(uri, new String[]{
+                android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                android.provider.ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
+                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                android.provider.ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI},
+                null, null, android.provider.ContactsContract.CommonDataKinds.Phone.STARRED + " DESC, "
+                        + android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)) {
             java.util.Set<String> seen = new java.util.HashSet<>();
             while (c != null && c.moveToNext() && found.size() < 3) {
                 String id = c.getString(0), name = c.getString(2);
                 // Le filtre du téléphone cherche aussi dans les numéros : on ne garde que les noms.
-                if (name == null || !Sheet.fold(name).contains(query) || !seen.add(id)) continue;
-                found.add(new String[]{id, c.getString(1), name, c.getString(3), c.getString(4)});
+                if (id == null || name == null || !Sheet.fold(name).contains(query) || !seen.add(id)) continue;
+                Person p = new Person();
+                p.id = id;
+                p.key = c.getString(1);
+                p.name = name;
+                p.number = c.getString(3);
+                if (p.number != null) p.whatsApp = whatsApp(a, id, p.number);
+                if (c.getString(4) != null) {
+                    try (java.io.InputStream in = a.getContentResolver().openInputStream(android.net.Uri.parse(c.getString(4)))) {
+                        p.face = android.graphics.BitmapFactory.decodeStream(in);
+                    } catch (java.io.IOException | RuntimeException ignored) {
+                    }
+                }
+                found.add(p);
             }
         } catch (RuntimeException ignored) {
-        } finally {
-            if (c != null) c.close();
         }
-        if (found.isEmpty()) return false;
+        return found;
+    }
+
+    private static void contactRows(Activity a, Sheet s, android.widget.LinearLayout zone, List<Person> found, String query) {
+        zone.removeAllViews();
+        if (found.isEmpty()) return;
         android.widget.TextView head = s.text("CONTACTS", 11, Sheet.MUTED);
         head.setLetterSpacing(0.12f);
         head.setPadding(s.px(24), s.px(10), s.px(24), s.px(4));
-        s.content.addView(head);
-        for (String[] p : found) s.content.addView(contactRow(a, s, p, query));
-        return true;
+        zone.addView(head);
+        for (Person p : found) zone.addView(contactRow(a, s, p, query));
     }
 
     /** Un contact : photo ou initiale, nom, numéro ; à droite « Appeler » et « SMS ». */
-    private static View contactRow(Activity a, Sheet s, String[] p, String query) {
+    private static View contactRow(Activity a, Sheet s, Person p, String query) {
         android.widget.LinearLayout r = new android.widget.LinearLayout(a);
         r.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         r.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -379,18 +456,15 @@ final class AppSearch {
         android.graphics.drawable.GradientDrawable round = new android.graphics.drawable.GradientDrawable();
         round.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         round.setColor((s.accent & 0x00FFFFFF) | 0x33000000);
-        if (p[4] != null) {
+        if (p.face != null) {
             android.widget.ImageView iv = new android.widget.ImageView(a);
             iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            try {
-                iv.setImageURI(android.net.Uri.parse(p[4]));
-            } catch (RuntimeException ignored) {
-            }
+            iv.setImageBitmap(p.face);
             iv.setBackground(round);
             iv.setClipToOutline(true);
             avatar = iv;
         } else {
-            android.widget.TextView t = s.text(p[2].isEmpty() ? "?" : p[2].substring(0, 1).toUpperCase(), 17, s.accent);
+            android.widget.TextView t = s.text(p.name.isEmpty() ? "?" : p.name.substring(0, 1).toUpperCase(), 17, s.accent);
             t.setGravity(android.view.Gravity.CENTER);
             t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
             t.setBackground(round);
@@ -403,24 +477,24 @@ final class AppSearch {
         android.widget.LinearLayout texts = new android.widget.LinearLayout(a);
         texts.setOrientation(android.widget.LinearLayout.VERTICAL);
         android.widget.TextView name = s.text("", 16, Sheet.TEXT);
-        name.setText(mark(p[2], query, s.accent));
+        name.setText(mark(p.name, query, s.accent));
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         texts.addView(name);
-        if (p[3] != null) {
-            android.widget.TextView num = s.text(p[3], 12, Sheet.MUTED);
+        if (p.number != null) {
+            android.widget.TextView num = s.text(p.number, 12, Sheet.MUTED);
             num.setSingleLine(true);
             texts.addView(num);
             // Sous le nom : les façons de le joindre.
             android.widget.LinearLayout ways = new android.widget.LinearLayout(a);
             ways.setOrientation(android.widget.LinearLayout.HORIZONTAL);
             ways.setPadding(0, s.px(6), 0, s.px(2));
-            String number = android.net.Uri.encode(p[3]);
+            String number = android.net.Uri.encode(p.number);
             ways.addView(contactButton(a, s, "Appeler", s.accent,
                     new Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + number))));
             ways.addView(contactButton(a, s, "SMS", s.accent,
                     new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + number))));
-            Intent wa = whatsApp(a, p[0], p[3]);
+            Intent wa = p.whatsApp;
             if (wa != null) ways.addView(contactButton(a, s, "WhatsApp", 0xFF4ADE80, wa));
             texts.addView(ways);
         }
@@ -430,7 +504,7 @@ final class AppSearch {
             s.dialog.dismiss();
             try {
                 a.startActivity(new Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts
-                        .getLookupUri(Long.parseLong(p[0]), p[1])).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        .getLookupUri(Long.parseLong(p.id), p.key)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (RuntimeException ignored) {
             }
         });
@@ -606,8 +680,48 @@ final class AppSearch {
     }
 
     /** Grille d'icônes (4 par ligne), la première mise en avant quand on a tapé quelque chose. */
+    /** Icône dessinée une fois pour toutes : l'original se recompose à chaque copie. */
+    private static android.graphics.drawable.Drawable still(Activity a, AppRepository.AppEntry app, int size) {
+        android.graphics.drawable.Drawable d = Sheet.copy(app.icon);
+        if (d == null || d instanceof android.graphics.drawable.BitmapDrawable) return d;
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, size, size);
+        d.draw(new android.graphics.Canvas(b));
+        return new android.graphics.drawable.BitmapDrawable(a.getResources(), b);
+    }
+
+    /** Case d'une appli, gardée pendant toute la recherche : la recréer à chaque lettre fait saccader. */
+    private static Orbit cell(Activity a, Sheet s, AppRepository.AppEntry app, PanelFx fx) {
+        Orbit cell = new Orbit(a, s.accent, s.dp);
+        cell.setOrientation(android.widget.LinearLayout.VERTICAL);
+        cell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        cell.setPadding(s.px(2), s.px(8), s.px(2), s.px(8));
+        cell.setBackground(pill(s, 0, 0, 18));
+        android.widget.ImageView icon = new android.widget.ImageView(a);
+        icon.setImageDrawable(still(a, app, s.px(40)));
+        cell.addView(icon, new android.widget.LinearLayout.LayoutParams(s.px(40), s.px(40)));
+        android.widget.TextView name = s.text(app.label, 11, Sheet.TEXT);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setGravity(android.view.Gravity.CENTER);
+        name.setPadding(0, s.px(6), 0, 0);
+        cell.name = name;
+        cell.addView(name, new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
+        cell.setTag(app); // retrouvée au lancement (PanelFx.burst)
+        cell.setOnClickListener(v -> open(a, s, app, v, fx));
+        cell.setOnLongClickListener(v -> place(a, s, app));
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(s.px(2), s.px(2), s.px(2), s.px(2));
+        cell.setLayoutParams(lp);
+        return cell;
+    }
+
     private static void grid(Activity a, Sheet s, List<AppRepository.AppEntry> apps, boolean highlightFirst,
-                             String query, PanelFx fx) {
+                             String query, PanelFx fx, List<AppRepository.AppEntry> before,
+                             Map<AppRepository.AppEntry, Orbit> cells) {
         int cols = 4;
         android.widget.LinearLayout row = null;
         for (int i = 0; i < apps.size(); i++) {
@@ -623,32 +737,19 @@ final class AppSearch {
             boolean first = i == 0 && highlightFirst;
             boolean newLeader = first && !String.valueOf(app.component).equals(leader);
             if (first) leader = String.valueOf(app.component);
-            android.widget.LinearLayout cell = first && Store.get(a).speedFactor() != 0f
-                    ? new Orbit(a, s.accent, s.dp, newLeader) : new android.widget.LinearLayout(a);
-            cell.setOrientation(android.widget.LinearLayout.VERTICAL);
-            cell.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            cell.setPadding(s.px(2), s.px(8), s.px(2), s.px(8));
-            cell.setBackground(first
+            Orbit cell = cells.get(app);
+            if (cell == null) cells.put(app, cell = cell(a, s, app, fx));
+            else if (cell.getParent() != null) ((android.view.ViewGroup) cell.getParent()).removeView(cell);
+            if (first != cell.lead) cell.setBackground(first
                     ? pill(s, (s.accent & 0x00FFFFFF) | 0x2B000000, (s.accent & 0x00FFFFFF) | 0x66000000, 18)
                     : pill(s, 0, 0, 18));
-            android.widget.ImageView icon = new android.widget.ImageView(a);
-            icon.setImageDrawable(Sheet.copy(app.icon));
-            cell.addView(icon, new android.widget.LinearLayout.LayoutParams(s.px(40), s.px(40)));
-            android.widget.TextView name = s.text("", 11, Sheet.TEXT);
-            name.setText(mark(app.label, query, s.accent));
-            name.setSingleLine(true);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            name.setGravity(android.view.Gravity.CENTER);
-            name.setPadding(0, s.px(6), 0, 0);
-            cell.addView(name, new android.widget.LinearLayout.LayoutParams(
-                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
-            cell.setTag(app); // retrouvée au lancement (PanelFx.burst)
-            cell.setOnClickListener(v -> open(a, s, app, v, fx));
-            cell.setOnLongClickListener(v -> place(a, s, app));
+            cell.lead(first, newLeader);
+            CharSequence label = mark(app.label, query, s.accent);
+            if (label != app.label || cell.marked) cell.name.setText(label);
+            cell.marked = label != app.label;
             // Chaque résultat apparaît en grandissant, l'un après l'autre.
             float f = Store.get(a).speedFactor();
-            if (f != 0f) {
+            if (f != 0f && !before.contains(app)) {
                 cell.setScaleX(0.7f);
                 cell.setScaleY(0.7f);
                 cell.setAlpha(0f);
@@ -656,10 +757,7 @@ final class AppSearch {
                         .setDuration((long) (260 * f))
                         .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
             }
-            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            lp.setMargins(s.px(2), s.px(2), s.px(2), s.px(2));
-            row.addView(cell, lp);
+            row.addView(cell);
         }
         // Cases vides pour garder la largeur des colonnes sur la dernière ligne.
         if (row != null) {
@@ -680,20 +778,35 @@ final class AppSearch {
     private static final class Orbit extends android.widget.LinearLayout {
         private final int accent;
         private final float dp;
-        private long born = android.os.SystemClock.uptimeMillis();
+        private long born;
+        private boolean lead = true, marked; // en tête (halo, orbite) ; nom avec lettres en couleur
+        private android.widget.TextView name;
+
+        Orbit(android.content.Context c, int accent, float dp) {
+            this(c, accent, dp, false);
+            lead = false;
+        }
+
+        /** Prend ou perd la tête des résultats ; wave : une onde jaillit. */
+        void lead(boolean on, boolean wave) {
+            if (wave) born = android.os.SystemClock.uptimeMillis();
+            else if (on != lead) born = 0;
+            if (on != lead || wave) invalidate();
+            lead = on;
+        }
 
         Orbit(android.content.Context c, int accent, float dp, boolean wave) {
             super(c);
             this.accent = accent;
             this.dp = dp;
-            if (!wave) born = 0;
+            if (wave) born = android.os.SystemClock.uptimeMillis();
             setWillNotDraw(false);
         }
 
         @Override
         protected void dispatchDraw(android.graphics.Canvas c) {
             View icon = getChildCount() > 0 ? getChildAt(0) : null;
-            if (icon == null) {
+            if (icon == null || !lead || Store.get(getContext()).speedFactor() == 0f) {
                 super.dispatchDraw(c);
                 return;
             }
@@ -710,7 +823,7 @@ final class AppSearch {
         return false;
     }
 
-    private static String initials(String label) {
+    static String initials(String label) {
         StringBuilder b = new StringBuilder();
         for (String w : label.split("[\\s\\-_.:]+")) if (!w.isEmpty()) b.append(w.charAt(0));
         return b.toString();

@@ -21,6 +21,10 @@ d'espace (la couleur de l'appli s'ouvre alors en arc-en-ciel), « non » en roug
 correspond, touches aspirées à la fermeture, trois éclairages. Glisser à gauche depuis « effacer »
 vide le champ.
 
+18.8, fluidité : contacts cherchés hors du fil d'affichage, cases de la grille gardées d'une lettre à
+l'autre, accueil figé derrière le flou pendant la frappe (`Sheet.typing`), effets volants dans un calque
+à part, et allègement automatique si le téléphone ne suit pas (`Keys.watch`).
+
 ## Fond d'écran en 3D (18.4)
 
 Réglages > Apparence > Fond d'écran en 3D (`Relief.java`, `DepthMap.java`) : le fond suit
