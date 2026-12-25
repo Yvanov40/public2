@@ -119,6 +119,7 @@ final class Sheet {
     EditText input;          // champ que le clavier du launcher remplit (aussi celui de la recherche)
     Keys keys;
     Runnable enter;          // touche « valider » ; sinon l'action du champ, sinon le clavier se range
+    java.util.function.Supplier<List<String>> words; // recherche : noms à reconnaître en glissant (lus hors du fil d'affichage)
     Runnable closed;         // panneau fermé
     Runnable onSystemKeys;   // passage au clavier du téléphone
     private boolean ownKeys; // ce panneau a la place pour le clavier du launcher
@@ -145,13 +146,21 @@ final class Sheet {
             @Override
             public void onResize() {
                 if (keys == null) return;
-                int now = Keys.height(activity);
+                int now = keys.tall();
                 if (now == keys.getLayoutParams().height) return;
                 keys.getLayoutParams().height = now;
                 seat(now);
             }
         });
-        int h = Keys.height(activity);
+        List<AppRepository.AppEntry> apps = AppRepository.get(activity).cached();
+        java.util.function.Supplier<List<String>> extra = words;
+        keys.words(() -> {
+            List<String> all = new ArrayList<>();
+            for (AppRepository.AppEntry e : apps) all.add(e.label);
+            if (extra != null) all.addAll(extra.get());
+            return all;
+        }, extra != null);
+        int h = keys.tall();
         root.addView(keys, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, h, Gravity.BOTTOM));
         root.addView(keys.over, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -565,7 +574,7 @@ final class Sheet {
             // Mesuré sans limite : le panneau seul, pour connaître sa vraie hauteur.
             panel.measure(View.MeasureSpec.makeMeasureSpec(panel.getMeasuredWidth(), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            int room = getMeasuredHeight() - getPaddingTop() - getPaddingBottom() - Keys.height(activity) - px(top ? 8 : 16);
+            int room = getMeasuredHeight() - getPaddingTop() - getPaddingBottom() - keys.tall() - px(top ? 8 : 16);
             int over = panel.getMeasuredHeight() - room;
             if (over > 0) refit(ms, Math.max(px(60), ms.getMeasuredHeight() - over));
             super.onMeasure(w, h);

@@ -938,6 +938,8 @@ public final class SettingsActivity extends Activity {
         section("Clavier du launcher");
         toggle("Clavier du launcher", "Dans la recherche et les panneaux : le même verre, les mêmes lumières",
                 store.flag("keysOn", true), on -> store.setFlag("keysOn", on));
+        toggle("Écrire en glissant", "Trace le mot de lettre en lettre sans lever le doigt : applis, contacts et mots français",
+                store.flag("keysSwipe", true), on -> store.setFlag("keysSwipe", on));
         choice("Lumière des touches", Keys.LIGHTS, store.num("keysLight", 0), i -> store.setNum("keysLight", i));
         toggle("Effets de frappe", "Lettres qui s'envolent, étincelles, combo quand tu tapes vite",
                 store.flag("keysFx", true), on -> store.setFlag("keysFx", on));

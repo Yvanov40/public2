@@ -29,6 +29,11 @@ l'autre, accueil figé derrière le flou pendant la frappe (`Sheet.typing`), eff
 étirer les bords ; glisser au milieu déplace le clavier. Largeur 60 à 100 %, hauteur, place, espace entre
 les touches et taille des lettres se règlent aussi par curseurs. Largeur d'origine : 92 %.
 
+19.1, écriture en glissant (`Swipe.java`) : tracer un mot sans lever le doigt. Le tracé est comparé, sur le
+téléphone, aux noms d'applis, d'outils et de contacts (si permis), puis à 16 000 mots français courants
+(`resources/fr/minilauncher/mots.txt`, tirés de pyspellchecker, licence MIT jointe). Les autres mots possibles
+s'affichent au-dessus des touches ; ⌫ juste après efface le mot entier. Réglage « Écrire en glissant ».
+
 ## Widgets du launcher (18.9)
 
 Appui long dans le vide > Widget : 21 widgets dessinés par le launcher (`Minis.java`, `MiniView.java`,

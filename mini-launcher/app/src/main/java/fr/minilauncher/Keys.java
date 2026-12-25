@@ -161,6 +161,7 @@ final class Keys extends View {
         glass = new Glass(dp);
         glass.reset(tint);
         speed = store.speedFactor();
+        swipeOn = store.flag("keysSwipe", true);
         toneNow = glass.color();
         over = new View(c) {
             @Override
@@ -237,8 +238,17 @@ final class Keys extends View {
         bl = (w - body) * Math.max(0, Math.min(1000, store.num("keysSide", 500))) / 1000f;
         br = bl + body;
         bt = s[1] * dp;
-        bb = bt + 4 * rowH + 16 * dp;
+        bb = bt + strip() + 4 * rowH + 16 * dp;
         cell = (body - 10 * dp) / 10f;
+    }
+
+    /** Hauteur voulue maintenant : la taille choisie, plus la rangée des mots proposés. */
+    int tall() {
+        return height(getContext()) + (int) strip();
+    }
+
+    private float strip() {
+        return alts != null && alts.size() > 1 ? 42 * dp : 0f;
     }
 
     private boolean edit;          // réglage au doigt : les bords s'étirent, le milieu déplace
@@ -252,6 +262,7 @@ final class Keys extends View {
 
     void edit() {
         letGo(false);
+        propose(null);
         edit = true;
         grip = 0;
         Haptics.play(this, HapticFeedbackConstants.LONG_PRESS);
@@ -380,7 +391,7 @@ final class Keys extends View {
 
     @Override
     protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), height(getContext()));
+        setMeasuredDimension(MeasureSpec.getSize(w), tall());
     }
 
     // ------------------------------------------------------------ touches
@@ -410,7 +421,7 @@ final class Keys extends View {
     private void layout(int w) {
         if (w == 0) return;
         reload(w);
-        float side = bl + 5 * dp, top = bt + 8 * dp;
+        float side = bl + 5 * dp, top = bt + strip() + 8 * dp;
         int i = 0;
         for (int row = 0; row < 2; row++) {
             for (int k = 0; k < 10; k++) place(keys.get(i++), side + k * cell, cell, top + row * rowH);
@@ -428,6 +439,243 @@ final class Keys extends View {
             place(keys.get(i++), px, n * cell, top + 3 * rowH);
             px += n * cell;
         }
+        if (!signs) for (Key k : keys) { // le tracé d'un mot se mesure en largeurs de touche
+            int c = k.type == CHAR ? k.text.charAt(0) - 'a' : -1;
+            if (c < 0 || c > 25) continue;
+            keyX[c] = (k.r.centerX() - bl) / cell;
+            keyY[c] = (k.r.centerY() - top) / cell;
+        }
+    }
+
+    // ------------------------------------------------------------ écriture en glissant
+
+    private final float[] keyX = new float[26], keyY = new float[26];
+    private final Swipe brain = new Swipe(keyX, keyY);
+    private final boolean swipeOn;
+    private boolean query;           // recherche : un mot tracé remplace le précédent
+    private boolean swiping;
+    private float shiftY;
+    private static final int TRACK = 1200;
+    private final float[] trackX = new float[TRACK], trackY = new float[TRACK];
+    private int track;               // points du tracé en cours ; 0 = le doigt n'est pas parti d'une lettre
+    private Key crossed;
+    private long swipeEnd, guessAt, swipedAt, altsAt;
+    private String guess;            // mot pressenti, affiché au-dessus du doigt
+    private int guessTurn;
+    private List<String> alts;       // mots proposés, celui du champ compris
+    private int chosen, wordAt, wordEnd;
+    private static final java.util.concurrent.ExecutorService READER =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "glisse");
+                t.setDaemon(true);
+                return t;
+            });
+
+    /** Vocabulaire du panneau, lu hors du fil d'affichage. search : ces mots passent avant tout. */
+    void words(java.util.function.Supplier<List<String>> names, boolean search) {
+        query = search;
+        if (!swipeOn) return;
+        READER.execute(() -> {
+            brain.own(names.get());
+            Swipe.load();
+        });
+    }
+
+    /** Un mot vient d'être tracé : laisser le temps de le corriger avant d'ouvrir quoi que ce soit. */
+    boolean justSwiped() {
+        return swipedAt > 0 && SystemClock.uptimeMillis() - swipedAt < 400;
+    }
+
+    private void trackPoint(float px, float py) {
+        if (track == 0 || track >= TRACK) return;
+        if (Math.hypot(px - trackX[track - 1], py - trackY[track - 1]) < 1.5f * dp) return;
+        trackX[track] = px;
+        trackY[track++] = py;
+    }
+
+    /** Le tracé en largeurs de touche, prêt à être lu ailleurs. */
+    private float[][] traced() {
+        float[][] t = {new float[track], new float[track]};
+        float top = bt + strip() + 8 * dp;
+        for (int i = 0; i < track; i++) {
+            t[0][i] = (trackX[i] - bl) / cell;
+            t[1][i] = (trackY[i] - top) / cell;
+        }
+        return t;
+    }
+
+    /** Le doigt a bougé ; true s'il écrit en glissant. */
+    private boolean swipeMove(MotionEvent e, int p) {
+        if (track == 0 || more != null) return false;
+        for (int h = 0; h < e.getHistorySize(); h++) trackPoint(e.getHistoricalX(p, h), e.getHistoricalY(p, h));
+        trackPoint(x, y);
+        long now = SystemClock.uptimeMillis();
+        if (!swiping) {
+            if (held == null || held.type != CHAR || Math.hypot(x - trackX[0], y - trackY[0]) < 1.1f * cell) return false;
+            swiping = true;
+            removeCallbacks(open);
+            held.upAt = now;
+            crossed = held;
+            held = null;
+            guess = null;
+            guessAt = now;
+            guessTurn++;
+        }
+        Key k = at(x, y);
+        if (k != null && k != crossed && k.type == CHAR) { // les touches traversées s'allument
+            k.upAt = now;
+            crossed = k;
+        }
+        if (now - guessAt > 110) {
+            guessAt = now;
+            float[][] t = traced();
+            int turn = guessTurn;
+            boolean q = query;
+            READER.execute(() -> {
+                if (turn != guessTurn) return;
+                List<Swipe.Guess> g = brain.read(t[0], t[1], t[0].length, 1, q);
+                String w = g.isEmpty() ? null : g.get(0).text;
+                post(() -> {
+                    if (turn != guessTurn || !swiping) return;
+                    guess = w;
+                    over.invalidate();
+                });
+            });
+        }
+        wake();
+        return true;
+    }
+
+    /** Doigt levé : le mot le plus ressemblant entre dans le champ. */
+    private void swipeDone(boolean commit) {
+        swiping = false;
+        guess = null;
+        guessTurn++;
+        swipeEnd = SystemClock.uptimeMillis();
+        wake();
+        if (!commit) return;
+        float[][] t = traced();
+        List<Swipe.Guess> g = brain.read(t[0], t[1], t[0].length, 4, query);
+        if (g.isEmpty()) {
+            propose(null);
+            miss();
+            return;
+        }
+        List<String> words = new ArrayList<>();
+        for (Swipe.Guess w : g) words.add(cased(w));
+        Editable text = field.getText();
+        String word = words.get(0);
+        swipedAt = swipeEnd;
+        if (crossed != null) strikeAt = crossed;
+        if (show && strikeAt != null) fly(word, strikeAt);
+        if (query) {
+            String was = text.toString().trim(), whole = was + " " + word;
+            if (was.isEmpty() || !brain.follows(whole)) whole = word; // « Google » puis « Maps » se suivent ; sinon, on recommence
+            wordAt = whole.length() - word.length();
+            wordEnd = whole.length();
+            text.replace(0, text.length(), whole);
+        } else {
+            int a = Math.max(0, Math.min(field.getSelectionStart(), field.getSelectionEnd()));
+            int b = Math.max(a, Math.max(field.getSelectionStart(), field.getSelectionEnd()));
+            boolean space = a > 0 && "'’(-\"".indexOf(text.charAt(a - 1)) < 0 && !Character.isWhitespace(text.charAt(a - 1));
+            wordAt = a + (space ? 1 : 0);
+            wordEnd = wordAt + word.length();
+            text.replace(a, b, (space ? " " : "") + word);
+        }
+        field.setSelection(Math.min(text.length(), wordEnd));
+        shift = false;
+        chosen = 0;
+        propose(words);
+        Haptics.play(this, HapticFeedbackConstants.KEYBOARD_TAP);
+    }
+
+    private String cased(Swipe.Guess w) {
+        if (lock) return up(w.text);
+        if (shift) return up(w.text.substring(0, 1)) + w.text.substring(1);
+        return query ? w.text.toLowerCase(java.util.Locale.FRENCH) : w.text;
+    }
+
+    /** Montre (ou range) la rangée des mots proposés. */
+    private void propose(List<String> words) {
+        float was = strip();
+        alts = words;
+        altsAt = SystemClock.uptimeMillis();
+        if (was != strip()) resized();
+        else invalidate();
+    }
+
+    /** Le mot tracé est-il toujours là, curseur juste derrière ? */
+    private boolean wordStands() {
+        return alts != null && wordEnd <= field.length() && field.getSelectionEnd() == wordEnd && field.getSelectionStart() == wordEnd
+                && field.getText().toString().substring(wordAt, wordEnd).equals(alts.get(chosen));
+    }
+
+    private void pickWord(int i) {
+        if (i == chosen || !wordStands()) return;
+        chosen = i;
+        swipedAt = SystemClock.uptimeMillis();
+        int end = wordEnd;
+        wordEnd = wordAt + alts.get(i).length();
+        field.getText().replace(wordAt, end, alts.get(i));
+        field.setSelection(wordEnd);
+        altsAt = 0;
+        Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
+        wave(bl + (br - bl) * (i + 0.5f) / alts.size(), bt + strip() / 2f);
+        wake();
+    }
+
+    private void drawWords(Canvas c, long now) {
+        if (strip() == 0f) return;
+        float w = (br - bl - 12 * dp) / alts.size(), my = bt + strip() / 2f + 3 * dp;
+        for (int i = 0; i < alts.size(); i++) {
+            float in = speed == 0f || altsAt == 0 ? 1f : Fx.easeOut((now - altsAt - 45f * i) / (260f * speed));
+            float mx = bl + 6 * dp + w * (i + 0.5f), y0 = my + (1f - in) * 16 * dp;
+            boolean on = i == chosen;
+            r.set(mx - w / 2f + 3 * dp, y0 - 15 * dp, mx + w / 2f - 3 * dp, y0 + 15 * dp);
+            fill.setColor(on ? Tools.withAlpha(toneNow, (int) (235 * in)) : Tools.withAlpha(Sheet.FIELD | 0xFF000000, (int) (170 * in)));
+            c.drawRoundRect(r, 15 * dp, 15 * dp, fill);
+            text.setTypeface(MEDIUM);
+            text.setTextSize(15 * dp);
+            float tw = text.measureText(alts.get(i)), room = w - 16 * dp;
+            if (tw > room) text.setTextSize(15 * dp * Math.max(0.55f, room / tw));
+            text.setColor(Tools.withAlpha(on ? onColor(toneNow) : Sheet.TEXT, (int) (255 * in)));
+            c.drawText(alts.get(i), mx, y0 + text.getTextSize() * 0.35f, text);
+        }
+    }
+
+    /** Le tracé : une comète qui suit le doigt et s'éteint quand il se lève. */
+    private boolean drawTrack(Canvas c, long now) {
+        float fade = swiping ? 1f : speed == 0f ? 0f : 1f - (now - swipeEnd) / 280f;
+        if (track < 2 || !swiping && (swipeEnd == 0 || fade <= 0f)) return false;
+        int from = Math.max(1, track - (lite ? 45 : 90));
+        line.setStrokeCap(Paint.Cap.ROUND);
+        for (int pass = lite ? 1 : 0; pass < 2; pass++) {
+            for (int i = from; i < track; i++) {
+                float k = (i - from + 1f) / (track - from);
+                line.setStrokeWidth((pass == 0 ? 15 : 5) * dp * (0.25f + 0.75f * k));
+                line.setColor(Tools.withAlpha(pass == 0 ? toneNow : Tools.blend(toneNow, 0xFFFFFFFF, 0.65f * k),
+                        (int) ((pass == 0 ? 40 : 230) * k * fade)));
+                c.drawLine(trackX[i - 1], trackY[i - 1], trackX[i], trackY[i], line);
+            }
+        }
+        return true;
+    }
+
+    /** Le mot pressenti, dans une pastille au-dessus du doigt. */
+    private void drawGuess(Canvas c) {
+        if (!swiping || guess == null) return;
+        text.setTypeface(MEDIUM);
+        text.setTextSize(19 * dp);
+        float half = text.measureText(guess) / 2f + 16 * dp;
+        float mx = Math.max(half + 4 * dp, Math.min(getWidth() - half - 4 * dp, x)), my = y - 62 * dp;
+        r.set(mx - half, my - 19 * dp, mx + half, my + 19 * dp);
+        fill.setColor(0xF01B1D26);
+        c.drawRoundRect(r, 19 * dp, 19 * dp, fill);
+        line.setStrokeWidth(1.4f * dp);
+        line.setColor(toneNow);
+        c.drawRoundRect(r, 19 * dp, 19 * dp, line);
+        text.setColor(0xFFF2F3F7);
+        c.drawText(guess, mx, my + 6.8f * dp, text);
     }
 
     private void place(Key k, float l, float w, float t) {
@@ -439,7 +687,7 @@ final class Keys extends View {
         // À côté du clavier réduit : rien (mais un doigt qui déborde un peu compte encore).
         if (px < bl - 14 * dp || px > br + 14 * dp || py > bb + 14 * dp) return null;
         px = Math.max(bl + 6 * dp, Math.min(br - 6 * dp, px));
-        py = Math.max(bt + 9 * dp, Math.min(bb - 9 * dp, py));
+        py = Math.max(bt + strip() + 9 * dp, Math.min(bb - 9 * dp, py));
         for (Key k : keys) if (k.r.contains(px, py)) return k;
         return null;
     }
@@ -455,6 +703,7 @@ final class Keys extends View {
     // ------------------------------------------------------------ saisie
 
     private void type(String s) {
+        propose(null);
         Editable t = field.getText();
         int a = field.getSelectionStart(), b = field.getSelectionEnd();
         if (a < 0 || b < 0) a = b = t.length();
@@ -549,6 +798,7 @@ final class Keys extends View {
     private void wipe() {
         wiped = true;
         removeCallbacks(repeat);
+        propose(null);
         if (field.getText().length() == 0) return;
         crumble(field.getText().length());
         field.getText().clear();
@@ -567,6 +817,16 @@ final class Keys extends View {
 
     private void erase() {
         Editable t = field.getText();
+        if (wordStands()) { // juste après un mot tracé : il part en entier
+            int a = wordAt, b = wordEnd;
+            if (!query && a > 0 && t.charAt(a - 1) == ' ') a--;
+            crumble(b - a);
+            propose(null);
+            t.delete(a, b);
+            autoShift();
+            return;
+        }
+        propose(null);
         combo = 0;
         if (t.length() > 0) crumble(1);
         int a = field.getSelectionStart(), b = field.getSelectionEnd();
@@ -706,6 +966,10 @@ final class Keys extends View {
         Key k = held;
         held = null;
         pointer = -1;
+        if (swiping) {
+            swipeDone(commit);
+            return;
+        }
         String extra = more;
         more = null;
         if (k == null) return;
@@ -725,16 +989,31 @@ final class Keys extends View {
         int i = e.getActionIndex();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_POINTER_DOWN:
+                float row = strip();
                 letGo(true); // frappe rapide : le doigt suivant valide la touche précédente
+                shiftY = strip() - row; // la rangée des mots vient de changer : la vue bougera, pas le doigt
                 // fall through
             case MotionEvent.ACTION_DOWN: {
                 x = downX = e.getX(i);
                 y = e.getY(i);
+                swiping = false;
+                y += shiftY;
+                shiftY = 0f;
                 moved = sliding = false;
+                track = 0;
+                if (strip() > 0f && y < bt + strip() + 3 * dp && x > bl && x < br) {
+                    pickWord(Math.max(0, Math.min(alts.size() - 1, (int) ((x - bl - 6 * dp) / ((br - bl - 12 * dp) / alts.size())))));
+                    return true;
+                }
                 Key k = at(x, y);
                 if (k == null) return true;
                 pointer = e.getPointerId(i);
                 press(k);
+                if (swipeOn && !signs && k.type == CHAR && Character.isLetter(k.text.charAt(0))) {
+                    trackX[0] = x;
+                    trackY[0] = y;
+                    track = 1;
+                }
                 wave(x, y);
                 trail.clear();
                 Haptics.play(this, HapticFeedbackConstants.CLOCK_TICK);
@@ -743,9 +1022,10 @@ final class Keys extends View {
             }
             case MotionEvent.ACTION_MOVE: {
                 int p = e.findPointerIndex(pointer);
-                if (p < 0 || held == null) return true;
+                if (p < 0 || held == null && !swiping) return true;
                 x = e.getX(p);
                 y = e.getY(p);
+                if (swipeMove(e, p)) return true;
                 trail.add(x, y);
                 if (more != null) {
                     pickMore();
@@ -823,6 +1103,8 @@ final class Keys extends View {
         if (live) glass.back(c, shape, bl, bt, bw, bh, 0.75f, f);
         for (Key k : keys) if (k != held) drawKey(c, k, now, f);
         if (held != null) drawKey(c, held, now, f); // par-dessus ses voisines
+        drawWords(c, now);
+        boolean comet = drawTrack(c, now);
         float sweep = anim ? (now - bornAt - 120) / (750f * f) : 1f;
         if (live && sweep > 0f && sweep < 1f) { // reflet qui balaie le clavier à l'ouverture
             c.save();
@@ -840,7 +1122,7 @@ final class Keys extends View {
         if (edit) drawEdit(c);
         boolean light = trail.draw(c, dp, toneNow, anim && (sliding || moved || more != null || wiped));
         // Pleine cadence pendant une animation ; au repos, les nappes dérivent bien assez lentement.
-        if (light || anim && busy(now)) {
+        if (light || comet || anim && busy(now)) {
             drawnAt = now;
             postInvalidateOnAnimation();
         } else {
@@ -862,6 +1144,7 @@ final class Keys extends View {
         boolean anim = speed != 0f, go = false;
         heatNow = heat();
         toneNow = glass.color();
+        drawGuess(c);
         if (more != null) drawMore(c);
         else if (held != null && held.type == CHAR) {
             drawDrop(c, held, now, anim);
@@ -872,6 +1155,7 @@ final class Keys extends View {
 
     /** Sans les lumières permanentes : ne redessiner que pendant une animation. */
     private boolean busy(long now) {
+        if (now - altsAt < 600 && alts != null) return true;
         if (now - bornAt < 900 || lights == 2 && strikeAt != null && now - strikeAt.upAt < 1600) return true;
         if (heatNow > 0f || now - missAt < 440 || leaveAt != 0 || now - guideAt < 460) return true;
         for (long t : waveAt) if (now - t < 760 * speed) return true;

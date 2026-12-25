@@ -81,7 +81,7 @@ final class AppSearch {
                         if (ask[0] != ask[1]) q.postDelayed(autoOpen[0], 120); // contacts encore en recherche
                         else if (s.dialog.isShowing() && q.getText().toString().equals(typed)) open(a, s, only, null, fx);
                     };
-                    q.postDelayed(autoOpen[0], 450);
+                    q.postDelayed(autoOpen[0], s.keys != null && s.keys.justSwiped() ? 1300 : 450); // mot tracé : le temps de corriger
                 }
             }
             if (grid) {
@@ -186,6 +186,7 @@ final class AppSearch {
 
         update.run();
         s.onSystemKeys = () -> closeWithKeyboard(s);
+        s.words = () -> names(a, apps, store.searchContacts());
         s.show();
         s.typeNow();
     }
@@ -359,6 +360,21 @@ final class AppSearch {
             }
         }
         return row != null;
+    }
+
+    /** Ce qu'on peut chercher en glissant : applis, outils et, s'ils sont permis, contacts. */
+    private static List<String> names(Activity a, List<AppRepository.AppEntry> apps, boolean people) {
+        List<String> out = new ArrayList<>();
+        for (AppRepository.AppEntry e : apps) out.add(e.label);
+        for (Object[] t : TOOLS) out.add((String) t[1]);
+        if (!people || a.checkSelfPermission(android.Manifest.permission.READ_CONTACTS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return out;
+        try (android.database.Cursor c = a.getContentResolver().query(android.provider.ContactsContract.Contacts.CONTENT_URI,
+                new String[]{android.provider.ContactsContract.Contacts.DISPLAY_NAME_PRIMARY}, null, null, null)) {
+            while (c != null && c.moveToNext() && out.size() < 3000) if (c.getString(0) != null) out.add(c.getString(0));
+        } catch (RuntimeException ignored) {
+        }
+        return out;
     }
 
     private static boolean mayReadContacts(Activity a, Sheet s) {
