@@ -1309,6 +1309,10 @@ public final class HomeActivity extends Activity
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == Minis.REQ_PHOTO) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) Minis.savePhoto(this, data.getData());
+            return;
+        }
         if (pendingWidgetId == -1 || pendingInfo == null) return;
         if (resultCode != RESULT_OK) {
             cancelPendingWidget();

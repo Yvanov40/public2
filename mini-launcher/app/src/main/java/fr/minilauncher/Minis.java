@@ -33,7 +33,24 @@ final class Minis {
             {"world", "Heures du monde", 3, 2}, {"sun", "Soleil", 3, 2},
             {"moon", "Lune", 2, 2}, {"compass", "Boussole", 2, 2},
             {"count", "Compte à rebours", 2, 2}, {"memory", "Stockage et mémoire", 2, 2},
-            {"year", "Le temps qui passe", 3, 2}};
+            {"year", "Le temps qui passe", 3, 2},
+            {"agenda", "Agenda", 4, 2}, {"alarm", "Prochain réveil", 2, 2},
+            {"holidays", "Jours fériés", 3, 2}, {"steps", "Pas du jour", 2, 2},
+            {"water", "Verres d'eau", 2, 2}, {"habit", "Habitude", 3, 2},
+            {"breath", "Respiration", 2, 2}, {"screen", "Temps d'écran", 3, 2},
+            {"net", "Débit Internet", 3, 2}, {"photo", "Photo", 2, 2},
+            {"planets", "Système solaire", 3, 3}, {"proverb", "Proverbe du jour", 4, 1},
+            {"pet", "Compagnon", 2, 2}, {"dice", "Dés", 2, 2},
+            {"coin", "Pile ou face", 2, 2}, {"ttt", "Morpion", 2, 2},
+            {"counter", "Compteur", 2, 2}};
+
+    /** La galerie, par thème. */
+    static final String[][] SHELVES = {
+            {"Heure et dates", "clock", "date", "digital", "month", "holidays", "agenda", "alarm", "count", "year", "world"},
+            {"Ciel", "weather", "sun", "moon", "planets", "compass"},
+            {"Au quotidien", "todo", "note", "habit", "water", "steps", "breath", "timer", "chrono", "counter"},
+            {"Téléphone", "battery", "memory", "screen", "net", "light", "volume", "toggles", "music"},
+            {"Pour le plaisir", "pet", "photo", "dice", "coin", "ttt", "proverb"}};
 
     static final String PREFIX = "mini:";
 
@@ -82,9 +99,23 @@ final class Minis {
             others.run();
         });
         s.content.addView(more);
+        for (String[] shelf : SHELVES) {
+            TextView head = s.text(shelf[0].toUpperCase(java.util.Locale.FRENCH), 11, Sheet.MUTED);
+            head.setLetterSpacing(0.12f);
+            head.setPadding(s.px(24), s.px(14), s.px(24), s.px(6));
+            s.content.addView(head);
+            shelf(a, s, shelf, pick);
+        }
+        s.show();
+    }
+
+    private static void shelf(Activity a, Sheet s, String[] shelf, Pick pick) {
         LinearLayout line = null;
         int used = 0;
-        for (Object[] k : KINDS) {
+        for (int at = 1; at < shelf.length; at++) {
+            Object[] k = KINDS[0];
+            for (Object[] x : KINDS) if (x[0].equals(shelf[at])) k = x;
+            String type = (String) k[0];
             int w = (Integer) k[2], h = (Integer) k[3];
             int units = w == 4 ? 2 : 1; // une ligne = deux petits aperçus ou un large
             if (line == null || used + units > 2) {
@@ -98,7 +129,8 @@ final class Minis {
             LinearLayout card = new LinearLayout(a);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(s.px(4), s.px(4), s.px(4), s.px(10));
-            MiniView view = new MiniView(a, PREFIX + k[0] + ":apercu", true);
+            MiniView view = MiniMore.make(a, PREFIX + type + ":apercu", true);
+            view.lazy = true;
             card.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     s.px(units == 2 ? (h == 1 ? 96 : 190) : 160)));
             TextView t = s.text(k[1] + "  " + w + " × " + h, 13, Sheet.TEXT);
@@ -109,12 +141,11 @@ final class Minis {
             card.setContentDescription(k[1] + ", " + w + " sur " + h);
             card.setOnClickListener(v -> {
                 s.dialog.dismiss();
-                pick.on((String) k[0], w, h);
+                pick.on(type, w, h);
             });
             line.addView(card, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, units));
         }
         if (used == 1) line.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));
-        s.show();
     }
 
     private static Sheet.Item row(String label, String sub) {
@@ -164,6 +195,50 @@ final class Minis {
                 names.add("Villes…");
                 acts.add(() -> zones(a, key));
                 break;
+            case "counter":
+            case "habit":
+                names.add("Nom…");
+                acts.add(() -> Sheet.askName(a, name(key), st.text(key + ":name") == null ? "" : st.text(key + ":name"), t -> {
+                    st.setText(key + ":name", t);
+                    MiniView.wakeAll(type(key));
+                }));
+                if (type(key).equals("habit")) {
+                    names.add("Cocher ou décocher hier");
+                    acts.add(() -> {
+                        MiniMore.flipDay(st, key, MiniMore.today() - 1);
+                        MiniView.wakeAll("habit");
+                    });
+                } else {
+                    names.add("Remettre à zéro");
+                    acts.add(() -> clear(st, key, "n"));
+                }
+                break;
+            case "coin":
+                names.add("Remettre à zéro");
+                acts.add(() -> clear(st, key, "heads", "tails", "side"));
+                break;
+            case "ttt":
+                names.add("Remettre le score à zéro");
+                acts.add(() -> clear(st, key, "won", "lost", "board", "last"));
+                break;
+            case "water":
+                names.add("Enlever un verre");
+                acts.add(() -> {
+                    String n = st.text(key + ":n");
+                    if (n != null && !n.equals("0")) st.setText(key + ":n", String.valueOf(Integer.parseInt(n) - 1));
+                    MiniView.wakeAll("water");
+                });
+                names.add("Objectif…");
+                acts.add(() -> goal(a, key, new int[]{4, 5, 6, 7, 8, 9, 10, 12}, 8, " verres"));
+                break;
+            case "steps":
+                names.add("Objectif…");
+                acts.add(() -> goal(a, key, new int[]{3000, 5000, 6000, 8000, 10000, 12000, 15000}, 8000, " pas"));
+                break;
+            case "photo":
+                names.add("Choisir la photo…");
+                acts.add(() -> pickPhoto(a, key));
+                break;
             default:
                 break;
         }
@@ -176,8 +251,68 @@ final class Minis {
                     MiniView.wakeAll(null);
                 }));
         names.add("Retirer de l'accueil");
-        acts.add(remove);
+        acts.add(() -> {
+            remove.run();
+            if (type(key).equals("photo")) MiniMore.photoFile(a, key).delete(); // la copie, pas l'original
+        });
         Sheet.list(a, name(key), names.toArray(new String[0]), i -> acts.get(i).run());
+    }
+
+    private static void clear(Store st, String key, String... names) {
+        for (String n : names) st.setText(key + ":" + n, null);
+        MiniView.wakeAll(type(key));
+    }
+
+    private static void goal(Activity a, String key, int[] steps, int usual, String unit) {
+        Store st = Store.get(a);
+        String[] names = new String[steps.length];
+        String cur = st.text(key + ":goal");
+        int at = 0;
+        for (int i = 0; i < steps.length; i++) {
+            names[i] = steps[i] + unit;
+            if (cur == null ? steps[i] == usual : cur.equals(String.valueOf(steps[i]))) at = i;
+        }
+        Menus.choose(a, "Objectif du jour", names, at, i -> {
+            st.setText(key + ":goal", String.valueOf(steps[i]));
+            MiniView.wakeAll(type(key));
+        });
+    }
+
+    static final int REQ_PHOTO = 90;
+
+    /** Choix d'une photo : seule celle qui est choisie est lue, sans autorisation. */
+    static void pickPhoto(Activity a, String key) {
+        Store.get(a).setText("miniPhotoFor", key);
+        try {
+            a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_PHOTO);
+        } catch (RuntimeException e) {
+            Toast.makeText(a, "Aucune appli ne sait choisir une photo sur ce téléphone", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    static void savePhoto(Activity a, android.net.Uri uri) {
+        String key = Store.get(a).text("miniPhotoFor");
+        if (key == null) return;
+        android.content.Context app = a.getApplicationContext();
+        java.io.File to = MiniMore.photoFile(app, key), tmp = new java.io.File(to.getPath() + ".tmp");
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                android.graphics.Bitmap b = Relief.decode(app, uri, 900, 900);
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                    ok = b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, o);
+                }
+                ok = ok && tmp.renameTo(to);
+            } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
+                ok = false;
+            }
+            tmp.delete();
+            boolean done = ok;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (done) MiniView.wakeAll(null);
+                else Toast.makeText(app, "Cette image n'a pas pu être lue", Toast.LENGTH_SHORT).show();
+            });
+        }, "photo-widget").start();
     }
 
     private static void color(Activity a, String key) {

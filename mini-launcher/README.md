@@ -45,6 +45,12 @@ ne se redessinent que si leur contenu change. Météo : Open-Meteo, sans compte 
 ses coordonnées sont envoyées, la position du téléphone n'est jamais lue. Musique : demande l'accès aux
 notifications. Minuteur : la sonnerie est celle de l'appli Horloge.
 
+19.2, 17 widgets de plus (`MiniMore.java`) et une galerie rangée par thème : agenda, prochain réveil, jours
+fériés (France), pas du jour, verres d'eau, habitude, respiration, temps d'écran, débit Internet, photo, système
+solaire, proverbe, compagnon, dés, pile ou face, morpion, compteur. Autorisations demandées seulement en
+touchant le widget : agenda (lecture), activité physique (pas), accès aux données d'utilisation (temps
+d'écran). Rien n'est envoyé. La photo est copiée en réduit dans le launcher.
+
 ## Fond d'écran en 3D (18.4)
 
 Réglages > Apparence > Fond d'écran en 3D (`Relief.java`, `DepthMap.java`) : le fond suit

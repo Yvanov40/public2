@@ -40,33 +40,33 @@ import java.util.TimeZone;
  * modules. Il s'anime quelques secondes quand on revient ou qu'on le touche, puis se calme : au
  * repos il ne se redessine que quand son contenu change.
  */
-final class MiniView extends View {
+class MiniView extends View {
 
-    private static final long AWAKE = 5000, GROW = 900;
+    static final long AWAKE = 5000, GROW = 900;
     private static final List<WeakReference<MiniView>> ALL = new ArrayList<>();
-    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL),
+    static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL),
             BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD),
             LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL);
 
     final String key, type;
-    private final boolean demo;
-    private final Store st;
-    private final float dp;
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF box = new RectF(), r = new RectF();
-    private final Path path = new Path(), clip = new Path();
+    final boolean demo;
+    final Store st;
+    final float dp;
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    final RectF box = new RectF(), r = new RectF();
+    final Path path = new Path(), clip = new Path();
     private final Fx.Comet comet = new Fx.Comet();
-    private final Calendar cal = Calendar.getInstance();
+    final Calendar cal = Calendar.getInstance();
 
     // Cadre du dessin, recalculé à chaque image.
-    private float L, T, R, B, W, H, cx, cy, s, radius;
-    private int accent, ink, soft;
-    private float grow, anim; // arrivée 0 → 1 ; temps d'animation (s), arrêté au repos
-    private long now, wokeAt, lastAt, tapAt;
-    private float tapX, tapY;
+    float L, T, R, B, W, H, cx, cy, s, radius;
+    int accent, ink, soft;
+    float grow, anim; // arrivée 0 → 1 ; temps d'animation (s), arrêté au repos
+    long now, wokeAt, lastAt, tapAt;
+    float tapX, tapY;
 
-    private Shader glass, rim;
+    Shader glass, rim;
     private float glassW, glassH;
     private int glassFor;
 
@@ -114,6 +114,7 @@ final class MiniView extends View {
             if (type.equals("music")) MiniData.listenMusic(getContext());
             if (type.equals("weather")) MiniData.refreshWeather(getContext(), false);
             sense(type.equals("compass"));
+            woke();
         }
         invalidate();
     }
@@ -130,6 +131,26 @@ final class MiniView extends View {
             }
         }
     }
+
+    // ------------------------------------------------------------ prises pour MiniMore
+
+    void more(Canvas c) {
+    }
+
+    long pace(long calm) {
+        return calm;
+    }
+
+    void press(Activity a, float x, float y) {
+        wokeAt = tapAt; // il rejoue son arrivée
+    }
+
+    void woke() {
+    }
+
+    /** Aperçu de la galerie : il attend d'être à l'écran pour s'animer. */
+    boolean lazy;
+    private final android.graphics.Rect seen = new android.graphics.Rect();
 
     private final Runnable tick = this::invalidate;
 
@@ -167,7 +188,7 @@ final class MiniView extends View {
                 rest = 20_000;
                 break;
             default:
-                rest = 60_000 - wall % 60_000;
+                rest = pace(60_000 - wall % 60_000);
         }
         if (moves && now - wokeAt < AWAKE) rest = Math.min(rest, 33);
         postDelayed(tick, Math.max(16, rest));
@@ -175,11 +196,11 @@ final class MiniView extends View {
 
     // ------------------------------------------------------------ réglages du widget
 
-    private String data(String name) {
+    String data(String name) {
         return st.text(key + ":" + name);
     }
 
-    private long num(String name) {
+    long num(String name) {
         try {
             String v = data(name);
             return v == null ? 0 : Long.parseLong(v);
@@ -188,7 +209,7 @@ final class MiniView extends View {
         }
     }
 
-    private void put(String name, long v) {
+    void put(String name, long v) {
         st.setText(key + ":" + name, String.valueOf(v));
     }
 
@@ -197,6 +218,15 @@ final class MiniView extends View {
     @Override
     protected void onDraw(Canvas c) {
         now = SystemClock.uptimeMillis();
+        if (lazy) {
+            if (!getLocalVisibleRect(seen)) {
+                removeCallbacks(tick);
+                postDelayed(tick, 150);
+                return;
+            }
+            lazy = false;
+            wokeAt = now;
+        }
         float f = st.speedFactor();
         grow = f == 0f ? 1f : Math.min(1f, (now - wokeAt) / (GROW * f));
         if (f != 0f) anim += Math.min(0.1f, Math.max(0f, (now - lastAt) / 1000f));
@@ -252,7 +282,7 @@ final class MiniView extends View {
             case "compass": compass(c); break;
             case "world": world(c); break;
             case "toggles": toggles(c); break;
-            default: break;
+            default: more(c);
         }
         lights(c, bg);
         plan();
@@ -304,7 +334,7 @@ final class MiniView extends View {
     // ------------------------------------------------------------ outils de dessin
 
     /** Texte posé sur sa ligne de base, rétréci au besoin pour tenir dans maxW. align −1, 0, 1. */
-    private float text(Canvas c, String t, float x, float y, float size, int color, int align, Typeface face, float maxW) {
+    float text(Canvas c, String t, float x, float y, float size, int color, int align, Typeface face, float maxW) {
         tp.setTypeface(face);
         tp.setTextSize(size);
         tp.setColor(color);
@@ -323,7 +353,7 @@ final class MiniView extends View {
     }
 
     /** Grand nombre : blanc en haut, couleur du widget en bas, centré verticalement sur y. */
-    private float big(Canvas c, String t, float x, float y, float size, int align, float maxW) {
+    float big(Canvas c, String t, float x, float y, float size, int align, float maxW) {
         tp.setTypeface(BOLD);
         tp.setTextSize(size);
         float w = tp.measureText(t);
@@ -341,13 +371,13 @@ final class MiniView extends View {
         return w;
     }
 
-    private void dot(Canvas c, float x, float y, float rad, int color) {
+    void dot(Canvas c, float x, float y, float rad, int color) {
         p.setStyle(Paint.Style.FILL);
         p.setColor(color);
         c.drawCircle(x, y, rad, p);
     }
 
-    private void line(Canvas c, float x1, float y1, float x2, float y2, float w, int color) {
+    void line(Canvas c, float x1, float y1, float x2, float y2, float w, int color) {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeWidth(w);
@@ -356,14 +386,14 @@ final class MiniView extends View {
     }
 
     /** Point brillant : un halo et son cœur blanc. */
-    private void spark(Canvas c, float x, float y, float rad, int color) {
+    void spark(Canvas c, float x, float y, float rad, int color) {
         dot(c, x, y, rad * 2.6f, Tools.withAlpha(color, 0x30));
         dot(c, x, y, rad * 1.7f, Tools.withAlpha(color, 0x60));
         dot(c, x, y, rad, Color.WHITE);
     }
 
     /** Anneau lumineux : le rail, puis la part remplie avec son halo et sa pointe. */
-    private void ring(Canvas c, float x, float y, float rad, float w, float part, int color) {
+    void ring(Canvas c, float x, float y, float rad, float w, float part, int color) {
         part = Math.max(0f, Math.min(1f, part));
         r.set(x - rad, y - rad, x + rad, y + rad);
         p.setStyle(Paint.Style.STROKE);
@@ -382,7 +412,7 @@ final class MiniView extends View {
         spark(c, x + (float) Math.cos(a) * rad, y + (float) Math.sin(a) * rad, w * 0.42f, color);
     }
 
-    private void bar(Canvas c, float x1, float x2, float y, float w, float part, int color) {
+    void bar(Canvas c, float x1, float x2, float y, float w, float part, int color) {
         part = Math.max(0f, Math.min(1f, part));
         line(c, x1, y, x2, y, w, Tools.withAlpha(ink, 0x1E));
         if (part <= 0.001f) return;
@@ -392,22 +422,22 @@ final class MiniView extends View {
         spark(c, x, y, w * 0.45f, color);
     }
 
-    private static String two(int n) {
+    static String two(int n) {
         return n < 10 ? "0" + n : String.valueOf(n);
     }
 
-    private static String name(Calendar c, String pattern) {
+    static String name(Calendar c, String pattern) {
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(pattern, Locale.FRENCH);
         f.setTimeZone(c.getTimeZone());
         return f.format(c.getTime());
     }
 
-    private static String cap(String t) {
+    static String cap(String t) {
         return t.isEmpty() ? t : t.substring(0, 1).toUpperCase(Locale.FRENCH) + t.substring(1);
     }
 
     /** Message au centre quand il manque quelque chose (une ville, une autorisation…). */
-    private void ask(Canvas c, String title, String sub) {
+    void ask(Canvas c, String title, String sub) {
         float size = Math.max(11 * dp, Math.min(17 * dp, s * 0.17f));
         text(c, title, cx, cy - size * 0.1f, size, ink, 0, BOLD, W);
         text(c, sub, cx, cy + size * 1.15f, size * 0.74f, accent, 0, MEDIUM, W);
@@ -632,7 +662,7 @@ final class MiniView extends View {
         dot(c, x, y, rad * 0.52f, col);
     }
 
-    private void crescent(Canvas c, float x, float y, float rad, int col) {
+    void crescent(Canvas c, float x, float y, float rad, int col) {
         path.reset();
         path.addCircle(x, y, rad, Path.Direction.CW);
         Path cut = new Path();
@@ -900,12 +930,12 @@ final class MiniView extends View {
 
     // ------------------------------------------------------------ téléphone
 
-    private int level = 72;
-    private boolean charging;
+    int level = 72;
+    boolean charging;
     private float heat;
     private long full = -1, batteryAt;
 
-    private void readBattery() {
+    void readBattery() {
         if (demo || (batteryAt > 0 && now - batteryAt < 3000)) return;
         batteryAt = now;
         try {
@@ -923,15 +953,13 @@ final class MiniView extends View {
         }
     }
 
-    private void battery(Canvas c) {
-        readBattery();
-        int col = level <= 15 && !charging ? 0xFFFF6B6B : level <= 30 && !charging ? 0xFFFFB86B : charging ? 0xFF7EE0A1 : accent;
-        // Le liquide monte jusqu'au niveau, deux vagues en opposition, des bulles pendant la charge.
-        float fill = level / 100f * Fx.easeOut(grow), y = box.bottom - box.height() * fill;
+    /** Remplit le widget jusqu'à fill (0–1) ; renvoie la hauteur de la surface. */
+    float liquid(Canvas c, float fill, int col) {
+        float y = box.bottom - box.height() * fill;
         c.save();
         c.clipPath(clip);
         for (int k = 0; k < 2; k++) {
-            float amp = (level >= 99 ? 0 : 3.2f * dp) * (1f + (1f - grow) * 2.5f), len = box.width() * (k == 0 ? 0.9f : 0.65f);
+            float amp = (fill >= 0.99f ? 0 : 3.2f * dp) * (1f + (1f - grow) * 2.5f), len = box.width() * (k == 0 ? 0.9f : 0.65f);
             path.reset();
             path.moveTo(box.left, box.bottom);
             for (int i = 0; i <= 24; i++) {
@@ -947,6 +975,17 @@ final class MiniView extends View {
             c.drawPath(path, p);
             p.setShader(null);
         }
+        c.restore();
+        return y;
+    }
+
+    private void battery(Canvas c) {
+        readBattery();
+        int col = level <= 15 && !charging ? 0xFFFF6B6B : level <= 30 && !charging ? 0xFFFFB86B : charging ? 0xFF7EE0A1 : accent;
+        // Le liquide monte jusqu'au niveau, deux vagues en opposition, des bulles pendant la charge.
+        float y = liquid(c, level / 100f * Fx.easeOut(grow), col);
+        c.save();
+        c.clipPath(clip);
         if (charging) {
             for (int i = 0; i < 9; i++) {
                 float t = (anim * (0.22f + i % 3 * 0.07f) + i * 0.31f) % 1f;
@@ -966,7 +1005,7 @@ final class MiniView extends View {
         if (charging && !flat) bolt(c, wide ? R - s * 0.2f : cx, wide ? cy : T + s * 0.09f, s * (wide ? 0.4f : 0.13f), 0xFFFFE07A);
     }
 
-    private void bolt(Canvas c, float x, float y, float h, int col) {
+    void bolt(Canvas c, float x, float y, float h, int col) {
         path.reset();
         path.moveTo(x + h * 0.12f, y - h * 0.5f);
         path.lineTo(x - h * 0.28f, y + h * 0.08f);
@@ -980,7 +1019,7 @@ final class MiniView extends View {
         c.drawPath(path, p);
     }
 
-    private static String span(long ms) {
+    static String span(long ms) {
         long m = Math.max(1, ms / 60000);
         return m >= 60 ? m / 60 + " h " + two((int) (m % 60)) : m + " min";
     }
@@ -1119,7 +1158,7 @@ final class MiniView extends View {
         return m <= 0 ? 10 : m;
     }
 
-    private void play(Canvas c, float x, float y, float h, int col) {
+    void play(Canvas c, float x, float y, float h, int col) {
         path.reset();
         path.moveTo(x - h * 0.7f, y - h);
         path.lineTo(x + h, y);
@@ -1764,12 +1803,12 @@ final class MiniView extends View {
                 break;
             }
             default:
-                wokeAt = tapAt; // il rejoue son arrivée
+                press(a, x, y);
         }
         invalidate();
     }
 
-    private void calendar(Activity a) {
+    void calendar(Activity a) {
         Minis.open(a, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("content://com.android.calendar/time/" + System.currentTimeMillis())));
     }
 

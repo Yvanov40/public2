@@ -397,7 +397,7 @@ final class HomeGrid extends FrameLayout {
     private View appView(Store.HomeItem it) {
         if (Minis.is(it.key)) {
             MiniView v = miniViews.get(it.key);
-            if (v == null) miniViews.put(it.key, v = new MiniView(getContext(), it.key, false));
+            if (v == null) miniViews.put(it.key, v = MiniMore.make(getContext(), it.key, false));
             return v;
         }
         if (Store.isBubble(it.key)) {

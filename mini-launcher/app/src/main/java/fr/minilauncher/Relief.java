@@ -213,7 +213,7 @@ final class Relief extends View {
         }, "relief-import").start();
     }
 
-    private static Bitmap decode(Context c, Uri uri, int w, int h) throws IOException {
+    static Bitmap decode(Context c, Uri uri, int w, int h) throws IOException {
         if (android.os.Build.VERSION.SDK_INT >= 28) { // remet aussi la photo à l'endroit
             return android.graphics.ImageDecoder.decodeBitmap(
                     android.graphics.ImageDecoder.createSource(c.getContentResolver(), uri), (d, info, s) -> {
