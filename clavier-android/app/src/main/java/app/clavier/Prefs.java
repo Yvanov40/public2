@@ -1,0 +1,58 @@
+package app.clavier;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** Tous les réglages, lus d'un coup. */
+public final class Prefs {
+    public String layout, theme, dictLang;
+    public boolean numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
+            frenchSpace, preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
+            dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, swapPunct;
+    public int keyHeight, vibrate, longPress, autocorrect, oneHandWidth, swipeFreq, swipeShape, swipeTol, bottomPad;
+
+    public static SharedPreferences sp(Context c) {
+        return c.getSharedPreferences("reglages", Context.MODE_PRIVATE);
+    }
+
+    public static Prefs load(Context c) {
+        SharedPreferences s = sp(c);
+        Prefs p = new Prefs();
+        p.layout = s.getString("layout", "azerty");
+        p.theme = s.getString("theme", "auto");
+        p.dictLang = s.getString("dictLang", "fr-FR");
+        p.numberRow = s.getBoolean("numberRow", false);
+        p.digitHints = s.getBoolean("digitHints", true);
+        p.swipe = s.getBoolean("swipe", true);
+        p.trail = s.getBoolean("trail", true);
+        p.autoSpace = s.getBoolean("autoSpace", true);
+        p.swipeDeleteWord = s.getBoolean("swipeDeleteWord", true);
+        p.autoCap = s.getBoolean("autoCap", true);
+        p.doubleSpace = s.getBoolean("doubleSpace", true);
+        p.frenchSpace = s.getBoolean("frenchSpace", false);
+        p.preview = s.getBoolean("preview", true);
+        p.sound = s.getBoolean("sound", false);
+        p.spaceCursor = s.getBoolean("spaceCursor", true);
+        p.delSwipe = s.getBoolean("delSwipe", true);
+        p.english = s.getBoolean("english", false);
+        p.dictOffline = s.getBoolean("dictOffline", false);
+        p.dictContinuous = s.getBoolean("dictContinuous", true);
+        p.dictCommands = s.getBoolean("dictCommands", true);
+        p.recapture = s.getBoolean("recapture", true);
+        p.oneHand = s.getBoolean("oneHand", false);
+        p.oneHandRight = s.getBoolean("oneHandRight", true);
+        p.t9Mode = s.getBoolean("t9Mode", false);
+        p.learn = s.getBoolean("learn", true);
+        p.swapPunct = s.getBoolean("swapPunct", true);
+        p.keyHeight = s.getInt("keyHeight", 54);
+        p.vibrate = s.getInt("vibrate", 12);
+        p.longPress = s.getInt("longPress", 320);
+        p.autocorrect = s.getInt("autocorrect", 1);
+        p.oneHandWidth = s.getInt("oneHandWidth", 78);
+        p.swipeFreq = s.getInt("swipeFreq", 55);
+        p.swipeShape = s.getInt("swipeShape", 90);
+        p.swipeTol = s.getInt("swipeTol", 100);
+        p.bottomPad = s.getInt("bottomPad", 0);
+        return p;
+    }
+}

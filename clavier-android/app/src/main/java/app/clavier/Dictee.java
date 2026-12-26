@@ -1,0 +1,135 @@
+package app.clavier;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+
+import java.util.ArrayList;
+
+/** Dictée vocale par la reconnaissance d'Android, en continu si demandé. */
+public final class Dictee implements RecognitionListener {
+
+    public interface Callback {
+        void onPartial(String text);
+        void onFinal(String text);
+        void onLevel(float rms);
+        void onStopped(String error);
+    }
+
+    private final Context ctx;
+    private final Callback cb;
+    private SpeechRecognizer rec;
+    private boolean running, continuous, offline;
+    private String lang = "fr-FR";
+    private boolean gotSpeech;
+
+    public Dictee(Context c, Callback cb) {
+        this.ctx = c;
+        this.cb = cb;
+    }
+
+    public static boolean available(Context c) {
+        return SpeechRecognizer.isRecognitionAvailable(c);
+    }
+
+    public boolean running() { return running; }
+
+    public void start(String lang, boolean continuous, boolean offline) {
+        this.lang = lang;
+        this.continuous = continuous;
+        this.offline = offline;
+        running = true;
+        if (rec == null) create();
+        listen();
+    }
+
+    private void create() {
+        if (offline && Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) {
+            rec = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx);
+        } else {
+            rec = SpeechRecognizer.createSpeechRecognizer(ctx);
+        }
+        rec.setRecognitionListener(this);
+    }
+
+    private void listen() {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.getPackageName());
+        if (offline) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        // laisser parler plus longtemps avant de couper
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
+        if (Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY);
+        gotSpeech = false;
+        try {
+            rec.startListening(i);
+        } catch (Exception e) {
+            stop();
+            cb.onStopped("Dictée impossible : " + e.getMessage());
+        }
+    }
+
+    public void stop() {
+        running = false;
+        if (rec != null) {
+            try { rec.stopListening(); rec.cancel(); rec.destroy(); } catch (Exception ignored) { }
+            rec = null;
+        }
+    }
+
+    @Override public void onReadyForSpeech(Bundle b) { }
+    @Override public void onBeginningOfSpeech() { gotSpeech = true; }
+    @Override public void onRmsChanged(float v) { cb.onLevel(v); }
+    @Override public void onBufferReceived(byte[] b) { }
+    @Override public void onEndOfSpeech() { }
+    @Override public void onEvent(int t, Bundle b) { }
+
+    @Override
+    public void onPartialResults(Bundle b) {
+        ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (r != null && !r.isEmpty() && running) cb.onPartial(r.get(0));
+    }
+
+    @Override
+    public void onResults(Bundle b) {
+        ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (r != null && !r.isEmpty() && running) cb.onFinal(r.get(0));
+        else cb.onPartial("");
+        again();
+    }
+
+    @Override
+    public void onError(int error) {
+        if (!running) return;
+        boolean silence = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+        if (silence && continuous) { cb.onPartial(""); again(); return; }
+        String msg;
+        switch (error) {
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: msg = "Autorisez le micro dans les réglages du clavier"; break;
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: msg = "Pas de réseau (essayez la dictée hors ligne)"; break;
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: msg = "Reconnaissance occupée, réessayez"; break;
+            case SpeechRecognizer.ERROR_NO_MATCH:
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: msg = null; break;
+            case 13: /* ERROR_LANGUAGE_NOT_SUPPORTED */ msg = "Langue non disponible hors ligne"; break;
+            case 12: /* ERROR_LANGUAGE_UNAVAILABLE */ msg = "Langue pas encore téléchargée"; break;
+            default: msg = "Erreur de dictée (" + error + ")";
+        }
+        stop();
+        cb.onStopped(msg);
+    }
+
+    private void again() {
+        if (running && continuous) listen();
+        else { stop(); cb.onStopped(null); }
+    }
+}

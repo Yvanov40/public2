@@ -1,0 +1,101 @@
+name: APK Clavier
+
+# Compile le clavier (swipe, dictée, une main, T9) et le publie dans la release « clavier ».
+# clavier.apk est toujours la dernière version.
+on:
+  push:
+    paths:
+      - 'clavier-android/**'
+      - '.github/workflows/clavier-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clavier-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clavier-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+          cache-read-only: false
+
+      # Clé de signature fixe, gardée d'une compilation à l'autre (sinon Android
+      # refuse d'installer la mise à jour par-dessus l'ancienne version)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.clavier/signing.keystore
+          key: clavier-signing-v1
+
+      - name: Clé de signature
+        env:
+          KS_B64: ${{ secrets.CLAVIER_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.CLAVIER_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p "$HOME/.clavier"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$HOME/.clavier/secret.keystore"
+            echo "CLAVIER_KEYSTORE=$HOME/.clavier/secret.keystore" >> "$GITHUB_ENV"
+            echo "CLAVIER_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            KS="$HOME/.clavier/signing.keystore"
+            if [ ! -f "$KS" ]; then
+              echo "Création de la clé de signature"
+              keytool -genkeypair -keystore "$KS" -alias clavier -keyalg RSA -keysize 2048 \
+                -validity 20000 -storepass clavier-ci -keypass clavier-ci -dname "CN=Clavier"
+            else
+              echo "Clé de signature réutilisée"
+            fi
+            echo "CLAVIER_KEYSTORE=$KS" >> "$GITHUB_ENV"
+            echo "CLAVIER_KEYSTORE_PASSWORD=clavier-ci" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilation
+        run: |
+          ARGS="assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.${{ github.run_number }}"
+          gradle $ARGS || { echo "Nouvelle tentative dans 60 s"; sleep 60; gradle $ARGS; }
+
+      - name: Nommer l'APK avec sa version
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "clavier-v${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk clavier.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clavier-v${{ github.run_number }}
+          path: clavier-android/clavier-v${{ github.run_number }}.apk
+
+      - name: Retirer les anciennes versions de la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view clavier -R "${{ github.repository }}" --json assets -q '.assets[].name' 2>/dev/null \
+            | grep -E '^clavier-v[0-9]+\.apk$' \
+            | xargs -r -n1 gh release delete-asset clavier -R "${{ github.repository }}" -y || true
+
+      - name: Publier (release « clavier »)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: clavier
+          name: Clavier v${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          body: "Version 0.${{ github.run_number }} — compilée depuis ${{ github.sha }}. `clavier.apk` est toujours la dernière version."
+          files: |
+            clavier-android/clavier-v${{ github.run_number }}.apk
+            clavier-android/clavier.apk

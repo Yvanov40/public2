@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.clavier'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.clavier.swipe'
+        minSdk 26
+        targetSdk 35
+        versionCode((project.findProperty('versionCode') ?: '1') as int)
+        versionName(project.findProperty('versionName') ?: '0.1')
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('CLAVIER_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('CLAVIER_KEYSTORE_PASSWORD')
+                keyAlias 'clavier'
+                keyPassword System.getenv('CLAVIER_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('CLAVIER_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        encoding 'UTF-8'
+    }
+
+    androidResources {
+        noCompress 'txt'
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
