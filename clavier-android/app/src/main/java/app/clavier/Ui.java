@@ -107,7 +107,7 @@ final class Ui {
         s.setSingleLine(true);
         s.setEllipsize(TextUtils.TruncateAt.END);
         s.setPadding(0, px(4), 0, 0);
-        t.addView(s);
+        t.addView(s, lp(-2, -2, 0));
         t.setBackground(ripple(on ? gradient(15) : round(p.key, 15), 15));
         t.setContentDescription(label + (on ? ", activé" : ", désactivé"));
         t.setOnClickListener(l);
@@ -205,7 +205,7 @@ final class Ui {
             it.addView(v, lp(px(66), px(48), 0));
             TextView t = text(Palette.NOMS[i], 11.5f, id.equals(cur) ? p.text : p.dim, true);
             t.setPadding(0, px(4), 0, 0);
-            it.addView(t);
+            it.addView(t, lp(-2, -2, 0));
             it.setContentDescription("Thème " + Palette.NOMS[i]);
             it.setOnClickListener(x -> sp.edit().putString("theme", id).apply());
             LinearLayout.LayoutParams l = lp(-2, -2, 0);

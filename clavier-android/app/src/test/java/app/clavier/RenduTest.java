@@ -18,7 +18,7 @@ public class RenduTest {
   void ev(int a,float x,float y){ MotionEvent e=MotionEvent.obtain(0,SystemClock.uptimeMillis(),a,x,y,0); v.dispatchTouchEvent(e); e.recycle(); }
   Disposition.Key k(int code){ for(List<Disposition.Key> r:v.disposition().rows) for(Disposition.Key q:r) if(q.code==code) return q; throw new RuntimeException(""+code); }
   void settle(){ for(int i=0;i<40;i++){ idle(16); v.draw(new Canvas(Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888))); } }
-  @Before public void init(){ c=RuntimeEnvironment.getApplication(); c.setTheme(android.R.style.Theme_Material_NoActionBar); v=new ClavierView(c); v.setListener(new L()); }
+  @Before public void init(){ c=RuntimeEnvironment.getApplication(); c.setTheme(android.R.style.Theme_Material_NoActionBar); v=new ClavierView(c); v.setListener(new L()); Robolectric.buildActivity(Activity.class).setup().get().setContentView(v); }
   Prefs p(String t){ Prefs p=Prefs.load(c); p.theme=t; return p; }
   @Test public void themes() throws Exception{
     for(String t:Palette.IDS){ v.configure(p(t),Disposition.lettres("azerty",false,true)); put(); v.setShift(t.equals("clair")?1:0); v.setSuggestions(t.equals("ocean")||t.equals("clair")?Arrays.asList("bonjoir","bonjour","bonsoir"):null,1); settle(); save(v,"theme-"+t);} }
@@ -39,8 +39,8 @@ public class RenduTest {
     v.configure(p("ocean"),Disposition.lettres("azerty",false,true)); put(); v.setDictation(true,"je serai là vers midi"); for(int i=0;i<20;i++){v.setRms(8);idle(16);v.draw(new Canvas(Bitmap.createBitmap(9,9,Bitmap.Config.ARGB_8888)));} save(v,"g-dictee");
   }
   @Test public void ecrans() throws Exception{
-    Prefs.sp(c).edit().putString("theme","clair").putInt("majVersion",9).putString("majUrl","https://x").putString("majNotes","Nouveau design").commit();
-    FrameLayout f=new FrameLayout(c); v.configure(Prefs.load(c),Disposition.lettres("azerty",false,true)); f.addView(v,new FrameLayout.LayoutParams(-1,-2)); Panneau pa=new Panneau(c,v.palette(),Prefs.load(c),null,false); f.addView(pa,new FrameLayout.LayoutParams(-1,-1)); f.measure(View.MeasureSpec.makeMeasureSpec(1179,View.MeasureSpec.EXACTLY),0); f.layout(0,0,1179,f.getMeasuredHeight()); idle(50); save(f,"p-panneau");
+    Prefs.sp(c).edit().putString("theme","clair").putLong("majDate",System.currentTimeMillis()).putInt("majVersion",9).putString("majUrl","https://x").putString("majNotes","Nouveau design").commit();
+    FrameLayout f=new FrameLayout(c); v.configure(Prefs.load(c),Disposition.lettres("azerty",false,true)); ((ViewGroup)v.getParent()).removeView(v); f.addView(v,new FrameLayout.LayoutParams(-1,-2)); Panneau pa=new Panneau(c,v.palette(),Prefs.load(c),null,false); f.addView(pa,new FrameLayout.LayoutParams(-1,-1)); f.measure(View.MeasureSpec.makeMeasureSpec(1179,View.MeasureSpec.EXACTLY),0); f.layout(0,0,1179,f.getMeasuredHeight()); idle(50); save(f,"p-panneau");
     for(String t:new String[]{"clair","aurore"}){ Prefs.sp(c).edit().putString("theme",t).commit();
     Activity a=Robolectric.buildActivity(Reglages.class).setup().get(); idle(100); ViewGroup s=(ViewGroup)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0); View r=s.getChildAt(0); r.measure(View.MeasureSpec.makeMeasureSpec(1179,View.MeasureSpec.EXACTLY),0); r.layout(0,0,1179,r.getMeasuredHeight()); r.setBackgroundColor(v.palette().of(c,t).bg1); save(r,"r-"+t); a.finish(); }
   }

@@ -798,6 +798,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             String b = charBefore();
             if (!b.isEmpty() && !Character.isWhitespace(b.charAt(0)) && "'’-(«\"/\n\u202F\u00A0@#".indexOf(b.charAt(0)) < 0) {
                 ic.commitText(" ", 1);
+                // « fin. » + espace automatique : la majuscule n'était pas encore possible avant l'espace
+                if (shift == 0) updateShift();
             }
         }
         boolean firstUp = shift > 0, allUp = shift == 2;

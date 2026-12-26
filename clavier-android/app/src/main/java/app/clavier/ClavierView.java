@@ -583,8 +583,8 @@ public final class ClavierView extends View {
         pFill.setShader(new LinearGradient(tx[s], ty[s], tx[tn - 1] + 1, ty[tn - 1] + 1, pal.accent2, pal.accent, Shader.TileMode.CLAMP));
         float fade = mode == M_SWIPE ? 1 : clamp(1 - (n - tt[tn - 1]) / (float) Math.max(1, life));
         for (int pass = 0; pass < 2; pass++) {
-            buildRibbon(s, n, life, pass == 0 ? 11 * dp : 4.6f * dp);
-            pFill.setAlpha((int) ((pass == 0 ? 60 : 235) * fade));
+            buildRibbon(s, n, life, pass == 0 ? 10 * dp : 3.4f * dp);
+            pFill.setAlpha((int) ((pass == 0 ? 55 : 215) * fade));
             c.drawPath(ribbon, pFill);
         }
         pFill.setShader(null);

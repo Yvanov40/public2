@@ -408,7 +408,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
             majTitre.setText("Version " + v);
             long d = sp.getLong("majDate", 0);
             majTexte.setText(erreur != null ? erreur : d == 0 ? "Pas encore vérifié."
-                    : "Le clavier est à jour. Vérifié " + android.text.format.DateUtils.getRelativeTimeSpanString(d, System.currentTimeMillis(), 60000).toString().toLowerCase() + ".");
+                    : "Le clavier est à jour. Vérifié " + (System.currentTimeMillis() - d < 60000 ? "à l'instant" : android.text.format.DateUtils.getRelativeTimeSpanString(d, System.currentTimeMillis(), 60000).toString().toLowerCase()) + ".");
             majBouton.setText("Vérifier maintenant");
         }
     }
