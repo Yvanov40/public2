@@ -1,7 +1,7 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
-> Task :app:generateReleaseResValues
-> Task :app:javaPreCompileRelease
 > Task :app:checkReleaseAarMetadata
+> Task :app:javaPreCompileRelease
+> Task :app:generateReleaseResValues
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
@@ -12,10 +12,10 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:javaPreCompileReleaseUnitTest
-> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseShaders
 > Task :app:mergeReleaseAssets
 > Task :app:processReleaseUnitTestJavaRes
+> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
@@ -33,18 +33,20 @@ SaisieTest > ponctuation PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
 SaisieTest > panneau PASSED
-SaisieTest > curseurAilleurs PASSED
 RenduTest > ecrans PASSED
+SaisieTest > curseurAilleurs PASSED
 SaisieTest > apostrophes PASSED
+RenduTest > gestes PASSED
 SaisieTest > t9 PASSED
 SaisieTest > maj PASSED
-RenduTest > gestes PASSED
-SaisieTest > swipe PASSED
 RenduTest > themes PASSED
+SaisieTest > swipe PASSED
+SaisieTest > espaceAuto PASSED
 SaisieTest > apostrophesTapees PASSED
 SaisieTest > corrige PASSED
 SaisieTest > reprise PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798312505276.json
+SaisieTest > espaceAutoChiffres PASSED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798320426450.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
