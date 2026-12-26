@@ -1,0 +1,26 @@
+name: Clavier — clé de signature
+
+# Tous les 3 jours, relit la clé de signature de l'APK Clavier (gardée dans le cache de sa branche).
+# Sans accès pendant 7 jours, GitHub l'effacerait et Android refuserait les mises à jour de l'appli.
+# La tâche se réactive elle-même à chaque passage : GitHub ne la coupe pas, même sans activité sur le dépôt.
+on:
+  schedule:
+    - cron: '23 4 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  cle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Relire la clé de signature
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run clavier-apk.yml --ref ccr-69c563a3-gz8qj3 -f cle=true -R "${{ github.repository }}"
+
+      - name: Rester active indéfiniment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/clavier-cle.yml/enable"
