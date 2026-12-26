@@ -1,7 +1,4 @@
-• Nouveau design : 9 thèmes, icônes dessinées, touches réglables.
-• Animations : touches, trace lumineuse, changements de page, dictée.
-• Le mot s'affiche en haut pendant que vous glissez.
-• Appui long sur ?123 : réglages rapides.
-• Mises à jour depuis l'appli.
-• Corrigé : effacer après une correction automatique la retire vraiment.
-• Corrigé : majuscule quand on glisse un mot après un point.
+• Mots à apostrophe : glissez « cest », « jai », « quil », « leau », « daccord »… sans passer par l'apostrophe.
+• Mots composés : peut-être, rendez-vous, week-end, là-bas, est-ce, dis-moi…
+• 43 000 formes de verbes et mots qui manquaient.
+• Tapés sans apostrophe, « cest » et « jai » deviennent « c'est » et « j'ai ».

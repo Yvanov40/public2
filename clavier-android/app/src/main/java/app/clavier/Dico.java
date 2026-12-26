@@ -327,7 +327,7 @@ public final class Dico {
 
         // 1. même forme sans accents (accents retrouvés) et complétions
         int lo = lowerBound(tn), scanned = 0;
-        for (int k = lo; k < byNorm.length && scanned < 25000; k++, scanned++) {
+        for (int k = lo; k < byNorm.length && scanned < 60000; k++, scanned++) {
             int i = byNorm[k];
             if (!norms[i].startsWith(tn)) break;
             consider(i, tn, low, tapsOk ? taps : null, centers, freqW, seen);
@@ -446,7 +446,9 @@ public final class Dico {
         int ti = indexOf(low);
         if (ti >= 0) {
             // mot connu : on ne change que pour des accents bien plus fréquents (ou en mode fort)
-            if (best.kind == 1 && cost(ti) - cost(best.idx) > 70) return best.w;
+            // (et des apostrophes encore plus nettes : « quelle » reste, « dune » devient « d'une »)
+            boolean apos = best.w.indexOf('\'') >= 0 && low.indexOf('\'') < 0;
+            if (best.kind == 1 && cost(ti) - cost(best.idx) > (apos ? 120 : 70)) return best.w;
             if (level >= 2 && best.kind == 3 && cost(ti) - cost(best.idx) > 250 && typed.length() > 2) return best.w;
             return null;
         }
@@ -466,7 +468,7 @@ public final class Dico {
             if (t9[byT9[m]].compareTo(code) < 0) lo = m + 1; else hi = m;
         }
         ArrayList<Cand> c = new ArrayList<>();
-        for (int k = lo, s = 0; k < byT9.length && s < 6000; k++, s++) {
+        for (int k = lo, s = 0; k < byT9.length && s < 60000; k++, s++) {
             int i = byT9[k];
             if (!t9[i].startsWith(code)) break;
             addT9(c, i, code);

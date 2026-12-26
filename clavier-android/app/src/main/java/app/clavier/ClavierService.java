@@ -744,7 +744,15 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         while (i > 0 && (Character.isLetter(b.charAt(i - 1)) || b.charAt(i - 1) == '-')) i--;
         String w = b.substring(i);
         if (w.length() < 1 || w.length() > 30) return;
-        if (i > 0 && b.charAt(i - 1) == '\'') return; // après une élision, on laisse
+        if (i > 0 && b.charAt(i - 1) == '\'') {
+            // « c'es| » : on reprend le mot entier s'il commence par une élision, sinon on laisse
+            int j = i - 1;
+            while (j > 0 && Character.isLetter(b.charAt(j - 1))) j--;
+            Dico d = dico();
+            if (j == i - 1 || d == null || !d.known(b.substring(j, i))) return;
+            w = b.substring(j);
+            if (w.length() > 30) return;
+        }
         // positions : centres des touches
         float[][] cs = view.centers();
         String nm = Dico.norm(w);

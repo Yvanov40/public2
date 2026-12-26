@@ -29,6 +29,9 @@ public class SaisieTest {
   @Test public void annule(){ type("bonjoir "); assertEquals("Bonjour ",txt()); tap(Disposition.DEL); assertEquals("Bonjoir",txt()); }
   @Test public void swipe(){ glide("bonjour"); glide("tout"); glide("monde"); assertEquals("Bonjour tout monde",txt()); type("."); assertEquals("Bonjour tout monde.",txt()); glide("merci"); assertEquals("Bonjour tout monde. Merci",txt()); tap(Disposition.DEL); assertEquals("Bonjour tout monde. ",txt()); }
   @Test public void ponctuation(){ type("salut ,"); assertEquals("Salut, ",txt()); type("oui  "); assertEquals("Salut, oui. ",txt()); }
+  @Test public void apostrophes(){ glide("cest"); glide("jai"); glide("dabord"); glide("aujourdhui"); assertEquals("C'est j'ai d'abord aujourd'hui",txt()); tap(Disposition.DEL); assertEquals("C'est j'ai d'abord ",txt()); }
+  @Test public void apostrophesTapees(){ type("cest quil jai "); assertEquals("C'est qu'il j'ai ",txt()); type("peutetre "); assertEquals("C'est qu'il j'ai peut-être ",txt()); }
+  @Test public void reprise(){ type("c'est "); tap(Disposition.DEL); tap(Disposition.DEL); type("t "); assertEquals("C'est ",txt()); }
   @Test public void elision(){ type("j'aime l'eau "); assertEquals("J'aime l'eau ",txt()); }
   @Test public void rapide(){ // annonces de curseur en retard
     type("oui "); lent=true; tap('m'); s.onUpdateSelection(3,3,4,4,-1,-1); lent=true; tap('e'); tap('r'); lent=false; sel[0]=sel[1]=e.getSelectionStart(); type("ci "); assertEquals("Oui merci ",txt()); }
