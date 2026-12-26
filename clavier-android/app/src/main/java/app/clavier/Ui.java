@@ -265,7 +265,7 @@ final class Ui {
             key(c, x0 + kw, m + 5 * d + 2 * kh, 3 * kw, kh, d);
             q.setStyle(Paint.Style.STROKE);
             q.setStrokeWidth(ring != 0 ? 2.4f * d : d);
-            q.setColor(ring != 0 ? ring : Palette.alpha(p.dim, 0.35f));
+            q.setColor(ring != 0 ? ring : Palette.alpha(p.dim, p.verre ? 0.9f : 0.35f));
             float e = ring != 0 ? 1.3f * d : m;
             c.drawRoundRect(e, e, w - e, h - e, 12 * d, 12 * d, q);
         }

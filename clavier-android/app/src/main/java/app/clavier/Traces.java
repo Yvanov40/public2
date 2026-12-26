@@ -28,6 +28,21 @@ final class Traces {
         }
     }
 
+    /** Un tracé compact, compté depuis le centre de la première rangée : mot, puis points en centièmes de touche. */
+    static String ligne(String mot, float[] pts, int n, float[][] centers) {
+        float haut = centers['a' - 'a'][1];
+        for (float[] c : centers) if (c[1] < haut) haut = c[1];
+        float gauche = 99;
+        for (float[] c : centers) if (c[0] < gauche) gauche = c[0];
+        float[] q = pts.clone();
+        for (int i = 0; i < n; i++) { q[2 * i] += 0.5f - gauche; q[2 * i + 1] += 0.5f - haut; }
+        StringBuilder s = new StringBuilder(mot).append('\t').append(n).append('\t');
+        int pas = Math.max(1, n / 40);
+        for (int i = 0; i < n; i += pas) point(s, q, i);
+        if ((n - 1) % pas != 0) point(s, q, n - 1);
+        return s.toString();
+    }
+
     private static void point(StringBuilder s, float[] p, int i) {
         s.append(Math.round(p[2 * i] * 100)).append(',').append(Math.round(p[2 * i + 1] * 100)).append(' ');
     }

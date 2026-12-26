@@ -49,7 +49,9 @@ public final class ClavierView extends View {
     private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pIcon = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pBg = new Paint();
+    private final Paint pBg = new Paint(), pBord = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Appelé à chaque touche et pendant le glissé (la lumière du thème Verre réagit). */
+    Runnable pulse;
     private final Paint pAccent = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rf = new RectF();
     private final Path ribbon = new Path();
@@ -130,6 +132,8 @@ public final class ClavierView extends View {
         vib = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
         audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         pText.setTextAlign(Paint.Align.CENTER);
+        pBord.setStyle(Paint.Style.STROKE);
+        pBord.setStrokeWidth(dp);
     }
 
     public void setListener(Listener l) { listener = l; }
@@ -213,7 +217,7 @@ public final class ClavierView extends View {
     protected void onMeasure(int wSpec, int hSpec) {
         sizes();
         int rows = disp == null ? 4 : disp.rows.size();
-        int h = (int) (stripH + rows * rowPx() + (4 + (prefs == null ? 0 : prefs.bottomPad)) * dp);
+        int h = (int) (stripH + rows * rowPx() + ((pal != null && pal.verre ? 11 : 4) + (prefs == null ? 0 : prefs.bottomPad)) * dp);
         setMeasuredDimension(MeasureSpec.getSize(wSpec), h);
     }
 
@@ -232,7 +236,7 @@ public final class ClavierView extends View {
     private void layoutKeys() {
         if (disp == null || getWidth() == 0) return;
         sizes();
-        float side = 3 * dp, full = getWidth() - 2 * side;
+        float side = (pal != null && pal.verre ? 9 : 3) * dp, full = getWidth() - 2 * side;
         areaW = reduced() ? full * prefs.oneHandWidth / 100f : full;
         areaX = side + (reduced() && prefs.oneHandRight ? full - areaW : 0);
         float rh = rowPx(), unit = areaW / disp.rowUnits, y = stripH;
@@ -301,7 +305,7 @@ public final class ClavierView extends View {
         boolean anim = animer();
         boolean more = false;
 
-        c.drawPaint(pBg);
+        if (!pal.verre) c.drawPaint(pBg); // la vitre est derrière la vue
 
         // glissement du mode une main
         if (anim && (Math.abs(drawX - areaX) > 0.5f || Math.abs(drawW - areaW) > 0.5f)) {
@@ -358,7 +362,7 @@ public final class ClavierView extends View {
         float gx = 2.6f * dp, gy = 4 * dp;
         float hw = ((r - l) / 2 - gx) * scale, hh = (k.h / 2 - gy) * scale;
         rf.set(cx - hw, cy - hh, cx + hw, cy + hh);
-        float rad = Math.min(prefs.radius * dp, hh);
+        float rad = Math.min(prefs.radius * (pal.verre ? 1.7f : 1) * dp, Math.min(hh, hw));
         boolean primary = k.code == Disposition.ENTER || (k.code == Disposition.SHIFT && shift == 2);
         int base = k.special ? pal.keySpecial : pal.key;
         boolean solid = prefs.borders || k.special || k.code == ' ' || press > 0.02f || k.glow > 0.02f;
@@ -378,8 +382,13 @@ public final class ClavierView extends View {
                 c.drawRoundRect(rf, rad, rad, pFill);
                 rf.offset(0, -1.6f * dp);
             }
+            if (pal.verre) s *= 0.66f + 0.2f * Math.max(press, k.glow);
             pFill.setColor(Palette.alpha(col, a * s));
             c.drawRoundRect(rf, rad, rad, pFill);
+            if (pal.verre) { // arête de verre
+                pBord.setColor(Palette.alpha(0xFFFFFFFF, a * (0.13f + 0.45f * Math.max(press, k.glow))));
+                c.drawRoundRect(rf, rad, rad, pBord);
+            }
         }
         c.save();
         c.scale(scale, scale, cx, cy);
@@ -421,6 +430,11 @@ public final class ClavierView extends View {
             return;
         }
         if (k.code == ' ') {
+            if (pal.verre && spaceLabel.length() > 0) {
+                float hw = Math.min((r - l) * 0.2f, 30 * dp);
+                pill(c, cx, cy + k.h * 0.1f, hw, 1.2f * dp, txt);
+                return;
+            }
             text(c, spaceLabel, cx, cy, u * 0.24f, dim, tfNormal);
             // repères : la barre se glisse
             if (prefs.spaceCursor && r - l > 90 * dp) {
@@ -536,7 +550,7 @@ public final class ClavierView extends View {
     }
 
     private float[] panelBox() {
-        float left = areaX > 6 * dp ? 0 : areaX + areaW, right = areaX > 6 * dp ? areaX : getWidth();
+        float left = prefs.oneHandRight ? 0 : areaX + areaW, right = prefs.oneHandRight ? areaX : getWidth();
         return new float[]{left, right};
     }
 
@@ -550,7 +564,7 @@ public final class ClavierView extends View {
             float y = top + h * (i == 0 ? 0.32f : 0.68f);
             pFill.setColor(Palette.alpha(pal.keySpecial, 0.85f));
             c.drawCircle(cx, y, r, pFill);
-            Icones.draw(c, i == 1 ? Icones.AGRANDIR : (areaX > 6 * dp ? Icones.GAUCHE : Icones.DROITE), cx, y, r * 1.0f, pal.dim, false, pIcon);
+            Icones.draw(c, i == 1 ? Icones.AGRANDIR : (prefs.oneHandRight ? Icones.GAUCHE : Icones.DROITE), cx, y, r * 1.0f, pal.dim, false, pIcon);
         }
     }
 
@@ -685,7 +699,7 @@ public final class ClavierView extends View {
         float W = getWidth(), H = getHeight(), cx = W / 2, cy = stripH + (H - stripH) * 0.46f;
         float to = clamp((rms + 2) / 11f);
         level += (to - level) * (1 - (float) Math.exp(-dt / 70f));
-        pFill.setColor(Palette.alpha(pal.bg2, 0.94f * in));
+        pFill.setColor(Palette.alpha(pal.bg2, (pal.verre ? 0.82f : 0.94f) * in));
         c.drawRect(0, stripH, W, H, pFill);
         // barres sonores de part et d'autre du micro
         float t = n / 1000f, bw = 4 * dp, step = 9 * dp;
@@ -714,6 +728,7 @@ public final class ClavierView extends View {
     // ---------------------------------------------------------------- gestes
 
     private void feedback() {
+        if (pulse != null) pulse.run();
         if (prefs.vibrate > 0 && vib != null) {
             try {
                 vib.vibrate(VibrationEffect.createOneShot(prefs.vibrate, VibrationEffect.DEFAULT_AMPLITUDE));
@@ -753,6 +768,7 @@ public final class ClavierView extends View {
                 // points intermédiaires pour un tracé fluide
                 for (int h = 0; h < e.getHistorySize(); h++) move(e.getHistoricalX(p, h), e.getHistoricalY(p, h));
                 move(e.getX(p), e.getY(p));
+                if (mode == M_SWIPE && pulse != null) pulse.run();
                 liveWord();
                 break;
             }

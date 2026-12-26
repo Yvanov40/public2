@@ -33,6 +33,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".Entrainement"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
         <service
             android:name=".ClavierService"
             android:exported="true"

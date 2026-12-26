@@ -108,6 +108,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(this);
         stopDictation();
         saveUser();
+        if (Build.VERSION.SDK_INT >= 31 && flou != null) getSystemService(android.view.WindowManager.class).removeCrossWindowBlurEnabledListener(flou);
         super.onDestroy();
     }
 
@@ -300,13 +301,93 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         checkUpdates();
     }
 
+    // ---- thème Verre : la fenêtre du clavier est elle-même la vitre
+
+    private Vitre.Fond fond;
+    private Vitre.Reflet reflet;
+    private boolean refletAnime;
+    private java.util.function.Consumer<Boolean> flou;
+
+    private boolean flouPossible() {
+        if (Build.VERSION.SDK_INT < 31) return false;
+        android.view.WindowManager m = getSystemService(android.view.WindowManager.class);
+        return m != null && m.isCrossWindowBlurEnabled();
+    }
+
+    /** Sans flou (téléphone ancien, économie d'énergie), la vitre se fait plus opaque pour rester lisible. */
+    private float opacite(boolean flou) {
+        float o = 1 - p.vitre / 100f;
+        return flou ? o : Math.max(o, 0.88f);
+    }
+
+    private void verre(Window w, boolean oui) {
+        android.view.View decor = w.getDecorView();
+        float dp = getResources().getDisplayMetrics().density;
+        if (!oui) {
+            if (fond == null) return;
+            fond = null;
+            reflet = null;
+            view.pulse = null;
+            decor.setForeground(null);
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(0);
+            root.setClipToOutline(false);
+            w.setLayout(-1, -2);
+            return;
+        }
+        boolean f = flouPossible();
+        if (fond == null) {
+            fond = new Vitre.Fond(dp, opacite(f));
+            w.setFormat(android.graphics.PixelFormat.TRANSLUCENT);
+            w.setBackgroundDrawable(fond);
+            if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(Math.round(26 * dp));
+            if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+        } else fond.opacite(opacite(f));
+        if (Build.VERSION.SDK_INT >= 31 && flou == null) {
+            flou = b -> { if (fond != null) fond.opacite(opacite(b)); };
+            getSystemService(android.view.WindowManager.class).addCrossWindowBlurEnabledListener(flou);
+        }
+        boolean anime = p.anim && android.animation.ValueAnimator.areAnimatorsEnabled();
+        if (reflet == null || anime != refletAnime) {
+            reflet = new Vitre.Reflet(dp, anime);
+            refletAnime = anime;
+            decor.setForeground(reflet);
+        }
+        reflet.reveiller();
+        Vitre.Reflet r = reflet;
+        view.pulse = anime ? r::toucher : null;
+        // le panneau rapide suit l'arrondi du haut
+        root.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(android.view.View v, android.graphics.Outline o) {
+                float k = Vitre.RAYON * dp;
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight() + (int) k, k);
+            }
+        });
+        root.setClipToOutline(true);
+        largeurVitre(w);
+    }
+
+    /** La vitre flotte : un peu de vide de chaque côté. */
+    private void largeurVitre(Window w) {
+        android.util.DisplayMetrics d = getResources().getDisplayMetrics();
+        w.setGravity(android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+        w.setLayout(d.widthPixels - Math.round(14 * d.density), -2);
+    }
+
+    @Override
+    public void onConfigureWindow(Window w, boolean isFullscreen, boolean isCandidatesOnly) {
+        super.onConfigureWindow(w, isFullscreen, isCandidatesOnly);
+        if (fond != null) largeurVitre(w); // Android vient de remettre toute la largeur
+    }
+
     /** Barre de navigation de la même couleur que le clavier. */
     private void styleWindow() {
         if (root == null || getWindow() == null || getWindow().getWindow() == null) return;
         Palette c = view.palette();
-        root.setBackgroundColor(c.bg2);
         Window w = getWindow().getWindow();
-        if (Build.VERSION.SDK_INT < 35) w.setNavigationBarColor(c.bg2);
+        verre(w, c.verre);
+        if (c.verre) root.setBackground(null); else root.setBackgroundColor(c.bg2);
+        if (Build.VERSION.SDK_INT < 35) w.setNavigationBarColor(c.verre ? 0 : c.bg2);
         if (Build.VERSION.SDK_INT >= 30 && w.getInsetsController() != null) {
             int f = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             w.getInsetsController().setSystemBarsAppearance(c.dark ? 0 : f, f);

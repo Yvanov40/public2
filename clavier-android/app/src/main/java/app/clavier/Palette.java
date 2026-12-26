@@ -8,8 +8,8 @@ import android.os.Build;
 /** Couleurs d'un thème. Utilisées par le clavier, son panneau et l'écran de réglages. */
 public final class Palette {
 
-    public static final String[] IDS = {"auto", "clair", "sombre", "noir", "aurore", "ocean", "foret", "braise", "peche"};
-    public static final String[] NOMS = {"Auto", "Clair", "Sombre", "Noir", "Aurore", "Océan", "Forêt", "Braise", "Pêche"};
+    public static final String[] IDS = {"auto", "verre", "clair", "sombre", "noir", "aurore", "ocean", "foret", "braise", "peche"};
+    public static final String[] NOMS = {"Auto", "Verre", "Clair", "Sombre", "Noir", "Aurore", "Océan", "Forêt", "Braise", "Pêche"};
 
     public int bg1, bg2;          // fond : dégradé du haut vers le bas
     public int key, keySpecial, keyPressed, shadow;
@@ -17,6 +17,7 @@ public final class Palette {
     public int accent, accent2;   // dégradé d'accent (entrée, trace du swipe)
     public int onAccent;
     public boolean dark;
+    public boolean verre;         // vitre translucide, floutée par Android (voir Vitre)
 
     private Palette(boolean dark, int bg1, int bg2, int key, int special, int pressed, int text, int dim, int accent, int accent2, int onAccent) {
         this.dark = dark;
@@ -33,6 +34,12 @@ public final class Palette {
 
     public static Palette of(Context c, String id) {
         switch (id) {
+            case "verre": {
+                Palette v = new Palette(true, 0xFF3A3C49, 0xFF2A2B35, 0xFF33353F, 0xFF2E3039, 0xFF8089AC, 0xFFFFFFFF, 0xFFD9DDEA, 0xFFB4BFE6, 0xFFC6CFF2, 0xFF14161D);
+                v.verre = true;
+                v.shadow = 0;
+                return v;
+            }
             case "clair":  return new Palette(false, 0xFFEEF1F6, 0xFFE3E7EF, 0xFFFFFFFF, 0xFFD3D9E4, 0xFFC5D3F2, 0xFF161B26, 0xFF5D6677, 0xFF3563E9, 0xFF7A5AF0, 0xFFFFFFFF);
             case "sombre": return new Palette(true, 0xFF1D2028, 0xFF15171D, 0xFF323743, 0xFF242832, 0xFF4B5468, 0xFFF3F5FA, 0xFF9DA6B8, 0xFF7FA8FF, 0xFFB79BFF, 0xFF0E1526);
             case "noir":   return new Palette(true, 0xFF000000, 0xFF000000, 0xFF1A1B1F, 0xFF0F1013, 0xFF383B44, 0xFFF1F1F4, 0xFF90939D, 0xFF7FD1C4, 0xFF7FA8FF, 0xFF04211D);

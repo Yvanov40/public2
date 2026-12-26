@@ -154,7 +154,12 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         apercu = new ClavierView(this);
         apercu.setListener(new Demo());
         cadre.addView(apercu, new FrameLayout.LayoutParams(-1, -2));
-        cadre.setBackground(ui.round(pal.bg2, 14));
+        if (pal.verre) {
+            Vitre.Reflet r = new Vitre.Reflet(getResources().getDisplayMetrics().density, sp.getBoolean("anim", true));
+            cadre.setBackground(new Vitre.Fond(getResources().getDisplayMetrics().density, 0.6f));
+            cadre.setForeground(r);
+            apercu.pulse = r::toucher;
+        } else cadre.setBackground(ui.round(pal.bg2, 14));
         cadre.setClipToOutline(true);
         c.addView(cadre);
         themes = new HorizontalScrollView(this);
@@ -162,6 +167,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         themes.setPadding(0, ui.px(14), 0, ui.px(6));
         themes.addView(ui.themes());
         c.addView(themes);
+        ui.slider(c, "vitre", "Transparence (thème Verre)", 0, 80, 40, " %");
         ui.slider(c, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
         ui.slider(c, "radius", "Arrondi des touches", 0, 26, 10, " dp");
         ui.slider(c, "bottomPad", "Marge sous le clavier", 0, 40, 0, " dp");
@@ -178,6 +184,8 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
 
         c = card("Swipe");
         ui.toggle(c, "swipe", "Écrire en glissant", null, true);
+        c.addView(ui.button("Entraîner le swipe (2 minutes)", true, v -> startActivity(new android.content.Intent(this, Entrainement.class))), Ui.lp(-1, -2, 0));
+        hint(c, "Quelques phrases à glisser : le clavier apprend votre geste.");
         ui.toggle(c, "live", "Mot deviné pendant le geste", "Affiché en haut avant de lever le doigt", true);
         ui.toggle(c, "trail", "Trace lumineuse", null, true);
         ui.toggle(c, "autoSpace", "Espace automatique après un mot glissé", "Le mot suivant se détache tout seul, glissé ou tapé", true);
