@@ -1,2 +1,3 @@
-• Le swipe choisit maintenant les mots avec toute la phrase, plus un par un : les suites sans queue ni tête sont écartées.
-• Les mots suivants peuvent réparer jusqu'à trois mots glissés juste avant. Un mot choisi à la main ne bouge plus.
+• Nouveau thème Verre : vitre translucide qui floute ce qu'il y a derrière, reflets qui font le tour et accélèrent quand vous tapez. Maintenez ?123, puis choisissez « Verre ».
+• Transparence réglable dans Tous les réglages > Apparence.
+• Réglages > Swipe > Entraîner le swipe : quelques phrases à glisser, et le clavier apprend votre geste.

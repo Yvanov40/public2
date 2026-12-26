@@ -35,7 +35,7 @@ public final class Palette {
     public static Palette of(Context c, String id) {
         switch (id) {
             case "verre": {
-                Palette v = new Palette(true, 0xFF3A3C49, 0xFF2A2B35, 0xFF33353F, 0xFF2E3039, 0xFF8089AC, 0xFFFFFFFF, 0xFFD9DDEA, 0xFFB4BFE6, 0xFFC6CFF2, 0xFF14161D);
+                Palette v = new Palette(true, 0xFF3A3C49, 0xFF2A2B35, 0xFF33353F, 0xFF2E3039, 0xFF8089AC, 0xFFFFFFFF, 0xFFF0F2F9, 0xFFB4BFE6, 0xFFC6CFF2, 0xFF14161D);
                 v.verre = true;
                 v.shadow = 0;
                 return v;
