@@ -591,6 +591,18 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 out = better + " " + out;
             }
         }
+        if (correct && !noCorrect && p.autocorrect > 0 && ic != null && !out.contains(" ")) {
+            CharSequence b = ic.getTextBeforeCursor(30, 0);
+            String[] e = b == null || !b.toString().endsWith(out) ? null : Dico.expression(b.toString());
+            if (e != null) { // « a peu près » → « à peu près »
+                ic.deleteSurroundingText(e[0].length(), 0);
+                ic.commitText(e[1], 1);
+                String t = e[0].substring(0, Math.max(0, e[0].length() - out.length())) + typed;
+                typed = t;
+                out = e[1];
+                me = null;
+            }
+        }
         past = me;
         if (!out.equals(typed)) { undoTyped = typed; undoCorrected = out; } else undoTyped = null;
         if (!noLearn && dico() != null) for (String w : out.split(" ")) dico().used(w, false);

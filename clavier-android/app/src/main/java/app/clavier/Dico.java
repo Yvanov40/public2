@@ -402,9 +402,12 @@ public final class Dico {
     private static final int PREV = 14, STRICT = 4096;
 
     /** Poids des paires de mots (0 = ignorées). */
-    public double pairW = 0.85;
+    public double pairW = 1.0;
 
     /** Ce que le contexte retire au coût d'un mot (peut être négatif : mot improbable ici). */
+    /** Mots grossiers : jamais proposés à la place d'un autre s'il y a un doute (mais libres d'être écrits). */
+    double crude(int i) { return (role[i] & 8192) != 0 ? 1.0 : 0; }
+
     double bonus(int i, int ctx) {
         if (ctx == 0) return 0;
         double b = (role[i] & ctx & 4095) != 0 ? 0.8 : 0;
@@ -694,7 +697,7 @@ public final class Dico {
 
     private double keep(ArrayList<Cand> best, int i, double edit, double budget, int max, double worst, int ctx, String nm, char[] t) {
         if (edit > budget) return worst;
-        double c = cost(i) / 100.0 + edit - bonus(i, ctx);
+        double c = cost(i) / 100.0 + edit - bonus(i, ctx) + (edit > 0.01 ? crude(i) : 0);
         if (c >= worst) return worst;
         int kind = edit > 0.01 ? 3 : 1;
         int p = best.size();
@@ -777,7 +780,7 @@ public final class Dico {
                     if (pi < 0) { Cand a = one(pl, null, centers, 5.0, 0); if (a != null) sep = Math.min(sep, a.cost); }
                     Cand b = one(low, cur, centers, 5.0, ctx);
                     sep += b == null ? lit : Math.min(lit, b.cost);
-                    if (c.cost + 1.6 - easy < sep) return new Fix(c.w, true);
+                    if (c.cost + 1.1 - easy < sep) return new Fix(c.w, true);
                 }
             }
         }
@@ -786,11 +789,12 @@ public final class Dico {
             String w = words[ti];
             // homophones que la grammaire tranche : « je suis a » → « à », « il ma dit » → « m'a »
             if (low.equals("a") && (ctx & APRES_VERBE) != 0) return new Fix("à", false);
+            if ((ctx & (32 | STRICT)) == (32 | STRICT) && (low.equals("on") || low.equals("son"))) return new Fix(low.equals("on") ? "ont" : "sont", false);
             if ((ctx & 4) != 0 && (low.equals("ma") || low.equals("ta"))) return new Fix(low.charAt(0) + "'a", false);
             // « ou » / « où », « la » / « là », « mange » / « mangé » : le mot d'avant tranche
             if (low.equals(nm) && ctx != 0) {
                 int bi = ti;
-                double bb = lit - 0.8;
+                double bb = lit - (low.equals("a") ? 1.4 : 0.8);
                 for (int k = lowerBound(nm); k < byNorm.length && norms[byNorm[k]].equals(nm); k++) {
                     int i = byNorm[k];
                     double c = cost(i) / 100.0 - bonus(i, ctx) + (words[i].indexOf('\'') >= 0 ? 0.4 : 0);
@@ -800,10 +804,10 @@ public final class Dico {
             }
             // mot connu mais rare, touche voisine d'un mot bien plus courant : « led » → « les »
             // ou forme impossible après le pronom : « ça corrigez » → « ça corrige »
-            boolean faux = (ctx & STRICT) != 0 && (role[ti] & 63) != 0 && (role[ti] & ctx & 63) == 0 && (role[ti] & ~63 & 4095) == 0;
-            if (faux) lit += 2.2;
+            boolean faux = (role[ti] & 63) != 0 && (role[ti] & ~63 & 4095) == 0 && impossible(ti, ctx);
+            if (faux) lit += 3.0;
             if (nm.length() >= 2 && !manualCap && ti < nMain && lit > 3.6) {
-                for (Cand c : fuzzy(raw(low), places(typed, taps, centers), centers, Math.min(faux ? 3.4 : 2.4, lit - 1.5), 4, ctx)) {
+                for (Cand c : fuzzy(raw(low), places(typed, taps, centers), centers, Math.min(faux ? 3.4 : 2.4, lit - 1.5), faux ? 12 : 4, ctx)) {
                     if (norms[c.idx].equals(nm) || !faux && norms[c.idx].length() != nm.length()) continue;
                     if (faux && (role[c.idx] & ctx & 63) == 0) continue;
                     if (c.cost + (faux ? 0.8 : 1.3) - easy < lit) return new Fix(c.w, false);
@@ -868,13 +872,21 @@ public final class Dico {
         }
     }
 
+    /** Après « tu », « ils »… : verbe à une autre personne, ou « on » pour « ont ». */
+    private boolean impossible(int i, int ctx) {
+        if ((ctx & STRICT) == 0) return false;
+        if ((ctx & 32) != 0 && (words[i].equals("on") || words[i].equals("son"))) return true;
+        return (role[i] & 63) != 0 && (role[i] & ctx & 63) == 0 && (role[i] & 1024) == 0;
+    }
+
     /** Le mot suivant (next) rend-il un autre choix bien meilleur pour a ? Renvoie ce mot, ou null. */
     public String revise(Past a, String next, float[][] centers, int level) {
         int ni = indexOf(next);
         if (level <= 0 || ni < 0 || a.out.indexOf(' ') >= 0) return null;
         String cur = a.out.toLowerCase(Locale.ROOT);
-        double w = a.swiped != null ? 0.6 : 1, best = 1e9, now = 1e9;
+        double w = a.swiped != null ? 0.8 : 1, best = 1e9, now = 1e9;
         int bi = -1;
+        boolean sure = a.swiped == null && known(a.raw) && cost(indexOf(a.raw)) < 400;
         List<Cand> l;
         if (a.swiped != null) l = a.swiped;
         else {
@@ -885,16 +897,47 @@ public final class Dico {
         }
         for (Cand c : l) {
             double g = pair(c.idx, ni), v = c.cost - w * pairW * g;
+            if (sure && !norms[c.idx].equals(norm(a.raw))) v += 1.5; // tapé juste et courant : il faut une très bonne raison
+            // « a changé », « à changer »
+            if (c.w.equals("a") && (role[ni] & 2048) != 0 && (role[ni] & 1024) == 0) v -= 1.2;
+            if (c.w.equals("à") && (role[ni] & 1024) != 0) v -= 1.2;
+            if (impossible(c.idx, a.ctx)) v += 3; // « tu a », « ils on »
             if (c.w.equalsIgnoreCase(cur)) now = Math.min(now, v);
-            else if (g > 0.3 && v < best) { best = v; bi = c.idx; }
+            else if (g > (c.w.equals("où") ? 0.1 : 0.3) && v < best) { best = v; bi = c.idx; }
         }
         if (bi < 0) return null;
         if (now > 1e8) {
             int ci = indexOf(cur);
             if (ci < 0 || a.swiped != null) return null;
-            now = cost(ci) / 100.0 - bonus(ci, a.ctx) - pairW * pair(ci, ni);
+            now = cost(ci) / 100.0 - bonus(ci, a.ctx) - pairW * pair(ci, ni) + (impossible(ci, a.ctx) ? 3 : 0);
         }
-        return best + (a.swiped != null ? 0.7 : 1.2) < now ? words[bi] : null;
+        boolean accent = norms[bi].equals(norm(cur));
+        return best + (a.swiped != null ? 0.7 : accent ? (words[bi].equals("où") ? 0.2 : 0.6) : 1.2) < now ? words[bi] : null;
+    }
+
+    private static final String[][] EXPRESSIONS = {
+            {"a peu près", "à peu près"}, {"tout a fait", "tout à fait"}, {"a demain", "à demain"}, {"a bientôt", "à bientôt"}, {"a plus", "à plus"},
+            {"a côté", "à côté"}, {"petit a petit", "petit à petit"}, {"a cause", "à cause"}, {"a partir", "à partir"}, {"a midi", "à midi"},
+            {"sa va", "ça va"}, {"sa marche", "ça marche"}, {"sa fait", "ça fait"}, {"sa sera", "ça sera"}, {"sa serait", "ça serait"}, {"sa vient", "ça vient"},
+            {"la bas", "là-bas"}, {"peut être que", "peut-être que"}, {"quant même", "quand même"}, {"comme même", "quand même"}};
+
+    /** Expressions qui se voient à leur dernier mot : {ce qu'il faut remplacer, par quoi}, ou null. text finit par ce mot. */
+    public static String[] expression(String text) {
+        String low = text.toLowerCase(Locale.ROOT);
+        for (String[] e : EXPRESSIONS)
+            if (low.endsWith(e[0]) && !e[0].equals(e[1])) {
+                int at = low.length() - e[0].length();
+                if (at > 0 && !Character.isWhitespace(low.charAt(at - 1))) continue;
+                if (e[0].equals("a plus") || e[0].startsWith("a c") || e[0].equals("a partir")) { // « il a plus », « elle a causé »
+                    int c = contexte(low.substring(0, at));
+                    if (c != 0) continue;
+                    if (at > 0 && e[0].equals("a plus")) continue;
+                }
+                String was = text.substring(at), now = e[1];
+                if (Character.isUpperCase(was.charAt(0))) now = now.substring(0, 1).toUpperCase(Locale.FRENCH) + now.substring(1);
+                return new String[]{was, now};
+            }
+        return null;
     }
 
     /** Morceau crédible d'un mot à couper en deux. */

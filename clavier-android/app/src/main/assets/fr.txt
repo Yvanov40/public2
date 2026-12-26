@@ -1063,7 +1063,7 @@ arrivé	409	2112
 changement	409	64
 concernant	409
 connaître	409	1024
-cul	409	64
+cul	409	8256
 européenne	409	128
 grand-père	409	64
 l'origine	409
@@ -1974,7 +1974,6 @@ d'y	435
 déclaration	435	128
 développer	435
 essaie	435	7
-fn	435
 forcément	435
 gérer	435
 heureusement	435
@@ -2162,7 +2161,6 @@ demeure	439	135
 discussion	439	128
 distribution	439	128
 division	439	128
-dr	439
 définition	439	128
 effort	439	64
 importantes	439	512
@@ -2323,7 +2321,6 @@ métro	442	64
 nation	442	128
 penses	442	2
 placé	442	64
-pq	442
 proposé	442	2050
 rapports	442	256
 relativement	442
@@ -2471,7 +2468,6 @@ entends	445	3
 entraîneur	445	64
 essai	445	64
 financement	445	64
-fr	445
 gentil	445	64
 infos	445	512
 institutions	445	512
@@ -2585,7 +2581,6 @@ orient	447	64
 Patrick	447
 plantes	447	514
 policier	447	64
-pp	447
 promotion	447	128
 précis	447	320
 présents	447	256
@@ -2646,7 +2641,6 @@ mairie	448	128
 Manuel	448	64
 million	448	64
 ministres	448	256
-mr	448
 officielle	448	128
 one	448
 organisme	448	64
@@ -3166,7 +3160,7 @@ trésor	457	64
 évidence	457	128
 alerte	458	199
 architecture	458	128
-baiser	458	64
+baiser	458	8256
 bourse	458	128
 chambres	458	512
 comparaison	458	128
@@ -3528,7 +3522,6 @@ anglaise	463	128
 applique	463	135
 assis	463	2371
 battu	463	64
-cf	463
 chemins	463	256
 chronique	463	192
 connait	463
@@ -3578,7 +3571,7 @@ paru	463
 permettra	463	4
 populaires	463	768
 publier	463
-pute	463	128
+pute	463	8320
 remarquer	463
 remonter	463
 renseignements	463	256
@@ -3691,7 +3684,6 @@ canon	465	64
 carré	465	64
 carrément	465
 casser	465
-ch	465
 chapeau	465	64
 Chris	465
 col	465	64
@@ -4154,7 +4146,7 @@ religieuses	470	512
 remplacé	470
 réponds	470	3
 réunis	470	2051
-salope	470	128
+salope	470	8320
 sauter	470
 signal	470	64
 sièges	470	256
@@ -4187,7 +4179,7 @@ chinoise	471	128
 civils	471	256
 communications	471	512
 comparer	471
-connard	471	64
+connard	471	8256
 conseillers	471	256
 conservateur	471	64
 constituent	471	32
@@ -4203,7 +4195,6 @@ entraîne	471	7
 estimé	471
 exclusivement	471
 familiale	471	128
-fc	471
 fixé	471	64
 flics	471	256
 forcé	471	64
@@ -4521,7 +4512,7 @@ concerts	475	256
 conducteur	475	64
 confirmer	475
 conservation	475	128
-couilles	475	512
+couilles	475	8704
 d'achat	475
 d'agir	475
 dames	475	514
@@ -4711,7 +4702,7 @@ attaché	477	64
 aussitôt	477
 auxquels	477
 belges	477	768
-bite	477	128
+bite	477	8320
 bonsoir	477	64
 box	477	320
 caractères	477	256
@@ -4932,7 +4923,7 @@ ouvertes	479	512
 photographie	479	135
 plafond	479	64
 pomme	479	128
-porno	479	192
+porno	479	8384
 procéder	479
 progression	479	128
 proportion	479	128
@@ -4965,7 +4956,7 @@ appelle-moi	480
 appuyer	480	1040
 armé	480	64
 baby	480	64
-baise	480	135
+baise	480	8327
 bancaire	480	192
 Bertrand	480
 boss	480	320
@@ -5536,7 +5527,6 @@ physiquement	485
 pique	485	199
 placés	485	256
 plats	485	256
-pr	485
 proposent	485	32
 protocole	485	64
 préférence	485	128
@@ -5631,7 +5621,6 @@ l'indice	486
 l'éthique	486
 largeur	486	128
 latine	486	128
-ll	486
 lord	486	64
 malin	486	64
 miel	486	960
@@ -6619,7 +6608,6 @@ typique	494	192
 united	494
 verser	494
 vivante	494	128
-xv	494
 écrans	494	256
 allure	495	128
 american	495
@@ -6693,7 +6681,6 @@ litres	495	768
 marbre	495	64
 maturité	495	128
 mette	495	5
-ms	495
 mètre	495	64
 Mélenchon	495
 métrage	495	64
@@ -6706,7 +6693,6 @@ panier	495	64
 partagent	495	32
 paysans	495	256
 people	495	960
-pl	495
 plages	495	512
 pouces	495	256
 poursuivi	495
@@ -6865,7 +6851,7 @@ boisson	497	128
 canons	497	264
 cash	497	320
 changera	497	4
-chatte	497	128
+chatte	497	8320
 choisie	497	128
 commissariat	497	64
 concernent	497	32
@@ -6955,7 +6941,6 @@ s'effectue	497	7
 saisie	497	128
 soi-disant	497	960
 soutiennent	497	32
-ss	497
 tenus	497	256
 tracé	497	64
 trahison	497	128
@@ -7345,7 +7330,6 @@ blues	501	320
 bonhomme	501	192
 bourg	501	64
 cdi	501
-cgt	501
 charmant	501	64
 Chili	501	64
 cloche	501	198
@@ -7522,7 +7506,6 @@ lent	502	64
 Libye	502
 linge	502	64
 Lionel	502
-lr	502
 m'aurait	502	4
 manipulation	502	128
 marais	502	320
@@ -7822,7 +7805,6 @@ réservoir	504	64
 s'appuyer	504	1040
 s'exerce	504	7
 sensations	504	512
-sfr	504
 sien	504
 souhait	504	64
 statuts	504	256
@@ -7839,7 +7821,6 @@ vedette	504	128
 Vegas	504
 Vietnam	504
 voudra	504	4
-xd	504
 xiii	504
 âges	504	256
 énerve	504	7
@@ -8169,7 +8150,6 @@ dom	507	64
 domestiques	507	768
 doré	507	64
 doubles	507	770
-ds	507
 décalage	507	64
 décidément	507
 dégradation	507	128
@@ -8282,7 +8262,6 @@ assurant	508
 atteints	508	256
 attraper	508
 audition	508	128
-bbc	508
 bis	508	320
 bloque	508	7
 brillante	508	128
@@ -8814,7 +8793,7 @@ Nasa	511
 nazi	511	64
 nba	511
 Nigeria	511
-nique	511	135
+nique	511	8327
 nourrit	511	4
 négatifs	511	256
 Omar	511
@@ -9005,7 +8984,6 @@ t'est	512	4
 tablettes	512	512
 terminal	512	64
 tirent	512	32
-tl	512
 tombés	512	256
 témoignent	512	32
 variés	512	256
@@ -9112,7 +9090,6 @@ législatif	513	64
 m'étonne	513	7
 magazines	513	256
 marée	513	128
-mc	513
 mers	513	512
 meuf	513	128
 miens	513
@@ -9247,7 +9224,7 @@ désignation	514	128
 ego	514	320
 emporté	514	64
 emprisonnement	514	64
-enculé	514	64
+enculé	514	8256
 envoient	514	32
 essentielles	514	512
 expliquant	514
@@ -9262,7 +9239,6 @@ garanti	514	64
 gays	514	256
 gestionnaire	514	192
 gigantesque	514	192
-gr	514
 groupement	514	64
 guerrier	514	64
 hi	514
@@ -9655,7 +9631,6 @@ peser	516
 piqué	516	64
 plaisirs	516	256
 planté	516	64
-plq	516
 posture	516	128
 pourvu	516
 pratiqué	516
@@ -9997,7 +9972,6 @@ réunies	518
 s'entendre	518	1024
 s'ouvrir	518
 salue	518	7
-sc	518
 sensiblement	518
 Simone	518
 solaires	518	768
@@ -10182,7 +10156,6 @@ supports	519	256
 system	519
 tentant	519	64
 Tommy	519	64
-tr	519
 tranches	519	512
 valorisation	519	128
 viendront	519	32
@@ -10421,7 +10394,6 @@ cordon	521	64
 couloirs	521	256
 couru	521	64
 coûteux	521	320
-ct	521
 cuisse	521	128
 câbles	521	256
 célébrité	521	128
@@ -10581,7 +10553,6 @@ attachés	522	256
 attendaient	522	32
 aéroports	522	256
 barbecue	522	64
-bfm	522
 blesse	522	7
 bleues	522	512
 bonté	522	128
@@ -10640,7 +10611,6 @@ Fabrice	522
 fabuleux	522	320
 fermement	522
 fermées	522	512
-fm	522
 forcés	522	256
 frappes	522	514
 fumé	522	64
@@ -10799,7 +10769,7 @@ commences	523	2
 communautaires	523	768
 compétent	523	64
 confrères	523	256
-connards	523	256
+connards	523	8448
 consacrés	523	256
 contester	523
 contrôlée	523
@@ -10892,7 +10862,6 @@ normales	523	512
 nuance	523	135
 opérationnel	523	64
 orienté	523	64
-pcf	523
 persiste	523	7
 Picardie	523
 pleut	523	4
@@ -10971,7 +10940,6 @@ ayons	524	8
 banal	524	64
 Bobby	524	64
 Boris	524
-br	524
 bug	524	64
 canadiennes	524	512
 chassé	524	64
@@ -11049,7 +11017,6 @@ lointain	524	64
 maintes	524
 make	524
 menteur	524	64
-mgr	524
 mickey	524
 mortels	524	256
 muet	524	64
@@ -11076,7 +11043,7 @@ provocation	524	128
 préparent	524	32
 psychologiques	524	768
 putains	524	512
-putes	524	512
+putes	524	8704
 pôles	524	256
 regardèrent	524	32
 reins	524	256
@@ -11126,7 +11093,6 @@ vallées	524	512
 vase	524	192
 visuelle	524	128
 xviie	524
-xx	524
 yen	524	64
 écrivait	524	4
 éléphant	524	64
@@ -11190,6 +11156,7 @@ facilite	525	7
 fascinant	525	64
 Ferdinand	525
 figurer	525
+fn	525
 fonctionné	525
 fraîcheur	525	128
 frustration	525	128
@@ -11199,7 +11166,6 @@ Gand	525
 garantit	525	4
 grange	525	128
 Harvard	525
-hmm	525
 humides	525	768
 icône	525	128
 immenses	525	768
@@ -11211,7 +11177,6 @@ isolée	525	128
 Ivan	525
 jalouse	525	128
 jolis	525	256
-jr	525
 l'abondance	525
 l'alternance	525
 l'annulation	525
@@ -11252,7 +11217,6 @@ présidé	525
 puissantes	525	512
 quais	525	256
 rapportent	525	32
-rdc	525
 refroidissement	525	64
 regardais	525	3
 relier	525
@@ -11316,7 +11280,6 @@ bienvenu	526	64
 Blaise	526
 bougies	526	512
 bouillon	526	64
-bts	526
 bâtard	526	64
 bénéfique	526	192
 caf	526	192
@@ -11572,7 +11535,6 @@ fréquenté	527	64
 Gallimard	527
 Gard	527
 gravé	527	64
-gt	527
 gym	527	128
 génère	527	6
 gêné	527	64
@@ -11661,7 +11623,7 @@ soulager	527
 south	527
 spot	527	64
 sprint	527	64
-sucer	527	1024
+sucer	527	9216
 surnommé	527	64
 syrienne	527	128
 sécher	527
@@ -11751,7 +11713,6 @@ cookies	528	256
 criant	528	64
 criminalité	528	128
 crié	528
-cs	528
 cyclisme	528	64
 célibataires	528	768
 célébrités	528	512
@@ -11832,7 +11793,6 @@ Martial	528	64
 mater	528
 meuble	528	199
 Meuse	528
-mg	528
 mi-voix	528	640
 Miguel	528
 milliardaire	528	192
@@ -11962,6 +11922,7 @@ danseuse	529	128
 designer	529	192
 distributeurs	529	256
 douanes	529	512
+dr	529
 drones	529	256
 débutant	529	64
 déroulée	529
@@ -11981,7 +11942,6 @@ flèches	529	512
 fonce	529	7
 fournies	529	512
 fringues	529	512
-gmt	529
 god	529
 gravure	529	128
 Gustave	529
@@ -12053,7 +12013,6 @@ ressemblance	529	128
 right	529
 roc	529	64
 Roussillon	529
-rt	529
 ruiner	529
 réfugié	529	64
 réhabilitation	529	128
@@ -12134,7 +12093,6 @@ cessent	530	32
 chargeur	530	64
 Charleroi	530
 circonstance	530	128
-cl	530
 clandestins	530	256
 collision	530	128
 combustible	530	192
@@ -12176,7 +12134,6 @@ espérait	530	4
 excellentes	530	512
 exigent	530	32
 fantasy	530
-fb	530
 ferez	530	16
 ferment	530	96
 fiables	530	768
@@ -12234,7 +12191,6 @@ Moïse	530	64
 musicaux	530	256
 n'entre	530	7
 niche	530	132
-npd	530
 palette	530	128
 parfums	530	256
 parlera	530	4
@@ -12485,7 +12441,6 @@ sonores	531	768
 sous-vêtements	531	256
 soviétiques	531	768
 spirale	531	128
-sr	531
 stocker	531
 Stéphanie	531
 surf	531	64
@@ -12527,8 +12482,6 @@ aucunement	532
 audiovisuel	532	64
 avéré	532	64
 basées	532	512
-bb	532
-bc	532
 bella	532
 Boeing	532
 bombardements	532	256
@@ -12655,6 +12608,7 @@ pique-nique	532	64
 Porsche	532
 portaient	532	32
 posés	532	256
+pq	532
 procure	532	135
 providence	532	128
 préparée	532
@@ -12966,7 +12920,6 @@ consécutives	534	512
 coupés	534	256
 couvrant	534	64
 couvrent	534	32
-cr	534
 creusé	534
 croyons	534	8
 créatrice	534	128
@@ -13031,7 +12984,6 @@ l'éclat	534
 Leonard	534
 Liam	534
 Lily	534
-lnh	534
 lâches	534	770
 légalité	534	128
 marocains	534	256
@@ -13062,7 +13014,6 @@ permette	534	5
 photographes	534	768
 pianiste	534	192
 plate-forme	534	128
-pm	534
 pochette	534	128
 portugaise	534	128
 poses	534	514
@@ -13093,7 +13044,6 @@ sociologue	534	192
 sonné	534	64
 Sophia	534
 souplesse	534	128
-sp	534
 spontanément	534
 spécificité	534	128
 Staline	534
@@ -13216,6 +13166,7 @@ fai	535
 farce	535	128
 feat	535
 fermier	535	64
+fr	535
 gagnes	535	2
 gratuité	535	128
 grenouille	535	128
@@ -13253,7 +13204,6 @@ mensuelle	535	128
 mesuré	535	64
 Mia	535
 millénaire	535	192
-mlp	535
 multiplie	535	7
 mythologie	535	128
 mâchoire	535	128
@@ -13425,7 +13375,6 @@ enthousiaste	536	192
 Eure	536
 exploits	536	256
 expérimental	536	64
-ff	536
 flexibilité	536	128
 flûte	536	128
 fmi	536
@@ -13487,7 +13436,6 @@ maternel	536	64
 Mercier	536	64
 miséricorde	536	128
 Mozart	536
-mrc	536
 médiévale	536	128
 méridionale	536	128
 n'apporte	536	7
@@ -13727,7 +13675,6 @@ libérés	537	256
 Logan	537
 loges	537	514
 logiques	537	768
-lt	537
 légèreté	537	128
 marchant	537	64
 marquent	537	32
@@ -13766,6 +13713,7 @@ pole	537	64
 polytechnique	537	128
 posant	537
 poursuivant	537	64
+pp	537
 prive	537	7
 programmé	537	64
 projeté	537
@@ -13778,7 +13726,6 @@ pédagogiques	537	768
 qu'importe	537
 ramassa	537	4
 rangée	537	128
-rc	537
 reconstitution	537	128
 redoute	537	135
 regrouper	537
@@ -13863,7 +13810,7 @@ continuellement	538
 contradictions	538	512
 croisement	538	64
 cruauté	538	128
-culs	538	256
+culs	538	8448
 cumul	538	64
 Cyrus	538
 d'armement	538
@@ -13960,9 +13907,10 @@ Michelin	538
 minable	538	192
 moelle	538	128
 mouillé	538	64
+mr	538
 nets	538	256
 neymar	538
-niquer	538
+niquer	538	8192
 notez	538	16
 nourris	538	2307
 octroi	538	64
@@ -14014,7 +13962,7 @@ souterrain	538	64
 squelette	538	64
 stagiaires	538	768
 subitement	538
-suce	538	7
+suce	538	8199
 suffire	538
 suivra	538	4
 t'avait	538	4
@@ -14061,7 +14009,7 @@ assureur	539	64
 attaqués	539
 attendus	539	256
 Axel	539	64
-baisé	539
+baisé	539	8192
 Beauvais	539	192
 belle-sœur	539	128
 Berry	539
@@ -14431,7 +14379,6 @@ presser	540
 protestations	540	512
 préférences	540	512
 psycho	540
-pts	540
 pénètre	540	7
 pêcheur	540	64
 qu'ainsi	540
@@ -14445,7 +14392,6 @@ respectée	540	128
 Rica	540
 rigoles	540	514
 rite	540	64
-rp	540
 régulateur	540	64
 répercussions	540	512
 résolument	540
@@ -14483,7 +14429,6 @@ vingt-deux	540
 vingt-trois	540
 végétal	540	64
 végétales	540	512
-xxx	540
 écharpe	540	128
 échoue	540	7
 économiquement	540
@@ -14737,7 +14682,6 @@ barbare	542	192
 baromètre	542	64
 barreaux	542	256
 boucherie	542	128
-bp	542
 brexit	542
 bémol	542	64
 calcium	542	64
@@ -14894,7 +14838,6 @@ reproché	542
 retraité	542	64
 revenons	542	8
 rhume	542	64
-rs	542
 ruiné	542	64
 rétabli	542
 s'agirait	542	4
@@ -14905,8 +14848,6 @@ Sacha	542
 Samantha	542
 satisfaite	542	128
 sente	542	133
-sg	542
-sm	542
 solidité	542	128
 solliciter	542
 souhaitable	542	192
@@ -14914,7 +14855,6 @@ soulèvement	542	64
 soupçon	542	64
 spoiler	542	64
 t'aurais	542	3
-td	542
 too	542
 transcription	542	128
 validation	542	128
@@ -15035,7 +14975,6 @@ frotter	543
 gallery	543
 gates	543
 gouvernemental	543	64
-gp	543
 griller	543
 grilles	543	514
 gérée	543
@@ -15253,7 +15192,6 @@ extensions	544	512
 faubourg	544	64
 feuilleton	544	64
 finlandais	544	320
-fl	544
 folk	544	64
 Forest	544
 format	544	64
@@ -15322,7 +15260,6 @@ naze	544	192
 nazisme	544	64
 Neuilly	544
 newton	544
-nfl	544
 nécessitant	544
 obs	544
 optimisme	544	64
@@ -15358,7 +15295,6 @@ pus	544	67
 pyjama	544	64
 périphériques	544	768
 pétrolière	544	128
-qc	544
 qu'avaient	544
 quantique	544	192
 quatuor	544	64
@@ -15480,7 +15416,7 @@ continuait	545	4
 cor	545	64
 correspondants	545	256
 coudrier	545	64
-couille	545	128
+couille	545	8320
 courageuse	545	128
 couronnes	545	512
 culinaire	545	192
@@ -15600,7 +15536,6 @@ Monica	545
 Montparnasse	545
 montréalais	545
 moutarde	545	960
-mt	545
 muse	545	128
 mèche	545	128
 môme	545	192
@@ -15632,7 +15567,6 @@ projette	545	7
 promotions	545	512
 promène	545	7
 préparatoire	545	192
-pt	545
 puzzle	545	64
 pédale	545	135
 périple	545	64
@@ -15650,7 +15584,6 @@ retrouvailles	545	512
 rituels	545	256
 Roch	545
 romantiques	545	768
-rpg	545
 réalistes	545	768
 réchauffer	545
 réclamé	545
@@ -15797,13 +15730,11 @@ fêté	546
 garer	546
 gaspillage	546	64
 glacée	546	128
-gm	546
 goldman	546
 gouverne	546	135
 grimpe	546	135
 généré	546	64
 hal	546
-hlm	546
 horizontale	546	128
 humilier	546
 hurle	546	7
@@ -15857,7 +15788,6 @@ maladroit	546	64
 manie	546	135
 manquez	546	16
 Marvin	546
-md	546
 meurtriers	546	256
 mexicaine	546	128
 milite	546	7
@@ -15909,7 +15839,6 @@ s'empare	546	7
 s'inscrivent	546	32
 sanglante	546	128
 Saskatchewan	546
-sd	546
 secouer	546
 semences	546	512
 Shawn	546
@@ -16299,7 +16228,6 @@ inverser	548
 irlandaise	548	128
 ji	548
 Joey	548
-js	548
 Katherine	548
 ke	548
 Kenny	548
@@ -16469,13 +16397,12 @@ Bangkok	549
 Bernie	549
 billard	549	64
 bip	549	64
-bites	549	512
+bites	549	8704
 blanchiment	549	64
 Boyer	549
 brochure	549	128
 brume	549	128
 bruns	549	256
-btp	549
 butte	549	133
 campement	549	64
 capote	549	132
@@ -16514,7 +16441,6 @@ d'indemnisation	549
 d'émancipation	549
 dam	549	64
 Descartes	549
-dg	549
 Disneyland	549
 distinctions	549	512
 douteuse	549	128
@@ -16530,7 +16456,7 @@ détracteurs	549	256
 emploient	549	32
 enclos	549	320
 encouragement	549	64
-enculer	549
+enculer	549	8192
 endormie	549	128
 energy	549
 enfila	549	4
@@ -16886,7 +16812,6 @@ revoit	550	4
 ribéry	550
 rigoureuse	550	128
 rivaliser	550
-rmc	550
 roll	550	64
 roulement	550	64
 roumain	550	64
@@ -16962,7 +16887,7 @@ Beethoven	551
 Biarritz	551
 block	551	64
 boucliers	551	256
-branler	551
+branler	551	8192
 Broadway	551
 brothers	551
 brutalité	551	128
@@ -17036,7 +16961,6 @@ excel	551
 exotique	551	192
 factions	551	512
 fax	551	320
-fdp	551
 finalistes	551	768
 folies	551	512
 formalités	551	512
@@ -17103,7 +17027,6 @@ language	551
 lavé	551	64
 lenteur	551	128
 levallois	551
-lg	551
 lost	551
 lèche	551	135
 m'apporte	551	7
@@ -17182,7 +17105,6 @@ Sarthe	551
 saucisse	551	128
 saurez	551	16
 secrétaires	551	768
-sf	551
 Sidney	551
 signalés	551	256
 soda	551	64
@@ -17190,7 +17112,6 @@ sonnerie	551	128
 soulignant	551
 souveraine	551	128
 spécialisation	551	128
-sq	551
 stabilisation	551	128
 stabiliser	551
 strictes	551	512
@@ -17208,7 +17129,6 @@ translation	551	128
 transportés	551	256
 Travis	551
 trier	551
-ts	551
 utilisations	551	512
 vante	551	7
 vasculaire	551	192
@@ -17412,7 +17332,6 @@ parvenue	552	128
 pastorale	552	128
 patinage	552	64
 patinoire	552	128
-pb	552
 peluche	552	128
 perdait	552	4
 perplexe	552	192
@@ -17456,7 +17375,7 @@ résistances	552	512
 rétrospective	552	128
 s'avérer	552
 salaud	552	64
-salopes	552	512
+salopes	552	8704
 samedis	552	256
 saoul	552	64
 saturation	552	128
@@ -17536,6 +17455,7 @@ carreau	553	64
 causant	553	64
 cavité	553	128
 centrée	553	128
+cf	553
 charmes	553	256
 Chase	553
 cheminement	553	64
@@ -17718,7 +17638,6 @@ quitta	553	4
 quittera	553	4
 Randy	553
 ratée	553	128
-rd	553
 rechange	553	64
 refais	553	3
 regroupés	553
@@ -17754,7 +17673,6 @@ sud-est	553	320
 Sylvia	553
 tablier	553	64
 tea	553
-th	553
 their	553
 théâtrale	553	128
 tiger	553
@@ -17768,7 +17686,6 @@ trousse	553	135
 vedettes	553	512
 vertige	553	64
 vieillard	553	64
-vr	553
 vulnérabilité	553	128
 yacht	553	64
 échiquier	553	64
@@ -17810,7 +17727,6 @@ Bamako	554
 been	554
 berline	554	128
 bingo	554	64
-bnp	554
 bobos	554	256
 bouclé	554	64
 bravoure	554	128
@@ -17826,7 +17742,6 @@ chuter	554
 chuté	554
 cinémas	554	256
 clerc	554	64
-cn	554
 cnil	554
 cols	554	256
 commise	554
@@ -17948,7 +17863,6 @@ Myriam	554
 Médicis	554
 n'aimait	554	4
 Natalie	554
-nc	554
 normalisation	554	128
 nègres	554	768
 occupées	554	512
@@ -18080,6 +17994,7 @@ buteurs	555
 caillou	555	64
 caste	555	128
 century	555
+ch	555
 changée	555	128
 charpentier	555	64
 Christina	555
@@ -18398,7 +18313,6 @@ devance	556	7
 différentiel	556	64
 dinosaure	556	64
 diversion	556	128
-dl	556
 dormant	556	64
 Doubs	556
 Drew	556
@@ -18691,7 +18605,6 @@ d'évidence	557
 Darwin	557
 daya	557	128
 devinais	557	3
-dh	557
 diarrhée	557	128
 différends	557	256
 digérer	557
@@ -18741,7 +18654,6 @@ haut-commissaire	557	64
 Hawaï	557
 health	557
 hivers	557	256
-hm	557
 homologues	557	768
 illimitée	557	128
 immortel	557	64
@@ -18762,7 +18674,6 @@ intervalles	557	256
 into	557
 iraniens	557	256
 Jamaïque	557
-jc	557
 Jung	557
 Kosovo	557
 l'Afghanistan	557
@@ -18807,7 +18718,6 @@ modélisation	557	128
 Mona	557
 monumentale	557	128
 mouais	557
-mw	557
 méchanceté	557	128
 méconnu	557	64
 métamorphose	557	133
@@ -18834,7 +18744,6 @@ présume	557	7
 pâté	557	64
 pénétré	557	64
 pétales	557	256
-qq	557
 rappels	557	256
 ratés	557	256
 rayé	557	64
@@ -19288,7 +19197,6 @@ cortex	559	320
 couchée	559	128
 critiquée	559
 crucifix	559	320
-csg	559
 côtière	559	128
 d'affectation	559
 d'anciennes	559
@@ -19310,7 +19218,6 @@ d'épuration	559
 d'éventuels	559
 dauphine	559	128
 days	559
-dd	559
 diabolique	559	192
 dialecte	559	64
 dissimulé	559	64
@@ -19590,7 +19497,7 @@ coloniales	560	512
 conditionnement	560	64
 confirmant	560
 confortables	560	768
-connasse	560	128
+connasse	560	8320
 consommée	560	128
 corridor	560	64
 coupez	560	16
@@ -19614,7 +19521,6 @@ d'isoler	560
 d'occasion	560
 d'urbanisation	560
 dater	560
-db	560
 demeuré	560	64
 diagramme	560	64
 dispersés	560	256
@@ -19640,7 +19546,7 @@ effrayé	560	64
 Eleanor	560
 elysées	560
 encouragements	560	256
-enculés	560	256
+enculés	560	8448
 enrichit	560	4
 environnements	560	256
 escrocs	560	256
@@ -19728,7 +19634,6 @@ moustique	560	64
 n'aboutit	560	4
 Nevers	560
 nids	560	256
-ns	560
 obsédé	560	64
 occupations	560	512
 offshore	560	960
@@ -19934,6 +19839,7 @@ ennuierait	561	4
 entrera	561	4
 exilé	561	64
 faussement	561
+fc	561
 finiront	561	32
 flingue	561	71
 fluctuations	561	512
@@ -19973,7 +19879,6 @@ jun	561
 justifiant	561	64
 Kay	561
 Kirk	561
-kw	561
 l'apôtre	561
 l'arche	561
 l'astronomie	561
@@ -20167,7 +20072,6 @@ chapiteau	562	64
 chaussées	562	512
 chlore	562	64
 chênes	562	256
-cnn	562
 colliers	562	256
 Colomb	562
 comiques	562	768
@@ -20200,7 +20104,6 @@ dirigea	562	4
 discutent	562	32
 dividende	562	64
 dm	562
-dns	562
 dominants	562	256
 dudit	562
 débits	562	256
@@ -20261,7 +20164,6 @@ intimider	562
 introuvable	562	192
 italia	562
 j'admets	562	3
-jlm	562
 jointe	562	128
 joués	562	256
 kabyle	562	192
@@ -20318,7 +20220,6 @@ patch	562	64
 payes	562	514
 perché	562
 perturbée	562	128
-pg	562
 pinces	562	514
 piqûre	562	128
 piégé	562
@@ -20574,7 +20475,6 @@ invoque	563	7
 iut	563
 jam	563	128
 Jess	563
-jp	563
 jésuite	563	64
 kick	563	64
 knight	563
@@ -20688,7 +20588,6 @@ sécurisation	563	128
 sût	563	4
 t'aidera	563	4
 Tanger	563
-tc	563
 Thomson	563
 thorax	563	320
 tonalité	563	128
@@ -20792,7 +20691,6 @@ crawford	564
 criait	564	4
 croque	564	7
 cruciale	564	128
-css	564
 cu	564
 d'abondance	564
 d'abonnement	564
@@ -20915,7 +20813,6 @@ licenciements	564	256
 Lili	564
 linéaires	564	768
 londonien	564	64
-ltd	564
 luisait	564	4
 m'excuser	564	1040
 malchance	564	128
@@ -21139,7 +21036,6 @@ dissout	565	4
 diva	565	128
 divinités	565	512
 dormais	565	3
-drh	565
 dupe	565	199
 dura	565	4
 déchiffrer	565
@@ -21181,7 +21077,6 @@ fécondité	565	128
 gadget	565	64
 gentilhomme	565	64
 Gers	565
-gg	565
 gourou	565	64
 grises	565	512
 Guatemala	565
@@ -21516,7 +21411,6 @@ jumelle	566	132
 jump	566
 kahn	566
 ketchup	566	64
-kwh	566
 Kyoto	566
 l'allongement	566
 l'hystérie	566
@@ -21544,7 +21438,6 @@ mât	566	64
 mémé	566	128
 méritez	566	16
 mêles	566	2
-nbc	566
 Neuchâtel	566
 Neuville	566
 nicotine	566	128
@@ -21700,7 +21593,6 @@ craignez	567	16
 cratère	567	64
 créatifs	567	256
 crédibles	567	768
-csp	567
 cum	567
 célibat	567	64
 d'accompagner	567
@@ -21724,12 +21616,10 @@ dispersez	567	16
 divan	567	64
 divergence	567	128
 djihadiste	567
-dlc	567
 documenté	567	64
 dotées	567	512
 Douala	567
 dressaient	567	32
-dsk	567
 décapité	567
 déceptions	567	512
 déclarées	567	512
@@ -21900,7 +21790,6 @@ rocket	567	64
 Roissy	567
 rouille	567	199
 rouvrir	567
-rss	567
 rubriques	567	512
 Ruby	567
 ruisseaux	567	256
@@ -21937,7 +21826,6 @@ tapez	567	16
 tapisserie	567	128
 tenace	567	192
 terre-plein	567	64
-tm	567
 tombera	567	4
 tornade	567	128
 torts	567	256
@@ -21953,7 +21841,6 @@ vocales	567	512
 voûtes	567	514
 Vuitton	567
 wonder	567
-xp	567
 yi	567
 yuan	567	64
 zac	567
@@ -22203,11 +22090,9 @@ paranoïa	568	128
 partitions	568	512
 passagère	568	128
 payants	568	256
-pd	568
 pea	568
 pendule	568	192
 penseur	568	64
-php	568
 pistolets	568	256
 piété	568	128
 plagiat	568	64
@@ -22529,7 +22414,6 @@ nausée	569	128
 nausées	569	512
 nettoyé	569
 Nevada	569
-nkm	569
 noyade	569	128
 objectivement	569
 occasionnellement	569
@@ -22554,7 +22438,6 @@ pharmacies	569	512
 physiologique	569	192
 pierce	569
 pioche	569	135
-pj	569
 poe	569
 polis	569	2307
 Pontoise	569
@@ -22977,7 +22860,6 @@ Dorothy	570
 dorsale	570	128
 Doumont	570
 Druart	570
-dt	570
 Duez	570
 Dufrane	570
 Dufrasne	570
@@ -23291,7 +23173,6 @@ Mazouz	570
 Mazouzi	570
 Maëlys	570
 Maëva	570
-mb	570
 mclaren	570
 Mebarki	570
 Mecheri	570
@@ -23675,8 +23556,6 @@ Cadillac	571
 camouflage	571	64
 carcasse	571	128
 carpe	571	192
-cbs	571
-cdc	571
 cerfs	571	256
 chenille	571	128
 Claudine	571
@@ -23820,7 +23699,6 @@ living	571	64
 livrets	571	256
 longitude	571	128
 loufiat	571	64
-lp	571
 Lucifer	571
 lézard	571	64
 m'entraîne	571	7
@@ -24132,10 +24010,8 @@ j'indique	572	7
 j'obtiens	572	3
 j'offre	572	135
 j'oubliais	572	3
-jj	572
 Joanna	572
 journalière	572	128
-jv	572
 Jéhovah	572
 keep	572
 l'absurdité	572
@@ -24159,7 +24035,6 @@ lillois	572	320
 liqueur	572	128
 liégeois	572	320
 lointaines	572	512
-ls	572
 Luigi	572
 Luka	572
 lustre	572	71
@@ -24450,7 +24325,6 @@ filature	573	128
 finies	573	512
 fixent	573	32
 flanque	573	7
-fln	573
 foret	573	64
 forfaitaire	573	192
 fouilla	573	4
@@ -24569,7 +24443,6 @@ pensionnaire	573	192
 pierrot	573	64
 pinel	573
 plant	573	64
-plc	573
 pluvieux	573	320
 pointant	573
 pokemon	573
@@ -24629,7 +24502,6 @@ solennelle	573	128
 sortiront	573	32
 soude	573	135
 sous-officier	573	64
-spd	573
 spike	573
 statuer	573
 suivirent	573	32
@@ -25103,7 +24975,6 @@ billetterie	575	128
 binôme	575	64
 bistrot	575	64
 bloquant	575	64
-bm	575
 boot	575
 bouchées	575	512
 Boulogne-Billancourt	575
@@ -25261,7 +25132,6 @@ m'assis	575	2371
 magnum	575	64
 malice	575	128
 massé	575	64
-mds	575
 miley	575
 militantes	575	512
 modulation	575	128
@@ -25300,6 +25170,7 @@ pondre	575
 popcorn	575
 porteront	575	32
 postulat	575	64
+pr	575
 pressing	575	64
 propices	575	768
 prospective	575	128
@@ -25388,7 +25259,6 @@ terriens	575	256
 terrier	575	64
 Théophile	575
 tiendront	575	32
-tps	575
 tragédies	575	512
 traiteur	575	64
 tramways	575	256
@@ -25608,16 +25478,15 @@ l'imprimeur	576
 l'oublier	576
 larve	576	128
 Laurentides	576
-lc	576
 legend	576
 lisière	576	128
+ll	576
 locations	576	512
 lombard	576	64
 losc	576
 loulou	576	64
 lourdeur	576	128
 Lozère	576
-lv	576
 m'aperçus	576	2305
 m'arriver	576	1024
 m'attire	576	7
@@ -25651,7 +25520,6 @@ nominale	576	128
 norris	576
 norvégienne	576	128
 noyés	576	256
-nt	576
 Nuremberg	576
 nébuleuse	576	128
 occupa	576	4
@@ -25686,8 +25554,6 @@ précurseurs	576	256
 présider	576
 prévenue	576	128
 prêche	576	71
-qd	576
-qs	576
 qu'ensuite	576
 qu'exerce	576
 qu'exige	576
@@ -25709,7 +25575,6 @@ retournant	576
 revirement	576	64
 rocheuses	576	512
 ronge	576	7
-rpr	576
 réaménagement	576	64
 réfléchissant	576	64
 référé	576	64
@@ -25985,7 +25850,6 @@ Mustapha	577
 mécénat	577	64
 n'aurons	577	8
 n'osent	577	32
-nd	577
 Nelly	577
 niais	577	323
 noirceur	577	128
@@ -26027,7 +25891,6 @@ prédicateur	577	64
 préparées	577
 pépite	577	128
 périlleux	577	320
-qqn	577
 qu'occupe	577
 quatre-vingt-dix	577	320
 raisonnements	577	256
@@ -26049,7 +25912,6 @@ romano	577	192
 roubles	577	256
 royce	577
 ruisselait	577	4
-rv	577
 réfléchissent	577	32
 réfractaires	577	768
 réglés	577	256
@@ -26109,7 +25971,6 @@ visités	577
 vivace	577	192
 volais	577	3
 vraisemblable	577	192
-vtc	577
 véto	577
 wikileaks	577
 yon	577
@@ -26166,7 +26027,6 @@ bye-bye	578
 Béarn	578
 califat	578	64
 canalisations	578	512
-cbc	578
 cendre	578	128
 chaleureuse	578	128
 cheese	578
@@ -26327,7 +26187,6 @@ laisser-aller	578	320
 lançait	578	4
 Laon	578
 Laroche	578
-lb	578
 ligaments	578	256
 Liz	578
 lobe	578	64
@@ -26364,7 +26223,6 @@ n'atteignent	578	32
 negro	578	192
 neuro	578
 Nicaragua	578
-nm	578
 nourrice	578	128
 nourrie	578	128
 novak	578
@@ -26387,7 +26245,6 @@ perturbateurs	578	256
 Pia	578
 piaf	578	64
 pillages	578	256
-pkp	578
 plongeurs	578	256
 pluralisme	578	64
 pope	578	64
@@ -26704,7 +26561,6 @@ intégristes	579	768
 irrité	579
 Irving	579
 jactance	579	128
-jdd	579
 Jessie	579
 jouons	579	8
 juke-box	579	320
@@ -26727,7 +26583,6 @@ lavabo	579	64
 Lennon	579
 lieutenant-colonel	579	64
 littérale	579	128
-lls	579
 lundis	579	256
 législations	579
 légiste	579	192
@@ -27131,7 +26986,6 @@ Mitsubishi	580
 mobilières	580	512
 monstrueuse	580	128
 montra	580	4
-mtv	580
 multipliés	580	256
 murales	580	512
 mystiques	580	768
@@ -27198,7 +27052,6 @@ rocheux	580	320
 rondelles	580	512
 rooney	580
 rougissant	580	64
-rts	580
 réciter	580
 réducteur	580	64
 rénovée	580
@@ -27223,7 +27076,6 @@ sox	580
 squad	580
 squat	580	64
 statistiquement	580
-stm	580
 substrat	580	64
 successions	580	512
 succursales	580	512
@@ -27315,7 +27167,6 @@ biographies	581	512
 Bismarck	581
 blaguais	581	3
 blanchi	581	64
-bnf	581
 bondir	581
 borussia	581
 boues	581	512
@@ -27330,7 +27181,6 @@ cadastre	581	64
 cagoule	581	128
 calmait	581	4
 cambriolages	581	256
-cdg	581
 cdu	581
 celtes	581	768
 centième	581	448
@@ -27338,7 +27188,6 @@ child	581
 choi	581
 claquait	581	4
 Cléopâtre	581
-cnc	581
 coiffeuse	581	128
 collaborative	581
 colombienne	581	128
@@ -27390,7 +27239,6 @@ disparut	581	4
 distingués	581	256
 divorcer	581
 djokovic	581
-dp	581
 Duplessis	581
 duras	581
 débloques	581	2
@@ -27512,7 +27360,6 @@ menuiserie	581	128
 mesnil	581
 minimaliste	581	192
 minutieusement	581
-mj	581
 moelleux	581	320
 mollusques	581	256
 momie	581	128
@@ -27521,7 +27368,6 @@ montez	581	16
 mordant	581	64
 morne	581	192
 mouillés	581	256
-msn	581
 muret	581	64
 méconnue	581	128
 mélangés	581	256
@@ -27632,7 +27478,6 @@ sole	581	128
 soral	581
 souffrez	581	16
 souvienne	581	5
-ssd	581
 stigmatisation	581
 study	581
 stylé	581	64
@@ -27737,7 +27582,6 @@ cards	582
 castagnettes	582	512
 cavaler	582
 cedex	582
-cg	582
 chambranle	582	64
 Chamonix	582
 champêtre	582	192
@@ -27846,7 +27690,6 @@ haïssais	582	3
 Heidegger	582
 houle	582	128
 houlette	582	128
-htc	582
 humoristiques	582	768
 hébétude	582	128
 hésitai	582	1
@@ -27890,7 +27733,6 @@ lande	582	128
 Latour	582
 lauréate	582	128
 lendemains	582	256
-lfp	582
 lime	582	135
 loco	582	64
 lords	582	256
@@ -27917,7 +27759,6 @@ milf	582
 minutieux	582	320
 mirette	582	128
 mitan	582	64
-mmm	582
 monastique	582	192
 mouvementée	582	128
 muté	582
@@ -27932,7 +27773,6 @@ n'excède	582	4
 Narcisse	582	64
 nicki	582
 nippon	582	64
-nn	582
 noisettes	582	512
 nominé	582
 nothing	582
@@ -28158,7 +27998,6 @@ bretelles	583	512
 brigands	583	256
 Bronx	583
 brouille	583	135
-bs	583
 buté	583	64
 cad	583
 californien	583	64
@@ -28352,9 +28191,6 @@ meneurs	583	256
 menuisier	583	64
 mercy	583
 merry	583
-mh	583
-mhz	583
-mls	583
 modérer	583
 monterai	583	1
 mount	583
@@ -28372,7 +28208,6 @@ nel	583
 Niagara	583
 normalité	583	128
 nourrissant	583	64
-nr	583
 occupez	583	16
 offs	583
 ooh	583
@@ -28406,7 +28241,6 @@ poisse	583	135
 polygamie	583	128
 porte-plume	583	320
 pourtour	583	64
-ppp	583
 primauté	583	128
 productives	583	512
 protestait	583	4
@@ -28436,7 +28270,6 @@ rest	583
 restât	583	4
 reverra	583	4
 revêtu	583
-rg	583
 richardson	583
 rient	583	32
 rory	583
@@ -28573,7 +28406,6 @@ bastions	584	256
 bayard	584	64
 berbère	584	192
 berbères	584	768
-bhl	584
 bipolaire	584	128
 bobines	584	512
 bodhi	584	128
@@ -28688,7 +28520,6 @@ exhorte	584	7
 fact	584
 fauché	584	64
 Faust	584
-fff	584
 Fields	584
 filon	584	64
 filtration	584	128
@@ -28717,7 +28548,6 @@ hamster	584	64
 hawks	584
 haïtienne	584	128
 herzégovine	584
-hk	584
 hobby	584	64
 homosexuelle	584	128
 hood	584
@@ -28812,7 +28642,6 @@ naissaient	584	32
 nano	584
 nassau	584
 neal	584
-nfc	584
 niqué	584
 notée	584	128
 négligeables	584	768
@@ -28850,7 +28679,7 @@ pur-sang	584	320
 pédagogue	584	192
 pénitencier	584	64
 pétards	584	256
-pétasse	584	128
+pétasse	584	8320
 raccroche	584	7
 raciales	584	512
 raffinée	584	128
@@ -28939,6 +28768,7 @@ vît	584	4
 weil	584
 wheeler	584
 wo	584
+xv	584
 yamaha	584
 yaourts	584	256
 ébranla	584	4
@@ -29011,7 +28841,6 @@ bouges	585	258
 boulette	585	128
 Bouteflika	585
 Bouvier	585	64
-bt	585
 bud	585
 burent	585	32
 burqa	585
@@ -29147,7 +28976,6 @@ hat	585
 hoche	585	7
 holt	585
 Homère	585
-hr	585
 hélium	585	64
 hérisson	585	64
 hérétiques	585	768
@@ -29223,13 +29051,13 @@ mother	585
 motta	585
 mousses	585	768
 Mozilla	585
+ms	585
 muscu	585
 myers	585
 mélangent	585	32
 mûres	585	512
 n'utilisent	585	32
 navré	585	64
-nf	585
 nigérian	585	64
 noiraud	585	64
 noisy	585
@@ -29257,6 +29085,7 @@ persil	585	64
 pillé	585
 pine	585	135
 pipes	585	512
+pl	585
 planchers	585	256
 plia	585	4
 pointez	585	16
@@ -29362,7 +29191,6 @@ Vincenzo	585
 vénézuélien	585	64
 wilaya	585
 Wilhelm	585
-wwf	585
 écrasant	585	64
 électromagnétiques	585	768
 élégantes	585	512
@@ -29534,7 +29362,6 @@ Gillet	586
 gobelet	586	64
 gourmandise	586	128
 grimpé	586
-gsm	586
 générée	586	128
 gênante	586	128
 haché	586	64
@@ -29695,7 +29522,6 @@ ricanait	586	4
 Richter	586
 riez	586	16
 rincer	586
-rm	586
 récurrentes	586	512
 réformateur	586	64
 régulariser	586
@@ -29718,7 +29544,6 @@ sociologiques	586	512
 soute	586	128
 Sparte	586	128
 springs	586
-src	586
 status	586	320
 Stefano	586
 stern	586
@@ -29964,7 +29789,6 @@ gode	587	6
 Godin	587
 goguenard	587	64
 granite	587	64
-grc	587
 greffes	587	768
 Guichard	587
 gynécologue	587	192
@@ -30018,7 +29842,6 @@ jouées	587	512
 kabila	587
 Kathy	587
 keys	587
-kgb	587
 l'abeille	587
 l'abstrait	587	4
 l'acheminement	587
@@ -30040,7 +29863,6 @@ l'îlot	587
 laitier	587	64
 lean	587
 Lesage	587
-lm	587
 Lombardie	587
 lopes	587	512
 lunch	587	64
@@ -30157,7 +29979,6 @@ scrutins	587	256
 secousse	587	128
 sentira	587	4
 seringue	587	128
-sh	587
 similitude	587	128
 sinus	587	320
 situant	587
@@ -30167,6 +29988,7 @@ somptueuse	587	128
 soudés	587	256
 sous-marine	587	128
 spé	587
+ss	587
 stabilisé	587	64
 Steiner	587
 stellaire	587	192
@@ -30378,7 +30200,6 @@ exporté	588
 extraites	588
 facette	588	128
 façonné	588	64
-fdj	588
 fist	588
 flat	588	64
 form	588
@@ -30604,7 +30425,6 @@ Siam	588	64
 sino	588
 size	588
 siègent	588	32
-sl	588
 snowboard	588
 soixante-cinq	588
 Solange	588
@@ -30716,10 +30536,8 @@ benne	589	128
 benoist	589
 berge	589	128
 bern	589
-bf	589
 bibliographiques	589	512
 Billie	589
-bl	589
 blêmes	589	768
 bombarde	589	135
 boots	589	256
@@ -30840,7 +30658,6 @@ garantissent	589	32
 garé	589
 gaules	589	512
 Gavin	589
-gl	589
 gothiques	589	768
 gourde	589	192
 grésillement	589	64
@@ -30896,7 +30713,6 @@ lamelles	589	512
 lanternes	589	512
 laves	589	514
 Leigh	589
-lgv	589
 lib	589
 lobbies	589	256
 longea	589	4
@@ -30939,14 +30755,12 @@ Olaf	589
 ontarien	589
 padre	589
 partiront	589	32
-pcc	589
 pendules	589	512
 penn	589
 peyton	589
 physionomie	589	128
 planque	589	135
 pleurez	589	16
-pnl	589
 pollutions	589	512
 porte-voix	589	320
 pourrait-elle	589
@@ -31034,7 +30848,6 @@ thyroïde	589	192
 tique	589	135
 tirera	589	4
 tizi	589
-tj	589
 toison	589	128
 touquet	589
 tournages	589	256
@@ -31282,7 +31095,6 @@ jacobins	590	256
 jaunie	590	128
 Joubert	590
 justifications	590	512
-kms	590
 l'accompagnent	590	32
 l'actrice	590
 l'américaine	590
@@ -31327,7 +31139,6 @@ migrer	590
 milk	590
 misogyne	590	192
 mixage	590	64
-mmh	590
 monta	590	4
 Montbéliard	590
 Monténégro	590
@@ -31335,7 +31146,6 @@ moulage	590	64
 mst	590
 mundo	590
 mutilation	590	128
-mvp	590
 mécaniciens	590	256
 médiatisé	590
 n'attendait	590	4
@@ -31346,7 +31156,7 @@ naguère	590
 Natasha	590
 nec	590	192
 ney	590	64
-nichons	590	264
+nichons	590	8456
 nivellement	590	64
 nounours	590	320
 nouvelliste	590	192
@@ -31382,7 +31192,6 @@ phelps	590
 phi	590	320
 pieds-noirs	590	256
 pitbull	590	64
-pkk	590
 planquez	590	16
 plaçait	590	4
 plumage	590	64
@@ -31463,7 +31272,6 @@ sunset	590
 suppliante	590	128
 surgissent	590	32
 surpopulation	590	128
-sw	590
 sylla	590
 Syracuse	590
 séchait	590	4
@@ -31558,7 +31366,6 @@ baraqué	591	64
 barbus	591	256
 barney	591
 basculement	591	64
-bbq	591
 bendit	591
 Bengale	591
 berthier	591
@@ -31589,7 +31396,7 @@ celte	591	192
 cercueils	591	256
 cessa	591	4
 ceta	591
-cfc	591
+cgt	591
 chevalerie	591	128
 chevreuil	591	64
 chiche	591	192
@@ -31618,7 +31425,6 @@ coutumier	591	64
 crible	591	71
 crispées	591
 cruche	591	128
-csc	591
 cuivres	591	256
 cutanées	591	512
 cy	591
@@ -31819,7 +31625,6 @@ murmurai	591	1
 mutant	591	64
 mutinerie	591	128
 mutualisation	591
-mv	591
 méandres	591	256
 méchamment	591
 médiateurs	591	256
@@ -31876,7 +31681,7 @@ présenteront	591	32
 prétextant	591
 publiera	591	4
 puisqu'à	591
-pédé	591	64
+pédé	591	8256
 pétoche	591	128
 Pô	591
 qu'écrit	591
@@ -31928,7 +31733,6 @@ sbires	591	256
 season	591
 shoes	591
 sirocco	591	64
-sn	591
 somnolait	591	4
 sot	591	64
 sottes	591	512
@@ -31949,7 +31753,6 @@ terminales	591	512
 Thalès	591
 thermale	591	128
 timidement	591
-tn	591
 tombeaux	591	256
 torpille	591	133
 torturés	591	256
@@ -32181,7 +31984,6 @@ gaufres	592	512
 georg	592
 gorilles	592	256
 grand-papa	592	64
-gs	592
 guirlandes	592	512
 guêpes	592	512
 gâtés	592	256
@@ -32233,6 +32035,7 @@ lectorat	592	64
 lest	592	64
 Liliane	592
 lingots	592	256
+lr	592
 lucrative	592	128
 Lydie	592
 législateurs	592	256
@@ -32426,7 +32229,6 @@ villégiature	592	128
 vomit	592	4
 voue	592	5
 vuelta	592
-vw	592
 won	592
 écrin	592	64
 écu	592	64
@@ -32889,7 +32691,6 @@ Vicky	593
 vieillissait	593	4
 violettes	593	512
 vitrail	593	64
-vm	593
 vomis	593	2307
 vont-elles	593
 vont-ils	593
@@ -32958,7 +32759,6 @@ bdsm	594
 bean	594
 Benedict	594
 betteraves	594	512
-bg	594
 bibliographique	594	192
 bistro	594	64
 blah	594
@@ -32974,7 +32774,6 @@ carlton	594
 carmel	594	64
 carnivores	594	768
 cast	594
-cds	594
 cessez-le-feu	594	320
 cfe	594
 Charlevoix	594
@@ -33224,7 +33023,6 @@ monoxyde	594	64
 moquait	594	4
 mor	594
 Morvan	594
-mtl	594
 muffins	594	256
 murette	594	128
 Musset	594
@@ -33335,6 +33133,7 @@ scooters	594	256
 secouaient	594	32
 seigle	594	64
 sentons	594	8
+sfr	594
 shampooing	594	64
 sifflante	594	128
 silice	594	128
@@ -33369,7 +33168,6 @@ Sv	594
 sé	594
 t'empêche	594	7
 taxés	594	256
-tb	594
 tec	594	320
 testez	594	16
 titularisation	594	128
@@ -33379,7 +33177,6 @@ traînait	594	4
 tremblote	594	133
 trogne	594	128
 trouveraient	594	32
-ttc	594
 tuile	594	128
 uniformément	594
 usés	594	256
@@ -33393,6 +33190,7 @@ vortex	594	320
 vénéré	594	64
 Walid	594
 warcraft	594
+xd	594
 yankee	594	192
 yaya	594
 Yukon	594
@@ -33613,7 +33411,6 @@ frappa	595	4
 frappante	595	128
 frapperai	595	1
 frayer	595
-fs	595
 féodale	595	128
 gaieté	595	128
 gantée	595	128
@@ -33623,7 +33420,6 @@ Ghislain	595
 glacées	595	512
 glapit	595	4
 glas	595	320
-gn	595
 gopro	595
 goulag	595	64
 gouv	595
@@ -33782,7 +33578,6 @@ précipitamment	595
 précisons	595	8
 préposé	595	64
 prîmes	595	8
-pvp	595
 pénétrant	595	64
 qu'auraient	595
 qu'aussi	595
@@ -33794,7 +33589,6 @@ radis	595	320
 raisonne	595	7
 ramenons	595	8
 ramsey	595
-rds	595
 reboot	595
 recenser	595
 reconverti	595
@@ -33974,7 +33768,7 @@ bouder	596
 bougeait	596	4
 Boulay	596
 boutade	596	128
-branleur	596	64
+branleur	596	8256
 brisant	596	64
 bronzé	596	64
 bure	596	192
@@ -34157,7 +33951,6 @@ j'allume	596	7
 j'attribue	596	7
 j'établis	596	2307
 jetable	596	192
-jm	596
 jockey	596	192
 joliette	596	128
 Kafka	596
@@ -34255,7 +34048,6 @@ peignoir	596	64
 plaignit	596	4
 planifie	596	7
 planétaires	596	768
-pn	596
 pommade	596	128
 populace	596	128
 porte-bagages	596	320
@@ -34477,7 +34269,6 @@ Blainville	597
 blanc-bec	597	64
 blasé	597	64
 blindage	597	64
-bn	597
 boa	597	64
 bolton	597
 bougeotte	597	128
@@ -34570,6 +34361,7 @@ Drancy	597
 drug	597
 drus	597	256
 dry	597	64
+ds	597
 débordaient	597	32
 décente	597	128
 déchaîne	597	7
@@ -34658,7 +34450,6 @@ guêpe	597	128
 générant	597
 haas	597
 haï	597	64
-hb	597
 hee	597
 heinz	597
 heurtent	597	32
@@ -34701,7 +34492,6 @@ j'interprète	597	199
 j'étouffe	597	7
 jaillissant	597	64
 jeunesses	597	512
-jfk	597
 Joconde	597
 karting	597	64
 kidnapper	597
@@ -34753,7 +34543,6 @@ mean	597
 mendier	597
 mettrons	597	8
 meule	597	134
-mk	597
 modalité	597	128
 modeler	597
 modérées	597	512
@@ -34947,7 +34736,6 @@ veillaient	597	32
 veilleuse	597	128
 vendaient	597	32
 verdi	597	64
-vhs	597
 viagra	597	64
 vicente	597
 vipère	597	128
@@ -35006,6 +34794,7 @@ aïd	598	320
 balancent	598	32
 based	598
 bavardant	598
+bbc	598
 beaupré	598	64
 Bernstein	598
 Biden	598
@@ -35143,7 +34932,6 @@ furieusement	598
 furious	598
 fusillé	598	64
 futiles	598	768
-fx	598
 garderai	598	1
 garenne	598	192
 gauloise	598	128
@@ -35170,7 +34958,6 @@ hayden	598
 hendrix	598
 hist	598
 historiographie	598	128
-hl	598
 hola	598
 honey	598
 honorables	598	768
@@ -35280,7 +35067,6 @@ n'aboutissent	598	32
 n'insiste	598	7
 n'établit	598	4
 Nasri	598
-ng	598
 niro	598
 noircies	598	512
 notations	598	512
@@ -35747,11 +35533,9 @@ j'appellerai	599	1
 j'enlève	599	7
 j'écrive	599	5
 jennings	599
-jl	599
 jongler	599
 jordi	599
 joui	599
-jss	599
 jurent	599	32
 Justinien	599	64
 Kazan	599
@@ -35941,7 +35725,6 @@ sournois	599	320
 sous-estime	599	7
 spécialiser	599
 spécification	599	128
-sql	599
 stupéfait	599	64
 stéroïdes	599	768
 succombe	599	7
@@ -35964,7 +35747,6 @@ tendons	599	264
 tiendrai	599	1
 tiroir-caisse	599	64
 tirèrent	599	32
-tk	599
 Tolstoï	599
 Tolède	599
 torino	599
@@ -36094,7 +35876,6 @@ Charleville-Mézières	600
 chemisier	600	64
 choice	600
 Choisy-le-Roi	600
-chr	600
 chung	600
 cinquante-cinq	600
 clame	600	7
@@ -36218,7 +35999,6 @@ franchissent	600	32
 frileux	600	320
 fructifier	600
 frustrée	600	128
-ftp	600
 fusillades	600	512
 fusillés	600	256
 Fès	600
@@ -36327,7 +36107,6 @@ lorgnon	600	64
 loufoque	600	192
 Lucille	600
 ludiques	600	768
-lvl	600
 m'apparaissent	600	32
 m'apporta	600	4
 m'interpelle	600	5
@@ -36612,7 +36391,6 @@ automates	601	768
 avortements	601	256
 Avranches	601
 baïonnette	601	128
-bds	601
 Belfast	601
 bercail	601	64
 berlinois	601	320
@@ -36631,7 +36409,6 @@ Brighton	601
 Bruneau	601
 brutales	601	512
 bruyamment	601
-btw	601
 buchanan	601
 buster	601
 bâillait	601	4
@@ -36663,7 +36440,6 @@ clasico	601
 classicisme	601	64
 Clifford	601
 cluster	601	64
-cnt	601
 collectes	601	512
 comblés	601	256
 comptiez	601	16
@@ -36807,7 +36583,6 @@ garfield	601
 garnisons	601	512
 garous	601
 gayet	601
-gc	601
 Gemma	601
 gemmes	601	512
 Germanie	601
@@ -36826,8 +36601,6 @@ gênait	601	4
 Haddad	601
 hanneton	601	64
 Haussmann	601
-hc	601
-hf	601
 hihi	601
 homonyme	601	192
 hoquet	601	64
@@ -36859,7 +36632,6 @@ irish	601
 irrégulières	601	512
 j'accompagne	601	7
 j'attendrai	601	1
-jd	601
 Jens	601
 joaillerie	601	128
 Joinville	601
@@ -36922,11 +36694,9 @@ Martens	601
 martino	601
 mastercard	601
 mauviettes	601	512
-mdp	601
 Melle	601
 menacez	601	16
 mendoza	601
-mf	601
 Mila	601
 mille-pattes	601	320
 mobilisations	601
@@ -37124,7 +36894,6 @@ tabatière	601	128
 tanaka	601
 taquet	601	64
 Thèbes	601
-tmc	601
 Tonkin	601
 tremblants	601	256
 tsa	601
@@ -37221,7 +36990,6 @@ bike	602
 bilatéraux	602	256
 black-out	602	320
 Blais	602
-bmx	602
 boat	602
 bonheurs	602	256
 boniment	602	64
@@ -37534,7 +37302,6 @@ nazes	602	768
 nbsp	602
 Niamey	602
 nichols	602
-nl	602
 notoirement	602
 Nouméa	602
 nylon	602	64
@@ -37595,7 +37362,6 @@ pâtés	602	256
 pénalise	602	3
 péniche	602	128
 pérenniser	602
-qcm	602
 qu'accentuer	602
 quinoa	602	64
 rac	602	960
@@ -37627,7 +37393,6 @@ rocheuse	602	128
 Rosario	602
 royals	602
 Royan	602
-rtc	602
 rueil	602
 réfléchirai	602	1
 réglera	602	4
@@ -37693,6 +37458,7 @@ thym	602	64
 tilly	602
 timberlake	602
 tisonnier	602	64
+tl	602
 togolais	602	320
 tongs	602	512
 torpédo	602	128
@@ -37716,7 +37482,6 @@ vivaces	602	768
 vivo	602
 Volta	602
 voulus	602	2305
-vp	602
 vénération	602	128
 véreux	602	320
 vérifierai	602	1
@@ -37870,7 +37635,6 @@ crtc	603
 Ctrl	603
 culasse	603	128
 curriculum	603	64
-cx	603
 cylindrée	603	128
 d'abeilles	603
 d'aboutissement	603
@@ -37950,7 +37714,6 @@ Garges-lès-Gonesse	603
 gaspillez	603	16
 gaucherie	603	128
 Gaumont	603
-gdf	603
 gentlemen	603	256
 giflée	603
 gobelets	603	256
@@ -38050,6 +37813,7 @@ malhonnêteté	603	128
 mandanda	603
 Marwan	603
 marécages	603	256
+mc	603
 memories	603
 Mertens	603
 Midwest	603
@@ -38126,7 +37890,6 @@ prostrée	603	128
 prouvera	603	4
 prévenez	603	16
 publi	603
-pvc	603
 pénalty	603
 pénitentiaires	603	768
 qu'apparente	603
@@ -38155,7 +37918,6 @@ rentrerons	603	8
 resteraient	603	32
 resterons	603	8
 reveniez	603	16
-rf	603
 rfa	603
 rigolos	603	256
 riposter	603
@@ -38517,16 +38279,15 @@ gagnées	604	512
 garde-côtes	604	256
 gazeuses	604	512
 Gaétan	604
-gd	604
 ghettos	604	256
 giant	604
 gims	604
 gitan	604	64
 gloussements	604	256
+gr	604
 gradés	604	256
 grandioses	604	768
 grenoblois	604	320
-gtx	604
 Hague	604
 hammer	604
 hardi	604	64
@@ -38559,7 +38320,6 @@ irradiation	604	128
 irréprochables	604	768
 j'aide	604	199
 jae	604
-jb	604
 jetables	604	768
 jeton	604	64
 joaquin	604
@@ -38650,7 +38410,6 @@ n'expriment	604	32
 n'offrait	604	4
 Neuilly-sur-Marne	604
 neutralisation	604	128
-nhl	604
 nicolet	604
 nobody	604
 notifier	604
@@ -38836,7 +38595,6 @@ vulcain	604	64
 wedding	604
 wide	604
 winner	604
-wrc	604
 yougoslave	604	192
 youtubeur	604
 yun	604
@@ -38944,7 +38702,6 @@ chimio	605
 Christoph	605
 châle	605	64
 clairefontaine	605
-cms	605
 cohabitent	605	32
 cohérentes	605	512
 Colas	605	256
@@ -39010,7 +38767,6 @@ Dolorès	605
 dopamine	605	128
 download	605
 doyenne	605	128
-dps	605
 draguait	605	4
 drain	605	64
 dreams	605
@@ -39062,7 +38818,6 @@ fatales	605	512
 fausser	605
 fentes	605	512
 fermera	605	4
-fg	605
 filera	605	4
 fleurit	605	4
 flicard	605	64
@@ -39166,7 +38921,6 @@ latte	605	135
 Lavigne	605
 Lavoie	605
 layton	605
-ld	605
 Leah	605
 Lemieux	605
 libellé	605	64
@@ -39371,7 +39125,6 @@ taquine	605	135
 tartuffe	605
 taïwanais	605
 teintées	605
-tg	605
 Thonon-les-Bains	605
 thought	605
 tornades	605	512
@@ -39402,12 +39155,10 @@ vallons	605	256
 valverde	605
 vanity	605
 verde	605
-vg	605
 viscosité	605	128
 wal	605
 warhol	605
 warwick	605
-xml	605
 Yacine	605
 yuki	605
 zapper	605
@@ -39825,7 +39576,6 @@ paparazzi	606	320
 parliez	606	16
 partagera	606	4
 payeurs	606	256
-pbs	606
 pda	606
 Peeters	606
 peignais	606	3
@@ -39847,6 +39597,7 @@ piquante	606	128
 plaquait	606	4
 pleuvaient	606	32
 plot	606	64
+plq	606
 possédés	606	256
 post-scriptum	606	320
 pourrisse	606	5
@@ -39882,7 +39633,6 @@ raj	606
 rampait	606	4
 rassembleur	606	64
 ravissait	606	4
-rb	606
 reconduction	606	128
 recourant	606
 redevables	606	768
@@ -40047,7 +39797,6 @@ berceuse	607	128
 bergman	607
 bien-aimés	607	256
 bigre	607	64
-bk	607
 blanca	607
 blitz	607
 boi	607
@@ -40079,7 +39828,6 @@ chantonna	607	4
 charlatans	607	256
 charrues	607	512
 chartreux	607	320
-chf	607
 chiais	607	3
 chimistes	607	768
 choco	607
@@ -40113,7 +39861,6 @@ creusés	607
 critiquait	607	4
 croche	607	128
 cryptage	607	64
-cst	607
 cueillait	607	4
 current	607
 cyclones	607	256
@@ -40220,7 +39967,6 @@ hivernales	607	512
 hongkongais	607	320
 hoover	607
 hospices	607	256
-hq	607
 hydra	607
 hyun	607
 hébergeur	607
@@ -40250,8 +39996,6 @@ j'achève	607	7
 j'assure	607	7
 j'organise	607	7
 j'écarte	607	7
-jdr	607
-jn	607
 joignable	607	64
 joignez	607	16
 Joris	607
@@ -40260,10 +40004,8 @@ jouvence	607	128
 judicieusement	607
 kaplan	607
 Karin	607
-kb	607
 Khartoum	607
 kimi	607
-kk	607
 kon	607
 l'amirauté	607
 l'anthologie	607
@@ -40289,7 +40031,6 @@ lançons	607	264
 larson	607
 lascives	607	512
 lassant	607	64
-lcp	607
 levain	607	64
 Linné	607
 listé	607
@@ -40385,7 +40126,6 @@ partante	607	128
 passeras	607	2
 patriarcale	607	128
 paysager	607	64
-pdt	607
 peck	607
 penserait	607	4
 perchée	607	128
@@ -40412,7 +40152,6 @@ poitevin	607	64
 pontiac	607
 poulains	607	256
 poutou	607	64
-prg	607
 primat	607	64
 primeur	607	128
 probant	607	64
@@ -40453,8 +40192,6 @@ Rochester	607
 Rodrigues	607
 rougissait	607	4
 roulotte	607	128
-rr	607
-rx	607
 réapprendre	607
 réformistes	607	256
 réformés	607	256
@@ -40689,7 +40426,6 @@ convienne	608	5
 cornell	608
 couchèrent	608	32
 coïncidences	608	512
-cpc	608
 criardes	608	512
 crispa	608	4
 crow	608
@@ -40767,8 +40503,6 @@ excommunication	608	128
 explicative	608	128
 Fallon	608
 fantasmer	608
-fdg	608
-fds	608
 fendus	608	256
 fesait	608
 ficher	608
@@ -40839,7 +40573,6 @@ j'avale	608	7
 jouissant	608
 jouy	608
 juridictionnelle	608	128
-klm	608
 l'adjudication	608
 l'encyclique	608
 l'homo	608
@@ -40941,7 +40674,6 @@ pensés	608
 percés	608
 personnalisées	608	512
 pesante	608	128
-pf	608
 photons	608	256
 picot	608	64
 Pilate	608
@@ -41039,6 +40771,7 @@ salpêtrière	608	128
 saturée	608	128
 sauverais	608	3
 savary	608
+sc	608
 schillings	608	256
 seal	608
 sensei	608
@@ -41122,7 +40855,6 @@ vérificateur	608	64
 wahou	608
 weird	608
 woah	608
-www	608
 Wyoming	608
 xperia	608
 yo-yo	608	320
@@ -41246,7 +40978,6 @@ cantonné	609
 cargos	609	256
 carleton	609
 cartonne	609	7
-cdt	609
 certifie	609	5
 chalumeau	609	64
 chancelle	609	5
@@ -41428,7 +41159,6 @@ gonflables	609	768
 gonflez	609	16
 Gonzague	609
 gouvernée	609
-gpl	609
 graviers	609	256
 grimaud	609
 grotesques	609	768
@@ -41519,7 +41249,6 @@ laiterie	609	128
 lans	609
 Laplace	609
 latente	609	128
-lcd	609
 lellouche	609
 lesbien	609	64
 liane	609	128
@@ -41564,7 +41293,6 @@ modéliser	609
 montagnard	609	64
 Montigny-le-Bretonneux	609
 moyen-âge	609	64
-msf	609
 multiplicateur	609	64
 mute	609	5
 mélo	609	64
@@ -41692,7 +41420,6 @@ saluons	609	8
 Saragosse	609
 sarrasins	609	256
 sauf-conduit	609	64
-sb	609
 scans	609
 scotché	609
 secourus	609
@@ -41739,6 +41466,7 @@ Tibère	609
 tics	609	256
 tierces	609	512
 tournoyait	609	4
+tr	609
 transept	609	64
 traquait	609	4
 traînant	609	64
@@ -41761,7 +41489,6 @@ vinification	609
 viscérale	609	128
 visitées	609
 vlad	609
-vt	609
 vêtir	609
 wear	609
 workshop	609
@@ -41879,7 +41606,6 @@ cardiologie	610	128
 caressaient	610	32
 carre	610	135
 Caspienne	610
-cdm	610
 centrées	610
 cep	610	64
 chape	610	128
@@ -42038,7 +41764,6 @@ guerrières	610	512
 guetter	610
 Guibert	610
 Guillon	610
-gvt	610
 gît	610	4
 hancock	610
 Haÿ-les-Roses	610
@@ -42077,7 +41802,6 @@ j'invoque	610	7
 j'utiliserai	610	1
 Jakarta	610
 jar	610	64
-jk	610
 joujou	610	64
 journalistiques	610	768
 jute	610	64
@@ -42121,7 +41845,6 @@ lhjmq	610
 limaces	610	512
 lingua	610
 livrait	610	4
-ln	610
 lourdaud	610	64
 lukaku	610
 là-derrière	610
@@ -42237,7 +41960,6 @@ raréfaction	610	128
 Raspberry	610
 rasés	610
 ratios	610
-rct	610
 reality	610
 rebaptisée	610
 reconduis	610	3
@@ -42523,6 +42245,7 @@ crame	611	7
 crampe	611	128
 croyante	611	128
 créatrices	611	512
+ct	611
 cunningham	611
 célébrons	611	8
 d'acquisitions	611
@@ -42560,7 +42283,6 @@ Dionysos	611
 discuterai	611	1
 dissection	611	128
 dissipe	611	7
-dn	611
 dona	611	128
 doucereux	611	320
 déballer	611
@@ -42659,11 +42381,9 @@ gugusse	611	64
 gémit	611	4
 Hadès	611
 Hahn	611
-hcr	611
 heath	611
 hem	611
 herb	611
-hg	611
 hin	611
 hipster	611
 homélie	611	128
@@ -42700,7 +42420,6 @@ j'expliquai	611	1
 j'évitais	611	3
 jays	611
 jetterais	611	3
-jf	611
 jouis	611	2051
 jumbo	611	64
 justificatifs	611	256
@@ -42845,9 +42564,7 @@ provoques	611	2
 précipices	611	256
 précipités	611	256
 préconisations	611
-psv	611
 puissamment	611
-px	611
 pénalisation	611	128
 pétarade	611	132
 qu'aura	611
@@ -43063,11 +42780,11 @@ belliqueux	612	320
 bello	612
 bender	612
 bercer	612
+bfm	612
 bidule	612	64
 blas	612
 blazer	612	64
 bleutés	612	256
-bmc	612
 Bois-Colombes	612
 bondis	612	2051
 bontés	612	512
@@ -43233,6 +42950,7 @@ fissent	612	32
 flocon	612	64
 flood	612	192
 fluette	612	128
+fm	612
 focalisé	612
 fonçaient	612	32
 Fouad	612
@@ -43307,7 +43025,6 @@ jouerai	612	1
 juno	612
 jurons	612	264
 kalachnikov	612
-kc	612
 kelvin	612
 kermesse	612	128
 kiffé	612
@@ -43445,7 +43162,6 @@ Punaauia	612
 pédaler	612
 pêcheries	612	512
 pût	612	4
-qr	612
 qu'Alain	612
 qu'eut	612
 qu'opère	612
@@ -43513,7 +43229,6 @@ shan	612
 simili	612	64
 simultanées	612	512
 singulières	612	512
-sk	612
 snes	612
 sonar	612	64
 sortirais	612	3
@@ -43687,7 +43402,6 @@ casher	613	192
 cassos	613
 catin	613	128
 centurion	613	64
-cgc	613
 chairs	613	512
 chargea	613	4
 chargeant	613
@@ -43730,7 +43444,6 @@ crierai	613	1
 criminologie	613	128
 crisis	613
 crissant	613
-crm	613
 croisette	613	128
 cruciales	613	512
 crépiter	613
@@ -43820,7 +43533,6 @@ fouillée	613
 fournée	613	128
 foutaise	613	128
 foutaises	613	512
-fp	613
 fracturation	613
 franchis	613	2051
 francisation	613	128
@@ -43845,7 +43557,6 @@ grimaçait	613	4
 grimpaient	613	32
 guimauve	613	128
 guyanais	613	256
-gw	613
 gypse	613	64
 gêneur	613	64
 hadith	613	64
@@ -44010,6 +43721,7 @@ parlées	613	512
 partirent	613	32
 passionnées	613	512
 pastorales	613	512
+pcf	613
 peuh	613
 photocopies	613	512
 piero	613
@@ -44162,7 +43874,6 @@ troufion	613	64
 tueriez	613	16
 tumulus	613	320
 turk	613
-tx	613
 tyrion	613
 tâtant	613
 télévisuel	613	64
@@ -44172,7 +43883,6 @@ untel	613	64
 utiliserait	613	4
 Vadim	613
 vantant	613
-vc	613
 vengé	613
 vice-roi	613	64
 vile	613	128
@@ -44274,6 +43984,7 @@ Bouchet	614
 bougonna	614	4
 bouh	614
 bourrades	614	512
+br	614
 braconniers	614	256
 bricoleur	614	64
 brouillons	614	264
@@ -44310,7 +44021,6 @@ chavirer	614
 Chevreuse	614
 chorégraphique	614	64
 chypriote	614	192
-cj	614
 cjue	614
 clairsemés	614	256
 classiquement	614
@@ -44392,7 +44102,6 @@ droguée	614	128
 dropbox	614
 dubitatif	614	64
 dum	614
-dv	614
 déchaînée	614	128
 déclinée	614
 décoiffée	614
@@ -44531,8 +44240,6 @@ Istres	614
 j'apprenne	614	5
 j'oubliai	614	1
 jakob	614
-jcp	614
-jdm	614
 joss	614
 journey	614
 jurée	614	128
@@ -44592,6 +44299,7 @@ Mariette	614
 menotte	614	128
 merdeuse	614	128
 method	614
+mgr	614
 microscopiques	614	768
 mimétisme	614	64
 mobutu	614
@@ -44841,6 +44549,7 @@ vésicule	614	128
 Westmount	614
 whistler	614
 xavi	614
+xx	614
 zelle	614	64
 zoomer	614
 écaille	614	134
@@ -45064,7 +44773,6 @@ dogg	615
 dominées	615
 drink	615	64
 druides	615	256
-dsm	615
 dupin	615
 Durance	615
 durci	615	64
@@ -45174,6 +44882,7 @@ hayley	615
 hennissement	615	64
 hideuses	615	512
 hilarante	615	128
+hmm	615
 Horner	615
 houppelande	615	128
 hures	615	512
@@ -45208,6 +44917,7 @@ jean-foutre	615	320
 johanne	615
 jouissait	615	4
 journ	615
+jr	615
 juxtaposition	615	128
 kensington	615
 kléber	615
@@ -45276,7 +44986,6 @@ migré	615
 mijotait	615	4
 milord	615	64
 minor	615
-mms	615
 mobilisant	615
 moineaux	615	256
 monologues	615	256
@@ -45355,7 +45064,6 @@ provoquait	615	4
 préféra	615	4
 présidentiels	615	256
 préséance	615	128
-psp	615
 psychotropes	615	768
 puérils	615	256
 pécher	615
@@ -45375,6 +45083,7 @@ rapprochèrent	615	32
 rassemblait	615	4
 ravenne	615
 Raynaud	615
+rdc	615
 reach	615
 recommandons	615	8
 recrée	615	5
@@ -45517,7 +45226,6 @@ vrombissement	615	64
 vénitienne	615	128
 wash	615
 wick	615
-wp	615
 yao	615
 yoon	615
 yorker	615
@@ -45608,6 +45316,7 @@ brigand	616	64
 broc	616	64
 broncos	616
 broussailles	616	512
+bts	616
 buanderie	616	128
 burgos	616
 busqué	616	64
@@ -45624,7 +45333,6 @@ carabinier	616	64
 caries	616	512
 carmine	616	6
 Catane	616
-ccc	616
 censeurs	616	256
 chaires	616	512
 chaloupe	616	128
@@ -45639,7 +45347,6 @@ citronnade	616	128
 claire-voie	616	128
 clochards	616	256
 clébards	616	256
-cnr	616
 coexistent	616	32
 Coline	616
 colonisateurs	616	256
@@ -45780,7 +45487,6 @@ fondeur	616	64
 fourgué	616
 frileusement	616
 frémissements	616	256
-ftq	616
 fugitive	616	128
 fuma	616	4
 fusains	616	256
@@ -45800,7 +45506,6 @@ Gentilly	616
 Georgetown	616
 gesticulant	616	64
 ghibli	616
-ghz	616
 gnocchi	616	64
 Golan	616
 gon	616	64
@@ -45878,7 +45583,6 @@ Kerr	616
 khomri	616
 Kimberly	616
 knowledge	616
-ks	616
 l'abbesse	616
 l'abdication	616
 l'acropole	616
@@ -46031,7 +45735,6 @@ piétine	616	7
 plasticien	616	64
 platanes	616	256
 poix	616	640
-ppm	616
 pressante	616	128
 pressentant	616
 privations	616	512
@@ -46079,7 +45782,6 @@ reus	616
 ricciardo	616
 rigolard	616	64
 risquaient	616	32
-rnb	616
 rona	616
 rough	616	64
 roulure	616	128
@@ -46381,7 +46083,6 @@ denny	617
 destituer	617
 devanture	617	128
 devinette	617	128
-df	617
 dieter	617
 dirigeable	617	64
 dirigeaient	617	32
@@ -46470,7 +46171,6 @@ fulgurant	617	64
 fussions	617	8
 fuyait	617	4
 gardions	617	8
-gf	617
 godwin	617
 gonds	617	256
 gourbi	617	64
@@ -46480,6 +46180,7 @@ grass	617
 grimes	617	258
 grimpent	617	32
 groupama	617
+gt	617
 guépard	617	64
 Haydn	617
 Hazel	617
@@ -46544,9 +46245,7 @@ kagame	617
 kampf	617
 katana	617
 kool	617
-kr	617
 Kremlin-Bicêtre	617
-kt	617
 kyo	617
 l'acquittement	617
 l'adolescente	617
@@ -46825,7 +46524,6 @@ vallier	617
 vantait	617	4
 vape	617	128
 varenne	617	128
-vdm	617
 vendémiaire	617	64
 ventoux	617
 ventriculaire	617	192
@@ -46833,7 +46531,6 @@ vidéaste	617	192
 villageoise	617	128
 Villon	617
 vivats	617	256
-vl	617
 vociférations	617	512
 volerai	617	1
 voltage	617	64
@@ -46841,10 +46538,8 @@ weasley	617
 weather	617
 whitman	617
 worldwide	617
-xs	617
 yay	617
 yéménite	617
-zx	617
 zélé	617	64
 éboueurs	617	256
 éboulement	617	64
@@ -46972,7 +46667,6 @@ circ	618
 citait	618	4
 civilité	618	128
 civitas	618
-ck	618
 cla	618
 classant	618
 Claus	618
@@ -47009,6 +46703,7 @@ crevaison	618	128
 crisper	618
 croiseurs	618	256
 croissait	618	4
+cs	618
 cérémonial	618	64
 d'accréditation	618
 d'agréer	618
@@ -47263,6 +46958,7 @@ matraques	618	512
 maudisse	618	5
 maîtrisez	618	16
 meat	618
+mg	618
 microbiologie	618	128
 minitel	618	64
 minéralogie	618
@@ -47275,7 +46971,6 @@ Montluçon	618
 mordaient	618	32
 moscovite	618	192
 moucharde	618	135
-msc	618
 multiculturelle	618	128
 mélasse	618	128
 ménagerie	618	128
@@ -47327,7 +47022,6 @@ pavage	618	64
 payable	618	192
 paître	618
 pci	618
-pcr	618
 perlait	618	4
 perpendiculaires	618	768
 persévérant	618	64
@@ -47364,7 +47058,6 @@ punitive	618	128
 Purcell	618
 pâtir	618
 pédalait	618	4
-qt	618
 qu'arrive	618
 qu'entité	618
 qualificative	618
@@ -47465,7 +47158,6 @@ soûlard	618	64
 soûler	618
 sparrow	618
 spec	618
-spf	618
 spirales	618	512
 spongieuse	618	128
 sprinter	618	64
@@ -47653,7 +47345,6 @@ Catalina	619
 cataracte	619	128
 causait	619	4
 causerait	619	4
-cdr	619
 cens	619	320
 chakra	619
 channing	619
@@ -47700,8 +47391,6 @@ cria	619	4
 cristallisation	619	128
 croft	619
 croisons	619	8
-csm	619
-cts	619
 cuisinés	619	256
 cul-de-jatte	619	64
 Cérès	619
@@ -47738,14 +47427,12 @@ dirigeai	619	1
 dissipa	619	4
 dissuasif	619	64
 dix-neuvième	619	960
-dk	619
 doing	619
 dolente	619	128
 donuts	619
 dorer	619	1040
 dragueur	619	64
 dressant	619	64
-drm	619
 duchés	619
 débiner	619
 décoratives	619	512
@@ -47822,6 +47509,7 @@ gille	619
 glaner	619
 glissée	619
 glèbe	619	128
+gmt	619
 gna	619
 gondolier	619	64
 Gonesse	619
@@ -47887,7 +47575,6 @@ jurais	619	3
 justificatives	619	512
 juvéniles	619	768
 Kamal	619
-kh	619
 kilométrage	619	64
 kouchner	619
 l'absolution	619
@@ -48003,7 +47690,6 @@ parviendront	619	32
 passionnel	619	64
 pastels	619	256
 patrouilleurs	619	256
-pds	619
 peach	619
 pedigree	619	64
 pei	619
@@ -48018,8 +47704,6 @@ piétinaient	619	32
 piétinés	619
 platinum	619
 plénipotentiaire	619	192
-pnb	619
-pnj	619
 poinçon	619	64
 poivron	619	64
 polarité	619	128
@@ -48080,7 +47764,7 @@ rocker	619	192
 rolf	619
 rondeur	619	128
 Rosetta	619
-rpm	619
+rt	619
 ruer	619
 Rutherford	619	64
 réagissant	619
@@ -48120,7 +47804,6 @@ servirais	619	3
 setup	619
 shalom	619
 shining	619
-shs	619
 simulator	619
 skiable	619	64
 soubresauts	619	256
@@ -48201,7 +47884,6 @@ vid	619
 Villeneuve-sur-Lot	619
 violacée	619	128
 visionnaires	619	768
-vk	619
 vla	619
 voletaient	619	32
 voletant	619	64
@@ -48348,6 +48030,7 @@ chérir	620
 cinquante-deux	620
 cinzano	620	64
 circonscrit	620	2052
+cl	620
 clairvaux	620
 cliniquement	620
 cloporte	620	64
@@ -48425,7 +48108,6 @@ dominguez	620
 douloureusement	620
 dressait	620	4
 drouet	620
-dx	620
 débandade	620	128
 déchaînement	620	64
 décideront	620	32
@@ -48485,6 +48167,7 @@ faudra-t-il	620
 faudrait-il	620
 fautive	620	128
 fayots	620	256
+fb	620
 feignit	620	4
 feuilletée	620	128
 filament	620	64
@@ -48684,6 +48367,7 @@ noctambule	620	192
 Nogent-sur-Oise	620
 Noirmoutier	620
 non-stop	620	960
+npd	620
 nutritionnel	620	64
 obispo	620
 obligera	620	4
@@ -48789,7 +48473,6 @@ Rieux	620
 ripley	620
 risquées	620	512
 rivet	620	64
-rj	620
 rocks	620	256
 rompant	620
 roupillon	620	64
@@ -48856,7 +48539,6 @@ stallone	620
 stamford	620
 steppe	620	128
 storytelling	620
-sts	620
 stèles	620	512
 submergés	620	256
 suives	620	2
@@ -48884,7 +48566,6 @@ tentèrent	620	32
 terrassé	620
 théorèmes	620	256
 tig	620
-tns	620
 tool	620
 topics	620
 tortore	620	128
@@ -49039,7 +48720,6 @@ buckley	621
 bund	621
 burning	621
 butoir	621	64
-bv	621
 béarnais	621	256
 cabo	621
 cacherais	621	3
@@ -49060,7 +48740,6 @@ catimini	621
 catégorisation	621	128
 caumont	621
 cautionnement	621	64
-cbd	621
 Celle-Saint-Cloud	621
 centaure	621	64
 chagrine	621	135
@@ -49078,7 +48757,6 @@ clarkson	621
 Claudette	621
 climatisé	621	64
 clocharde	621	128
-cmp	621
 coca-cola	621	320
 coentreprise	621	128
 coi	621	192
@@ -49110,11 +48788,9 @@ coul	621
 coursiers	621	256
 courtisans	621	256
 cove	621
-cpl	621
 craignons	621	8
 criards	621	256
 croûtes	621	512
-csn	621
 Cugnaux	621
 cumin	621	64
 cyclope	621	64
@@ -49167,7 +48843,6 @@ domina	621	4
 donnant-donnant	621
 dramatise	621	7
 drive-in	621	64
-dsp	621
 Dubuisson	621
 Dubé	621
 débarrasses	621	2
@@ -49223,7 +48898,6 @@ exempté	621	64
 fachosphère	621
 farrow	621
 fatiguées	621	512
-fcc	621
 features	621
 female	621
 filaire	621	128
@@ -49244,7 +48918,6 @@ frappai	621	1
 fretin	621	64
 fripés	621	256
 froidure	621	128
-frs	621
 frémissants	621	256
 furoncles	621	256
 féru	621	64
@@ -49273,7 +48946,6 @@ grossistes	621	768
 guettent	621	32
 gueulard	621	64
 guériras	621	2
-gv	621
 haletants	621	256
 halimi	621
 harlan	621
@@ -49453,7 +49125,6 @@ passionnantes	621	512
 pasta	621
 patriarches	621	256
 patronal	621	64
-pcs	621
 peinard	621	64
 perfectionne	621	5
 permissionnaires	621	768
@@ -49461,7 +49132,6 @@ persistants	621	256
 pesto	621
 peuplier	621	64
 pga	621
-phd	621
 philadelphia	621
 phobies	621	512
 pico	621
@@ -49484,7 +49154,6 @@ prud'homme	621	64
 précisez	621	16
 préemption	621	128
 préfète	621
-ptt	621
 puait	621	4
 pulvérisation	621	128
 périodicité	621	128
@@ -49573,7 +49242,6 @@ sava	621
 saxophoniste	621	192
 Schopenhauer	621
 schwarzenegger	621
-sdb	621
 seasons	621
 sectarisme	621	64
 sectorielles	621	512
@@ -49593,7 +49261,7 @@ sosa	621
 souffrira	621	4
 souriants	621	256
 souviendront	621	32
-ssh	621
+sr	621
 stagnait	621	4
 Steeve	621
 strate	621	128
@@ -49634,7 +49302,6 @@ transes	621	512
 tremblait	621	4
 tremblotant	621	64
 trench	621	64
-tss	621
 ttip	621
 tubard	621	64
 Tudor	621
@@ -49661,7 +49328,6 @@ vinyl	621
 virgules	621	512
 votons	621	8
 voulues	621	512
-vv	621
 Vénissieux	621
 vêpres	621	512
 wawrinka	621
@@ -49741,6 +49407,8 @@ balistiques	622	768
 baronnie	622	128
 bavardages	622	256
 baveuse	622	128
+bb	622
+bc	622
 belt	622
 Berck	622
 bermuda	622	64
@@ -49819,10 +49487,8 @@ crans	622	256
 crapauds	622	256
 craqua	622	4
 craquent	622	32
-crc	622
 cre	622
 criss	622
-csf	622
 cumulant	622
 curateur	622	64
 curcuma	622	64
@@ -49985,7 +49651,6 @@ hap	622
 harcelez	622	16
 harrington	622
 havresac	622	64
-hdr	622
 hennissements	622	256
 homards	622	256
 Hongkong	622
@@ -50139,7 +49804,6 @@ naines	622	512
 nami	622
 needs	622
 nocive	622	128
-ntm	622
 négativité	622	128
 négus	622	320
 obliques	622	768
@@ -50266,7 +49930,6 @@ sauge	622	128
 sautait	622	4
 sautillait	622	4
 savonner	622
-sch	622
 scheer	622
 sciait	622	4
 seed	622
@@ -50291,7 +49954,6 @@ spock	622
 springsteen	622
 squatte	622	7
 statistics	622
-str	622
 stratagèmes	622	256
 strophes	622	512
 substantiels	622	256
@@ -50701,7 +50363,6 @@ j'observai	623	1
 j'obéis	623	2051
 jacents	623
 jonc	623	64
-jsk	623
 Juvisy-sur-Orge	623
 jé	623
 kemp	623
@@ -50709,7 +50370,6 @@ knights	623
 knows	623
 korea	623
 kpmg	623
-kv	623
 l'acheter	623	16
 l'affluence	623
 l'alibi	623
@@ -50744,7 +50404,6 @@ lavant	623
 lavis	623	320
 Lebon	623
 ler	623
-lf	623
 libellule	623	128
 lone	623
 lorde	623
@@ -51167,7 +50826,6 @@ bicêtre	624
 Bienne	624
 biffe	624	135
 Bischheim	624
-bj	624
 blairer	624
 blogosphère	624
 bloques	624	2
@@ -51260,6 +50918,7 @@ Coubertin	624
 countries	624	768
 Courchevel	624
 couvraient	624	32
+cr	624
 crac	624	64
 Crest	624
 crin	624	64
@@ -51269,7 +50928,6 @@ croule	624	135
 crucifier	624
 crédule	624	192
 crédulité	624	128
-csv	624
 cte	624
 cueille	624	7
 cumulus	624	320
@@ -51493,7 +51151,6 @@ keynote	624
 Kiel	624
 kieran	624
 Kirghizistan	624
-kkk	624
 klaxons	624	256
 l'absent	624
 l'accomplir	624
@@ -51533,6 +51190,7 @@ liront	624	32
 literature	624
 littorale	624	128
 Livia	624
+lnh	624
 locatives	624	512
 locus	624	320
 loins	624
@@ -51582,7 +51240,6 @@ moro	624	192
 mortifiée	624
 motivent	624	32
 Moustapha	624
-mps	624
 muter	624
 myrtille	624	128
 médusés	624	256
@@ -51608,7 +51265,6 @@ notariat	624	64
 nougat	624	64
 Nunavut	624
 nutritive	624	128
-nv	624
 obligea	624	4
 obtiendront	624	32
 occasionnée	624
@@ -51648,6 +51304,7 @@ plaidant	624
 playlists	624
 plots	624	256
 pluraliste	624	128
+pm	624
 polars	624	256
 Pondichéry	624
 popes	624	256
@@ -51697,7 +51354,6 @@ rapiécée	624
 rappela	624	4
 ratisser	624
 ratière	624	128
-rcs	624
 rdi	624
 rebrousser	624
 recompte	624	7
@@ -51789,6 +51445,7 @@ souillée	624
 soupeser	624
 soupçonneuse	624	128
 sous-marines	624	512
+sp	624
 spas	624	256
 spiritisme	624	64
 spoliation	624	128
@@ -51814,8 +51471,6 @@ tassement	624	64
 tassé	624	64
 tatanes	624	512
 tatoueur	624	64
-tcl	624
-tcp	624
 terreurs	624	512
 testeur	624	64
 testing	624
@@ -52028,7 +51683,6 @@ croisera	625	4
 crâner	625
 crépitait	625	4
 cueilleurs	625	256
-cvs	625
 cyprin	625	64
 d'abolition	625
 d'abondantes	625
@@ -52066,7 +51720,6 @@ demies	625	512
 densification	625
 despotisme	625	64
 dgccrf	625
-dhl	625
 diatribe	625	128
 diffamatoires	625	512
 différenciés	625
@@ -52345,6 +51998,7 @@ mirages	625	256
 mirail	625
 miron	625
 mixture	625	128
+mlp	625
 mojito	625
 monstruosités	625	512
 montebello	625
@@ -52426,7 +52080,6 @@ postiches	625	768
 poudrière	625	128
 Poulin	625
 poursuivez	625	16
-ppc	625
 pressez	625	16
 preste	625	192
 prior	625
@@ -52494,7 +52147,6 @@ rigolaient	625	32
 rimait	625	4
 riquiqui	625	960
 risquons	625	8
-rl	625
 rockets	625	256
 romney	625
 ronfles	625	2
@@ -52574,11 +52226,9 @@ suscitées	625
 séraphin	625	64
 t'annonce	625	135
 tactiquement	625
-tcc	625
 tchécoslovaque	625	192
 technicienne	625	128
 tenancière	625	128
-tfc	625
 tha	625
 theft	625
 thérapeutes	625	768
@@ -52763,7 +52413,6 @@ Castries	626
 catapulte	626	133
 Caton	626
 cava	626	4
-cdn	626
 cerne	626	71
 Cervantès	626
 chapka	626	128
@@ -52818,7 +52467,6 @@ croisions	626	8
 crowley	626
 Cthulhu	626
 cumulées	626
-cw	626
 cédera	626	4
 d'addition	626
 d'alliés	626
@@ -52924,7 +52572,7 @@ feet	626
 fenouil	626	64
 ferrier	626
 ferro	626	64
-ffr	626
+ff	626
 fichage	626	64
 filins	626	256
 filip	626
@@ -53066,8 +52714,6 @@ lactique	626	192
 lagunes	626	512
 Lamballe-Armor	626
 lançai	626	1
-lcr	626
-ldh	626
 Lebeau	626
 Leloup	626
 libérerait	626	4
@@ -53128,7 +52774,7 @@ moriarty	626
 motocross	626	320
 Mouloud	626
 moururent	626	32
-mtn	626
+mrc	626
 musclées	626	512
 médico-légal	626	64
 n'apprécient	626	32
@@ -53163,7 +52809,6 @@ parés	626	256
 passivement	626
 passives	626	512
 payais	626	3
-pdc	626
 pelletées	626	512
 pensai	626	1
 permanences	626	512
@@ -53316,7 +52961,6 @@ targuer	626
 tchang	626
 tears	626
 teigne	626	133
-thc	626
 Therrien	626
 thorn	626
 Thouars	626
@@ -53598,7 +53242,6 @@ distanciation	627	128
 distribuait	627	4
 diversifie	627	7
 divinement	627
-djs	627
 domiciliée	627	128
 domiciliés	627	256
 domus	627
@@ -53607,7 +53250,6 @@ doodle	627
 dormirai	627	1
 douairière	627	128
 Douarnenez	627
-dst	627
 ducati	627
 débarques	627	2
 décibels	627	256
@@ -53786,7 +53428,6 @@ lave-linge	627	320
 leaks	627
 leia	627
 lenglet	627
-lh	627
 ligoté	627	64
 Lilith	627
 Loire-Authion	627
@@ -53795,6 +53436,7 @@ Lons-le-Saunier	627
 loquedus	627	768
 louées	627	512
 loy	627
+lt	627
 Ludivine	627
 luisant	627	64
 luxueusement	627
@@ -53863,7 +53505,6 @@ naissait	627	4
 napolitaine	627	128
 Nath	627
 naufragé	627	64
-ndt	627
 neurasthénie	627	128
 nommez	627	16
 non-fumeur	627	64
@@ -53949,6 +53590,7 @@ rapporta	627	4
 rapporterait	627	4
 ratatinée	627	128
 Ratisbonne	627
+rc	627
 recommandable	627	192
 recommencèrent	627	32
 reconstitutions	627	512
@@ -54118,7 +53760,6 @@ Valserhône	627
 Vanves	627
 various	627
 vasques	627	512
-vd	627
 vegans	627
 vendeuses	627	512
 vendrait	627	4
@@ -54425,7 +54066,6 @@ explosaient	628	32
 expédia	628	4
 fana	628	192
 fatwa	628
-fd	628
 fentanyl	628
 fidélisation	628
 fifty-fifty	628	64
@@ -54558,7 +54198,6 @@ lasserre	628
 lassée	628
 Laurette	628
 lautner	628
-lcs	628
 legging	628
 levante	628	128
 ligoter	628
@@ -54706,8 +54345,6 @@ pédalant	628
 pépinières	628	512
 périnée	628	64
 pérorait	628	4
-qb	628
-qpc	628
 qu'autrement	628
 qu'unité	628
 quarante-sept	628
@@ -54768,7 +54405,6 @@ romani	628	64
 rondin	628	64
 rougeur	628	128
 routage	628	64
-rsf	628
 rudesse	628	128
 rugbyman	628	64
 rumba	628	128
@@ -54901,7 +54537,6 @@ valorisés	628
 vantards	628	256
 vasque	628	128
 Vauréal	628
-vb	628
 vernissées	628	512
 vero	628
 victorien	628	64
@@ -55015,7 +54650,6 @@ bauge	629	128
 Belize	629
 bellemare	629
 bess	629
-bh	629
 bibliophile	629	192
 birkin	629
 Bisson	629
@@ -55049,7 +54683,6 @@ buch	629
 bundle	629
 butant	629
 buviez	629	16
-bx	629
 bâtarde	629	128
 bécanes	629	512
 bêcheur	629	64
@@ -55112,8 +54745,6 @@ crypté	629
 crèverait	629	4
 crèverez	629	16
 crémeux	629	320
-ctc	629
-ctv	629
 cubs	629
 cuirassés	629	256
 cuisaient	629	32
@@ -55320,7 +54951,6 @@ Highlands	629
 hivon	629
 hollywoodienne	629	128
 horst	629
-htm	629
 huard	629	64
 hut	629
 imbu	629	64
@@ -55390,15 +55020,12 @@ lance-roquettes	629	320
 languide	629	192
 larue	629
 lavillenie	629
-lcl	629
-ldc	629
 lexicale	629
 lianes	629	512
 libris	629
 libératoire	629	128
 limoilou	629
 links	629
-llc	629
 lockwood	629
 Lognes	629
 louchait	629	4
@@ -55446,7 +55073,6 @@ motocycliste	629	192
 motus	629
 Mougins	629
 moulinets	629	256
-mtq	629
 musette	629	128
 mythologies	629	512
 mécontente	629	132
@@ -55465,7 +55091,6 @@ nonchalance	629	128
 null	629
 numérisé	629
 nuées	629	512
-nw	629
 négociables	629	768
 négresse	629	128
 obsède	629	7
@@ -55701,7 +55326,6 @@ votaient	629	32
 véro	629
 wagon-restaurant	629	64
 Wattignies	629
-wbc	629
 werder	629
 whip	629
 wien	629
@@ -55865,7 +55489,6 @@ castings	630	256
 catalanes	630	512
 catalepsie	630	128
 caïds	630	256
-ccp	630
 cesserez	630	16
 chaques	630
 chassait	630	4
@@ -55911,7 +55534,6 @@ creator	630
 crimson	630
 croustillantes	630	512
 crépitaient	630	32
-csr	630
 cybercriminalité	630
 cà	630
 Césarée	630
@@ -55956,8 +55578,6 @@ doutiez	630	16
 doutée	630
 downton	630
 draperie	630	128
-drs	630
-dts	630
 duane	630
 dubosc	630
 dubuc	630
@@ -56045,7 +55665,6 @@ fends	630	3
 fendues	630	512
 ferrières	630
 fervente	630	128
-fk	630
 flagellé	630	64
 fleurant	630
 florin	630	64
@@ -56063,7 +55682,6 @@ frisbee	630	64
 frontier	630
 frozen	630
 frére	630
-fsb	630
 fugace	630	192
 funiculaire	630	64
 fusants	630	256
@@ -56160,7 +55778,6 @@ judge	630
 keystone	630
 kobo	630
 kosciusko	630
-ktm	630
 l'accuser	630
 l'affront	630
 l'amena	630	4
@@ -56257,7 +55874,6 @@ Minervois	630
 minimisant	630
 mino	630	64
 mites	630	512
-mjc	630
 Monge	630
 Montesson	630
 morveuse	630	128
@@ -56313,7 +55929,6 @@ paladin	630	64
 pardonneront	630	32
 parisis	630
 pattinson	630
-pcb	630
 pensance	630
 penseriez	630	16
 pensifs	630	256
@@ -56357,6 +55972,7 @@ prémonitoire	630	192
 préparais	630	3
 prêtera	630	4
 prêterais	630	3
+pts	630
 publ	630
 pudding	630	64
 puisqu	630
@@ -56409,6 +56025,7 @@ rinçait	630	4
 Romilly-sur-Seine	630
 rouennais	630
 Rougemont	630
+rp	630
 rugissant	630	64
 rusty	630
 râblé	630	64
@@ -56492,7 +56109,6 @@ Séverin	630
 tatie	630
 tay	630
 tchétchènes	630	768
-tdf	630
 teck	630	64
 tectoniques	630	512
 terrassier	630	64
@@ -56540,7 +56156,6 @@ vintimille	630
 visioconférence	630	128
 viticulteur	630	64
 viviers	630	256
-vn	630
 volage	630	192
 vomissures	630	512
 voui	630
@@ -56552,6 +56167,7 @@ Wavre	630
 waze	630
 wiko	630
 wireless	630
+xxx	630
 Yasmina	630
 youyou	630	64
 yverdon	630
@@ -56735,7 +56351,6 @@ couchons	631	8
 coulez	631	16
 Coulon	631
 coupais	631	3
-cpf	631
 cracheur	631	64
 cramponnés	631
 crécelle	631	128
@@ -56897,7 +56512,6 @@ geignait	631	4
 geignarde	631	128
 gents	631	512
 getty	631
-ghb	631
 givrés	631	256
 glissons	631	8
 glousse	631	7
@@ -57015,7 +56629,6 @@ lalanne	631
 Lamoureux	631
 lasso	631	64
 laws	631
-ldj	631
 Lebreton	631
 Lecoq	631
 Lelièvre	631
@@ -57093,7 +56706,6 @@ n'épuisent	631	32
 nases	631	768
 Nay	631	128
 nettoyés	631
-nh	631
 nivelle	631	1
 noient	631	32
 nostradamus	631
@@ -57170,7 +56782,6 @@ pâlissant	631	64
 pâtissiers	631	256
 pédalier	631	64
 pétille	631	5
-qqs	631
 qu'afin	631
 qu'Anne	631
 qu'Hitler	631
@@ -57377,14 +56988,12 @@ westeros	631
 westwood	631
 winslow	631
 workers	631
-wr	631
 Yahia	631
 zadistes	631
 zane	631
 zaza	631
 zibelines	631	512
 zuma	631
-zz	631
 écaillé	631	64
 éclaircissement	631	64
 écrevisse	631	128
@@ -57489,6 +57098,7 @@ boute	632	4
 boutiquiers	632	256
 bowen	632
 boycotte	632	7
+bp	632
 Bram	632
 brava	632	4
 brioches	632	512
@@ -57516,7 +57126,6 @@ Caudry	632
 cec	632
 ceint	632	2116
 centrafricain	632	64
-cff	632
 chabat	632
 chantres	632	256
 chargeai	632	1
@@ -57629,7 +57238,6 @@ disciplinés	632	256
 discuterait	632	4
 disputiez	632	16
 dja	632
-dmc	632
 dobby	632
 documentées	632
 doherty	632
@@ -57707,7 +57315,6 @@ Fernandes	632
 fertilisation	632	128
 fessiers	632	256
 fey	632
-fh	632
 fic	632	64
 fila	632	4
 filmant	632
@@ -57739,7 +57346,6 @@ gallon	632	64
 gallons	632	256
 Genas	632
 gets	632
-gh	632
 gilly	632
 Gimp	632
 giordano	632
@@ -57812,7 +57418,6 @@ karcher	632
 kenyan	632
 killers	632
 Kingersheim	632
-kn	632
 koffi	632
 l'abbatiale	632
 l'adhérence	632
@@ -57887,7 +57492,6 @@ marjolaine	632	128
 marmont	632
 massey	632
 mayol	632
-mbc	632
 mcfly	632
 meaning	632
 mercerie	632	128
@@ -57922,7 +57526,6 @@ naturalisés	632	256
 naturiste	632	192
 navigant	632	64
 nenni	632
-nk	632
 nocivité	632	128
 Nolwenn	632
 nome	632	64
@@ -58044,6 +57647,7 @@ rongeant	632	64
 Ronny	632
 rotules	632	512
 rousseff	632
+rs	632
 rubio	632
 ruminants	632	256
 rune	632	128
@@ -58100,10 +57704,12 @@ semi-remorque	632	64
 semée	632
 sentirai	632	1
 servan	632
+sg	632
 sifflements	632	256
 signalait	632	4
 slayer	632
 slovènes	632
+sm	632
 smallville	632
 snacks	632	256
 sniffé	632
@@ -58133,6 +57739,7 @@ Taiarapu-Est	632
 tarda	632	4
 Tasmanie	632
 taurus	632
+td	632
 teller	632
 template	632
 terrasser	632
@@ -58176,7 +57783,6 @@ visez	632	16
 visitait	632	4
 vom	632
 vomissant	632	64
-vrp	632
 vulgariser	632
 végéter	632
 waller	632
@@ -58315,9 +57921,7 @@ caritas	633
 casse-dalle	633	320
 cathéter	633	64
 ccif	633
-cdh	633
 cese	633
-cfp	633
 cha-cha-cha	633	64
 chabrol	633
 chasseront	633	32
@@ -58560,6 +58164,7 @@ glu	633	128
 gobe	633	7
 gougnafiers	633	256
 gourbis	633	256
+gp	633
 Graulhet	633
 gravosse	633	128
 grenache	633	64
@@ -58636,7 +58241,6 @@ kato	633
 keating	633
 kirchner	633
 kirkland	633
-kl	633
 Konrad	633
 kou	633
 kyung	633
@@ -58725,7 +58329,6 @@ mercurochrome	633	64
 messidor	633	64
 messmer	633
 meublés	633	256
-mgm	633
 mitigées	633	512
 modernisée	633
 molaires	633	512
@@ -58850,7 +58453,6 @@ randonneur	633	64
 rappeuse	633	128
 rassurantes	633	512
 ravager	633
-rcf	633
 recommandables	633	768
 recon	633
 reconstructions	633	512
@@ -58884,7 +58486,6 @@ Roscoff	633
 rotrou	633
 rougeoyait	633	4
 rougeurs	633	512
-rpc	633
 rumination	633	128
 rustre	633	192
 réchapper	633
@@ -58933,7 +58534,6 @@ sherpa	633	64
 shields	633
 showcase	633
 simona	633
-sj	633
 sly	633
 somnifère	633	192
 soucoupes	633	512
@@ -59252,7 +58852,6 @@ d'inégale	634
 d'échéance	634
 daf	634
 darwinisme	634
-ddt	634
 demeurât	634	4
 demi-jour	634	64
 devins	634	257
@@ -59271,11 +58870,9 @@ Donnie	634
 dopés	634
 dorure	634	128
 doxa	634
-dpj	634
 draghi	634
 dulcinée	634	128
 duplication	634	128
-dz	634
 débattit	634	4
 déblayer	634
 débrouillard	634	64
@@ -59335,10 +58932,10 @@ faufile	634	7
 Fayçal	634
 feb	634
 festives	634	512
-ffs	634
 fibrose	634	128
 fink	634
 fiotte	634
+fl	634
 flamboiement	634	64
 flatterie	634	128
 foies	634	256
@@ -59359,15 +58956,12 @@ gavait	634	4
 gea	634
 germanophone	634	192
 gicler	634
-gj	634
 gladiator	634
 glapir	634
-gnl	634
 gnon	634	64
 godfrey	634
 gods	634
 gourous	634	256
-gq	634
 graisser	634
 grattement	634	64
 grattoir	634	64
@@ -59447,7 +59041,6 @@ janin	634
 jitsu	634
 Josselin	634
 jouxtait	634	4
-jpg	634
 juju	634
 jumelé	634
 jumping	634	64
@@ -59582,6 +59175,7 @@ naïves	634	512
 nettoya	634	4
 neufchâtel	634
 neutralisée	634
+nfl	634
 nichée	634	128
 noircissait	634	4
 numériser	634
@@ -59609,7 +59203,6 @@ parl	634
 parviendrai	634	1
 paternels	634	256
 patinoires	634	512
-pdp	634
 peins	634	3
 pendait	634	4
 perdiez	634	16
@@ -59652,11 +59245,11 @@ protocolaire	634	192
 précédées	634
 préfére	634
 préjudiciables	634	256
-ptz	634
 purin	634	64
 Pyrrhus	634
 pénétrés	634	256
 périrent	634	32
+qc	634
 qu'autorise	634
 qu'emploie	634
 qu'exigent	634
@@ -59784,7 +59377,6 @@ staten	634
 stib	634
 stiglitz	634
 stimulent	634	32
-stl	634
 stérilet	634	64
 subissaient	634	32
 superposent	634	32
@@ -59825,7 +59417,6 @@ tribaux	634	256
 tripots	634	256
 troublantes	634	512
 trévise	634
-tsr	634
 tyrolienne	634	128
 ténue	634	128
 upa	634
@@ -59995,7 +59586,6 @@ brodés	635	256
 bronche	635	134
 bronzée	635	128
 brouter	635
-btc	635
 Bully-les-Mines	635
 bunch	635
 bâillent	635	32
@@ -60023,7 +59613,6 @@ carrington	635
 casus	635
 catalogué	635
 cessât	635	4
-cfr	635
 Chambon-Feugerolles	635
 chantèrent	635	32
 chapons	635	256
@@ -60042,7 +59631,6 @@ clairette	635	128
 clamser	635
 clochetons	635	264
 cloîtré	635	64
-cmc	635
 collaboratifs	635
 collerai	635	1
 colonnettes	635	512
@@ -60291,7 +59879,6 @@ Guidel	635
 Guillou	635
 gutierrez	635
 guérilleros	635	256
-gx	635
 génique	635	192
 généralisations	635	512
 Gérardmer	635
@@ -60449,6 +60036,7 @@ morcellement	635	64
 Motte-Servolex	635
 moura	635
 moving	635
+mt	635
 muer	635
 muettes	635	512
 muflier	635	64
@@ -60517,7 +60105,6 @@ plaiderai	635	1
 plantant	635
 ployé	635
 plumets	635	256
-pmr	635
 poir	635
 poireaute	635	5
 pollueurs	635	256
@@ -60538,6 +60125,7 @@ prude	635	192
 préféreraient	635	32
 préparera	635	4
 psychanalyser	635
+pt	635
 pusse	635	1
 pètes	635	2
 pécule	635	64
@@ -60591,7 +60179,6 @@ retinrent	635	32
 retroussait	635	4
 revendait	635	4
 revendent	635	32
-rff	635
 Richemont	635
 Riedisheim	635
 riffs	635	256
@@ -60603,6 +60190,7 @@ romanesques	635	768
 Roquebrune-Cap-Martin	635
 roques	635	256
 rouble	635	64
+rpg	635
 ry	635
 râles	635	258
 réagira	635	4
@@ -60640,7 +60228,6 @@ scotty	635
 septennat	635	64
 septuagénaire	635	192
 Septèmes-les-Vallons	635
-sgt	635
 sheet	635
 Sheryl	635
 sho	635
@@ -60740,7 +60327,6 @@ wallet	635
 webmarketing	635
 wolves	635
 wren	635
-xm	635
 xénon	635	64
 yum	635
 yéménites	635	768
@@ -61077,7 +60663,6 @@ Fourmies	636
 fournissaient	636	32
 fourvoyé	636	64
 fpi	636
-fpr	636
 franc-maçon	636	64
 franc-parler	636	64
 franks	636
@@ -61100,6 +60685,7 @@ gerson	636
 glane	636	133
 gloutonnerie	636	128
 glycol	636	64
+gm	636
 gobé	636
 golfeurs	636	256
 goujats	636	256
@@ -61120,12 +60706,12 @@ hash	636
 hatem	636
 haters	636
 having	636
-hdd	636
 header	636
 Hendaye	636
 highland	636
 hitman	636
 hiératique	636	192
+hlm	636
 hollywoodiens	636	256
 honorablement	636
 houles	636	512
@@ -61264,6 +60850,7 @@ masquant	636
 Matheson	636
 Maurepas	636
 maussades	636	768
+md	636
 meh	636
 meier	636
 miasmes	636	256
@@ -61313,7 +60900,6 @@ nagez	636	16
 narcisses	636	256
 naturistes	636	768
 nippone	636	128
-nj	636
 non-violence	636	128
 nostre	636
 noyaient	636	32
@@ -61432,7 +61018,6 @@ retardez	636	16
 retenons	636	8
 retravaillé	636
 revêtue	636	128
-rgb	636
 rirez	636	16
 Rivière-Pilote	636
 Rivière-Salée	636
@@ -61488,6 +61073,7 @@ schiappa	636
 schmid	636
 schreiber	636
 scrotum	636	64
+sd	636
 secoues	636	2
 seum	636
 sexologue	636	192
@@ -61506,7 +61092,6 @@ sorgho	636	64
 souffrirait	636	4
 soya	636	64
 spi	636	64
-ssr	636
 stalles	636	512
 staroste	636	64
 stase	636	128
@@ -61541,7 +61126,6 @@ Thessalie	636
 Thi	636
 tireront	636	32
 titrer	636
-tjr	636
 tlmep	636
 touche-pipi	636	320
 tournais	636	3
@@ -61592,7 +61176,6 @@ wallonnes	636
 watanabe	636
 wba	636
 wrap	636
-xr	636
 xyz	636
 zap	636
 zigzags	636	256
@@ -61735,8 +61318,6 @@ carénage	637	64
 casseur	637	64
 Castelginest	637
 cce	637
-ccf	637
-cdp	637
 Cesson	637
 champêtres	637	768
 Chapelle-Saint-Mesmin	637
@@ -62068,7 +61649,6 @@ jordanien	637
 jouerais	637	3
 jumper	637	64
 kehl	637
-kgs	637
 kicker	637	64
 kidnappée	637
 kiko	637
@@ -62114,7 +61694,6 @@ lep	637
 liaient	637	32
 linteau	637	64
 livry	637
-lj	637
 lobo	637
 loche	637	128
 loirs	637	256
@@ -62171,11 +61750,9 @@ mordicus	637
 moribonds	637	256
 Mouans-Sartoux	637
 movistar	637
-msg	637
 mud	637
 mufles	637	768
 mulâtres	637	256
-mwh	637
 mélodiques	637	768
 mélomanes	637	768
 méprisés	637
@@ -62199,7 +61776,6 @@ nis	637
 nitrique	637	192
 nop	637
 noués	637	256
-nx	637
 néologismes	637	256
 néonazis	637	256
 obole	637	128
@@ -62916,6 +62492,7 @@ j'éclatai	638	1
 jaguars	638	256
 Jewel	638
 jouve	638
+js	638
 jubilation	638	128
 junk	638
 kamouraska	638
@@ -63093,7 +62670,6 @@ play-back	638	320
 pleurniche	638	7
 plongeante	638	128
 pluviôse	638	64
-plz	638
 plâtres	638	256
 poissonnerie	638	128
 Pont-de-Claix	638
@@ -63124,7 +62700,6 @@ présages	638	256
 préservent	638	32
 présida	638	4
 présomptions	638	512
-ptb	638
 ptin	638
 Publicis	638
 punchlines	638
@@ -63333,7 +62908,6 @@ witsel	638
 Witt	638
 Wittelsheim	638
 worry	638
-wtc	638
 xxiv	638
 yade	638
 yuppies	638	768
@@ -63475,6 +63049,7 @@ brodie	639
 brossage	639	64
 brouwer	639
 Brumath	639
+btp	639
 buraliste	639	192
 Buxerolles	639
 bégaya	639	4
@@ -63520,7 +63095,6 @@ châtier	639
 Cilicie	639
 cinglant	639	64
 civières	639	512
-clc	639
 clemens	639
 cliqueter	639
 Cléo	639
@@ -63602,6 +63176,7 @@ descriptifs	639	256
 desdites	639
 deutschen	639
 deviendrai	639	1
+dg	639
 dilatait	639	4
 dilatés	639	256
 diminuait	639	4
@@ -63840,11 +63415,9 @@ jouisse	639	5
 journellement	639
 juchée	639	128
 jusques	639
-jvc	639
 Karol	639
 keanu	639
 kevlar	639	64
-khz	639
 kidnappés	639
 kol	639
 kowalski	639
@@ -63882,7 +63455,6 @@ laurin	639
 lava	639	4
 lazy	639
 Laëtitia	639
-lbs	639
 ldlc	639
 leboeuf	639
 leona	639
@@ -64179,7 +63751,6 @@ sourcilleux	639	320
 soustraits	639
 soyeuse	639	128
 spécifiée	639	128
-ssl	639
 starlette	639	128
 stimulations	639	512
 Stirling	639
@@ -64214,7 +63785,6 @@ tajine	639	64
 takeda	639
 tappe	639
 targaryen	639
-tds	639
 Tenerife	639
 Thorigny-sur-Marne	639
 tion	639
@@ -64409,7 +63979,6 @@ boudent	640	32
 bouffés	640
 bouleversent	640	32
 Bourg-de-Péage	640
-bpm	640
 brader	640
 brancards	640	256
 brandebourgs	640	256
@@ -64439,7 +64008,6 @@ carabinée	640	128
 caravelle	640	128
 castré	640
 cauet	640
-ccn	640
 centralisateur	640
 centralise	640	7
 cerdagne	640
@@ -64543,7 +64111,6 @@ dirhams	640	256
 diss	640
 distillée	640
 divisible	640	192
-dlr	640
 dolls	640
 domini	640
 dormeuse	640	128
@@ -64793,7 +64360,6 @@ Lançon-Provence	640
 leap	640
 Lemire	640
 levions	640	8
-lhc	640
 libellés	640
 lichen	640	64
 lieue	640	128
@@ -64808,7 +64374,6 @@ lotie	640	128
 Loudéac	640
 Louviers	640
 Luanda	640
-lx	640
 lyman	640
 légataire	640	192
 Léguevin	640
@@ -64861,7 +64426,6 @@ moulante	640	128
 mourantes	640	512
 mourras	640	2
 moustiquaire	640	128
-msp	640
 musculeux	640	320
 mégère	640	128
 Méry-sur-Oise	640
@@ -64880,7 +64444,6 @@ navi	640
 neck	640	64
 neuneu	640	192
 Neuville-en-Ferrain	640
-nhk	640
 normandeau	640
 noterai	640	1
 nur	640
@@ -64939,7 +64502,6 @@ porcherie	640	128
 posiez	640	16
 postmoderne	640	192
 pousserai	640	1
-pps	640
 princeps	640	512
 professor	640
 professoral	640	64
@@ -65000,6 +64562,7 @@ rima	640	4
 rinça	640	4
 rions	640	8
 rivets	640	256
+rmc	640
 roblot	640	64
 Roche-la-Molière	640
 rockeur	640	64
@@ -65145,7 +64708,6 @@ trimballe	640	5
 tripotant	640
 trottent	640	32
 Turkestan	640
-twh	640
 télégraphier	640
 ulcérée	640	128
 ultraviolet	640	64
@@ -65169,7 +64731,6 @@ Villerupt	640
 vindicatif	640	64
 visiteuse	640	128
 vissés	640	256
-vlc	640
 voilou	640
 volley-ball	640	64
 vomisse	640	5
@@ -65551,6 +65112,7 @@ faunique	641
 faussaires	641	256
 faux-fuyants	641	256
 façonnent	641	32
+fdp	641
 fellations	641	512
 fender	641
 Fergus	641
@@ -65717,6 +65279,7 @@ Lesbos	641
 lessiver	641
 Leucate	641
 Levinson	641
+lg	641
 libéraient	641	32
 libérateurs	641	256
 licencieux	641	320
@@ -65947,7 +65510,6 @@ riais	641	3
 ridés	641	256
 rivé	641
 rivée	641
-rmn	641
 roach	641
 rogier	641
 rosit	641	4
@@ -66000,6 +65562,7 @@ septime	641	128
 serpentine	641	128
 serpillière	641	128
 sex-shop	641	64
+sf	641
 sharma	641
 sienna	641
 signai	641	1
@@ -66026,6 +65589,7 @@ soupers	641	256
 soupirer	641
 spectromètre	641	64
 spécialisations	641
+sq	641
 standardisée	641	128
 Stepan	641
 stratford	641
@@ -66066,7 +65630,6 @@ teatro	641
 textuelles	641	512
 théorisé	641
 tis	641
-tlm	641
 tod	641
 Tonneins	641
 totalisé	641
@@ -66079,6 +65642,7 @@ treillage	641	64
 tricheuse	641	128
 trilingue	641	192
 trimballé	641
+ts	641
 tzu	641
 téléchargés	641
 udinese	641
@@ -66356,7 +65920,6 @@ crématorium	642	64
 crépu	642	64
 créèrent	642	32
 cuisinent	642	32
-cz	642
 céré	642
 côtoyant	642
 d'adjoindre	642
@@ -66513,7 +66076,6 @@ feignais	642	3
 fessées	642	512
 festoie	642	7
 feyenoord	642
-fft	642
 fiance	642	6
 filoche	642	128
 flamboie	642	6
@@ -66677,7 +66239,6 @@ languir	642
 lannes	642
 larochelle	642
 Launaguet	642
-lcn	642
 Leland	642
 lemoyne	642
 lesueur	642
@@ -66825,6 +66386,7 @@ pataugeait	642	4
 paterson	642
 patriciens	642	256
 pavillonnaire	642	192
+pb	642
 percussionniste	642	192
 perspicaces	642	256
 perturbées	642	512
@@ -66837,7 +66399,6 @@ plaisantant	642
 plamondon	642
 planait	642	4
 plannings	642	256
-plm	642
 ployant	642	64
 Poisy	642
 polka	642	128
@@ -67040,7 +66601,6 @@ terrines	642	512
 testant	642
 teubé	642
 Thoreau	642
-thx	642
 tiare	642	128
 tignasse	642	128
 tolbiac	642
@@ -67104,7 +66664,6 @@ vociférer	642
 voguent	642	32
 voisinaient	642	32
 volumique	642	128
-vx	642
 vécés	642	256
 véron	642
 Waldo	642
@@ -67112,7 +66671,6 @@ welsh	642
 witness	642
 wonderful	642
 xviiième	642
-xxv	642
 xxxx	642
 Yerres	642
 Yoan	642
@@ -67246,7 +66804,6 @@ brunner	643
 btob	643
 bump	643
 bureaucratiques	643	768
-bz	643
 Bélinda	643
 bénitier	643	64
 béné	643
@@ -67325,7 +66882,6 @@ Cornebarrieu	643
 corre	643
 Coudray	643
 couperosé	643	64
-cpp	643
 crachoir	643	64
 crawl	643	64
 cric	643	64
@@ -67529,7 +67085,6 @@ Gardanne	643
 garde-côte	643	64
 garon	643
 gau	643
-gbp	643
 gerardo	643
 gigas	643	768
 gillette	643
@@ -67557,7 +67112,6 @@ hadid	643
 Hauts-d'Anjou	643
 haïssaient	643	32
 heal	643
-hh	643
 hien	643
 hiller	643
 historico	643
@@ -67624,7 +67178,6 @@ Kerguelen	643
 kharkiv	643
 kino	643	64
 kinésithérapie	643	128
-kj	643
 kyi	643
 l'acculturation	643
 l'analogue	643
@@ -67762,7 +67315,6 @@ nourrirait	643	4
 novlangue	643
 nueva	643
 nullités	643	512
-nz	643
 ofc	643
 ohé	643
 ombrageuse	643	128
@@ -67809,7 +67361,6 @@ plantons	643	264
 plombes	643	514
 plâtrier	643	64
 plénières	643	512
-png	643
 polymorphe	643	192
 ponthieu	643
 possédions	643	8
@@ -67832,7 +67383,6 @@ prédictive	643	128
 préféreront	643	32
 préoccupait	643	4
 présenterons	643	8
-psn	643
 psychosociaux	643
 ptetre	643
 puceaux	643	256
@@ -67867,6 +67417,7 @@ rappelées	643
 rassasier	643
 rateau	643
 ravissantes	643	512
+rd	643
 rebuter	643
 recaler	643
 reconditionné	643
@@ -67990,6 +67541,7 @@ taco	643	64
 tana	643
 tardais	643	3
 Texier	643
+th	643
 thoraciques	643	768
 thrillers	643	256
 tombales	643	512
@@ -68033,6 +67585,7 @@ vicié	643	64
 vicomté	643	128
 violes	643	514
 voleras	643	2
+vr	643
 végé	643
 vésicules	643	512
 wakfu	643
@@ -68178,6 +67731,7 @@ blanchot	644
 bleuté	644	64
 bluffez	644	16
 blush	644	64
+bnp	644
 boléro	644	64
 bonobo	644
 boobs	644
@@ -68247,6 +67801,7 @@ clapotait	644	4
 claustration	644	128
 clinical	644
 cloque	644	133
+cn	644
 cogiter	644
 cognaient	644	32
 colique	644	192
@@ -68497,7 +68052,6 @@ hobereau	644	64
 horlogers	644	256
 houe	644	128
 houphouët	644
-hrw	644
 humiliait	644	4
 Huron	644	64
 hutus	644
@@ -68555,7 +68109,6 @@ jatte	644	128
 jaugeait	644	4
 jcdecaux	644
 jetai	644	1
-jmj	644
 jobin	644
 jongleurs	644	256
 jouables	644
@@ -68695,6 +68248,7 @@ nationaliser	644
 nav	644
 naviguaient	644	32
 naviguez	644	16
+nc	644
 nidification	644	128
 noisetier	644	64
 nomadisme	644	64
@@ -68751,7 +68305,6 @@ Plessis-Bouchard	644
 pliocène	644	64
 pluridisciplinaires	644
 pléthorique	644	64
-pnr	644
 Poiré-sur-Vie	644
 politisé	644
 pollard	644
@@ -68768,7 +68321,6 @@ positionnées	644
 pouah	644
 pour-cent	644	320
 pousseraient	644	32
-ppr	644
 presbyte	644	192
 prescrivait	644	4
 Priam	644
@@ -68791,7 +68343,6 @@ pèsera	644	4
 péan	644	64
 Pérenchies	644
 pétillement	644	64
-qqc	644
 qu'allons	644
 quay	644
 quevilly	644
@@ -69028,7 +68579,6 @@ volubiles	644	768
 volumineuses	644	512
 vost	644
 vouent	644	32
-vps	644
 véran	644
 vérifions	644	8
 Wessex	644
@@ -69036,7 +68586,6 @@ winch	644
 Wingles	644
 wir	644
 wizard	644
-ww	644
 Xerxès	644
 Yanis	644
 yarmouk	644
@@ -69156,7 +68705,6 @@ biplace	645	192
 bipolarité	645	128
 Bitche	645
 blackrock	645
-blm	645
 bombés	645	256
 bosnien	645	64
 bosselée	645	128
@@ -69550,7 +69098,6 @@ kaléidoscope	645	64
 kareem	645
 karla	645
 kaye	645
-kd	645
 Keira	645
 kieffer	645
 knife	645
@@ -69661,7 +69208,6 @@ minage	645	64
 minium	645	64
 minous	645	256
 mixed	645
-mlb	645
 modulo	645
 mohair	645	64
 mongo	645	192
@@ -69789,11 +69335,9 @@ prélasse	645	5
 prévenante	645	128
 préventions	645	512
 prêta	645	4
-psl	645
 Puccini	645
 puffin	645	64
 puritanisme	645	64
-pvt	645
 pâtit	645	4
 Pégomas	645
 pénétra	645	4
@@ -69827,7 +69371,6 @@ ravins	645	256
 ravitaille	645	6
 rayo	645
 rayonnaient	645	32
-rcd	645
 rebaptiser	645
 rebouteux	645	320
 recelait	645	4
@@ -69858,7 +69401,6 @@ ressuscitée	645
 reverrions	645	8
 reviendraient	645	32
 revoyez	645	16
-rfm	645
 ricaner	645
 ringardes	645	512
 rinçage	645	64
@@ -69942,7 +69484,6 @@ sillonnait	645	4
 sima	645	64
 sissy	645
 slides	645
-snp	645
 snuipp	645
 socialo	645	192
 socioéconomique	645
@@ -69966,7 +69507,6 @@ sous-vêtement	645	64
 spectral	645	64
 sponsoriser	645
 sru	645
-stg	645
 stiller	645
 stoppeur	645	64
 stratosphère	645	128
@@ -70013,7 +69553,6 @@ theodor	645
 Thuir	645
 thurman	645
 tipi	645	64
-tmz	645
 tonio	645
 toniques	645	768
 Tonnay-Charente	645
@@ -70276,7 +69815,6 @@ chewbacca	646
 chez-soi	646	320
 choisirent	646	32
 chouiner	646
-chp	646
 Châteaudun	646
 châtrés	646	256
 chétif	646	64
@@ -70290,7 +69828,6 @@ clarendon	646
 cligne	646	7
 clignent	646	32
 clock	646
-cmm	646
 cndp	646
 cnosf	646
 coalisés	646	256
@@ -70330,7 +69867,6 @@ Crichton	646
 crissent	646	32
 croqué	646
 Crozon	646
-crt	646
 cryptomonnaies	646
 créaient	646	32
 cubaines	646	512
@@ -70384,6 +69920,7 @@ dinh	646
 dinos	646
 disputeront	646	32
 dji	646
+dl	646
 doctorante	646
 dogues	646	256
 dominateurs	646	256
@@ -70534,7 +70071,6 @@ grattes	646	514
 griffaient	646	32
 griffé	646	64
 gréement	646	64
-gts	646
 guesclin	646
 guillotière	646
 guinées	646	512
@@ -70560,7 +70096,6 @@ hayao	646
 haïku	646	64
 hellas	646
 hippopotames	646	256
-hn	646
 hoi	646
 hominem	646
 honorées	646
@@ -70718,7 +70253,6 @@ matriarcat	646	64
 maurer	646
 mayweather	646
 mcneil	646
-mcs	646
 menions	646	8
 mercosur	646
 Messaoud	646
@@ -70830,7 +70364,6 @@ plantureuse	646	128
 plaçons	646	8
 pliées	646
 plumitif	646	64
-pnf	646
 pochés	646	256
 poiré	646	64
 ponceuse	646	128
@@ -70969,7 +70502,6 @@ sils	646	256
 sisley	646
 smala	646	128
 snapdragon	646
-snk	646
 socket	646	64
 soigneur	646	64
 songeant	646
@@ -71046,7 +70578,6 @@ troupiers	646	256
 Trévoux	646
 tully	646
 tuner	646	64
-txt	646
 tzigane	646	192
 tâtonnait	646	4
 Ustaritz	646
@@ -71081,7 +70612,6 @@ wolfram	646
 wou	646
 xin	646
 youp	646
-zn	646
 zyeuter	646
 zéphyr	646	64
 écartelées	646	512
@@ -71189,7 +70719,6 @@ bassiner	647
 battais	647	3
 baudriers	647	256
 bavette	647	128
-bcg	647
 beaubien	647
 belleau	647
 benefit	647
@@ -71363,6 +70892,7 @@ dernier-né	647	64
 desroches	647
 dessouder	647
 devi	647
+dh	647
 diary	647
 Diodore	647
 discutes	647	2
@@ -71564,6 +71094,7 @@ healthcare	647
 Hettange-Grande	647
 heurtèrent	647	32
 historicité	647	128
+hm	647
 homéopathique	647	192
 honorant	647
 hwang	647
@@ -71612,6 +71143,7 @@ Janssens	647
 jansénisme	647	64
 japanese	647
 Jaunay-Marigny	647
+jc	647
 jeanette	647
 jesu	647
 joli-joli	647	64
@@ -71725,7 +71257,6 @@ mascherano	647
 masterchef	647
 mausers	647	256
 Maïté	647
-mcc	647
 mccord	647
 mco	647
 meal	647
@@ -71755,6 +71286,7 @@ muchas	647	2
 muir	647
 murène	647	128
 musicologie	647	128
+mw	647
 ménageaient	647	32
 méthanol	647	64
 méticuleuse	647	128
@@ -71867,6 +71399,7 @@ purifiée	647
 putrides	647	768
 pèlerines	647	512
 pétrifiées	647	512
+qq	647
 qu'acteurs	647
 qu'appartient	647
 qu'appliquer	647
@@ -71916,7 +71449,6 @@ romilly	647
 Rosporden	647
 rouiller	647
 roulées	647	512
-rtf	647
 rubber	647
 rum	647
 ruy	647
@@ -72007,7 +71539,6 @@ souvenue	647
 soyer	647
 spinal	647	64
 sponsorise	647	5
-sps	647
 spécifiés	647	256
 spécule	647	7
 stardust	647
@@ -72078,7 +71609,6 @@ trombes	647	512
 trottine	647	7
 trouduc	647	64
 trouvai	647	1
-trp	647
 trusts	647	256
 trépignant	647	64
 tsunamis	647
@@ -72324,7 +71854,6 @@ clignotement	648	64
 clouds	648
 clutch	648
 cme	648
-cnp	648
 codées	648	512
 coercitives	648
 collec	648
@@ -72418,7 +71947,6 @@ daoust	648
 dares	648
 dassin	648
 davout	648
-dcp	648
 defrance	648
 delort	648
 desclée	648
@@ -72446,7 +71974,6 @@ doua	648
 doyenné	648	64
 dreadlocks	648	512
 droguet	648	64
-dtn	648
 duchesses	648	512
 dulles	648
 dumb	648
@@ -72683,7 +72210,6 @@ kearney	648
 Keats	648
 kenyans	648
 khelaïfi	648
-khl	648
 khédive	648	64
 kimura	648
 kir	648	64
@@ -72787,7 +72313,6 @@ Milhaud	648
 minettes	648	512
 minéralogique	648	192
 mirza	648
-mnt	648
 modifiaient	648	32
 moll	648
 mommy	648
@@ -72834,7 +72359,6 @@ non-être	648	320
 noon	648
 noor	648
 norway	648
-nrf	648
 ntic	648
 Nubie	648
 négrillons	648	256
@@ -72927,7 +72451,6 @@ préparateurs	648	256
 présentiel	648
 prévenues	648	512
 prêt-à-porter	648	64
-pss	648
 psychoses	648
 pénitences	648	512
 péridurale	648	128
@@ -72953,8 +72476,6 @@ rapporteure	648
 rapprochera	648	4
 rassemblais	648	1
 rau	648
-rbc	648
-rcp	648
 rebiffer	648
 reco	648
 recommencement	648	64
@@ -73011,7 +72532,6 @@ rougeoie	648	6
 rougets	648	256
 roupillé	648
 rowe	648
-rps	648
 Ruelle-sur-Touvre	648
 râleur	648	64
 récoltait	648	4
@@ -73064,7 +72584,6 @@ sauvageons	648	256
 sauvaient	648	32
 savourez	648	16
 scandent	648	32
-scp	648
 seigneuriaux	648	256
 selected	648
 sergi	648
@@ -73130,7 +72649,6 @@ tapées	648	512
 tardi	648
 tarir	648
 tarragone	648
-tbh	648
 teintait	648	4
 tent	648
 tenture	648	128
@@ -73144,7 +72662,6 @@ Théophraste	648
 timberland	648
 tirailleur	648	64
 tisanes	648	512
-tls	648
 toilettage	648	64
 toisant	648
 toma	648	4
@@ -73207,7 +72724,6 @@ welfare	648
 weller	648
 westbrook	648
 Willems	648
-wm	648
 xerox	648
 Xénophon	648
 Yssingeaux	648
@@ -73426,7 +72942,6 @@ cloue	649	7
 Clouzeaux	649
 cluzet	649
 clôturée	649
-cns	649
 Cognin	649
 Commercy	649
 complexé	649	64
@@ -73462,6 +72977,7 @@ crochus	649	256
 croisillon	649	64
 crusher	649
 crême	649
+csg	649
 cta	649
 cuesta	649	128
 cuissardes	649	512
@@ -73498,6 +73014,7 @@ d'Ypres	649
 d'étoile	649
 Dara	649
 dawa	649
+dd	649
 Descamps	649
 descendantes	649	512
 desservait	649	4
@@ -73513,7 +73030,6 @@ doctoral	649	64
 dressez	649	16
 drôlerie	649	128
 duraient	649	32
-dw	649
 débande	649	5
 débattais	649	3
 débinent	649	32
@@ -73660,7 +73176,6 @@ hawkesbury	649
 heck	649
 hester	649
 Hichem	649
-hj	649
 holographique	649	192
 homélies	649	512
 Houari	649	64
@@ -73981,7 +73496,6 @@ présidant	649
 présidial	649
 présupposé	649
 psalmodie	649	133
-psd	649
 psychosomatique	649	192
 pudeurs	649	512
 purgeait	649	4
@@ -74039,7 +73553,6 @@ romeu	649
 rougeoyant	649	64
 roulades	649	512
 rousselot	649
-rtm	649
 rugir	649
 ruskin	649
 rye	649
@@ -74217,7 +73730,6 @@ velus	649	256
 venimeuses	649	512
 vez	649
 vga	649
-vhf	649
 vibré	649
 vicariat	649
 Vieux-Habitants	649
@@ -74369,7 +73881,6 @@ Blanchette	650
 blatte	650	128
 blob	650	64
 blogger	650
-bms	650
 bohémienne	650	128
 bombance	650	128
 borders	650
@@ -74509,6 +74020,7 @@ d'Ostende	650
 d'ébullition	650
 d'épinay	650
 dantesque	650	192
+db	650
 decidé	650
 dejean	650
 demeurées	650	512
@@ -74655,7 +74167,6 @@ fumerai	650	1
 fumeuses	650	512
 fusillait	650	4
 futurama	650
-fw	650
 félicitez	650	16
 féraud	650
 garderiez	650	16
@@ -74878,7 +74389,6 @@ Morteau	650
 mot-clé	650	64
 Moëlan-sur-Mer	650
 mpeg	650
-mpm	650
 multipliaient	650	32
 muslims	650
 mutiné	650	64
@@ -74908,6 +74418,7 @@ northumberland	650
 noterez	650	16
 nounous	650	512
 Noyelles-sous-Lens	650
+ns	650
 nuts	650
 négriers	650	256
 observaient	650	32
@@ -75063,7 +74574,6 @@ rieuses	650	512
 rigby	650
 ringer	650
 riss	650
-rk	650
 robins	650	256
 roderick	650
 rognures	650	512
@@ -75157,7 +74667,6 @@ simonnet	650
 siren	650
 siro	650
 sleepy	650
-slr	650
 smokings	650	256
 snep	650
 sombraient	650	32
@@ -75166,7 +74675,6 @@ soumissionnaire	650
 soupirez	650	16
 sous-prolétariat	650	64
 spasmodiquement	650
-ssp	650
 statement	650
 stationne	650	6
 striées	650	512
@@ -75239,7 +74747,6 @@ trèfles	650	256
 turbot	650	64
 tutoies	650	2
 tutus	650	256
-tvq	650
 tâtez	650	16
 téléchargées	650
 télédétection	650
@@ -75290,7 +74797,6 @@ whitehall	650
 wiz	650
 wojciech	650
 wrote	650
-ws	650
 xvième	650
 yucatan	650
 zirconium	650	64
@@ -75548,7 +75054,6 @@ couvrantes	651	512
 Coué	651
 crackers	651	256
 craquelures	651	512
-crb	651
 croissances	651	512
 croulent	651	32
 cse	651
@@ -75726,7 +75231,6 @@ garderaient	651	32
 gaspillages	651	256
 gaudens	651
 gazés	651	256
-gbr	651
 gert	651
 gian	651
 gig	651	64
@@ -75767,7 +75271,6 @@ Hindenburg	651
 hippo	651	64
 hiérarchisée	651	128
 hublots	651	256
-hv	651
 hères	651	256
 hélicos	651
 hélé	651
@@ -75815,7 +75318,6 @@ jalonnée	651	128
 jas	651	320
 jasent	651	32
 jerzy	651
-jh	651
 jiu	651
 jockeys	651	768
 jousse	651
@@ -75828,6 +75330,7 @@ karan	651
 Kebir	651
 Kirill	651
 krieger	651
+kw	651
 kényans	651
 Labarthe-sur-Lèze	651
 Labruguière	651
@@ -75959,7 +75462,6 @@ nonchalantes	651	512
 normaliens	651	256
 norwegian	651
 notte	651
-npr	651
 nuancées	651	512
 nuno	651
 nympho	651	128
@@ -76000,8 +75502,6 @@ paseo	651	64
 pathologiste	651	192
 patienté	651
 pce	651
-pcp	651
-pdl	651
 peas	651
 Penne-sur-Huveaune	651
 percutée	651
@@ -76194,7 +75694,6 @@ scandalisée	651	128
 scintillants	651	256
 scolariser	651
 scruté	651
-sdn	651
 secouées	651
 sector	651
 serdaigle	651
@@ -76325,13 +75824,11 @@ volatilisé	651
 volerais	651	3
 voluptueuse	651	128
 voyantes	651	512
-vrt	651
 walls	651
 waltz	651
 Waremme	651
 wilton	651
 wit	651
-xc	651
 xue	651
 yali	651	64
 zalando	651
@@ -76502,7 +75999,6 @@ cautériser	652
 cavalaire	652
 cayman	652
 cde	652
-cdf	652
 ced	652
 cerisaie	652	128
 chaix	652	320
@@ -76533,6 +76029,7 @@ clignotante	652	128
 clo	652
 cloné	652
 closed	652
+cnn	652
 co-auteur	652	64
 cochonnerie	652	128
 cocons	652	256
@@ -76578,7 +76075,6 @@ coupe-coupe	652	320
 coupèrent	652	32
 Courthézon	652
 coïncidant	652
-cpt	652
 cronenberg	652
 croyions	652	8
 cti	652
@@ -76593,12 +76089,12 @@ côtoyés	652
 dalhousie	652
 damne	652	5
 dce	652
-ddr	652
 democratic	652
 dentelées	652	512
 Desrochers	652
 diktats	652	256
 dissocié	652
+dns	652
 docilité	652	128
 dod	652
 dombasle	652
@@ -76709,7 +76205,6 @@ flanquez	652	16
 Flavio	652
 Fleurance	652
 flâneries	652	512
-fnc	652
 fong	652
 fongicides	652
 fossil	652
@@ -76830,6 +76325,7 @@ jacobsen	652
 Jacobson	652
 Jassans-Riottier	652
 jeunet	652	64
+jlm	652
 joann	652
 jobert	652
 Jœuf	652
@@ -76858,7 +76354,6 @@ lionnes	652	512
 lissés	652	256
 Livarot-Pays-d'Auge	652
 Ljubljana	652
-lmd	652
 loomis	652
 Louvroil	652
 luo	652
@@ -77020,6 +76515,7 @@ perpétué	652	64
 personellement	652
 persuasif	652	64
 petter	652
+pg	652
 phocéens	652
 phytothérapie	652
 pigeais	652	3
@@ -77064,7 +76560,6 @@ prégnante	652	128
 présenterais	652	3
 prévoie	652	5
 prêchant	652
-psc	652
 puants	652	256
 pulvérisés	652
 punching	652
@@ -77242,7 +76737,6 @@ supputations	652	512
 surpassée	652
 suspendent	652	32
 sybille	652
-sz	652
 Sèvremont	652
 sédiment	652	64
 séduira	652	4
@@ -77319,7 +76813,6 @@ Voiron	652
 volettent	652	32
 voracement	652
 Vouneuil-sous-Biard	652
-vrm	652
 vérifies	652	2
 wahhabisme	652
 watan	652
@@ -77450,8 +76943,6 @@ bateliers	653	256
 bauhaus	653
 bavardions	653	8
 bayon	653
-bbw	653
-bdd	653
 beale	653
 Beauvoisin	653
 beginning	653
@@ -77464,7 +76955,7 @@ beyonce	653
 bidouiller	653
 Bilodeau	653
 birdman	653
-bitte	653	128
+bitte	653	8320
 Blainville-sur-Orne	653
 blaire	653	7
 blanchissaient	653	32
@@ -77491,7 +76982,6 @@ brisez	653	16
 brocantes	653	512
 brongniart	653
 broyées	653	512
-bsd	653
 bâtissons	653	8
 béjart	653
 béliveau	653
@@ -77517,8 +77007,6 @@ Cernay	653
 cesc	653
 cessaient	653	32
 cetera	653
-cfd	653
-cgm	653
 chaloupée	653	128
 chamanisme	653	64
 chancel	653	64
@@ -77570,7 +77058,6 @@ cotillons	653	256
 couperas	653	2
 courions	653	8
 coz	653
-cpr	653
 crampon	653	64
 Craon	653
 create	653
@@ -77759,7 +77246,6 @@ gisent	653	32
 glaciales	653	512
 glaireux	653	320
 glapissement	653	64
-gmc	653
 gohan	653
 goldie	653
 graissage	653	64
@@ -77789,7 +77275,6 @@ hermé	653
 Hersin-Coupigny	653
 heuuu	653
 high-tech	653	960
-hms	653
 hollis	653
 hombourg	653
 Hombourg-Haut	653
@@ -77847,8 +77332,6 @@ j'offrais	653	3
 jacks	653	256
 jakub	653
 jamaïcains	653	256
-jbl	653
-jdg	653
 jet-set	653	64
 joana	653
 joigne	653	5
@@ -77860,7 +77343,7 @@ josaphat	653
 Jouars-Pontchartrain	653
 jouffroy	653
 jouisseur	653	64
-jpl	653
+jp	653
 juché	653
 Kairouan	653
 Kamil	653
@@ -77897,12 +77380,10 @@ ligures	653	768
 limé	653
 lionceaux	653	256
 lituaniens	653	256
-lms	653
 longeons	653	8
 loon	653
 lotbinière	653
 loved	653
-lts	653
 luang	653
 Luc-la-Primaube	653
 lugo	653
@@ -78009,7 +77490,6 @@ nargue	653	7
 nato	653
 ner	653
 neuronal	653	64
-nhs	653
 niaises	653	512
 nibards	653	256
 nicol	653
@@ -78066,7 +77546,6 @@ pescara	653
 Petite-Rosselle	653
 pewdiepie	653
 peyrat	653
-pgm	653
 Phénicie	653
 piaillent	653	32
 picotements	653	256
@@ -78142,7 +77621,6 @@ rasseyez	653	16
 ratchet	653
 ravier	653	64
 rayées	653	512
-rdr	653
 rebels	653
 rechignent	653	32
 recommenceront	653	32
@@ -78234,10 +77712,8 @@ saquer	653
 sassuolo	653
 scriptum	653
 scud	653
-sdc	653
 segpa	653
 semur	653
-sgp	653
 shebab	653
 sheraton	653
 shibuya	653
@@ -78247,8 +77723,6 @@ sifflez	653	16
 simulent	653	32
 simulée	653	128
 sivens	653
-snj	653
-sns	653
 socioéconomiques	653
 soderbergh	653
 soil	653
@@ -78270,7 +77744,6 @@ stratigraphie	653
 strident	653	64
 strips	653
 stroke	653
-stx	653
 suaires	653	256
 submergent	653	32
 substituent	653	32
@@ -78299,6 +77772,7 @@ tanna	653	4
 tapote	653	7
 Tarquin	653
 taxons	653
+tc	653
 teaseuse	653
 teilhard	653
 tej	653
@@ -78319,7 +77793,6 @@ toréer	653
 totoro	653
 tournemain	653	64
 tout-puissants	653	256
-tpp	653
 tranquillise	653	7
 tranquilou	653
 transcendantale	653	128
@@ -78581,7 +78054,6 @@ cau	654
 caucasiens	654	256
 caylus	654
 cbi	654
-ccs	654
 ceca	654
 cece	654
 cendrés	654	256
@@ -78657,6 +78129,7 @@ crieras	654	2
 crispin	654	64
 Crohn	654
 cryptés	654
+css	654
 cuistres	654	256
 culturisme	654	64
 cylindrées	654	512
@@ -78672,7 +78145,6 @@ darth	654
 dartmouth	654
 datacenter	654
 daurade	654	128
-dbz	654
 delalande	654
 delaporte	654
 delphi	654
@@ -78681,7 +78153,6 @@ desserrait	654	4
 dessoûler	654
 dessèchement	654	64
 detox	654
-dgs	654
 dic	654
 difformités	654	512
 dilapider	654
@@ -79022,6 +78493,7 @@ litanies	654	512
 lombarde	654	128
 Loon-Plage	654
 lotions	654	512
+ltd	654
 Ludres	654
 luttaient	654	32
 lutteuses	654	512
@@ -79417,7 +78889,6 @@ soulignées	654
 sous-développement	654	64
 soûlent	654	32
 spiritus	654
-spp	654
 spécialisent	654
 stratton	654
 stressantes	654	512
@@ -79456,7 +78927,6 @@ thévenoud	654
 tintement	654	64
 tirais	654	3
 tirettes	654	512
-tms	654
 todt	654
 tomtom	654
 torero	654	64
@@ -79512,7 +78982,6 @@ vilmorin	654
 violenter	654
 voigt	654
 vouvoyait	654	4
-vsd	654
 vénérés	654	256
 Wantzenau	654
 Wasselonne	654
@@ -79521,7 +78990,6 @@ widow	654
 wladimir	654
 worcester	654
 wynn	654
-xt	654
 yaoi	654
 yuen	654
 zhen	654
@@ -79783,7 +79251,6 @@ claquerait	655	4
 clarine	655	128
 claudication	655	128
 Cloyes-les-Trois-Rivières	655
-cmr	655
 cognais	655	1
 cognassiers	655	256
 colgate	655
@@ -79817,7 +79284,6 @@ courbaient	655	32
 courtisée	655
 couvaient	655	32
 couveuse	655	128
-cps	655
 cradle	655
 craignis	655	1
 crashé	655
@@ -79872,12 +79338,12 @@ doutai	655	1
 drape	655	7
 dreads	655
 drelin	655	64
+drh	655
 dromadaires	655	256
 duport	655
 durcies	655	512
 dureraient	655	32
 Dury	655
-dvg	655
 débarquerons	655	8
 débattait	655	4
 débitées	655
@@ -80043,6 +79509,7 @@ gastéropodes	655	256
 gaya	655
 Genay	655
 geôle	655	128
+gg	655
 ghanéenne	655
 giorgi	655
 giverny	655
@@ -80052,7 +79519,6 @@ glissades	655	512
 glisses	655	514
 glotte	655	128
 gnose	655	128
-gnv	655
 godets	655	256
 golfes	655	256
 gombos	655	256
@@ -80072,7 +79538,6 @@ griffée	655	128
 grisou	655	64
 groovy	655
 grossie	655	128
-grs	655
 grêlons	655	256
 guan	655
 guettai	655	1
@@ -80085,7 +79550,6 @@ hanse	655
 harpes	655	512
 haschich	655	64
 Hazebrouck	655
-hcl	655
 herbage	655	64
 herbu	655	64
 hissèrent	655	32
@@ -80161,7 +79625,6 @@ keeper	655
 kery	655
 keur	655
 keyboard	655
-kf	655
 khôl	655	64
 kip	655	64
 Klee	655
@@ -80184,7 +79647,6 @@ Latifa	655
 lauder	655
 lavoirs	655	256
 layer	655
-ldd	655
 lenormand	655
 lentisques	655	256
 lett	655
@@ -80244,8 +79706,6 @@ maîtrisons	655	8
 mcgrath	655
 mclean	655
 mcmaster	655
-mdc	655
-mdd	655
 mdrrr	655
 menthon	655
 merad	655
@@ -80439,7 +79899,6 @@ préfere	655
 préférentielle	655	128
 puisaient	655	32
 pulpeuses	655	512
-pwc	655
 pérusse	655
 pêchant	655
 pêchent	655	32
@@ -80505,7 +79964,6 @@ rir	655
 riri	655
 risquai	655	1
 Rives-du-Loir-en-Anjou	655
-rms	655
 Roberge	655
 robotics	655
 robotiques	655	512
@@ -80705,7 +80163,6 @@ truk	655
 truquages	655	256
 trémie	655	128
 trônaient	655	32
-tw	655
 twickenham	655
 tâchai	655	1
 télédiffusion	655	128
@@ -80913,7 +80370,6 @@ bourricots	656	256
 bourvil	656
 box-office	656	64
 boycottent	656	32
-bpc	656
 branlant	656	64
 breeze	656
 breguet	656
@@ -80947,7 +80403,6 @@ ceinte	656
 censitaire	656	64
 cerclée	656
 cervelles	656	512
-cfl	656
 Chagny	656
 chahut	656	64
 chaldéens	656	256
@@ -81040,7 +80495,6 @@ directionnels	656	256
 dirigeables	656	768
 discriminés	656
 dispensant	656
-dll	656
 dormirais	656	3
 dotent	656
 drapés	656	256
@@ -81143,7 +80597,6 @@ Feist	656
 Fenain	656
 ferrait	656	4
 feuillette	656	135
-ffb	656
 fif	656
 fifre	656	64
 filèrent	656	32
@@ -81193,7 +80646,6 @@ gigue	656	128
 glaives	656	256
 glo	656
 globulaire	656	192
-gms	656
 goinfres	656	770
 goûters	656	256
 gracieuses	656	512
@@ -81310,6 +80762,7 @@ klaxonnez	656	16
 koichi	656
 kouyaté	656
 krauss	656
+kwh	656
 Lacordaire	656
 Lacroix-Saint-Ouen	656
 lafargue	656
@@ -81419,6 +80872,7 @@ nase	656	192
 national-socialiste	656	192
 nationalisée	656
 naxos	656
+nbc	656
 netherlands	656
 neural	656	64
 Neuville-de-Poitou	656
@@ -81688,7 +81142,6 @@ surrender	656
 surévalué	656
 suçais	656	3
 Suétone	656
-sx	656
 syllabique	656
 sélect	656	64
 séminale	656	128
@@ -82019,6 +81472,7 @@ croupir	657
 cruchon	657	64
 crémier	657	64
 crûment	657
+csp	657
 Cucq	657
 cueillent	657	32
 cueva	657	128
@@ -82047,7 +81501,7 @@ dispatch	657
 distend	657	4
 Dives-sur-Mer	657
 divisait	657	4
-dnc	657
+dlc	657
 dogue	657	64
 domergue	657
 donato	657
@@ -82056,6 +81510,7 @@ donny	657
 dosettes	657
 Douvres-la-Délivrande	657
 drainant	657
+dsk	657
 dudu	657
 duhaime	657
 dupontel	657
@@ -82181,7 +81636,6 @@ freines	657	2
 fringante	657	128
 fripon	657	64
 frénésies	657	512
-fsc	657
 fugué	657
 fumiez	657	16
 fung	657	64
@@ -82346,7 +81800,6 @@ lingère	657	128
 linon	657	64
 lirait	657	4
 littératie	657
-lnb	657
 Locmaria-Plouzané	657
 locos	657	256
 logeais	657	3
@@ -82390,11 +81843,9 @@ martiales	657	512
 mauduit	657
 maugrée	657	6
 mauritaniens	657
-mbs	657
 mcmillan	657
 mcpherson	657
 mcu	657
-mdm	657
 mehr	657
 Merville	657
 miaulant	657
@@ -82403,7 +81854,6 @@ Mignaloux-Beauvoir	657
 mikkelsen	657
 militait	657	4
 minority	657
-mns	657
 modos	657
 modélisations	657
 moldu	657
@@ -82510,7 +81960,6 @@ pleura	657	4
 pleureurs	657	256
 pleureuse	657	128
 pleurnichant	657
-plf	657
 plongera	657	4
 plum	657	64
 plébéiens	657	256
@@ -82620,6 +82069,7 @@ rougerie	657
 rougi	657
 rougier	657
 routinière	657	128
+rss	657
 rub	657
 rustines	657	512
 réclamez	657	16
@@ -82685,7 +82135,6 @@ silly	657
 siége	657
 siégera	657	4
 smackdown	657
-smc	657
 snecma	657
 snickers	657
 socs	657	256
@@ -82733,7 +82182,6 @@ suscitera	657
 susdit	657	64
 suturer	657
 suçant	657
-svg	657
 swinton	657
 séditieux	657	320
 Sées	657
@@ -82775,6 +82223,7 @@ théoriser	657
 tiempo	657
 timbales	657	512
 titrant	657
+tm	657
 tof	657
 tombante	657	128
 tommaso	657
@@ -82830,7 +82279,6 @@ verbalisé	657
 Vernaison	657
 vexes	657	2
 vexez	657	16
-vh	657
 vibro	657
 vick	657
 viennoiserie	657	128
@@ -82852,6 +82300,7 @@ weiner	657
 wieland	657
 wilayas	657
 winslet	657
+xp	657
 Yseult	657
 yue	657	320
 zaïrois	657	320
@@ -83000,7 +82449,6 @@ blottissait	658	4
 blouser	658
 blythe	658
 bmo	658
-bnb	658
 boleyn	658
 bolivienne	658	128
 bologna	658
@@ -83143,7 +82591,6 @@ Curitiba	658
 céréalière	658	128
 dah	658
 dansiez	658	16
-dbs	658
 debt	658
 Decazeville	658
 Decize	658
@@ -83265,7 +82712,6 @@ faouzi	658
 farfouillé	658
 faris	658
 favor	658
-fcf	658
 fein	658
 Fenouiller	658
 Fermat	658
@@ -83329,7 +82775,6 @@ gip	658
 giving	658
 gla	658
 glandeur	658	64
-gmf	658
 gog	658
 gorgonzola	658	64
 gori	658
@@ -83506,7 +82951,6 @@ Mattia	658
 maximisation	658	128
 mayday	658
 maïa	658	64
-mcg	658
 medico	658
 meek	658
 memoriam	658
@@ -83514,7 +82958,6 @@ menuet	658	64
 Mercie	658
 messer	658	64
 messiaen	658
-mgs	658
 microprocesseurs	658	256
 mignardises	658	512
 mishima	658
@@ -83613,6 +83056,7 @@ patauge	658	5
 patauger	658
 pathfinder	658
 patricien	658	64
+pd	658	8192
 Pechbonnieu	658
 peiner	658
 pembroke	658
@@ -83625,6 +83069,7 @@ Petite-Forêt	658
 peuplade	658	128
 Philon	658
 philtre	658	64
+php	658
 phrygien	658	64
 phyto	658
 pierreuse	658	128
@@ -83655,7 +83100,6 @@ positionnements	658
 possédais	658	3
 possédât	658	4
 postait	658	4
-pqr	658
 Praia	658
 prayer	658
 profilé	658	64
@@ -83889,7 +83333,6 @@ troglodytes	658	256
 trolle	658	128
 trottinement	658	64
 trouant	658
-trs	658
 trévidic	658
 tsariste	658	64
 tueront	658	32
@@ -83936,7 +83379,6 @@ wigan	658
 winterfell	658
 Witry-lès-Reims	658
 worm	658
-wsh	658
 xinhua	658
 xxvii	658
 yee	658
@@ -84083,7 +83525,6 @@ battrais	659	3
 baumes	659	768
 bausch	659
 bazookas	659	256
-bbm	659
 belfodil	659
 belloy	659
 beltran	659
@@ -84248,7 +83689,6 @@ croyiez	659	16
 croûter	659
 cryptées	659
 crémeuse	659	128
-csl	659
 cubitus	659	320
 cuise	659	5
 culbutes	659	514
@@ -84281,7 +83721,6 @@ distingues	659	2
 diver	659
 divide	659
 divorcera	659	4
-dms	659
 dominera	659	4
 domptée	659	128
 dpa	659
@@ -84409,7 +83848,6 @@ feutrine	659	128
 fiait	659	4
 figura	659	4
 filée	659	128
-fj	659
 flammèche	659	128
 flanquées	659
 flatteuses	659	512
@@ -84479,7 +83917,6 @@ grignotent	659	32
 grissom	659
 grumes	659	512
 Grésy-sur-Aix	659
-gsp	659
 Gua	659
 guelph	659
 guetteurs	659	256
@@ -84511,7 +83948,6 @@ horions	659	256
 Horme	659
 hotmail	659
 however	659
-hpv	659
 hulu	659
 hurla	659	4
 hydropique	659	192
@@ -84666,7 +84102,6 @@ matsumoto	659
 maurane	659
 maçonneries	659	512
 mccabe	659
-mdf	659
 menaça	659	4
 mensa	659
 mercantilisme	659	64
@@ -84700,7 +84135,6 @@ moutinho	659
 multipliait	659	4
 murée	659
 musqué	659	64
-mwc	659
 mécontentements	659	256
 médicalisée	659
 mégalopole	659	128
@@ -84732,6 +84166,7 @@ nickelés	659	256
 niemeyer	659
 nigga	659
 niquent	659	32
+nkm	659
 noies	659	2
 non-agression	659	128
 nordic	659
@@ -84799,10 +84234,10 @@ pilotait	659	4
 pipeaux	659	256
 pistonner	659
 pitbulls	659	256
+pj	659
 plafonnier	659	64
 Plaine-sur-Mer	659
 plaçais	659	3
-plr	659
 poetry	659
 poissonneux	659	320
 poitrail	659	64
@@ -84874,7 +84309,6 @@ rascasse	659	128
 rasera	659	4
 ravira	659
 ravivée	659
-rdp	659
 recommençai	659	1
 reconstituant	659	64
 reconstruirons	659	8
@@ -84985,7 +84419,6 @@ saxhorn	659	64
 sayed	659
 scande	659	6
 scapin	659	64
-scc	659
 scheme	659
 scrolls	659
 secretary	659
@@ -85001,7 +84434,6 @@ sigrid	659
 siliceux	659	320
 sinuait	659	4
 siégeaient	659	32
-sls	659
 smokey	659
 social-démocrate	659	192
 sociolinguistique	659
@@ -85016,7 +84448,6 @@ sous-prieur	659	256
 spinelli	659
 splendid	659
 squale	659	64
-srt	659
 standardiste	659	192
 starlight	659
 strickland	659
@@ -85296,7 +84727,6 @@ basez	660	16
 batch	660
 Bavilliers	660
 baylet	660
-bbs	660
 belval	660
 bem	660
 bench	660
@@ -85320,7 +84750,6 @@ bleu-vert	660	960
 bleutée	660	128
 blueberry	660
 Blénod-lès-Pont-à-Mousson	660
-bnc	660
 bocquet	660
 boise	660	4
 bonbonne	660	128
@@ -85344,9 +84773,7 @@ brochets	660	256
 brom	660
 bruant	660	64
 brûlera	660	4
-bst	660
 bugeaud	660
-bvb	660
 bâcle	660	7
 Bédée	660
 cabana	660	4
@@ -85371,10 +84798,8 @@ cartierville	660
 cassa	660	4
 caséine	660	128
 cauvin	660
-ccm	660
 ceinturés	660
 centauri	660
-cgr	660
 chamaillent	660	32
 chantantes	660	512
 chantelle	660
@@ -85458,7 +84883,6 @@ curl	660
 customer	660
 dangeureux	660
 dansée	660
-ddl	660
 Defoe	660
 dekker	660
 delorean	660
@@ -85481,6 +84905,7 @@ diviseurs	660
 Dompierre-sur-Yon	660
 dondon	660	128
 dormons	660	8
+dt	660
 duby	660
 dupleix	660
 dusse	660	1
@@ -85814,6 +85239,7 @@ maul	660
 mavericks	660
 mazzini	660
 Maëlle	660
+mb	660
 mcconaughey	660
 mcdermott	660
 mde	660
@@ -85833,7 +85259,6 @@ minimisent	660	32
 minorque	660
 mistress	660
 mladenovic	660
-mlm	660
 mobilisables	660	512
 modularité	660
 mojitos	660
@@ -85844,7 +85269,6 @@ moqueuse	660	128
 moralisateurs	660	256
 moumoute	660	128
 moussant	660	64
-mq	660
 mugs	660
 murets	660	256
 murés	660
@@ -85871,7 +85295,6 @@ naz	660
 Nehru	660
 Neufchâtel-en-Bray	660
 neutralisant	660	64
-nfs	660
 nigaud	660	64
 nimbée	660	128
 nishi	660
@@ -85958,7 +85381,6 @@ Plouha	660
 Pluméliau-Bieuzy	660
 plurielles	660
 plâtrée	660	128
-pnc	660
 pnue	660
 pocatière	660
 pogrom	660	64
@@ -86155,7 +85577,6 @@ spadassin	660	64
 spade	660
 speer	660
 spiruline	660	128
-spl	660
 spoliés	660
 sportivité	660	128
 spree	660
@@ -86492,7 +85913,8 @@ cascadeurs	661	256
 Case-Pilote	661
 Castelmaurou	661
 Caveirac	661
-ccr	661
+cbs	661
+cdc	661
 cernez	661	16
 cesses	661	514
 Challans	661
@@ -86524,7 +85946,6 @@ classez	661	16
 claudiquant	661
 clergyman	661	64
 clignotantes	661	512
-clm	661
 Cluses	661	512
 coface	661
 coffrage	661	64
@@ -86589,7 +86010,6 @@ dansais	661	3
 dardant	661
 datations	661
 dayan	661
-dcs	661
 deales	661	2
 degree	661
 delfino	661
@@ -86783,7 +86203,7 @@ glanés	661
 glycogène	661
 Gonfaron	661
 gott	661
-gouine	661	128
+gouine	661	8320
 goulots	661	256
 gourais	661	3
 gracq	661
@@ -86909,7 +86329,6 @@ larguent	661	32
 larrons	661	256
 laveuse	661	128
 lazuli	661
-ldl	661
 lebas	661
 lec	661
 lepaon	661
@@ -86932,7 +86351,7 @@ lorenzi	661
 lorsqu'après	661
 Loréna	661
 loukachenko	661
-lpm	661
+lp	661
 ludovico	661
 lunar	661
 Lunel-Viel	661
@@ -86999,7 +86418,6 @@ mirus	661	320
 misery	661
 miura	661
 mièvre	661	192
-mjs	661
 moana	661
 modélisé	661
 monacale	661	128
@@ -87124,7 +86542,6 @@ patinent	661	32
 patrik	661
 pauly	661
 pavanait	661	4
-pdm	661
 peacock	661
 Pecq	661
 pedrosa	661
@@ -87184,7 +86601,6 @@ poursuivrons	661	8
 poutrelles	661	512
 poêlon	661	64
 ppi	661
-ppt	661
 practices	661
 Pratchett	661
 pressurisation	661	128
@@ -87217,7 +86633,6 @@ pâquerette	661	128
 pèlent	661	32
 pénalisée	661
 périurbain	661
-qn	661
 qu'amour	661
 qu'apprendre	661
 qu'Einstein	661
@@ -87354,10 +86769,8 @@ sarnez	661
 saupoudre	661	7
 sautillant	661	64
 saved	661
-scb	661
 scenic	661
 scherer	661
-sdk	661
 seaworld	661
 sectionne	661	7
 semestriels	661
@@ -87422,7 +86835,6 @@ taries	661	512
 tenterais	661	3
 tergal	661	64
 terrorisées	661	512
-tft	661
 thomassin	661
 thorgal	661
 Thourotte	661
@@ -87432,7 +86844,6 @@ timonerie	661	128
 tirets	661	256
 titrait	661	4
 titrées	661	512
-tnp	661
 tombâmes	661	8
 tonitruant	661	64
 tonnait	661	4
@@ -87443,7 +86854,6 @@ Tour-d'Aigues	661
 tournament	661
 tournoyante	661	128
 tout-terrain	661	192
-tpg	661
 tracassent	661	32
 tractatus	661
 trafiques	661	2
@@ -87673,7 +87083,6 @@ bicoque	662	128
 bidules	662	256
 binette	662	128
 bisexuelles	662	512
-bns	662
 Boisbriand	662
 bonham	662
 borie	662	128
@@ -87834,7 +87243,6 @@ coucherai	662	1
 coulisser	662
 couronnant	662
 Courseulles-sur-Mer	662
-cq	662
 crab	662
 crachez	662	16
 craintives	662	512
@@ -88018,7 +87426,6 @@ fagotée	662	128
 fardait	662	4
 fastoche	662	64
 faucheux	662	320
-fdf	662
 feignants	662	256
 ferraillement	662	64
 ferre	662	5
@@ -88214,10 +87621,12 @@ jauffret	662
 jaugea	662	4
 jetté	662
 jeûné	662
+jj	662
 jokes	662
 jonchets	662	256
 jozef	662
 juridictionnel	662	64
+jv	662
 kabir	662
 kabuki	662	64
 kakashi	662
@@ -88248,7 +87657,6 @@ laveras	662	2
 lavigerie	662
 lazzi	662	64
 lazzis	662	256
-lcf	662
 lebanon	662
 leccia	662
 lecerf	662
@@ -88273,6 +87681,7 @@ louerai	662	1
 loupera	662	4
 Louverné	662
 louveteaux	662	256
+ls	662
 lucha	662
 lumignons	662	256
 lunules	662	512
@@ -88517,8 +87926,6 @@ poterne	662	128
 Poulx	662
 pourchassée	662
 poussât	662	4
-ppl	662
-prb	662
 priaient	662	32
 priceless	662
 Prigonrieux	662
@@ -88539,7 +87946,6 @@ préoccupes	662	2
 prétendons	662	8
 psst	662
 psychotrope	662	192
-ptn	662
 puigdemont	662
 puisard	662	64
 pun	662
@@ -88696,7 +88102,6 @@ schleswig	662
 schweppes	662
 scotchée	662
 scoute	662	128
-scr	662
 sculpturale	662	128
 sde	662
 secondairement	662
@@ -88862,7 +88267,6 @@ voyagerait	662	4
 véhément	662	64
 vérins	662	256
 véronèse	662
-wd	662
 webedia	662
 wins	662
 Wolfisheim	662
@@ -89166,7 +88570,6 @@ crocker	663
 croquants	663	256
 crépi	663	64
 crépy	663
-csq	663
 csst	663
 cuil	663
 cultivez	663	16
@@ -89204,8 +88607,6 @@ distancés	663
 distribuerai	663	1
 divaguez	663	16
 Djamila	663
-dlf	663
-dmx	663
 Domfront	663
 domiciliées	663
 dominicaines	663	512
@@ -89312,7 +88713,6 @@ falbala	663	64
 fanzines	663	256
 farder	663
 façonnées	663
-fcm	663
 felt	663
 feminist	663
 fenix	663
@@ -89326,6 +88726,7 @@ filandreuses	663	512
 filmez	663	16
 finîmes	663	8
 flappy	663
+fln	663
 flouter	663
 Fontvieille	663
 formerait	663	4
@@ -89454,7 +88855,6 @@ jacopo	663
 jamin	663
 jammeh	663
 jermaine	663
-jg	663
 joeystarr	663
 jouabilité	663
 juilliard	663
@@ -89566,7 +88966,6 @@ mesrine	663
 meuglement	663	64
 meunière	663	128
 Meylan	663
-mhd	663
 miaule	663	6
 minogue	663
 mirait	663	4
@@ -89662,7 +89061,6 @@ perlent	663	32
 permafrost	663	64
 petite-bourgeoise	663	128
 peuchère	663
-pfc	663
 pha	663
 phébus	663
 piana	663
@@ -89673,6 +89071,7 @@ pilée	663	128
 piétinent	663	32
 plagier	663
 plaidoyers	663	256
+plc	663
 Pleslin-Trigavou	663
 Plessis-Pâté	663
 Plumergat	663
@@ -89692,7 +89091,6 @@ pouponnière	663	128
 pourcents	663	256
 pourchassant	663
 poursuiviez	663	16
-prl	663
 probl	663
 procédural	663	64
 prodigieusement	663
@@ -89799,7 +89197,6 @@ rotten	663
 rouliers	663	256
 Rouret	663
 runners	663
-rw	663
 réalisais	663	3
 récidivé	663
 récitent	663	32
@@ -89879,7 +89276,6 @@ situera	663	4
 skates	663	256
 slibard	663	64
 slick	663
-snl	663
 sociopolitique	663	128
 soixante-quatorze	663
 solal	663
@@ -89891,8 +89287,8 @@ soulié	663
 soussignés	663	256
 soussou	663	192
 sout	663
+spd	663
 spolié	663	64
-srb	663
 Staffelfelden	663
 stagnantes	663	512
 stanhope	663
@@ -89942,7 +89338,6 @@ Thémis	663
 ties	663
 tikrit	663
 timber	663
-tlc	663
 torontois	663
 torsadée	663
 torturent	663	32
@@ -89993,7 +89388,6 @@ Vieillevigne	663
 virevoltaient	663	32
 virtus	663
 vivès	663
-vmc	663
 voyions	663	8
 végétariennes	663	512
 vérifierons	663	8
@@ -90137,7 +89531,6 @@ basaltiques	664
 bataillé	664
 bavais	664	1
 Bazas	664
-bbb	664
 beatty	664
 Beauvoir-sur-Mer	664
 becket	664
@@ -90246,7 +89639,6 @@ classifiés	664
 cleary	664
 climato	664
 cloisonné	664	64
-cmt	664
 cna	664
 codétenu	664	64
 coffrez	664	16
@@ -90301,12 +89693,10 @@ crying	664
 cryo	664
 csgo	664
 csss	664
-ctr	664
 cuivrés	664	256
 culpabilisais	664	1
 cupertino	664
 curait	664	4
-cvc	664
 cérumen	664	64
 dairy	664
 dama	664
@@ -90655,7 +90045,6 @@ lutiner	664
 lutrin	664	64
 luxuriance	664	128
 lycra	664	64
-lz	664
 léchant	664
 législatures	664
 létalité	664	128
@@ -90736,7 +90125,6 @@ mouillettes	664	512
 mourût	664	4
 Mozac	664
 mre	664
-mts	664
 mullen	664
 multilatéraux	664
 multipartisme	664
@@ -90777,7 +90165,6 @@ normandin	664
 notiez	664	16
 nourriciers	664	256
 Nouvoitou	664
-ntv	664
 nunc	664
 nunuche	664	192
 néo-zélandais	664	320
@@ -91129,7 +90516,6 @@ triviaux	664	256
 troque	664	7
 Trouy	664
 trônant	664
-tsf	664
 tuchel	664
 tullius	664
 tutoient	664	32
@@ -91329,6 +90715,7 @@ binz	665	192
 Biéville-Beuville	665
 Blainville-sur-l'Eau	665
 Blanquefort	665
+bm	665
 bohm	665
 boirai	665	1
 Boissy-sous-Saint-Yon	665
@@ -91470,7 +90857,6 @@ crusader	665
 cryptes	665	512
 créationnisme	665	64
 crémazie	665
-csd	665
 csdm	665
 currency	665
 céphalopodes	665	256
@@ -91852,6 +91238,7 @@ maximo	665
 Mazères	665
 mccallum	665
 mcdonalds	665
+mds	665
 medal	665
 Megumi	665
 mendiante	665	128
@@ -91872,7 +91259,6 @@ morrissey	665
 Mortagne-au-Perche	665
 Moët	665
 mpa	665
-msr	665
 muay	665
 mufle	665	64
 mujeres	665
@@ -91912,7 +91298,6 @@ noirâtres	665	768
 noonan	665
 nori	665
 notif	665
-nsc	665
 nullard	665	64
 nun	665
 obiang	665
@@ -91948,7 +91333,6 @@ patrouillait	665	4
 paumées	665	512
 payerais	665	3
 payment	665
-pdv	665
 peindrait	665	4
 pellegrino	665
 pelvien	665	64
@@ -92086,7 +91470,6 @@ retournaient	665	32
 retranchée	665
 retransmet	665	4
 reveillé	665
-rfc	665
 rhums	665
 Ribécourt-Dreslincourt	665
 Richwiller	665
@@ -92238,7 +91621,6 @@ tapinait	665	4
 tapés	665	256
 taratata	665
 Tavaux	665
-tbs	665
 technocratie	665
 tempora	665
 ternit	665	4
@@ -92247,7 +91629,6 @@ Terranjou	665
 Terres-de-Haute-Charente	665
 textuels	665
 tfue	665
-thd	665
 thermonucléaire	665	192
 thierno	665
 thiébaut	665
@@ -92260,6 +91641,7 @@ toledano	665
 toubibs	665	256
 toupies	665	512
 tousses	665	2
+tps	665
 traceurs	665	256
 tractée	665
 traditional	665
@@ -92278,7 +91660,6 @@ Trébeurden	665
 Tréport	665
 tuche	665
 twerk	665
-tz	665
 tâté	665
 téléjournal	665
 télékinésie	665	128
@@ -92574,7 +91955,6 @@ claveau	666
 climatisés	666	256
 cluj	666
 cluse	666	128
-cmb	666
 coaguler	666
 cochoncetés	666	512
 coconut	666
@@ -92634,7 +92014,6 @@ crasseuse	666	128
 crevard	666	64
 crevel	666
 criés	666
-crp	666
 créditeur	666	64
 Créhange	666
 cui-cui	666	320
@@ -92670,7 +92049,6 @@ dissuasives	666
 distinguons	666	8
 distrayez	666	16
 diverti	666
-dmp	666
 dominici	666
 dordrecht	666
 Doussard	666
@@ -92794,7 +92172,6 @@ faner	666
 Fatiha	666
 fauchait	666	4
 fawcett	666
-fcp	666
 Fermi	666	64
 Ferté-Alais	666
 feuillée	666	128
@@ -92807,7 +92184,6 @@ Flassans-sur-Issole	666
 fleetwood	666
 flirtant	666
 floués	666
-flq	666
 fluid	666
 fléchissait	666	4
 foireuses	666	512
@@ -92821,7 +92197,6 @@ fortins	666	256
 foudroyants	666	256
 fouillera	666	4
 fourchue	666	128
-fpf	666
 frangipane	666	128
 freire	666
 frisée	666	128
@@ -92884,7 +92259,6 @@ hafid	666
 Halicarnasse	666
 hanover	666
 haussmannien	666
-hdp	666
 heist	666
 hexagonaux	666	256
 hilarantes	666	512
@@ -92991,7 +92365,6 @@ kitchenette	666	128
 knoll	666
 kondo	666	64
 kovacs	666
-kp	666
 kpop	666
 kutcher	666
 laban	666
@@ -93005,6 +92378,7 @@ Landéda	666
 lapd	666
 Latresne	666
 laverne	666
+lc	666
 lees	666
 leith	666
 leonor	666
@@ -93021,9 +92395,7 @@ listant	666
 lita	666	4
 Lizy-sur-Ourcq	666
 lmde	666
-lmp	666
 lmpt	666
-lnr	666
 lobster	666
 longpré	666
 looping	666	64
@@ -93031,6 +92403,7 @@ Lourches	666
 Lucs-sur-Boulogne	666
 lugubres	666	768
 luron	666	64
+lv	666
 lynchages	666	256
 Lynette	666
 lèveront	666	32
@@ -93091,7 +92464,6 @@ Mimizan	666
 mincir	666
 misaine	666	128
 missisquoi	666
-mmc	666
 mochetés	666	512
 moda	666
 moindrement	666
@@ -93117,7 +92489,6 @@ Morschwiller-le-Bas	666
 Moréac	666
 mosca	666
 mouans	666
-mss	666
 mua	666	4
 muterai	666	1
 mystifications	666	512
@@ -93160,6 +92531,7 @@ normandy	666
 northwest	666
 notebook	666
 novation	666	128
+nt	666
 nursery	666	128
 négliges	666	2
 népalaise	666	128
@@ -93281,7 +92653,8 @@ pélicans	666	256
 Pélussin	666
 pénitenciers	666	256
 péremptoires	666	768
-qlq	666
+qd	666
+qs	666
 qu'esprit	666
 qu'espérer	666
 qu'habituellement	666
@@ -93342,6 +92715,7 @@ rouan	666	64
 roula	666	4
 routinier	666	64
 rouvrant	666
+rpr	666
 ruff	666
 ruinées	666	512
 russophones	666
@@ -93419,7 +92793,6 @@ Sarthe-Daumeray	666
 Sartène	666
 saying	666
 Saïx	666
-sbs	666
 scandant	666
 schismes	666	256
 scintillement	666	64
@@ -93458,8 +92831,6 @@ spolier	666
 spécieux	666	320
 spéculez	666	16
 sra	666
-srs	666
-sst	666
 stabilisent	666	32
 stannis	666
 stigma	666	64
@@ -93482,7 +92853,6 @@ sursauté	666
 surtension	666	128
 susana	666
 suspectez	666	16
-svr	666
 sweetie	666
 synchronisons	666	8
 sécha	666	4
@@ -93499,7 +92869,6 @@ tartelettes	666	512
 tasha	666
 tatooine	666
 taïga	666	128
-tbm	666
 tedeschi	666
 teinturerie	666	128
 teinturiers	666	256
@@ -93588,7 +92957,6 @@ westlake	666
 whist	666	64
 Wilma	666
 wozniak	666
-xf	666
 xxix	666
 yhwh	666
 zappa	666
@@ -93758,8 +93126,6 @@ battirent	667	32
 bauges	667	512
 Bavans	667
 Baziège	667
-bcm	667
-bdf	667
 belfond	667
 Bellac	667
 belles-sœurs	667	512
@@ -93770,7 +93136,6 @@ bergeries	667	512
 Bernerie-en-Retz	667
 bernice	667
 berrichon	667	64
-bhv	667
 biaisés	667
 bibliography	667
 bidonne	667	4
@@ -93844,7 +93209,6 @@ caudebec	667	64
 caught	667
 causerai	667	1
 causâmes	667	8
-ccd	667
 Cerny	667
 chalands	667	256
 chambard	667	64
@@ -93982,7 +93346,6 @@ dorloter	667
 dormoy	667
 dorsaux	667	256
 douve	667	128
-dq	667
 drinks	667	256
 driven	667
 druze	667	192
@@ -94139,7 +93502,6 @@ fermont	667
 ferrés	667	256
 fett	667
 Feynman	667
-ffc	667
 fibromyalgie	667
 fichte	667
 fictionnel	667	64
@@ -94194,7 +93556,6 @@ Gillard	667
 gimme	667
 giorno	667
 giration	667	128
-gk	667
 glisserais	667	3
 globule	667	64
 goder	667
@@ -94215,7 +93576,6 @@ gratinée	667	128
 grier	667
 griot	667	64
 grivetons	667	256
-grr	667
 grêles	667	768
 guettait	667	4
 guettés	667
@@ -94427,7 +93787,6 @@ mauger	667
 maugréait	667	4
 maître-autel	667	64
 mci	667
-mcm	667
 mcmanus	667
 mcmurray	667
 mecha	667
@@ -94483,8 +93842,6 @@ Mouriès	667
 mourriez	667	16
 moustachue	667	128
 moyeux	667	256
-mpt	667
-msv	667
 mugissant	667	64
 mulâtre	667	64
 muppet	667
@@ -94514,6 +93871,7 @@ napolitano	667
 nappa	667	4
 narré	667
 navrés	667	256
+nd	667
 nemanja	667
 neri	667
 nettoieras	667	2
@@ -94584,7 +93942,6 @@ patatras	667
 patenté	667	64
 pavoisée	667
 payèrent	667	32
-pct	667
 pecs	667
 peinturlurer	667
 peinés	667
@@ -94619,7 +93976,6 @@ Plouescat	667
 plumeaux	667	256
 plus-values	667	512
 plussoie	667
-pmp	667
 poissonniers	667	256
 polyvalentes	667
 Pompignac	667
@@ -94676,6 +94032,7 @@ péremptoirement	667
 pétainiste	667	192
 pétrifier	667
 pêcherie	667	128
+qqn	667
 qu'aimer	667
 qu'Anna	667
 qu'artaud	667
@@ -94708,7 +94065,6 @@ raucité	667	128
 ravagea	667	4
 raviné	667
 ravivait	667	4
-rdb	667
 react	667
 rebondissent	667	32
 rechignait	667	4
@@ -94779,6 +94135,7 @@ Rubelles	667
 rugi	667
 ruinart	667
 rupo	667
+rv	667
 Réalmont	667
 réconfortés	667
 récurer	667
@@ -94894,7 +94251,6 @@ spca	667
 spires	667	512
 spore	667	128
 starling	667
-std	667
 stoppant	667
 strength	667
 stripteaseuse	667	128
@@ -94955,7 +94311,6 @@ tentât	667	4
 termitière	667	128
 terrorist	667
 teuton	667	64
-tgs	667
 thalia	667
 thesaurus	667	320
 thrash	667
@@ -95045,6 +94400,7 @@ volontier	667
 voltes	667	512
 Vrigne	667
 vrilles	667	514
+vtc	667
 vulcan	667
 vétille	667	128
 waite	667
@@ -95245,7 +94601,6 @@ brocanteur	668	64
 broient	668	32
 brousseau	668
 broyeurs	668	256
-brp	668
 Buchelay	668
 bugsy	668
 burnaby	668
@@ -95280,6 +94635,7 @@ carrossable	668	192
 carrot	668
 casernement	668	64
 caulaincourt	668
+cbc	668
 ccne	668
 cellini	668
 cerceaux	668	256
@@ -95302,9 +94658,7 @@ Cimade	668
 claret	668
 clignotent	668	32
 cloîtres	668	256
-cls	668
 Cléguer	668
-cnl	668
 coaticook	668
 Cocheren	668
 coiffai	668	1
@@ -95388,7 +94742,6 @@ dels	668
 demos	668
 desnoyers	668
 dessèchent	668	32
-dhs	668
 diagnostiquées	668
 diamondbacks	668
 diluant	668	64
@@ -95510,7 +94863,6 @@ eyeliner	668	64
 Famenne	668
 fané	668	64
 fastueuse	668	128
-fcb	668
 Feillens	668
 fermage	668	64
 feue	668	128
@@ -95558,7 +94910,6 @@ gems	668
 gentes	668	512
 ghardaïa	668
 glandouiller	668
-gls	668
 glutamate	668	64
 godeau	668
 gorce	668
@@ -95696,6 +95047,7 @@ lapinou	668
 laredo	668
 larrey	668
 lartigue	668
+lb	668
 lease	668
 lepetit	668
 Lespignan	668
@@ -95784,7 +95136,6 @@ minusca	668
 minutieuses	668	512
 miroitent	668	32
 misait	668	4
-mlc	668
 molesté	668
 molto	668
 momeries	668	512
@@ -95838,7 +95189,7 @@ necessary	668
 neurale	668	128
 niaient	668	32
 nivelé	668
-nmd	668
+nm	668
 nodier	668
 nok	668	128
 noma	668
@@ -95882,8 +95233,6 @@ paver	668
 pavilion	668
 pavoisent	668	32
 païs	668
-pcd	668
-pck	668
 pelletée	668	128
 pelotant	668
 pelotés	668
@@ -95901,6 +95250,7 @@ physiopathologie	668
 pichenette	668	128
 pince-monseigneur	668	128
 pissat	668	64
+pkp	668
 plaisantiez	668	16
 planifiez	668	16
 plaquent	668	32
@@ -96110,7 +95460,6 @@ scholastique	668
 scissions	668
 scrutaient	668	32
 sculptant	668
-sds	668
 secondait	668	4
 Seilh	668
 seltz	668	320
@@ -96121,7 +95470,6 @@ septentrionaux	668
 serbo-croate	668	192
 sermonner	668
 serpentin	668	64
-sfp	668
 shreveport	668
 Sieyès	668
 simula	668	4
@@ -96423,7 +95771,6 @@ Besné	669
 besognes	669	512
 Bessières	669
 bestiales	669	512
-bfr	669
 biard	669
 bienfaisant	669	64
 Bischoffsheim	669
@@ -96464,7 +95811,6 @@ bruitage	669	64
 bubbles	669
 burrito	669
 butiner	669
-bw	669
 bâteau	669
 bénefs	669	256
 bénissent	669	32
@@ -96586,7 +95932,6 @@ coulissantes	669	512
 court-circuité	669
 couvant	669
 couvé	669
-cpg	669
 crachoirs	669	256
 crieur	669	64
 croton	669	64
@@ -96594,7 +95939,6 @@ créatine	669	128
 crépitement	669	64
 cucu	669	960
 cuisants	669	256
-cvr	669
 cyclopes	669	256
 Cérans-Foulletourte	669
 Dalian	669
@@ -96616,7 +95960,6 @@ disposerez	669	16
 disqualifiés	669	256
 Djeddah	669
 djoko	669
-dnb	669
 doigter	669
 dolph	669
 domiciliaire	669
@@ -96728,7 +96071,6 @@ faramineuses	669	512
 fasce	669
 faster	669
 faufilaient	669	32
-fcn	669
 fdesouche	669
 ffe	669
 ficherait	669	4
@@ -96738,7 +96080,6 @@ flagship	669
 flippée	669	128
 floating	669
 fma	669
-fmc	669
 Folgoët	669
 folique	669	64
 forth	669
@@ -96810,7 +96151,6 @@ Gstaad	669
 guilty	669
 guinea	669
 guériront	669	32
-gwh	669
 gyrophare	669	64
 gâtent	669	32
 gémissantes	669	512
@@ -96830,7 +96170,6 @@ happée	669
 harassée	669	128
 harrow	669
 hauts-fonds	669	256
-hbc	669
 heitz	669
 helder	669
 helicopters	669
@@ -96911,6 +96250,7 @@ jans	669	256
 japd	669
 Jard-sur-Mer	669
 jazira	669
+jdd	669
 jes	669
 joailliers	669	256
 joannes	669
@@ -96954,7 +96294,6 @@ lasses	669	514
 Latour-Bas-Elne	669
 lavaux	669
 Lavérune	669
-lbc	669
 lbo	669
 leary	669
 lessivage	669	64
@@ -96971,6 +96310,7 @@ linklater	669
 linéairement	669
 lisandro	669
 livreras	669	2
+lls	669
 logerait	669	4
 logeur	669	64
 lokomotiv	669
@@ -97110,7 +96450,6 @@ nord-africain	669	64
 normatifs	669
 notting	669
 Noës-près-Troyes	669
-npc	669
 nucléotides	669	256
 nymphomanes	669	768
 nécromancien	669	64
@@ -97217,7 +96556,6 @@ prétendirent	669	32
 prétendrait	669	4
 prévoyante	669	128
 prêchait	669	4
-psb	669
 psychiquement	669
 pte	669
 publierai	669	1
@@ -97257,7 +96595,6 @@ rara	669
 ratafia	669	64
 ratissage	669	64
 raturé	669
-rbm	669
 recadré	669
 receler	669
 recevions	669	8
@@ -97324,7 +96661,6 @@ Rougé	669
 rouillées	669
 rouleront	669	32
 rouvrira	669	4
-rpf	669
 réductible	669
 réfléchirons	669	8
 réfléchissante	669	128
@@ -97476,7 +96812,6 @@ totalitarismes	669	256
 Tour-du-Crieu	669
 tourneurs	669	256
 tourteau	669	64
-tpm	669
 trafiquent	669	32
 traiterons	669	8
 tranchait	669	4
@@ -97718,7 +97053,6 @@ Boutigny-sur-Essonne	670
 Bouvron	670
 bowden	670
 brandira	670	4
-brb	670
 Breuil-le-Vert	670
 brigantin	670	64
 brima	670	4
@@ -97755,7 +97089,6 @@ cassano	670
 casuistique	670	192
 catéchiste	670	192
 causante	670	128
-cct	670
 cerdan	670
 chagriné	670	64
 chalandon	670
@@ -98047,7 +97380,6 @@ galopin	670	64
 galopons	670	8
 gangue	670	128
 gardes-côtes	670	256
-gds	670
 geins	670	3
 genevoises	670	512
 Gilly-sur-Isère	670
@@ -98074,7 +97406,6 @@ grognant	670	64
 groin	670	64
 grouchy	670
 grouillant	670	64
-grp	670
 Grévy	670
 guadeloupéens	670
 gudule	670
@@ -98206,7 +97537,6 @@ litchi	670
 literatur	670
 littérateur	670	64
 lizarazu	670
-lk	670
 lna	670
 Loc-Eguiner	670
 Longperrier	670
@@ -98314,6 +97644,7 @@ morey	670
 moron	670
 Moyenmoutier	670
 msnbc	670
+mtv	670
 mucho	670
 Mur-sur-Allier	670
 mâchez	670	16
@@ -98434,7 +97765,6 @@ poularde	670	128
 pourchassez	670	16
 poyet	670
 pralines	670	512
-prd	670
 prendrions	670	8
 presse-papier	670	64
 prestidigitateur	670	64
@@ -98530,6 +97860,7 @@ roda	670
 rosanvallon	670
 rosnay	670
 rotors	670	256
+rts	670
 ruinerais	670	3
 ruminais	670	1
 rué	670
@@ -98599,7 +97930,6 @@ saperlipopette	670
 sarcelle	670	128
 satanés	670	256
 satrape	670	64
-sbm	670
 scarron	670
 Schmit	670
 Schumpeter	670
@@ -98611,8 +97941,6 @@ sembleront	670	32
 sermonneur	670	64
 serrai	670	1
 seventeen	670
-sgc	670
-sgs	670
 shinzo	670
 shootait	670	4
 sicilia	670
@@ -98635,7 +97963,7 @@ Spicheren	670
 spins	670
 spirits	670
 spo	670
-srd	670
+stm	670
 strava	670
 striée	670	128
 stéréoscopique	670	192
@@ -98689,7 +98017,6 @@ tifo	670
 Tignet	670
 Timmermans	670
 tireriez	670	16
-tld	670
 toll	670
 tonné	670
 torchis	670	320
@@ -98924,6 +98251,7 @@ Blancs-Coteaux	671
 blasphémer	671
 blavet	671
 bluegrass	671
+bnf	671
 bobin	671
 boby	671
 Boisseuil	671
@@ -98991,13 +98319,13 @@ caténaires	671	512
 cauterets	671
 cayrol	671
 caïques	671	256
+cdg	671
 ceinturait	671	4
 centuple	671	64
 cerberus	671
 cerfa	671
 ceu	671
 cge	671
-cgv	671
 chambré	671
 chancelé	671
 Chapareillan	671
@@ -99034,6 +98362,7 @@ clamp	671	64
 clamse	671	4
 claquera	671	4
 claustrophobie	671	128
+cnc	671
 cochenille	671	128
 cogite	671	7
 coinçant	671
@@ -99100,7 +98429,6 @@ crucifiés	671	256
 cryogénique	671	192
 crypter	671
 csardas	671	640
-ctt	671
 cuillers	671	512
 cuivrée	671	128
 culs-de-jatte	671	256
@@ -99140,12 +98468,12 @@ domestiquer	671
 domestiqués	671
 donatello	671
 douiller	671
+dp	671
 dread	671
 dresserons	671	8
 dreyfuss	671
 droitisation	671
 Drumettaz-Clarafond	671
-dsc	671
 Dunant	671
 durcissant	671
 durerai	671	1
@@ -99492,7 +98820,6 @@ janusz	671
 jarrets	671	256
 jaspe	671	64
 jogger	671	64
-jsm	671
 json	671
 juninho	671
 Kaliningrad	671
@@ -99525,7 +98852,6 @@ larguait	671	4
 laurendeau	671
 laus	671
 lavera	671	4
-lch	671
 Lecelles	671
 lemarchal	671
 lemmy	671
@@ -99621,6 +98947,7 @@ minaude	671	7
 minés	671
 Miramont-de-Guyenne	671
 miserere	671	320
+mj	671
 Mondragon	671
 Montesquieu-Volvestre	671
 Montlignon	671
@@ -99634,6 +98961,7 @@ Mouchamps	671
 mouchetés	671	256
 moyenâgeuse	671	128
 mpi	671
+msn	671
 Mudaison	671
 mundial	671
 Murviel-lès-Béziers	671
@@ -99664,7 +98992,6 @@ Nantua	671
 narendra	671
 nasillard	671	64
 naud	671
-ndr	671
 nena	671
 nervi	671	64
 Nesmy	671
@@ -99794,7 +99121,6 @@ pétoires	671	512
 pétrodollars	671	256
 qasim	671
 qiu	671
-qpr	671
 qu'administrateur	671
 qu'antérieurement	671
 qu'Edgar	671
@@ -99876,8 +99202,6 @@ rooster	671
 ror	671
 rosewood	671
 rossellini	671
-rsc	671
-rtx	671
 ruisselet	671	64
 rutile	671	4
 réaffirmation	671	128
@@ -99978,7 +99302,6 @@ simoun	671	64
 sirote	671	7
 sit-in	671	320
 siécle	671
-smd	671
 soci	671
 sodomites	671	256
 somnolentes	671	512
@@ -99994,6 +99317,7 @@ sous-ordre	671	64
 soûlé	671
 spectator	671
 spongieux	671	320
+ssd	671
 stabilisant	671	64
 stances	671	512
 sten	671
@@ -100331,7 +99655,6 @@ blancheurs	672	512
 Blaye-les-Mines	672
 bleuissait	672	4
 blotties	672	512
-bls	672
 bluffe	672	7
 boiront	672	32
 boiterie	672	128
@@ -100417,9 +99740,9 @@ cathodiques	672	256
 catoire	672
 cavalaient	672	32
 cavalait	672	4
-cbn	672
 ceinturé	672
 cerutti	672
+cg	672
 chaisière	672	128
 chamaille	672	133
 chambrières	672	512
@@ -100524,7 +99847,6 @@ coussinet	672	64
 couvrirais	672	3
 cowell	672
 cozy	672
-cpm	672
 crachement	672	64
 crachoter	672
 crades	672	768
@@ -100551,7 +99873,6 @@ dandinement	672	64
 Dangé-Saint-Romain	672
 darlington	672
 darse	672	128
-dcc	672
 decay	672
 Deirdre	672
 delight	672
@@ -100599,8 +99920,6 @@ Drocourt	672
 droguais	672	3
 droguent	672	32
 druidisme	672	64
-dsn	672
-dss	672
 débita	672	4
 déblayaient	672	32
 débrancha	672	4
@@ -100774,7 +100093,6 @@ forçai	672	1
 foré	672
 foudroyantes	672	512
 fougeraie	672	128
-fpt	672
 frameworks	672
 franchissais	672	1
 franchissez	672	16
@@ -100792,7 +100110,6 @@ furry	672
 furtives	672	512
 fuselées	672	512
 fusionnons	672	8
-fv	672
 féeries	672	512
 félicitèrent	672	32
 félines	672	512
@@ -100809,7 +100126,6 @@ gatt	672
 gavarnie	672
 gazes	672	512
 gde	672
-gdr	672
 geass	672
 gerbille	672	128
 gesticulaient	672	32
@@ -100850,7 +100166,6 @@ grossium	672	64
 grossophobie	672
 groupant	672
 grouses	672	512
-gtr	672
 Guayaquil	672
 Guebwiller	672
 guenilleux	672	256
@@ -100887,6 +100202,7 @@ hontes	672	512
 hoodie	672
 horvath	672
 hoss	672
+htc	672
 hula	672
 humecté	672
 hure	672	128
@@ -101013,6 +100329,7 @@ lecce	672
 leisure	672
 lenticulaire	672
 Lezennes	672
+lfp	672
 lidar	672
 liddell	672
 limait	672	4
@@ -101116,6 +100433,7 @@ millards	672
 miroitements	672	256
 mitraillé	672
 mitré	672	64
+mmm	672
 modéle	672
 mollard	672	64
 moltke	672
@@ -101139,8 +100457,6 @@ mourus	672	3
 mousselines	672	512
 Mouzillon	672
 moyes	672
-mpf	672
-mrp	672
 muleta	672	128
 mulholland	672
 multicanal	672
@@ -101184,6 +100500,7 @@ neuwirth	672
 nihilistes	672	768
 nimp	672
 nme	672
+nn	672
 noircit	672	4
 nonchalante	672	128
 Nouaillé-Maupertuis	672
@@ -101242,8 +100559,6 @@ patries	672	512
 pauvert	672
 pavoisé	672
 pavots	672	256
-pcm	672
-pdr	672
 pell	672
 pelure	672	128
 pelées	672	512
@@ -101544,7 +100859,6 @@ schématiser	672
 scientisme	672	64
 scones	672	256
 scrooge	672
-scs	672
 scutigère	672	128
 scénarisation	672
 scénic	672
@@ -101582,7 +100896,6 @@ simeoni	672
 similar	672
 sinuosités	672	512
 sinusal	672	64
-slm	672
 Smarves	672
 sociologiquement	672
 solidification	672	128
@@ -101784,7 +101097,6 @@ waza	672
 wolsey	672
 workout	672
 worthington	672
-wt	672
 wwii	672
 wyndham	672
 yacouba	672
@@ -101965,6 +101277,7 @@ briserai	673	1
 britanno	673
 bronco	673
 brontë	673
+bs	673
 bubonique	673	192
 Buchy	673
 budweiser	673
@@ -101993,7 +101306,6 @@ casserait	673	4
 castellani	673
 cateau	673
 category	673
-cdl	673
 ceri	673
 cesari	673
 cevipof	673
@@ -102238,12 +101550,10 @@ fatigants	673	256
 fauchon	673	64
 fauchées	673	512
 fayot	673	64
-fcl	673
 fdsea	673
 Ferenczi	673
 fessé	673
 feutrés	673	256
-ffl	673
 fictivement	673
 fidjien	673
 finisseur	673	64
@@ -102519,7 +101829,6 @@ mauresmo	673
 mayne	673
 mazet	673	64
 mcdonnell	673
-mcf	673
 mcintosh	673
 mckinnon	673
 mda	673
@@ -102527,12 +101836,15 @@ medusa	673
 Mercurol-Veaunes	673
 mescaline	673	128
 Meslay-du-Maine	673
+mh	673
+mhz	673
 microélectronique	673
 minci	673
 Miremont	673
 Miribel	673
 mitoyennes	673	512
 mixant	673
+mls	673
 mna	673
 mnémotechnique	673	192
 Modane	673
@@ -102594,8 +101906,7 @@ noria	673	128
 nouant	673
 nourir	673
 nourriront	673	32
-nrc	673
-ntt	673
+nr	673
 nudisme	673	64
 nécro	673	128
 négocia	673	4
@@ -102642,6 +101953,7 @@ Pléchâtel	673
 poivrade	673	128
 Pont-Aven	673
 Pont-d'Ain	673
+ppp	673
 prêchez	673	16
 pénétrants	673	256
 périf	673	64
@@ -102670,6 +101982,7 @@ rempliront	673	32
 repues	673	512
 revaudra	673	4
 revérifié	673	64
+rg	673
 Rodilhan	673
 Roquebrussanne	673
 rosaires	673	256
@@ -102824,6 +102137,7 @@ bengalais	674	320
 berlingot	674	64
 Bernes-sur-Oise	674
 Bessines-sur-Gartempe	674
+bhl	674
 Bignan	674
 biguine	674	128
 bleuit	674	4
@@ -102946,6 +102260,7 @@ euphorisants	674	256
 ex-flic	674	64
 exerciez	674	16
 faussées	674
+fff	674
 Figanières	674
 fomente	674	5
 Fontaine-la-Mallet	674
@@ -102979,6 +102294,7 @@ gésine	674	128
 harems	674	256
 hernies	674	512
 heurtoir	674	64
+hk	674
 hulotte	674	128
 Huttenheim	674
 imberbes	674	768
@@ -103078,6 +102394,7 @@ n'offrir	674
 n'utilisera	674	4
 n'écoutez	674	16
 n'évoquer	674
+nfc	674
 Nivolas-Vermelle	674
 négocierons	674	8
 obsédants	674	256
@@ -103359,6 +102676,7 @@ bougresse	675	128
 Bourg-d'Oisans	675
 Bourguébus	675
 brossant	675
+bt	675
 busard	675	64
 Bâtie-Neuve	675
 bôme	675	128
@@ -103500,6 +102818,7 @@ heurtais	675	1
 Hilsenheim	675
 hissaient	675	32
 hostos	675	256
+hr	675
 humé	675
 hurluberlu	675	64
 ignames	675	512
@@ -103595,6 +102914,7 @@ n'influencent	675	32
 n'éprouvais	675	3
 nettoyages	675	256
 Neufchef	675
+nf	675
 nickels	675	256
 Nieuil-l'Espoir	675
 Nieul-le-Dolent	675
@@ -103783,6 +103103,7 @@ Vivy	675
 volatiliser	675
 Wahagnies	675
 Watten	675
+wwf	675
 Xertigny	675
 Zillisheim	675
 échoir	675
@@ -103987,6 +103308,7 @@ Gonnehem	676
 Gragnague	676
 Granges-Aumontzey	676
 grogs	676	256
+gsm	676
 Guerlédan	676
 Guérigny	676
 hallucinés	676	256
@@ -104153,6 +103475,7 @@ rets	676	320
 Revigny-sur-Ornain	676
 Rivedoux-Plage	676
 Rivière-Saint-Sauveur	676
+rm	676
 rock'n'roll	676	320
 rognure	676	128
 rougirez	676	16
@@ -104211,6 +103534,7 @@ Solliès-Ville	676
 soulageant	676	64
 Soultzmatt	676
 spéléo	676	128
+src	676
 stomoxys	676	320
 subirons	676	8
 subliminaux	676	256
@@ -104530,6 +103854,7 @@ gratte-ciels	677	256
 grattés	677
 gravissons	677	8
 gravos	677	320
+grc	677
 grelottais	677	1
 Grenade-sur-l'Adour	677
 griffonnages	677	256
@@ -104588,6 +103913,7 @@ jouissions	677	8
 jubilais	677	3
 Jullouville	677
 Kaltenhouse	677
+kgb	677
 klaxonnerai	677	1
 Lacaune	677
 laconisme	677	64
@@ -104600,6 +103926,7 @@ Limouzinière	677
 linceuls	677	256
 liserons	677	256
 litières	677	512
+lm	677
 lofts	677	256
 Londe	677
 Longlaville	677
@@ -104871,6 +104198,7 @@ saï	677	64
 Schœneck	677
 secouerait	677	4
 Selongey	677
+sh	677
 sibyllines	677	512
 sifflants	677	256
 simulatrice	677	128
@@ -105288,6 +104616,7 @@ farandoles	678	512
 farfouillait	678	4
 fatum	678	64
 façonnait	678	4
+fdj	678
 feignis	678	1
 feignons	678	8
 feldgrau	678	320
@@ -105752,6 +105081,7 @@ Seurre	678
 siamoises	678	512
 situa	678	4
 Sizun	678
+sl	678
 soixante-trois	678
 somma	678	4
 souffleté	678
@@ -105948,6 +105278,7 @@ bazardé	679
 bedonnantes	679	512
 Belbeuf	679
 Belloy-en-France	679
+bf	679
 bicolores	679	768
 bienséante	679	128
 big-bang	679	320
@@ -105956,6 +105287,7 @@ binettes	679	512
 bissextiles	679	512
 bivouaque	679	4
 bizuts	679	256
+bl	679
 Boeschepe	679
 Bois-de-Céné	679
 bolas	679	512
@@ -106129,6 +105461,7 @@ gardes-frontières	679	256
 gentleman-farmer	679	64
 Givrand	679
 Gièvres	679
+gl	679
 glacèrent	679	32
 glandé	679
 glapissaient	679	32
@@ -106197,6 +105530,7 @@ Lassay-les-Châteaux	679
 Lavilledieu	679
 laçage	679	64
 Lessay	679
+lgv	679
 liguées	679	512
 Livry-sur-Seine	679
 Llupia	679
@@ -106296,6 +105630,7 @@ paratonnerres	679	256
 paraîtras	679	2
 pavanaient	679	32
 Payrin-Augmontel	679
+pcc	679
 pecorino	679	64
 pectorales	679	512
 Pencran	679
@@ -106317,6 +105652,7 @@ Plouguin	679
 Plounéventer	679
 Plounévez-Lochrist	679
 Plourivo	679
+pnl	679
 poiscailles	679	512
 Poix-de-Picardie	679
 Pont-de-Vaux	679
@@ -106476,6 +105812,7 @@ tarées	679	512
 Tessy-Bocage	679
 tirette	679	128
 tisserande	679	128
+tj	679
 tonnelets	679	256
 tortillé	679
 tourmentera	679	4
@@ -107746,6 +107083,7 @@ Kitwe	680
 Kjeldahl	680
 Klitzing	680
 Klondike	680
+kms	680
 Knokke-Heist	680
 Knossos	680
 Kochi	680
@@ -108083,6 +107421,7 @@ missels	680	256
 Mitnick	680
 Mittelhausbergen	680
 Miyabi	680
+mmh	680
 Mnémosyne	680
 Mohenjo-daro	680
 Mohs	680
@@ -108125,6 +107464,7 @@ Mtep	680
 Mucha	680
 muletier	680	64
 Multan	680
+mvp	680
 Mwanza	680
 Mwene-Ditu	680
 Mykérinos	680
@@ -108364,6 +107704,7 @@ Pitot	680
 Piwik	680
 Pixérécourt	680
 Piégros-la-Clastre	680
+pkk	680
 plain-chant	680	64
 Plancherel	680
 Plemelj	680
@@ -108802,6 +108143,7 @@ suspendrait	680	4
 Suzhou	680
 suçons	680	256
 Sverdlovsk	680
+sw	680
 Swayvill	680
 Sycorax	680
 Sye	680
@@ -109236,6 +108578,7 @@ banqueroutes	681	512
 Barsac	681
 basanés	681	256
 bavaient	681	32
+bbq	681
 Beautheil-Saints	681
 becquée	681	128
 Bergheim	681
@@ -109263,6 +108606,7 @@ Candillargues	681
 Canourgue	681
 carambars	681	256
 Carspach	681
+cfc	681
 Champdieu	681
 Chanteheux	681
 Chapelle-Saint-Laurent	681
@@ -109304,6 +108648,7 @@ coûtez	681	16
 crochues	681	512
 crotales	681	256
 croulé	681
+csc	681
 cubistes	681	768
 Cuise-la-Motte	681
 Cuttoli-Corticchiato	681
@@ -109495,6 +108840,7 @@ moulez	681	16
 Moussan	681
 Muizon	681
 Murviel-lès-Montpellier	681
+mv	681
 mystifié	681
 Ménitré	681
 n'aboutissait	681	4
@@ -109644,6 +108990,7 @@ Serpaize	681
 signales	681	2
 Sissonne	681
 situons	681	8
+sn	681
 socquette	681	128
 sondez	681	16
 sonnerais	681	3
@@ -109670,6 +109017,7 @@ tarauder	681
 Targon	681
 terminerons	681	8
 titubais	681	3
+tn	681
 tolérerons	681	8
 topinambour	681	64
 tordrais	681	3
@@ -109963,6 +109311,7 @@ grattées	682
 grelottants	682	256
 gringalets	682	256
 grégeois	682	320
+gs	682
 gueulards	682	256
 guili-guili	682	320
 Hanvec	682
@@ -110310,6 +109659,7 @@ voilettes	682	512
 voliges	682	512
 vomitif	682	64
 votives	682	512
+vw	682
 véniels	682	256
 Warhem	682
 zébra	682	4
@@ -110665,6 +110015,7 @@ troublera	683	4
 ultrasensible	683	192
 vigogne	683	128
 virais	683	3
+vm	683
 voiture-balai	683	128
 vénérant	683
 wagonnet	683	64
@@ -110785,6 +110136,7 @@ bayadères	684	512
 beaujolpif	684	64
 belles-lettres	684	512
 berlures	684	512
+bg	684
 biffa	684	4
 bigophoner	684
 bigotes	684	512
@@ -110847,6 +110199,7 @@ cartonnages	684	256
 cartonnés	684
 cassantes	684	512
 castillane	684	128
+cds	684
 ceignait	684	4
 ceinturées	684
 cendreux	684	64
@@ -111229,6 +110582,7 @@ monacal	684	64
 mordis	684	3
 mordras	684	2
 mousseuses	684	512
+mtl	684
 musculeuses	684	512
 mâchonna	684	4
 méprenant	684
@@ -111549,6 +110903,7 @@ targuait	684	4
 tartarin	684	64
 tartiss	684	320
 tavelée	684	128
+tb	684
 tendeurs	684	256
 tentiaire	684	128
 timidités	684	512
@@ -111572,6 +110927,7 @@ trisser	684
 trotte-menu	684	64
 trébuchantes	684	512
 trémies	684	512
+ttc	684
 tutoyaient	684	32
 tâtonnante	684	128
 tâtonnantes	684	512
@@ -111795,6 +111151,7 @@ fornicateurs	685	256
 forés	685
 franchîmes	685	8
 fringuent	685	32
+fs	685
 fustigée	685
 félibrige	685	64
 gables	685	256
@@ -111802,6 +111159,7 @@ gambadant	685	64
 garbure	685	128
 gausse	685	7
 gigolette	685	128
+gn	685
 grabats	685	256
 greffent	685	32
 grimperaient	685	32
@@ -111920,6 +111278,7 @@ profiterez	685	16
 prophétiser	685
 proximal	685	64
 préviendrez	685	16
+pvp	685
 pâme	685	5
 pénètres	685	2
 pétainistes	685	768
@@ -111935,6 +111294,7 @@ querelleur	685	64
 raconterons	685	8
 rafraîchissais	685	3
 rallumaient	685	32
+rds	685
 rebat	685	4
 redoublée	685	128
 refila	685	4
@@ -112142,6 +111502,7 @@ j'entrerais	686	3
 j'enverrais	686	3
 j'intervins	686	1
 j'épie	686	7
+jm	686
 lambin	686	64
 levantin	686	64
 liquéfiée	686
@@ -112198,6 +111559,7 @@ peaux-rouges	686	768
 perlés	686	256
 philodendron	686	64
 picaresque	686	192
+pn	686
 policeman	686	64
 ponter	686
 prièrent	686	32
@@ -112318,6 +111680,7 @@ basquaise	687	128
 bastonné	687
 batifole	687	5
 blousé	687
+bn	687
 brûlage	687	64
 buveuse	687	128
 c'esi	687
@@ -112429,6 +111792,7 @@ halent	687	32
 halètent	687	32
 hanta	687	4
 harponnage	687	64
+hb	687
 herboristes	687	768
 herniaire	687	192
 hissera	687	4
@@ -112453,6 +111817,7 @@ j'atteindrai	687	1
 j'illustre	687	199
 j'émis	687	2051
 jeûnent	687	32
+jfk	687
 kolkhozienne	687	128
 lacté	687	64
 lapines	687	512
@@ -112489,6 +111854,7 @@ materai	687	1
 mentholée	687	128
 mesurions	687	8
 microcéphale	687	64
+mk	687
 moelleuses	687	512
 mélangera	687	4
 n'affaiblit	687	4
@@ -112637,6 +112003,7 @@ tulles	687	256
 télégraphiez	687	16
 uniformise	687	4
 vanillé	687	64
+vhs	687
 vomissais	687	3
 vérifieras	687	2
 zoné	687
@@ -112745,6 +112112,7 @@ frayent	688	32
 frelaté	688	64
 furibarde	688	128
 furibonds	688	256
+fx	688
 galbée	688	128
 ganse	688	128
 ganses	688	512
@@ -112756,6 +112124,7 @@ hambourgeois	688	320
 herculéen	688	64
 hidalgos	688	256
 hiverner	688
+hl	688
 hémophile	688	64
 impossibilités	688	512
 inconvenances	688	512
@@ -112807,6 +112176,7 @@ n'émettent	688	32
 n'éprouva	688	4
 n'étudierons	688	8
 naja	688	64
+ng	688
 nippée	688
 pacotilles	688	512
 paillote	688	128
@@ -113107,8 +112477,10 @@ j'objecte	689	7
 jacobite	689	192
 jaunissant	689	64
 jetterez	689	16
+jl	689
 jongles	689	2
 jonglez	689	16
+jss	689
 jureras	689	2
 kaddish	689	64
 kaposi	689	64
@@ -113268,6 +112640,7 @@ souriras	689	2
 sous-intendants	689	256
 soutra	689	64
 souvenus	689
+sql	689
 superpouvoirs	689	256
 séquencer	689
 t'abandonnes	689	2
@@ -113283,6 +112656,7 @@ tachera	689	4
 tapotez	689	16
 tentants	689	256
 terrorises	689	2
+tk	689
 tomberions	689	8
 torchés	689
 torera	689	128
@@ -113410,6 +112784,7 @@ chichiteuse	690	128
 chinook	690	64
 chleuh	690	64
 choquera	690	4
+chr	690
 chuintante	690	128
 chômait	690	4
 circonspecte	690	128
@@ -113550,6 +112925,7 @@ franchouillard	690	64
 fraîchir	690
 frigidaires	690	256
 frissonnai	690	1
+ftp	690
 fécal	690	64
 galbées	690	512
 galvanisée	690
@@ -113629,6 +113005,7 @@ licencieuse	690	128
 livrai	690	1
 lotir	690
 lourdée	690
+lvl	690
 lézarder	690
 m'absorber	690
 m'admire	690	7
@@ -113945,12 +113322,14 @@ arrondira	691	4
 assiéront	691	32
 associons	691	8
 bardera	691	4
+bds	691
 bidouillée	691
 botulique	691	128
 boulgour	691	64
 bousillera	691	4
 briard	691	64
 brodes	691	2
+btw	691
 bédouine	691	128
 bégayez	691	16
 cacheras	691	2
@@ -113962,6 +113341,7 @@ catatonie	691	128
 chagrinée	691	128
 chérirai	691	1
 claquerai	691	1
+cnt	691
 coinçais	691	1
 combattras	691	2
 combattrez	691	16
@@ -114015,11 +113395,14 @@ foutraient	691	32
 frimé	691
 gaminerie	691	128
 gargariser	691
+gc	691
 grassouillettes	691	512
 grimpiez	691	16
 grizzli	691	64
 grondes	691	2
 gâchettes	691	512
+hc	691
+hf	691
 hodja	691	64
 huards	691	256
 humidifiant	691
@@ -114035,6 +113418,7 @@ inquiétions	691	8
 interceptait	691	4
 intercepteur	691	64
 interdirai	691	1
+jd	691
 jerricane	691	64
 joignes	691	2
 joignions	691	8
@@ -114050,9 +113434,11 @@ mangeuses	691	512
 mannitol	691	64
 marrée	691
 matraquez	691	16
+mdp	691
 menaçons	691	8
 mentiriez	691	16
 merdait	691	4
+mf	691
 moco	691	64
 mordes	691	2
 mouchardes	691	514
@@ -114137,6 +113523,7 @@ supprimerai	691	1
 suralimentés	691	256
 surmenées	691	512
 tamponnez	691	16
+tmc	691
 tolérerais	691	1
 toupets	691	256
 trapézistes	691	768
@@ -114297,6 +113684,7 @@ bistrée	692	128
 bithynien	692	64
 blottissent	692	32
 bluette	692	128
+bmx	692
 bobinard	692	64
 bocages	692	256
 bondissais	692	3
@@ -114910,6 +114298,7 @@ nestorienne	692	128
 nichant	692
 nippones	692	512
 nivelés	692
+nl	692
 noircissant	692
 noroît	692	64
 noterait	692	4
@@ -115056,6 +114445,7 @@ périssait	692	4
 pétardier	692	64
 pétrissaient	692	32
 pêchée	692
+qcm	692
 quadrichromie	692	128
 quadrillés	692
 quetsche	692	128
@@ -115141,6 +114531,7 @@ rompirent	692	32
 ronronnements	692	256
 rosissant	692
 roussins	692	256
+rtc	692
 rubiconde	692	128
 rugosités	692	512
 rythmaient	692	32
@@ -115316,6 +114707,7 @@ voulusse	692	1
 voussoiement	692	64
 voyoute	692	128
 voyouterie	692	128
+vp	692
 vrombissantes	692	512
 vénusté	692	128
 vétilleux	692	320
@@ -115400,6 +114792,7 @@ code-barres	693	320
 commettrais	693	3
 compteras	693	2
 corsent	693	32
+cx	693
 demeureras	693	2
 dorlotée	693
 déclarerai	693	1
@@ -115422,6 +114815,7 @@ extrayez	693	16
 flinguera	693	4
 ganja	693	128
 gaspillerais	693	3
+gdf	693
 gingivite	693	128
 glanage	693	64
 glyphes	693	256
@@ -115444,6 +114838,7 @@ protégerons	693	8
 provolone	693	64
 prélevez	693	16
 préviendrons	693	8
+pvc	693
 péritonéal	693	64
 ranci	693	64
 rapts	693	256
@@ -115451,6 +114846,7 @@ redémarrez	693	16
 repasserais	693	3
 repousserais	693	3
 respecterais	693	3
+rf	693
 self-défense	693	128
 soignons	693	8
 sprat	693	64
@@ -115786,6 +115182,7 @@ férue	694	128
 galvauder	694
 gangrenée	694
 gargotier	694	64
+gd	694
 gerbais	694	3
 giflerais	694	3
 gnous	694	256
@@ -115797,6 +115194,7 @@ gravèrent	694	32
 grelottions	694	8
 grignotais	694	1
 grognard	694	64
+gtx	694
 guelfe	694	64
 guerroyant	694
 guincher	694
@@ -115851,6 +115249,7 @@ irraisonné	694	64
 irréfragable	694	192
 jacuzzis	694	256
 jazz-rock	694	320
+jb	694
 jeu-concours	694	320
 joignais	694	3
 kilotonnes	694	256
@@ -115906,6 +115305,7 @@ mésententes	694	512
 nageons	694	8
 nettoiement	694	64
 nettoyiez	694	16
+nhl	694
 nid-de-poule	694	64
 nière	694	64
 noiera	694	4
@@ -116154,6 +115554,7 @@ vodkas	694	512
 vogua	694	4
 volleyeur	694	64
 végètent	694	32
+wrc	694
 zeppelins	694	256
 zigounette	694	128
 zodiacal	694	64
@@ -116181,20 +115582,27 @@ zodiacal	694	64
 étreindront	694	32
 évaderait	694	4
 évalues	694	2
+cms	695
 cocufié	695	64
 disgraciée	695	128
+dps	695
 emmagasinée	695	128
 encrassé	695	64
+fg	695
 frigides	695	512
 guillotinés	695	256
+ld	695
 médisant	695	64
 oblitéré	695	64
 praliné	695	64
 ramollies	695	512
 sablée	695	128
 sous-alimenté	695	64
+tg	695
 truande	695	135
+vg	695
 vichystes	695	768
+xml	695
 accrocherez	696	16
 accrochiez	696	16
 accueilleraient	696	32
@@ -116407,6 +115815,7 @@ papis	696	256
 papotait	696	4
 papoté	696
 pardonneraient	696	32
+pbs	696
 pendras	696	2
 pense-bêtes	696	256
 penthotal	696	64
@@ -116442,6 +115851,7 @@ raconteur	696	64
 rajeunissez	696	16
 rallongez	696	16
 rallumes	696	2
+rb	696
 reboutonne	696	7
 reboutonnez	696	16
 reconnaisses	696	2
@@ -116597,6 +116007,7 @@ azimuté	697	64
 babillait	697	4
 badigeonne	697	7
 beuglent	697	32
+bk	697
 blanchissement	697	64
 bondissants	697	256
 bouledogues	697	256
@@ -116622,6 +116033,7 @@ chambellans	697	256
 chancellent	697	32
 chassèrent	697	32
 chevauchons	697	8
+chf	697
 chirurgien-dentiste	697	192
 cinés	697	256
 classa	697	4
@@ -116639,6 +116051,7 @@ crachés	697	256
 creusera	697	4
 creuserait	697	4
 croiserait	697	4
+cst	697
 cèpe	697	64
 damassées	697	512
 demi-nuit	697	128
@@ -116718,6 +116131,7 @@ grognons	697	256
 grossisse	697	5
 homme-chien	697	64
 homme-serpent	697	64
+hq	697
 imméritée	697	128
 impotents	697	256
 impromptues	697	512
@@ -116726,12 +116140,17 @@ insubmersible	697	64
 interposent	697	32
 jalonnant	697
 jaunissent	697	32
+jdr	697
+jn	697
 julep	697	64
 jupe-culotte	697	128
+kb	697
+kk	697
 lanoline	697	128
 lapereaux	697	256
 lardé	697
 lascivement	697
+lcp	697
 lierait	697	4
 loupait	697	4
 luttions	697	8
@@ -116759,6 +116178,7 @@ ordonnais	697	1
 ordonnèrent	697	32
 oxygénés	697	256
 paniquant	697	64
+pdt	697
 pelotages	697	256
 pendables	697	256
 permettions	697	8
@@ -116767,6 +116187,7 @@ pigne	697	128
 pique-niqueurs	697	256
 plaidons	697	8
 plastrons	697	256
+prg	697
 promeneuse	697	128
 prophétise	697	6
 prédisposé	697
@@ -116803,9 +116224,11 @@ rongeais	697	3
 roucoulante	697	128
 roulerai	697	1
 roussir	697
+rr	697
 rugissants	697	256
 rustaude	697	128
 rustauds	697	256
+rx	697
 réanime	697	7
 réfléchirait	697	4
 régénérescence	697	128
@@ -116920,6 +116343,7 @@ conviez	698	16
 corder	698
 correctionnelles	698	512
 corticale	698	128
+cpc	698
 craindriez	698	16
 cramez	698	16
 croiserai	698	1
@@ -116960,6 +116384,8 @@ exaucera	698	4
 excisées	698	512
 excluez	698	16
 exigiez	698	16
+fdg	698
+fds	698
 filmeront	698	32
 filmions	698	8
 fondrai	698	1
@@ -116991,6 +116417,7 @@ jaserait	698	4
 jeûnez	698	16
 joggeurs	698	256
 joint-venture	698	128
+klm	698
 lambins	698	256
 larguera	698	4
 ligotées	698	512
@@ -117018,6 +116445,7 @@ obligiez	698	16
 outrigger	698	64
 parcmètres	698	256
 persécutes	698	2
+pf	698
 piffrer	698	64
 pilleront	698	32
 pinciez	698	16
@@ -117097,6 +116525,7 @@ userais	698	3
 vannés	698
 voituriers	698	256
 wicket	698	64
+www	698
 zébrés	698	256
 échangeras	698	2
 écorchera	698	4
@@ -117133,6 +116562,7 @@ bronzette	699	128
 brûleraient	699	32
 buller	699
 bâilles	699	2
+cdt	699
 chiait	699	4
 chiquait	699	4
 chopais	699	3
@@ -117195,6 +116625,7 @@ fêterait	699	4
 gazouillaient	699	32
 germent	699	32
 goudronner	699
+gpl	699
 granité	699	64
 grillerez	699	16
 guetterai	699	1
@@ -117215,6 +116646,7 @@ intimidais	699	3
 isolationnisme	699	64
 jaffer	699
 lancions	699	8
+lcd	699
 lesbianisme	699	64
 libation	699	128
 louions	699	8
@@ -117226,6 +116658,7 @@ meugle	699	4
 mi-femme	699	128
 migraineux	699	320
 mitraillage	699	64
+msf	699
 muselières	699	512
 occultent	699	32
 omicron	699	64
@@ -117282,6 +116715,7 @@ réserverai	699	1
 révérer	699
 satiriste	699	192
 sauveuse	699	128
+sb	699
 scarole	699	128
 sciez	699	16
 sembleraient	699	32
@@ -117313,6 +116747,7 @@ vexent	699	32
 vice-présidents	699	256
 vindicatives	699	512
 voguerons	699	8
+vt	699
 yoyos	699	256
 zooms	699	256
 zygomatiques	699	512
@@ -117427,6 +116862,7 @@ captais	700	3
 caracolent	700	32
 carambole	700	133
 casait	700	4
+cdm	700
 ceignant	700
 cessantes	700	512
 chahutaient	700	32
@@ -117604,6 +117040,7 @@ gratteurs	700	256
 greffant	700
 grelotté	700
 guêpières	700	512
+gvt	700
 habiterions	700	8
 habituerais	700	1
 haussée	700
@@ -117644,6 +117081,7 @@ jabots	700	256
 jaillirait	700	4
 jardinières	700	512
 jaugée	700
+jk	700
 labile	700	192
 langoureuses	700	512
 languettes	700	512
@@ -117654,6 +117092,7 @@ liguait	700	4
 limaçon	700	64
 limaçons	700	256
 limoneuse	700	128
+ln	700
 lézardée	700	128
 macareux	700	320
 maculant	700
@@ -117761,6 +117200,7 @@ rapetissement	700	64
 ratissant	700
 ravinées	700
 ravitaillée	700
+rct	700
 rebaisse	700	6
 rebutantes	700	512
 rebutent	700	32
@@ -117946,6 +117386,7 @@ disputais	701	3
 disqualifient	701	32
 distal	701	64
 distancier	701
+dn	701
 duveté	701	64
 décevrais	701	3
 déconnerais	701	1
@@ -117978,6 +117419,8 @@ grisonne	701	129
 gérerai	701	1
 hanteront	701	32
 harnachées	701	512
+hcr	701
+hg	701
 histamine	701	128
 honorerons	701	8
 hydratez	701	16
@@ -117992,6 +117435,7 @@ innocentée	701
 inspectées	701
 intubez	701	16
 italo-américain	701	64
+jf	701
 kidnappent	701	32
 kobolds	701	256
 lainier	701	64
@@ -118020,7 +117464,9 @@ plaisanterais	701	1
 plongeras	701	2
 post-moderne	701	192
 pots-pourris	701	256
+psv	701
 punissons	701	8
+px	701
 quatre-vingtième	701	960
 rajoutera	701	4
 rancher	701	64
@@ -118291,6 +117737,7 @@ blaguant	702
 bleuissaient	702	32
 bliaut	702	64
 blots	702	256
+bmc	702
 bocson	702	64
 bonbonnières	702	512
 bondieuserie	702	128
@@ -119068,6 +118515,7 @@ jujubiers	702	256
 jusquiame	702	128
 justifia	702	4
 kaléidoscopes	702	256
+kc	702
 ketch	702	64
 kilbus	702	320
 kiosks	702	256
@@ -119426,6 +118874,7 @@ péteur	702	64
 pétrins	702	256
 pêcha	702	4
 pêchions	702	8
+qr	702
 quadrupler	702
 qualifiaient	702	32
 quatre-vingt-deux	702
@@ -119657,6 +119106,7 @@ signifiée	702
 sindon	702	64
 sinoque	702	192
 sismographes	702	768
+sk	702
 social-traître	702	64
 socratique	702	192
 soignèrent	702	32
@@ -119963,16 +119413,22 @@ assagie	703	128
 baraquée	703	128
 bostoniens	703	256
 caractérielle	703	128
+cgc	703
+crm	703
 dégourdie	703	128
 esquintés	703	256
 formaliste	703	192
+fp	703
 gagas	703	768
+gw	703
 hypertrophiés	703	256
 lettone	703	128
 polynésiennes	703	512
 rachitiques	703	768
 tourmentant	703	64
 tuméfiés	703	256
+tx	703
+vc	703
 abandonnerez	704	16
 abjurant	704
 abstenues	704
@@ -120062,6 +119518,7 @@ chattant	704
 chloroformes	704	2
 chrétiens-démocrates	704	256
 chérirais	704	1
+cj	704
 clamez	704	16
 clamper	704
 claquemurant	704
@@ -120113,6 +119570,7 @@ dizain	704	64
 dogger	704	64
 draperez	704	16
 dupez	704	16
+dv	704
 débauchées	704	512
 décampera	704	4
 décapitent	704	32
@@ -120232,6 +119690,8 @@ intériorisent	704	32
 inélégance	704	128
 israélo-syrienne	704	128
 jam-session	704	128
+jcp	704
+jdm	704
 kidnapperai	704	1
 kilohertz	704	320
 kleptomane	704	192
@@ -120625,6 +120085,7 @@ dormitif	705	64
 doublerait	705	4
 dribblais	705	1
 dribblait	705	4
+dsm	705
 dupait	705	4
 dussiez	705	16
 dussions	705	8
@@ -120800,6 +120261,7 @@ mi-mot	705	64
 millésimés	705
 misais	705	1
 mitraillées	705
+mms	705
 molasse	705	128
 monnayé	705
 monodie	705	128
@@ -120853,6 +120315,7 @@ promeniez	705	16
 promulguant	705
 prétendront	705	32
 préviendront	705	32
+psp	705
 purgative	705	128
 pâmez	705	16
 pât	705	64
@@ -120960,6 +120423,7 @@ virtualité	705	128
 viscère	705	64
 véhiculait	705	4
 vérifierais	705	3
+wp	705
 youpine	705	128
 zigouillés	705
 zigues	705	256
@@ -120995,7 +120459,9 @@ boutades	706	512
 briscard	706	64
 cardigans	706	256
 castrat	706	64
+ccc	706
 chromées	706
+cnr	706
 commanditer	706
 compartimenté	706	64
 comprimées	706	512
@@ -121035,8 +120501,10 @@ flagada	706	960
 flambés	706	256
 flétrissent	706	32
 fourrais	706	3
+ftq	706
 gargouillant	706	64
 geignards	706	256
+ghz	706
 girl-scout	706	128
 gondolé	706	64
 gongs	706	256
@@ -121049,6 +120517,7 @@ immortalisés	706
 implorais	706	3
 inhibée	706	128
 jaugent	706	32
+ks	706
 lanterner	706
 liquidera	706	4
 loopings	706	256
@@ -121068,6 +120537,7 @@ pharisien	706	64
 pisteurs	706	256
 plébéienne	706	128
 posions	706	8
+ppm	706
 programment	706	32
 puddings	706	256
 pugnace	706	192
@@ -121081,6 +120551,7 @@ refroidira	706	4
 rembourserons	706	8
 repeigne	706	5
 ressusciteront	706	32
+rnb	706
 roupillais	706	3
 ruées	706	512
 réglisses	706	512
@@ -121147,6 +120618,7 @@ consentiront	707	32
 corrodées	707
 coup-de-poing	707	64
 crashe	707	7
+df	707
 dupliqué	707
 déclenchons	707	8
 déménagerai	707	1
@@ -121176,6 +120648,7 @@ fortifiera	707	4
 freudiens	707	256
 galopes	707	2
 geez	707	64
+gf	707
 glaneuse	707	128
 hémostase	707	128
 imitatrice	707	128
@@ -121188,6 +120661,8 @@ investigatrice	707	128
 jeune-homme	707	192
 jugule	707	4
 juriez	707	16
+kr	707
+kt	707
 kumquat	707	64
 lambada	707	128
 lorgnez	707	16
@@ -121268,8 +120743,12 @@ truander	707
 trypanosomiase	707	128
 télépathiques	707	768
 témoin-clé	707	64
+vdm	707
 virologue	707	192
+vl	707
 wallaby	707	64
+xs	707
+zx	707
 éludez	707	16
 épidurale	707	128
 éternisez	707	16
@@ -121343,6 +120822,7 @@ chiffes	708	512
 choie	708	4
 cirais	708	3
 citrine	708	128
+ck	708
 clampin	708	64
 coltinais	708	1
 communiquions	708	8
@@ -121505,6 +120985,7 @@ moissonneur	708	64
 monnayable	708	192
 mordillée	708
 moricaud	708	64
+msc	708
 muselés	708
 mutinés	708	256
 médiocrités	708	512
@@ -121526,6 +121007,7 @@ pardonnions	708	8
 parquées	708
 participerais	708	1
 pasionaria	708	128
+pcr	708
 peinardes	708	512
 pelotonnés	708
 pentecôtiste	708	192
@@ -121568,6 +121050,7 @@ périclitait	708	4
 péris	708	2307
 pétoches	708	512
 pétrolette	708	128
+qt	708
 quarks	708	256
 quatre-vingt-huit	708
 quincailliers	708	256
@@ -121628,6 +121111,7 @@ soupières	708	512
 sous-titrés	708
 spatio-temporel	708	64
 spermicide	708	192
+spf	708
 subornation	708	128
 subtilisée	708
 succinctes	708	512
@@ -121701,6 +121185,7 @@ bouclais	709	1
 boulimiques	709	768
 causeuse	709	128
 cautérise	709	6
+cdr	709
 cendrillons	709	512
 chassie	709	128
 chiader	709
@@ -121713,10 +121198,14 @@ confluer	709
 costumer	709
 cranter	709
 crucifiaient	709	32
+csm	709
+cts	709
 demi-morte	709	128
+dk	709
 dominons	709	8
 donnerions	709	8
 dragueuse	709	128
+drm	709
 durcisse	709	4
 dyspepsie	709	128
 débilitante	709	128
@@ -121770,6 +121259,7 @@ inviteriez	709	16
 irrésolus	709	256
 isocèle	709	192
 jureriez	709	16
+kh	709
 larguais	709	1
 laverais	709	3
 lento	709
@@ -121794,6 +121284,7 @@ nourrissants	709	256
 obligeriez	709	16
 pagayé	709
 pauvret	709	64
+pds	709
 phalliques	709	768
 pigeonner	709
 pimbêches	709	768
@@ -121802,6 +121293,8 @@ pioncé	709
 plaidée	709
 planterons	709	8
 plazza	709	128
+pnb	709
+pnj	709
 priées	709
 propagez	709	16
 prospéra	709	4
@@ -121816,6 +121309,7 @@ rembourseront	709	32
 renchéris	709	3
 reproduirai	709	1
 repérais	709	1
+rpm	709
 réclamerez	709	16
 récoltais	709	3
 rédigerai	709	1
@@ -121827,6 +121321,7 @@ salives	709	514
 sans-grade	709	320
 scient	709	32
 shootais	709	3
+shs	709
 sirotais	709	3
 sucriers	709	256
 suiveuse	709	128
@@ -121842,6 +121337,7 @@ trépan	709	64
 télécommandés	709
 téléphoniez	709	16
 valdinguer	709
+vk	709
 volatilisent	709	32
 walkie-talkie	709	64
 zéphyrs	709	256
@@ -121860,6 +121356,7 @@ avaricieux	710	320
 barboteuses	710	512
 bouillonné	710	64
 divisionnaires	710	768
+dx	710
 dégonflées	710	512
 dépeuplés	710	256
 désappointés	710	256
@@ -121882,12 +121379,15 @@ octogénaires	710	768
 outrées	710	512
 peloteurs	710	256
 pleurard	710	64
+rj	710
 rénovateurs	710	256
 siphonnée	710	128
 sous-entendue	710	128
+sts	710
 syncopée	710	128
 tentatrices	710	512
 tintinnabulant	710	64
+tns	710
 tremblées	710	512
 abstiendrons	711	8
 abstiendront	711	32
@@ -121918,10 +121418,12 @@ bombyx	711	320
 bouclerai	711	1
 brachial	711	64
 brouilleurs	711	256
+bv	711
 calmiez	711	16
 cambrioleuse	711	128
 carotteur	711	64
 causeront	711	32
+cbd	711
 chiens-loups	711	256
 chlamydiae	711	512
 choyez	711	16
@@ -121929,22 +121431,26 @@ châtierai	711	1
 chômez	711	16
 ciblez	711	16
 clamps	711	256
+cmp	711
 coffrait	711	4
 composerai	711	1
 concentrateur	711	64
 concentriez	711	16
 contemplerai	711	1
 courtisiez	711	16
+cpl	711
 craquiez	711	16
 crevettier	711	64
 cricoïde	711	192
 croasse	711	6
+csn	711
 cuisinerons	711	8
 cyanosée	711
 câbler	711
 dealais	711	3
 dessinera	711	4
 dextrose	711	64
+dsp	711
 dynamitée	711
 débranchons	711	8
 décoderai	711	1
@@ -121969,6 +121475,7 @@ ex-nana	711	128
 exploseraient	711	32
 exterminant	711
 façonnerai	711	1
+fcc	711
 fiançons	711	8
 fixerais	711	1
 flambera	711	4
@@ -121977,10 +121484,12 @@ fouetterai	711	1
 foufounes	711	512
 fractale	711	128
 franchirez	711	16
+frs	711
 gazinières	711	512
 glisserez	711	16
 goûteur	711	64
 guettons	711	8
+gv	711
 halopéridol	711	64
 hébergeons	711	8
 hématies	711	512
@@ -122007,12 +121516,14 @@ panné	711	64
 parasitent	711	32
 patrouillez	711	16
 paîtront	711	32
+pcs	711
 pennage	711	64
 pentamètre	711	192
 perforants	711	256
 persévères	711	2
 perturberait	711	4
 perturbez	711	16
+phd	711
 photopile	711	128
 plein-temps	711	320
 pleural	711	64
@@ -122023,6 +121534,7 @@ priveriez	711	16
 prononcerons	711	8
 protéinée	711	128
 provo	711	64
+ptt	711
 péricardique	711	192
 rabaisserait	711	4
 rafraîchissons	711	8
@@ -122041,12 +121553,14 @@ réunirais	711	3
 révolutionnera	711	4
 sataniser	711
 scalpent	711	32
+sdb	711
 secourant	711
 semi-automatiques	711	512
 shampouiner	711
 sifflerai	711	1
 sollicitons	711	8
 soumettons	711	8
+ssh	711
 strider	711
 surchargeait	711	4
 suriné	711
@@ -122061,9 +121575,11 @@ transcriptase	711	128
 traquons	711	8
 traveller	711	64
 trucidés	711
+tss	711
 varon	711	64
 vidiez	711	16
 virologiste	711	192
+vv	711
 écarteras	711	2
 économiserai	711	1
 éjecterais	711	3
@@ -122328,11 +121844,13 @@ courûmes	712	8
 cousaient	712	32
 coïnciderait	712	4
 cracheront	712	32
+crc	712
 croiserais	712	1
 cryptogrammes	712	256
 crèveraient	712	32
 crémiers	712	256
 crépitante	712	128
+csf	712
 culbuteur	712	64
 culbutés	712
 culmina	712	4
@@ -122623,6 +122141,7 @@ hallucinais	712	3
 hanap	712	64
 hanterait	712	4
 hasardent	712	32
+hdr	712
 heaumes	712	256
 horripilée	712
 hors-série	712	128
@@ -122798,6 +122317,7 @@ non-lieux	712	256
 noubas	712	512
 nourriraient	712	32
 noyautage	712	64
+ntm	712
 nuiteux	712	64
 numérotait	712	4
 nécessita	712	4
@@ -123088,6 +122608,7 @@ saucissonné	712
 savourés	712
 saxos	712	256
 scatologique	712	192
+sch	712
 scrutés	712
 secouera	712	4
 secouons	712	8
@@ -123125,6 +122646,7 @@ spatules	712	512
 spécieuses	712	512
 starting-gate	712	128
 sternal	712	64
+str	712
 streptomycine	712	128
 striaient	712	32
 strip-poker	712	64
@@ -123341,9 +122863,12 @@ historiés	713	256
 infléchi	713	64
 intercalées	713	512
 jacteur	713	64
+jsk	713
 juliennes	713	512
+kv	713
 laies	713	512
 landaises	713	512
+lf	713
 louangeur	713	64
 manœuvrière	713	128
 meublant	713	64
@@ -123396,6 +122921,14 @@ vulnéraire	713	192
 éclusier	713	64
 équarris	713	256
 éraillés	713	256
+bj	714
+csv	714
+kkk	714
+mps	714
+nv	714
+rcs	714
+tcl	714
+tcp	714
 abattes	715	2
 abattrons	715	8
 abdiqua	715	4
@@ -124062,6 +123595,7 @@ cul-de-four	715	64
 culottière	715	128
 cultiverait	715	4
 curial	715	64
+cvs	715
 cybernéticien	715	64
 cyclopéen	715	64
 cyclopéennes	715	512
@@ -124102,6 +123636,7 @@ dessaisi	715
 desserraient	715	32
 dessinât	715	4
 deux-roues	715	320
+dhl	715
 dialectale	715	128
 dialecticien	715	64
 dialoguent	715	32
@@ -125346,6 +124881,7 @@ pourlèchent	715	32
 pourléchaient	715	32
 pourléchait	715	4
 pourrirent	715	32
+ppc	715
 première-née	715	128
 prescrivaient	715	32
 pressentions	715	8
@@ -125637,6 +125173,7 @@ ripolinés	715
 ripostai	715	1
 rivaient	715	32
 rivant	715
+rl	715
 robinsons	715	256
 roideur	715	128
 ronfleras	715	2
@@ -125920,6 +125457,7 @@ taverniers	715	256
 taxaudier	715	64
 taxi-girls	715	512
 taxidermie	715	128
+tcc	715
 tea-room	715	64
 teen-agers	715	768
 tenacement	715
@@ -125932,6 +125470,7 @@ terre-à-terre	715	128
 terrifierait	715	4
 terrées	715
 testiez	715	16
+tfc	715
 thoniers	715	256
 thuriféraires	715	256
 thuya	715	64
@@ -126248,6 +125787,7 @@ camions-bennes	716	256
 carrousels	716	256
 cassages	716	256
 causerons	716	8
+cdn	716
 charriais	716	1
 chipotage	716	64
 chipés	716
@@ -126278,6 +125818,7 @@ criminologiste	716	192
 culbuto	716	64
 culpabilisant	716	64
 cuvait	716	4
+cw	716
 cérébro-spinale	716	128
 cétacé	716	64
 dissociées	716
@@ -126327,6 +125868,7 @@ familiarisait	716	4
 farineuses	716	512
 feldspath	716	64
 festoyaient	716	32
+ffr	716
 figeais	716	1
 fileté	716	64
 finauds	716	256
@@ -126373,6 +125915,8 @@ jojos	716	256
 lacrymal	716	64
 laiteries	716	512
 laveuses	716	512
+lcr	716
+ldh	716
 lieront	716	32
 limonadier	716	64
 loupa	716	4
@@ -126387,6 +125931,7 @@ modernisent	716	32
 mollards	716	256
 mols	716	256
 morceler	716
+mtn	716
 mûrissant	716	64
 naevus	716	320
 naisses	716	2
@@ -126400,6 +125945,7 @@ oubliable	716	128
 oxfords	716	256
 palétuvier	716	64
 patronné	716
+pdc	716
 peinturlurées	716
 pelotaient	716	32
 pestais	716	3
@@ -126483,6 +126029,7 @@ tavel	716	64
 teenagers	716	768
 teintent	716	32
 teintureries	716	512
+thc	716
 thonier	716	64
 titanesques	716	768
 topons	716	8
@@ -126516,6 +126063,17 @@ vénérions	716	8
 étiolée	716
 étourdissantes	716	512
 étourdissent	716	32
+djs	717
+dst	717
+lh	717
+ndt	717
+vd	717
+fd	718
+lcs	718
+qb	718
+qpc	718
+rsf	718
+vb	718
 abstinent	719	64
 abyssinien	719	64
 accoutumances	719	512
@@ -126565,6 +126123,7 @@ baragouinage	719	64
 barattage	719	64
 benzonaphtol	719	64
 bersaglier	719	64
+bh	719
 bienveillamment	719
 bioniques	719	768
 bizuter	719
@@ -126578,6 +126137,7 @@ boulochait	719	4
 braderai	719	1
 briseras	719	2
 brouillez	719	16
+bx	719
 cadastré	719
 calaison	719	128
 canna	719	64
@@ -126621,6 +126181,8 @@ criminaliste	719	192
 cryogéniques	719	768
 crémations	719	512
 crépissez	719	16
+ctc	719
+ctv	719
 cuiseurs	719	256
 câblées	719	512
 césarien	719	64
@@ -126718,6 +126280,7 @@ hanséatique	719	128
 harenguier	719	64
 hautin	719	64
 hippomobile	719	64
+htm	719
 hydrolase	719	128
 hésiteriez	719	16
 ignoreront	719	32
@@ -126738,10 +126301,13 @@ kérabau	719	64
 lamentons	719	8
 lanciez	719	16
 laryngoscopie	719	128
+lcl	719
+ldc	719
 lifts	719	256
 ligoterons	719	8
 lipothymie	719	128
 listée	719
+llc	719
 lutteront	719	32
 mailé	719
 malaire	719	192
@@ -126757,6 +126323,7 @@ monda	719	4
 monolinguisme	719	64
 moudrai	719	1
 moyer	719
+mtq	719
 multipartite	719	192
 multiraciale	719	128
 mutinée	719
@@ -126768,6 +126335,7 @@ nobilitas	719	640
 non-amour	719	64
 non-croyance	719	128
 nucléus	719	320
+nw	719
 nécrosant	719
 obstrueront	719	32
 odomètre	719	64
@@ -126923,6 +126491,7 @@ volages	719	768
 vésicante	719	128
 vésicatoire	719	192
 vésiculaire	719	192
+wbc	719
 welter	719	64
 yaks	719	256
 zarabe	719	192
@@ -126955,6 +126524,7 @@ branchons	720	8
 brûlions	720	8
 cantharide	720	128
 caté	720	64
+ccp	720
 chapardage	720	64
 chenillette	720	128
 chouquette	720	128
@@ -126971,9 +126541,12 @@ consterne	720	4
 couse	720	5
 coûteraient	720	32
 cramée	720
+csr	720
 demeurerez	720	16
 dirigerons	720	8
 divergé	720
+drs	720
+dts	720
 dysplasie	720	128
 débrouillons	720	8
 déchaînez	720	16
@@ -126997,11 +126570,13 @@ envolerais	720	1
 examineront	720	32
 exauçant	720
 exprimerais	720	3
+fk	720
 flippés	720	256
 flouée	720
 fornique	720	7
 fracturées	720	512
 fricotais	720	3
+fsb	720
 félicitera	720	4
 goudou	720	128
 gouvernails	720	256
@@ -127030,6 +126605,7 @@ interdirais	720	3
 invoquera	720	4
 ionisé	720	64
 irradiée	720
+ktm	720
 labradors	720	256
 lolitas	720	512
 loupent	720	32
@@ -127038,6 +126614,7 @@ marcheriez	720	16
 mateuse	720	128
 maîtrisable	720	128
 microchirurgie	720	128
+mjc	720
 mocassin	720	64
 moqueras	720	2
 nieront	720	32
@@ -127048,6 +126625,7 @@ obéirais	720	3
 offririez	720	16
 paniquerais	720	3
 parcoure	720	5
+pcb	720
 photosensible	720	64
 pigeras	720	2
 pilotent	720	32
@@ -127105,6 +126683,7 @@ survolais	720	1
 suturé	720
 tairez	720	16
 tapiez	720	16
+tdf	720
 ternirait	720	4
 transportiez	720	16
 trichiez	720	16
@@ -127121,6 +126700,7 @@ vaquero	720	64
 varappe	720	128
 vauxhall	720	64
 vieillirez	720	16
+vn	720
 vénusiens	720	256
 échangeront	720	32
 égotiste	720	192
@@ -127253,6 +126833,7 @@ convoyé	721
 copulant	721	64
 coulissent	721	32
 courrouce	721	6
+cpf	721
 cravaches	721	512
 crotter	721
 crécerelle	721	128
@@ -127386,6 +126967,7 @@ fécondées	721
 gagneuses	721	512
 gaspilleurs	721	256
 germa	721	4
+ghb	721
 glanent	721	32
 globe-trotters	721	256
 gobe-mouches	721	320
@@ -127438,6 +127020,7 @@ klaxonnaient	721	32
 korrigans	721	256
 kouglof	721	64
 lapidait	721	4
+ldj	721
 ligaturée	721
 loyautés	721	512
 lutiné	721
@@ -127480,6 +127063,7 @@ métaphysicien	721	64
 nanisme	721	64
 nappés	721
 neutralisées	721
+nh	721
 nocher	721	64
 nourrissage	721	64
 oblitérée	721
@@ -127535,6 +127119,7 @@ pulvérisations	721	512
 punchs	721	256
 pusillanimes	721	768
 pétochard	721	64
+qqs	721
 quadrimoteur	721	64
 quadriphonie	721	128
 quakeresse	721	128
@@ -127669,7 +127254,9 @@ voyeuse	721	128
 vélocipèdes	721	256
 vénérien	721	64
 vêt	721	4
+wr	721
 yeuse	721	128
+zz	721
 éborgne	721	5
 ébouriffe	721	6
 écartions	721	8
@@ -127694,6 +127281,14 @@ yeuse	721	128
 évaluaient	721	32
 éventration	721	128
 évertuant	721
+cff	722
+dmc	722
+fh	722
+gh	722
+kn	722
+mbc	722
+nk	722
+vrp	722
 admettront	723	32
 afrikaners	723	768
 agiriez	723	16
@@ -127730,6 +127325,8 @@ camber	723
 cancérologue	723	192
 cardiomyopathie	723	128
 carotidien	723	64
+cdh	723
+cfp	723
 chloramphénicol	723	64
 choquez	723	16
 chtarbé	723	64
@@ -127804,6 +127401,7 @@ interrompra	723	4
 intubée	723
 iraquiens	723	256
 joggers	723	256
+kl	723
 laparoscopie	723	128
 laryngé	723	64
 lats	723	320
@@ -127811,6 +127409,7 @@ liriez	723	16
 lycanthrope	723	64
 lésinez	723	16
 matriarche	723	128
+mgm	723
 minimisez	723	16
 moquerai	723	1
 mordrais	723	3
@@ -127848,6 +127447,7 @@ raban	723	64
 radiotélescope	723	64
 raff	723	64
 rapporterais	723	3
+rcf	723
 recommanderiez	723	16
 reconfiguré	723
 redéployer	723
@@ -127859,6 +127459,7 @@ ressurgissent	723	32
 retirerez	723	16
 rossinante	723	128
 roténone	723	128
+rpc	723
 réactivée	723
 récessif	723	64
 réembauche	723	5
@@ -127868,6 +127469,7 @@ saignerai	723	1
 sapien	723	64
 sauton	723	64
 shrapnel	723	64
+sj	723
 solénoïde	723	64
 soniques	723	768
 soudoyez	723	16
@@ -127977,6 +127579,7 @@ crament	724	32
 crapahuté	724
 cérémoniel	724	64
 dakotas	724	768
+ddt	724
 demi-journées	724	512
 dilatations	724	512
 discuteraient	724	32
@@ -127986,8 +127589,10 @@ documentant	724
 dominerait	724	4
 dopes	724	770
 douteront	724	32
+dpj	724
 dramatisé	724
 dresseuse	724	128
+dz	724
 déballées	724
 débouchées	724
 débouter	724
@@ -128019,6 +127624,7 @@ exécuterais	724	1
 facturons	724	8
 farfouillais	724	3
 faufilons	724	8
+ffs	724
 fibromes	724	256
 fissurées	724
 forniquant	724
@@ -128026,9 +127632,12 @@ fortitude	724	128
 fulminate	724	64
 gargantuesques	724	256
 gerbent	724	32
+gj	724
 glandais	724	1
 glorifions	724	8
+gnl	724
 golfeuse	724	128
+gq	724
 grandirez	724	16
 grattouillis	724	320
 grenader	724
@@ -128046,6 +127655,7 @@ insécurités	724	512
 intercourse	724	128
 intuitives	724	512
 jacasses	724	514
+jpg	724
 jugeraient	724	32
 jungien	724	64
 laotiens	724	256
@@ -128083,6 +127693,7 @@ palot	724	64
 panty	724	64
 parasité	724
 parcouriez	724	16
+pdp	724
 perforantes	724	512
 perforateur	724	64
 persécutait	724	4
@@ -128101,6 +127712,7 @@ poursuivrez	724	16
 projettera	724	4
 proposeras	724	2
 prônes	724	258
+ptz	724
 pédicures	724	768
 querellé	724
 rampera	724	4
@@ -128139,6 +127751,7 @@ sous-cutanées	724	512
 speakeasy	724	64
 spirites	724	768
 spéculé	724
+stl	724
 strie	724	128
 subliminale	724	128
 sucrait	724	4
@@ -128156,6 +127769,7 @@ transformeras	724	2
 travaillerions	724	8
 tricentenaire	724	64
 trinquerai	724	1
+tsr	724
 turlute	724	5
 vendettas	724	512
 violeront	724	32
@@ -128171,6 +127785,14 @@ zozote	724	4
 écrouleront	724	32
 élagué	724
 éveilleront	724	32
+btc	725
+cfr	725
+cmc	725
+gx	725
+pmr	725
+rff	725
+sgt	725
+xm	725
 abasourdir	726
 abhorrée	726	128
 ablution	726	128
@@ -128762,6 +128384,7 @@ fouisseur	726	64
 foulions	726	8
 fourbit	726	4
 fourvoyant	726
+fpr	726
 fractionnées	726	512
 fraient	726	32
 frappadingues	726	256
@@ -128836,6 +128459,7 @@ harcelantes	726	512
 harmonisant	726
 haruspices	726	256
 hausserait	726	4
+hdd	726
 helléniste	726	192
 hissâmes	726	8
 homophile	726	64
@@ -129026,6 +128650,7 @@ neutralisaient	726	32
 nichées	726	512
 nippe	726	132
 niés	726	256
+nj	726
 non-présence	726	128
 nonagénaires	726	768
 nonpareille	726	128
@@ -129268,6 +128893,7 @@ revendrait	726	4
 reventes	726	512
 revivraient	726	32
 revoulait	726	4
+rgb	726
 ridant	726
 ridiculisais	726	1
 rinçais	726	3
@@ -129351,6 +128977,7 @@ sous-tendent	726	32
 soûlaud	726	64
 spermato	726	64
 squames	726	512
+ssr	726
 statufier	726
 stoppes	726	2
 stère	726	64
@@ -129399,6 +129026,7 @@ tercio	726	64
 tiroirs-caisses	726	256
 tisonnait	726	4
 tisonner	726
+tjr	726
 toisé	726
 tonitrue	726	6
 tonkinoise	726	128
@@ -129482,6 +129110,7 @@ vénusien	726	64
 véridiquement	726
 vérifièrent	726	32
 wapitis	726	256
+xr	726
 yearling	726	64
 zestes	726	256
 zoophile	726	128
@@ -129537,6 +129166,13 @@ zyeuté	726
 éventées	726	512
 évertuer	726
 évoqueront	726	32
+ccf	727
+cdp	727
+kgs	727
+lj	727
+msg	727
+mwh	727
+nx	727
 acidocétose	728	128
 acrophobie	728	128
 adoreriez	728	16
@@ -129673,12 +129309,14 @@ pistés	728
 placeras	728	2
 planifions	728	8
 plasmaphérèse	728	128
+plz	728
 porte-flingue	728	64
 procéderez	728	16
 propagerait	728	4
 protoplasme	728	64
 protéiné	728	64
 prépubère	728	192
+ptb	728
 rapporteraient	728	32
 ravitaillés	728
 recoloration	728	128
@@ -129731,6 +129369,7 @@ ventriloques	728	768
 vibromasseurs	728	256
 victoriens	728	256
 vieillissons	728	8
+wtc	728
 échouerais	728	3
 éjectez	728	16
 éphédrine	728	128
@@ -129739,6 +129378,12 @@ vieillissons	728	8
 étaye	728	4
 éteignes	728	2
 évacuera	728	4
+clc	729
+jvc	729
+khz	729
+lbs	729
+ssl	729
+tds	729
 accommodants	730	256
 accompliront	730	32
 accourront	730	32
@@ -129799,6 +129444,7 @@ bottant	730
 bouffeuses	730	512
 bouillent	730	32
 bourre-pif	730	64
+bpm	730
 brident	730	32
 bronchiques	730	256
 bronzant	730	64
@@ -129815,6 +129461,7 @@ casseraient	730	32
 castratrices	730	512
 cataclysmiques	730	768
 causiez	730	16
+ccn	730
 chamaillant	730
 chamboulés	730
 chapardé	730
@@ -129880,6 +129527,7 @@ distribueront	730	32
 divinatoires	730	768
 divorçaient	730	32
 divulguera	730	4
+dlr	730
 dominatrices	730	512
 domptez	730	16
 dorlotés	730
@@ -130033,6 +129681,7 @@ lancine	730	5
 larguerai	730	1
 lasseront	730	32
 laverons	730	8
+lhc	730
 liquident	730	32
 liquiderais	730	3
 localisable	730	64
@@ -130040,6 +129689,7 @@ londoniennes	730	512
 longes	730	514
 loupiez	730	16
 lutterais	730	3
+lx	730
 lyophilisés	730	256
 lysine	730	128
 lécheras	730	2
@@ -130066,12 +129716,14 @@ monomaniaque	730	192
 monte-plats	730	320
 moto-cross	730	320
 mouchés	730
+msp	730
 mâcherai	730	1
 médicamentation	730	128
 mémoriels	730	256
 méningée	730	128
 mésozoïque	730	192
 navigatrice	730	128
+nhk	730
 niakoués	730	768
 nivelant	730
 nonsense	730	64
@@ -130134,6 +129786,7 @@ pourfendu	730
 pourvoirait	730	4
 pourvois	730	259
 pousserez	730	16
+pps	730
 presse-bouton	730	128
 progénitures	730	512
 promènerez	730	16
@@ -130259,6 +129912,7 @@ trichinose	730	128
 trilatérale	730	128
 trivium	730	64
 troquant	730
+twh	730
 témoignais	730	3
 tétrachlorure	730	64
 ultrasecrète	730	128
@@ -130269,6 +129923,7 @@ verseuses	730	512
 viandé	730
 vidéo-clips	730	256
 virginien	730	64
+vlc	730
 yacht-club	730	64
 zonait	730	4
 éblouisse	730	4
@@ -134406,6 +134061,7 @@ rissolaient	731	32
 rissole	731	128
 rissolent	731	32
 ritales	731	512
+rmn	731
 roboratives	731	512
 robustement	731
 rodées	731
@@ -134964,6 +134620,7 @@ titubation	731	128
 tièdement	731
 tiédissaient	731	32
 tiédissant	731
+tlm	731
 tocsins	731	256
 togolaises	731	512
 toilettait	731	4
@@ -135443,6 +135100,21 @@ zébrait	731	4
 œnologues	731
 œsophages	731
 œuvrettes	731	512
+cz	732
+fft	732
+lcn	732
+plm	732
+thx	732
+vx	732
+xxv	732
+bz	733
+cpp	733
+gbp	733
+hh	733
+kj	733
+nz	733
+png	733
+psn	733
 accessoiriser	734
 activations	734	512
 addenda	734	320
@@ -135600,6 +135272,7 @@ gériatrique	734	192
 haver	734
 homme-robot	734	64
 houa	734	4
+hrw	734
 hydratantes	734	512
 hyperbare	734	64
 hypercalcémie	734	128
@@ -135617,6 +135290,7 @@ inspectera	734	4
 interfacer	734
 investirais	734	1
 iraquienne	734	128
+jmj	734
 joggeur	734	64
 joindras	734	2
 keiretsu	734	64
@@ -135662,12 +135336,14 @@ perceptive	734	128
 photocopieurs	734	256
 phéochromocytome	734	64
 piégez	734	16
+pnr	734
 poignardais	734	3
 poignardez	734	16
 pointerais	734	3
 porte-aiguille	734	64
 pourchassons	734	8
 poursuivras	734	2
+ppr	734
 presse-fruits	734	320
 proctologues	734	768
 propulsera	734	4
@@ -135678,6 +135354,7 @@ préprogrammé	734	64
 présiderai	734	1
 purgeras	734	2
 purgerez	734	16
+qqc	734
 qualifieriez	734	16
 radiobalise	734	128
 radoucir	734
@@ -135769,7 +135446,9 @@ ventilez	734	16
 vice-chancelier	734	64
 viriez	734	16
 voyagerez	734	16
+vps	734
 vérificatrice	734	128
+ww	734
 zarbis	734	256
 échocardiogramme	734	64
 éclaircissez	734	16
@@ -135784,6 +135463,16 @@ zarbis	734	256
 évanouisses	734	2
 éveilles	734	2
 éviteriez	734	16
+blm	735
+kd	735
+mlb	735
+psl	735
+pvt	735
+rcd	735
+rfm	735
+snp	735
+stg	735
+tmz	735
 abattraient	736	32
 ablations	736	512
 absenterai	736	1
@@ -135899,6 +135588,7 @@ chialeur	736	64
 chipotons	736	8
 chiromanciens	736	256
 choppent	736	32
+chp	736
 chronométrés	736
 chuchoteuse	736	128
 chébran	736	64
@@ -135907,6 +135597,7 @@ cinquante-septième	736	960
 circoncit	736	4
 citronné	736	64
 classera	736	4
+cmm	736
 cognements	736	256
 cold-cream	736	64
 collaboraient	736	32
@@ -135947,6 +135638,7 @@ cristalloïde	736	192
 croasser	736
 croisse	736	4
 croupières	736	512
+crt	736
 crétinerie	736	128
 crêtes-de-coq	736	512
 cuisinaient	736	32
@@ -136101,6 +135793,7 @@ grincheuses	736	512
 grivoiseries	736	512
 gréer	736
 grésillent	736	32
+gts	736
 gueularde	736	128
 gueule-de-loup	736	128
 gueulera	736	4
@@ -136109,6 +135802,7 @@ gémisse	736	4
 harmonicas	736	256
 haute-fidélité	736	128
 hibernait	736	4
+hn	736
 homme-orchestre	736	64
 homogénéisé	736	64
 homogénéisée	736	128
@@ -136170,6 +135864,7 @@ marinades	736	512
 marqueras	736	2
 massacrerai	736	1
 maîtrisions	736	8
+mcs	736
 mesuriez	736	16
 minuits	736	256
 mission-suicide	736	128
@@ -136244,6 +135939,7 @@ plaquerait	736	4
 pleurés	736
 plierez	736	16
 pluvier	736	64
+pnf	736
 pochées	736	512
 poltronne	736	128
 post-natal	736	64
@@ -136349,6 +136045,7 @@ sillonnais	736	3
 slalomé	736
 smicard	736	64
 sniffent	736	32
+snk	736
 snobés	736
 solen	736	64
 sombrerait	736	4
@@ -136402,6 +136099,7 @@ tronchée	736
 trottez	736	16
 truquerai	736	1
 turgescent	736	64
+txt	736
 télescopiques	736	256
 téléphonerons	736	8
 ultrarapide	736	192
@@ -136423,6 +136121,7 @@ vérifierait	736	4
 wagnérienne	736	128
 whig	736	64
 zigouillez	736	16
+zn	736
 éblouira	736	4
 éblouissez	736	16
 ébranlera	736	4
@@ -136450,3 +136149,304 @@ zigouillez	736	16
 étoufferons	736	8
 étoufferont	736	32
 évince	736	5
+bcg	737
+mcc	737
+rtf	737
+sps	737
+trp	737
+cnp	738
+dcp	738
+dtn	738
+khl	738
+mnt	738
+nrf	738
+pss	738
+rbc	738
+rcp	738
+rps	738
+scp	738
+tbh	738
+tls	738
+wm	738
+cns	739
+dw	739
+hj	739
+psd	739
+rtm	739
+vhf	739
+bms	740
+fw	740
+mpm	740
+rk	740
+slr	740
+ssp	740
+tvq	740
+ws	740
+crb	741
+gbr	741
+hv	741
+jh	741
+npr	741
+pcp	741
+pdl	741
+sdn	741
+vrt	741
+xc	741
+cdf	742
+cpt	742
+ddr	742
+fnc	742
+lmd	742
+psc	742
+sz	742
+vrm	742
+bbw	743
+bdd	743
+bsd	743
+cfd	743
+cgm	743
+cpr	743
+gmc	743
+hms	743
+jbl	743
+jdg	743
+jpl	743
+lms	743
+lts	743
+nhs	743
+pgm	743
+rdr	743
+sdc	743
+sgp	743
+snj	743
+sns	743
+stx	743
+tpp	743
+ccs	744
+dbz	744
+dgs	744
+spp	744
+tms	744
+vsd	744
+xt	744
+cmr	745
+cps	745
+dvg	745
+gnv	745
+grs	745
+hcl	745
+kf	745
+ldd	745
+mdc	745
+mdd	745
+pwc	745
+rms	745
+tw	745
+bpc	746
+cfl	746
+dll	746
+ffb	746
+gms	746
+sx	746
+dnc	747
+fsc	747
+lnb	747
+mbs	747
+mdm	747
+mns	747
+plf	747
+smc	747
+svg	747
+vh	747
+bnb	748
+dbs	748
+fcf	748
+gmf	748
+mcg	748
+mgs	748
+pqr	748
+trs	748
+wsh	748
+bbm	749
+csl	749
+dms	749
+fj	749
+gsp	749
+hpv	749
+mdf	749
+mwc	749
+plr	749
+rdp	749
+scc	749
+sls	749
+srt	749
+bbs	750
+bnc	750
+bst	750
+bvb	750
+ccm	750
+cgr	750
+ddl	750
+mlm	750
+mq	750
+nfs	750
+pnc	750
+spl	750
+ccr	751
+clm	751
+dcs	751
+ldl	751
+lpm	751
+mjs	751
+pdm	751
+ppt	751
+qn	751
+scb	751
+sdk	751
+tft	751
+tnp	751
+tpg	751
+bns	752
+cq	752
+fdf	752
+lcf	752
+ppl	752
+prb	752
+ptn	752
+scr	752
+wd	752
+csq	753
+dlf	753
+dmx	753
+fcm	753
+jg	753
+mhd	753
+pfc	753
+prl	753
+rw	753
+snl	753
+srb	753
+tlc	753
+vmc	753
+bbb	754
+cmt	754
+ctr	754
+cvc	754
+lz	754
+mts	754
+ntv	754
+tsf	754
+csd	755
+msr	755
+nsc	755
+pdv	755
+rfc	755
+tbs	755
+thd	755
+tz	755
+cmb	756
+crp	756
+dmp	756
+fcp	756
+flq	756
+fpf	756
+hdp	756
+kp	756
+lmp	756
+lnr	756
+mmc	756
+mss	756
+qlq	756
+sbs	756
+srs	756
+sst	756
+svr	756
+tbm	756
+xf	756
+bcm	757
+bdf	757
+bhv	757
+ccd	757
+dq	757
+ffc	757
+gk	757
+grr	757
+mcm	757
+mpt	757
+msv	757
+pct	757
+pmp	757
+rdb	757
+std	757
+tgs	757
+brp	758
+cls	758
+cnl	758
+dhs	758
+fcb	758
+gls	758
+mlc	758
+nmd	758
+pcd	758
+pck	758
+sds	758
+sfp	758
+bfr	759
+bw	759
+cpg	759
+cvr	759
+dnb	759
+fcn	759
+fmc	759
+gwh	759
+hbc	759
+lbc	759
+npc	759
+psb	759
+rbm	759
+rpf	759
+tpm	759
+brb	760
+cct	760
+gds	760
+grp	760
+lk	760
+prd	760
+sbm	760
+sgc	760
+sgs	760
+srd	760
+tld	760
+cgv	761
+ctt	761
+dsc	761
+jsm	761
+lch	761
+ndr	761
+qpr	761
+rsc	761
+rtx	761
+smd	761
+bls	762
+cbn	762
+cpm	762
+dcc	762
+dsn	762
+dss	762
+fpt	762
+fv	762
+gdr	762
+gtr	762
+mpf	762
+mrp	762
+pcm	762
+pdr	762
+scs	762
+slm	762
+wt	762
+cdl	763
+fcl	763
+ffl	763
+mcf	763
+nrc	763
+ntt	763

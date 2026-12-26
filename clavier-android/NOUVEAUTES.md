@@ -1,4 +1,4 @@
-• Majuscules automatiques : prénoms, villes, pays (Paris, Chloé, Saint-Étienne…).
-• Correction automatique refaite : plusieurs fautes par mot, espace en trop ou oubliée, apostrophe tapée à la place d'une lettre.
-• Elle tient compte du mot d'avant : « tu peux », « il m'a dit », « je suis à ».
-• Effacer juste après une correction la retire, même sur deux mots recollés.
+• Le clavier regarde les mots autour : « ça corrigez » → « ça corrige », « tu peut » → « tu peux ».
+• Le mot suivant peut réparer celui d'avant : « ou est » → « où est », « a peu près » → « à peu près ».
+• Swipe bien plus juste, grâce au contexte.
+• Accents choisis selon la phrase (mange / mangé, a / à).

@@ -18,7 +18,7 @@ public final class Swipe {
     public double shapeW = 9.0;     // poids de la forme
     public double tolerance = 1.0;  // rayon autour des touches (unités de touche)
     public int ctx;                 // ce qu'attend la grammaire (Dico.context)
-    public double ctxW = 0.6;       // poids du contexte
+    public double ctxW = 0.8;       // poids du contexte
     public double hitW = 1.0;       // poids du passage précis sur chaque lettre
 
     /**
@@ -118,7 +118,7 @@ public final class Swipe {
             sum += dist(pn[2 * k], pn[2 * k + 1], ideal[2 * k], ideal[2 * k + 1]);
         }
         double loc = sum / N;
-        double cost = shapeW * loc * loc + hitW * hit + freqW * d.cost(i) / 100.0 - ctxW * d.bonus(i, ctx);
+        double cost = shapeW * loc * loc + hitW * hit + freqW * d.cost(i) / 100.0 - ctxW * d.bonus(i, ctx) + d.crude(i);
         return new Dico.Cand(d.words[i], i, cost, 4);
     }
 
