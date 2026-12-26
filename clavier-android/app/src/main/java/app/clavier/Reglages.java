@@ -180,7 +180,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         ui.toggle(c, "swipe", "Écrire en glissant", null, true);
         ui.toggle(c, "live", "Mot deviné pendant le geste", "Affiché en haut avant de lever le doigt", true);
         ui.toggle(c, "trail", "Trace lumineuse", null, true);
-        ui.toggle(c, "autoSpace", "Espace automatique entre les mots", null, true);
+        ui.toggle(c, "autoSpace", "Espace automatique après un mot glissé", "Le mot suivant se détache tout seul, glissé ou tapé", true);
         ui.toggle(c, "swipeDeleteWord", "Effacer retire tout le mot glissé", null, true);
         ui.slider(c, "swipeShape", "Importance du tracé", 20, 200, 90, "");
         ui.slider(c, "swipeFreq", "Importance des mots courants", 10, 150, 55, "");

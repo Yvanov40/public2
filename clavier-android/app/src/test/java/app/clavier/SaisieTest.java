@@ -28,6 +28,8 @@ public class SaisieTest {
   @Test public void corrige(){ type("ca etait "); assertEquals("Ça était ",txt()); }
   @Test public void annule(){ type("bonjoir "); assertEquals("Bonjour ",txt()); tap(Disposition.DEL); assertEquals("Bonjoir",txt()); }
   @Test public void swipe(){ glide("bonjour"); glide("tout"); glide("monde"); assertEquals("Bonjour tout monde",txt()); type("."); assertEquals("Bonjour tout monde.",txt()); glide("merci"); assertEquals("Bonjour tout monde. Merci",txt()); tap(Disposition.DEL); assertEquals("Bonjour tout monde. ",txt()); }
+  @Test public void espaceAuto(){ glide("bonjour"); type("a"); assertEquals("Bonjour a",txt()); type(" "); glide("tout"); type(","); glide("merci"); type(" "); glide("monde"); assertEquals("Bonjour a tout, merci monde",txt()); hold('e'); assertEquals("Bonjour a tout, merci monde é",txt()); }
+  @Test public void espaceAutoChiffres(){ glide("dans"); tap(Disposition.SYM); tap('5'); assertEquals("Dans 5",txt()); }
   @Test public void ponctuation(){ type("salut ,"); assertEquals("Salut, ",txt()); type("oui  "); assertEquals("Salut, oui. ",txt()); }
   @Test public void apostrophes(){ glide("cest"); glide("jai"); glide("dabord"); glide("aujourdhui"); assertEquals("C'est j'ai d'abord aujourd'hui",txt()); tap(Disposition.DEL); assertEquals("C'est j'ai d'abord ",txt()); }
   @Test public void apostrophesTapees(){ type("cest quil jai "); assertEquals("C'est qu'il j'ai ",txt()); type("peutetre "); assertEquals("C'est qu'il j'ai peut-être ",txt()); }

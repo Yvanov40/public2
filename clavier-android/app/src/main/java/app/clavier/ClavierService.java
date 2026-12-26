@@ -542,9 +542,19 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
     }
 
+    /** Un mot glissé est complet : ce qui suit commence un nouveau mot, l'espace se met tout seul. */
+    private void spaceAfterSwipe(InputConnection ic) {
+        if (!p.autoSpace || !wordSwiped || word.length() == 0) return;
+        ic.beginBatchEdit();
+        commitWord(true);
+        ic.commitText(" ", 1);
+        ic.endBatchEdit();
+    }
+
     private void letter(String c, float x, float y) {
         InputConnection ic = ic();
         if (ic == null) return;
+        spaceAfterSwipe(ic);
         undoTyped = null;
         lastWasSpace = false;
         if (noSuggest) {
@@ -570,6 +580,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             // lettre accentuée : fait partie du mot, sans position précise
             InputConnection ic = ic();
             if (ic == null) return;
+            spaceAfterSwipe(ic);
             undoTyped = null;
             if (noSuggest) ic.commitText(c, 1);
             else {
@@ -606,6 +617,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             showSuggestions();
             return;
         }
+        if (Character.isLetterOrDigit(c) || "(«&".indexOf(c) >= 0) spaceAfterSwipe(ic);
         boolean endPunct = ".,;:!?)…".indexOf(c) >= 0;
         boolean hadWord = word.length() > 0;
         if (hadWord) commitWord(endPunct);
