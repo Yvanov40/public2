@@ -1,7 +1,7 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:javaPreCompileRelease
-> Task :app:generateReleaseResValues
 > Task :app:checkReleaseAarMetadata
+> Task :app:generateReleaseResValues
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
@@ -13,15 +13,15 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:processReleaseManifest
 > Task :app:javaPreCompileReleaseUnitTest
 > Task :app:mergeReleaseShaders
-> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseAssets
 > Task :app:processReleaseUnitTestJavaRes
+> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToRuntimeJar
 > Task :app:bundleReleaseClassesToCompileJar
+> Task :app:bundleReleaseClassesToRuntimeJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 > Task :app:generateReleaseUnitTestConfig
@@ -34,10 +34,10 @@ SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
 RenduTest > ecrans PASSED
 SaisieTest > messageReel PASSED
-SaisieTest > panneau PASSED
 RenduTest > gestes PASSED
-SaisieTest > contexteAnnule PASSED
+SaisieTest > panneau PASSED
 RenduTest > themes PASSED
+SaisieTest > contexteAnnule PASSED
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > apostrophes PASSED
@@ -46,30 +46,18 @@ SaisieTest > maj PASSED
 SaisieTest > swipe PASSED
 SaisieTest > glisseEnContexte PASSED
 SaisieTest > motsRespectes PASSED
-SaisieTest > espaceAuto FAILED
-    org.junit.ComparisonFailure: expected:<Bonjour [a] tout, merci monde> but was:<Bonjour [à] tout, merci monde>
-        at app.clavier.SaisieTest.espaceAuto(SaisieTest.java:31)
+SaisieTest > espaceAuto PASSED
 SaisieTest > majuscules PASSED
 SaisieTest > apostrophesTapees PASSED
 SaisieTest > corrige PASSED
 SaisieTest > reprise PASSED
-SaisieTest > motSuivant FAILED
-    org.junit.ComparisonFailure: expected:<Je sais pas o[ù] est la voiture > but was:<Je sais pas o[u] est la voiture >
-        at app.clavier.SaisieTest.motSuivant(SaisieTest.java:44)
+SaisieTest > motSuivant PASSED
 SaisieTest > espaceAutoChiffres PASSED
 SaisieTest > recolleAnnule PASSED
-28 tests completed, 2 failed
-> Task :app:testReleaseUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798322694637.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798323043183.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
-FAILURE: Build failed with an exception.
-* What went wrong:
-Execution failed for task ':app:testReleaseUnitTest'.
-> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
-* Try:
-> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD FAILED in 45s
+BUILD SUCCESSFUL in 38s
 25 actionable tasks: 25 executed
