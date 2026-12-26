@@ -68,6 +68,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private Dico.Past past;               // mot précédent, revu quand on connaît le suivant
     private float[] lastTap;
     private List<Dico.Cand> swipeCands;
+    private final Phrase phrase = new Phrase(); // les derniers mots glissés, encore réparables
     private float[] decodedPts;            // tracé qu'on vient de lire, en unités de touche
     private float[] lastPts;               // tracé du mot en cours
     private final Runnable suggest = this::computeSuggestions;
@@ -584,7 +585,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
         Dico.Past me = f != null && f.merge || capManual || noCorrect || allUp(typed) || out.contains(" ") || out.contains("'") && !wordSwiped && f == null ? null
                 : new Dico.Past(typed, out, wordSwiped ? null : tapArray(), Math.max(ctx, 0), wordSwiped ? pastCands(out) : null);
-        if (past != null && correct && ic != null && dico() != null && !(f != null && f.merge)) {
+        if (past != null && correct && ic != null && dico() != null && !(f != null && f.merge) && !(wordSwiped && past.swiped != null)) {
             // « ou est » → « où est » : le mot qu'on vient d'écrire éclaire celui d'avant
             String better = dico().revise(past, out, view.centers(), p.autocorrect);
             CharSequence b = better == null ? null : ic.getTextBeforeCursor(past.out.length() + 1 + out.length(), 0);
@@ -940,7 +941,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         float[] u = new float[2 * count];
         for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
         decodedPts = u;
-        return swipe.decode(dico(), u, count, view.centers(), 10);
+        return swipe.decode(dico(), u, count, view.centers(), 20);
     }
 
     @Override
@@ -948,6 +949,50 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (dico() == null) return null;
         List<Dico.Cand> r = decode(pts, count);
         return r.isEmpty() ? null : applyCase(r.get(0).w, shift > 0, shift == 2);
+    }
+
+    /**
+     * Le mot glissé, choisi avec toute la phrase. Peut aussi réparer jusqu'à trois mots glissés juste avant.
+     * Le meilleur choix passe en tête de res.
+     */
+    private String enPhrase(InputConnection ic, List<Dico.Cand> res) {
+        Dico d = dico();
+        CharSequence cs = ic.getTextBeforeCursor(80, 0);
+        String txt = cs == null ? "" : cs.toString();
+        String[] old = phrase.affiche().clone();
+        String queue = Phrase.coller(old, old.length);
+        boolean suite = phrase.active() && old.length > 0 && p.autocorrect > 0 && txt.length() >= queue.length()
+                && txt.substring(txt.length() - queue.length()).equalsIgnoreCase(queue);
+        if (!suite) { phrase.commencer(txt); old = new String[0]; queue = ""; }
+        List<Dico.Cand> l = new ArrayList<>();
+        for (Dico.Cand c : res) l.add(new Dico.Cand(c.w, c.idx, c.cost + swipe.ctxW * d.bonus(c.idx, swipe.ctx), c.kind));
+        String[] g = phrase.ajouter(d, l);
+        if (g.length == 0) return res.get(0).w;
+        int deb = old.length + 1 - g.length; // mots devenus trop anciens pour changer
+        String vu = txt.substring(txt.length() - queue.length());
+        StringBuilder neuf = new StringBuilder();
+        boolean change = false;
+        for (int i = 0, at = 0; i < old.length; i++) {
+            String ecran = vu.substring(at, at + old[i].length()), m = ecran;
+            at += old[i].length() + (old[i].endsWith("'") ? 0 : 1);
+            if (i >= deb && !g[i - deb].equalsIgnoreCase(old[i])) {
+                change = true;
+                // majuscule de début de phrase gardée ; celle d'un nom propre part avec lui
+                m = applyCase(g[i - deb], firstUp(ecran) && !firstUp(old[i]), ecran.length() > 1 && allUp(ecran));
+                if (!noLearn) { d.unused(old[i]); d.usedAuto(g[i - deb]); }
+            }
+            neuf.append(m);
+            if (!m.endsWith("'")) neuf.append(' ');
+        }
+        if (change) {
+            ic.deleteSurroundingText(queue.length(), 0);
+            ic.commitText(neuf, 1);
+            past = null;
+            undoTyped = null;
+        }
+        String w = g[g.length - 1];
+        for (int i = 1; i < res.size(); i++) if (res.get(i).w.equals(w)) { res.add(0, res.remove(i)); break; }
+        return w;
     }
 
     @Override
@@ -970,7 +1015,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             }
         }
         boolean firstUp = shift > 0, allUp = shift == 2;
-        String w = applyCase(res.get(0).w, firstUp, allUp);
+        String w = applyCase(enPhrase(ic, res), firstUp, allUp);
         word.setLength(0);
         word.append(w);
         taps.clear();
@@ -1095,7 +1140,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         lastSpaceAfterWord = true;
         lastSpaceTime = System.currentTimeMillis();
         if (!noLearn && dico() != null) dico().used(w, w.equals(typed));
-        if (wordSwiped) adapter(w);
+        if (wordSwiped) { adapter(w); phrase.imposer(w); }
         lastPts = null;
         resetWord();
         undoTyped = null;

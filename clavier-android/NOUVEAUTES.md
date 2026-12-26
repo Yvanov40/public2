@@ -1,4 +1,2 @@
-• Le swipe s'adapte à votre doigt : si vous visez toujours un peu à côté, il le compense au fil des mots.
-• Correction d'un défaut : les mots mal devinés en glissant étaient retenus et revenaient de plus en plus.
-• Les mots rares sont proposés moins facilement.
-• Enregistrement des tracés corrigé (effacez les anciens tracés, ils étaient mal associés).
+• Le swipe choisit maintenant les mots avec toute la phrase, plus un par un : les suites sans queue ni tête sont écartées.
+• Les mots suivants peuvent réparer jusqu'à trois mots glissés juste avant. Un mot choisi à la main ne bouge plus.
