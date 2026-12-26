@@ -208,7 +208,8 @@ public final class Dico {
     public double cost(int i) {
         int u = usage[i];
         double c = cb[i];
-        if (u > 0) c -= Math.min(220, 45 * (Math.log(1 + u) / Math.log(2)));
+        // l'habitude compte surtout pour les mots rares : « ou » ou « de » n'ont pas besoin d'aide
+        if (u > 0) c -= Math.min(220, 45 * (Math.log(1 + u) / Math.log(2))) * Math.max(0, Math.min(1, (cb[i] - 200) / 250.0));
         return c;
     }
 
@@ -243,6 +244,12 @@ public final class Dico {
             pending.put(w, c);
         }
         dirty = true;
+    }
+
+    /** Le clavier avait mal choisi : ce mot n'a pas été voulu. */
+    public synchronized void unused(String w) {
+        int i = indexOf(w);
+        if (i >= 0 && usage[i] > 0) { usage[i]--; dirty = true; }
     }
 
     static boolean isWordLike(String w) {

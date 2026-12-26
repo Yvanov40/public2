@@ -10,16 +10,18 @@ import java.util.List;
  */
 public final class Swipe {
 
+    private float[] vx = new float[0], vy = new float[0];
     static final int N = 40;        // points pour la comparaison des formes
     static final int M = 80;        // points pour vérifier le passage près des lettres
 
     /** Réglages modifiables depuis l'appli. */
-    public double freqW = 0.55;     // poids de la fréquence
-    public double shapeW = 9.0;     // poids de la forme
-    public double tolerance = 1.0;  // rayon autour des touches (unités de touche)
+    public double freqW = 0.8;     // poids de la fréquence
+    public double shapeW = 5.0;     // poids de la forme
+    public double tolerance = 1.2;  // rayon autour des touches (unités de touche)
     public int ctx;                 // ce qu'attend la grammaire (Dico.context)
-    public double ctxW = 0.8;       // poids du contexte
-    public double hitW = 1.0;       // poids du passage précis sur chaque lettre
+    public double ctxW = 1.0;       // poids du contexte
+    public double cut = 0.12;       // virages coupés par un doigt rapide (unités de touche)
+    public double hitW = 1.6;       // poids du passage précis sur chaque lettre
 
     /**
      * pts : tracé en unités de touche (x, y alternés) ; centers : centres a-z (NaN si absente).
@@ -45,6 +47,7 @@ public final class Swipe {
         int nt = 0;
         int[] seq = new int[64];
         float[] ideal = new float[2 * N];
+        if (vx.length < seq.length) { vx = new float[seq.length]; vy = new float[seq.length]; }
 
         for (int a = 0; a < 26; a++) {
             if (!start[a]) continue;
@@ -87,11 +90,24 @@ public final class Swipe {
             ilen += dist(p[0], p[1], q[0], q[1]);
         }
         if (plen < 0.45 * ilen - 0.3 || plen > 2.2 * ilen + 1.2) return null;
+        // sommets attendus : un doigt rapide passe à l'intérieur des virages
+        for (int k = 0; k < L; k++) {
+            float x = centers[seq[k]][0], y = centers[seq[k]][1];
+            if (k > 0 && k < L - 1) {
+                float[] a = centers[seq[k - 1]], b = centers[seq[k + 1]];
+                double da = dist(a[0], a[1], x, y), db = dist(b[0], b[1], x, y);
+                double m = Math.min(cut, 0.3 * Math.min(da, db));
+                x += m * ((a[0] - x) / da + (b[0] - x) / db);
+                y += m * ((a[1] - y) / da + (b[1] - y) / db);
+            }
+            vx[k] = x;
+            vy[k] = y;
+        }
         // chaque lettre doit être frôlée, dans l'ordre
         int j = 0;
         double r2 = rc * rc, hit = 0;
         for (int k = 1; k < L - 1; k++) {
-            float cx = centers[seq[k]][0], cy = centers[seq[k]][1];
+            float cx = vx[k], cy = vy[k];
             boolean ok = false;
             for (; j < M; j++) {
                 float dx = pm[2 * j] - cx, dy = pm[2 * j + 1] - cy;
@@ -112,7 +128,7 @@ public final class Swipe {
         }
         if (L > 2) hit /= (L - 2);
         // forme : distance moyenne point à point
-        idealPath(seq, L, centers, ideal);
+        idealPath(vx, vy, L, ideal);
         double sum = 0;
         for (int k = 0; k < N; k++) {
             sum += dist(pn[2 * k], pn[2 * k + 1], ideal[2 * k], ideal[2 * k + 1]);
@@ -135,11 +151,11 @@ public final class Swipe {
         return Math.min(max, nt + 1);
     }
 
-    static void idealPath(int[] seq, int L, float[][] centers, float[] out) {
+    static void idealPath(float[] vx, float[] vy, int L, float[] out) {
         float[] tmp = new float[2 * L];
         for (int k = 0; k < L; k++) {
-            tmp[2 * k] = centers[seq[k]][0];
-            tmp[2 * k + 1] = centers[seq[k]][1];
+            tmp[2 * k] = vx[k];
+            tmp[2 * k + 1] = vy[k];
         }
         float[] r = resample(tmp, L, N);
         System.arraycopy(r, 0, out, 0, 2 * N);

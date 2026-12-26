@@ -68,6 +68,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private Dico.Past past;               // mot précédent, revu quand on connaît le suivant
     private float[] lastTap;
     private List<Dico.Cand> swipeCands;
+    private float[] lastPts;               // dernier tracé, en unités de touche
     private final Runnable suggest = this::computeSuggestions;
 
     // état
@@ -585,6 +586,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             CharSequence b = better == null ? null : ic.getTextBeforeCursor(past.out.length() + 1 + out.length(), 0);
             if (b != null && (past.out + " " + out).contentEquals(b)) {
                 better = applyCase(better, firstUp(past.out), false);
+                if (!noLearn) dico().unused(past.out);
                 ic.deleteSurroundingText(b.length(), 0);
                 ic.commitText(better + " " + out, 1);
                 typed = past.out + " " + typed;
@@ -606,6 +608,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         past = me;
         if (!out.equals(typed)) { undoTyped = typed; undoCorrected = out; } else undoTyped = null;
         if (!noLearn && dico() != null) for (String w : out.split(" ")) dico().used(w, false);
+        if (p.rec && !noLearn && wordSwiped && lastPts != null) {
+            Traces.ajouter(this, p.layout, word.toString(), swipeCands == null || swipeCands.isEmpty() ? "" : swipeCands.get(0).w, lastPts, lastPts.length / 2);
+            lastPts = null;
+        }
         prevRaw = wordSwiped || !correct || out.contains(" ") ? null : (f != null && f.merge ? out : typed);
         prevOut = out;
         resetWord();
@@ -826,6 +832,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             if (b.endsWith(tail)) {
                 ic.deleteSurroundingText(tail.length(), 0);
                 ic.commitText(undoTyped, 1);
+                if (!noLearn && dico() != null) for (String w : undoCorrected.split(" ")) dico().unused(w);
                 if (!noLearn && dico() != null) dico().used(undoTyped, false);
                 undoTyped = null;
                 updateShift();
@@ -920,6 +927,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         float kw = view.keyW(), kh = view.keyH();
         float[] u = new float[2 * count];
         for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
+        lastPts = u;
         return swipe.decode(dico(), u, count, view.centers(), 10);
     }
 

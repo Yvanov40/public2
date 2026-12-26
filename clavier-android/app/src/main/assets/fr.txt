@@ -4068,6 +4068,7 @@ attendais	470	3
 avocats	470	256
 bcp	470
 bouge	470	71
+bug	470	64
 cc	470
 chargée	470	128
 cherchent	470	32
@@ -4098,6 +4099,7 @@ héritage	470	64
 implique	470	7
 industriels	470	256
 inférieur	470	64
+insta	470
 instruction	470	128
 j'attends	470	3
 jugé	470	64
@@ -4152,6 +4154,7 @@ signal	470	64
 sièges	470	256
 sortent	470	32
 souffre	470	7
+story	470
 tableaux	470	256
 Thierry	470
 tkt	470
@@ -5042,10 +5045,12 @@ rôles	480	256
 s'adresse	480	135
 s'appuie	480	7
 slt	480
+snap	480
 socialistes	480	768
 sondages	480	256
 soudain	480	64
 stratégique	480	192
+swipe	480
 tirage	480	64
 tube	480	64
 var	480	64
@@ -6115,6 +6120,7 @@ p'tite	490
 payés	490	256
 perdent	490	32
 pic	490	64
+podcast	490
 poussière	490	128
 problématique	490	192
 pères	490	256
@@ -6708,7 +6714,6 @@ saurait	495	4
 servant	495	64
 souligner	495
 sous-sol	495	64
-story	495
 successeur	495	64
 systématiquement	495
 séminaire	495	64
@@ -7207,6 +7212,7 @@ basses	500	512
 battent	500	32
 bottes	500	512
 bsr	500
+bugs	500	256
 calme-toi	500
 camions	500	256
 cauchemar	500	64
@@ -7277,6 +7283,7 @@ phare	500	64
 pharmacie	500	128
 placement	500	64
 planches	500	512
+playlist	500
 ports	500	256
 pressé	500	64
 productivité	500	128
@@ -7298,6 +7305,7 @@ s'installe	500	7
 sanitaire	500	192
 seize	500
 sienne	500	64
+slide	500
 soutenue	500	128
 start	500
 sûrs	500	256
@@ -8586,6 +8594,7 @@ départemental	510	64
 dépêche-toi	510
 désirs	510	256
 détour	510	64
+emoji	510
 employée	510	128
 enregistre	510	7
 escalade	510	135
@@ -10228,6 +10237,7 @@ décroche	520	7
 démocratiques	520	768
 dépens	520	256
 Elisabeth	520
+emojis	520
 endormir	520
 envoyez-moi	520
 eurent	520	32
@@ -10272,6 +10282,7 @@ l'ingénieur	520
 l'inspecteur	520
 l'insurrection	520
 l'étape	520
+link	520
 législative	520	128
 marshall	520
 massage	520	64
@@ -10324,6 +10335,7 @@ sers	520	3
 simulation	520	128
 souche	520	128
 strict	520	64
+swiper	520
 séduit	520	2116
 taureau	520	64
 terrestres	520	768
@@ -10338,6 +10350,7 @@ tuent	520	32
 tumeur	520	128
 tweets	520
 téléspectateurs	520	256
+update	520	128
 urbaines	520	512
 va-t-elle	520
 variées	520	512
@@ -10940,7 +10953,6 @@ ayons	524	8
 banal	524	64
 Bobby	524	64
 Boris	524
-bug	524	64
 canadiennes	524	512
 chassé	524	64
 clique	524	128
@@ -12239,6 +12251,7 @@ réveillée	530
 s'accordent	530	32
 sais-je	530
 Sceaux	530	256
+screenshot	530
 sic	530
 smic	530
 soucier	530
@@ -12247,6 +12260,7 @@ Stefan	530
 stupides	530	768
 suffisent	530	32
 susciter	530
+swipé	530
 séisme	530	64
 t'avoir	530
 t-shirt	530	64
@@ -13894,7 +13908,6 @@ l'écologie	538
 l'étant	538
 labo	538	64
 lancés	538
-link	538
 loto	538	64
 lus	538	2307
 Lévy	538
@@ -14332,6 +14345,7 @@ labyrinthe	540	64
 laisse-le	540
 lasse	540	135
 let	540	960
+liker	540
 livrent	540	32
 localisé	540	64
 lucide	540	192
@@ -14397,6 +14411,7 @@ répercussions	540	512
 résolument	540
 Sanchez	540
 saveurs	540	512
+scroll	540
 sculpteur	540	64
 serein	540	64
 servis	540	2305
@@ -15276,7 +15291,6 @@ perturber	544
 piloter	544
 pink	544	128
 plais	544	3
-podcast	544
 positivement	544
 possessions	544	512
 pou	544	64
@@ -16891,7 +16905,6 @@ branler	551	8192
 Broadway	551
 brothers	551
 brutalité	551	128
-bugs	551	256
 caporal	551	64
 carnage	551	64
 castle	551
@@ -19475,6 +19488,7 @@ brillantes	560	512
 brusque	560	199
 bruts	560	256
 bruxellois	560	320
+buguer	560
 bundesliga	560
 burke	560
 came	560	128
@@ -19683,10 +19697,12 @@ sacrées	560	512
 saisissait	560	4
 saucisses	560	512
 savoureux	560	320
+scroller	560
 servez	560	16
 significations	560	512
 simplifié	560
 simuler	560
+slider	560
 small	560
 Snapchat	560
 software	560
@@ -20539,7 +20555,6 @@ persos	563	768
 phobie	563	128
 piques	563	770
 piston	563	64
-playlist	563
 potager	563	64
 pourriture	563	128
 prirent	563	32
@@ -20930,7 +20945,6 @@ trailer	564
 traîné	564
 tropez	564
 Troy	564
-update	564	128
 utilisons	564	8
 vaincus	564	256
 validée	564	128
@@ -29983,7 +29997,6 @@ similitude	587	128
 sinus	587	320
 situant	587
 slovène	587	128
-snap	587
 somptueuse	587	128
 soudés	587	256
 sous-marine	587	128
@@ -36864,7 +36877,6 @@ sigma	601
 Siméon	601
 sinistrés	601	256
 sitter	601
-slide	601
 sombré	601
 sommeils	601	256
 songez	601	16
@@ -44226,7 +44238,6 @@ individualités	614	512
 induites	614
 informées	614	512
 insatisfait	614	64
-insta	614
 instit	614	192
 intellos	614	768
 intestinaux	614	256
@@ -50250,7 +50261,6 @@ eads	623
 efficiente	623	128
 ellipses	623	512
 embauchent	623	32
-emoji	623
 emparez	623	16
 empathique	623	192
 empoisonneur	623	64
@@ -56879,7 +56889,6 @@ schindler	631
 scindé	631
 sciure	631	128
 sciés	631
-screenshot	631
 scélérat	631	64
 secouent	631	32
 seigneurial	631	64
@@ -58093,7 +58102,6 @@ efforçant	633
 effraies	633	514
 ela	633
 emmitouflé	633	64
-emojis	633
 empiétements	633	256
 empocha	633	4
 empressait	633	4
@@ -60816,7 +60824,6 @@ larbins	636	256
 lavages	636	256
 lehmann	636
 leste	636	198
-liker	636
 loden	636	64
 looser	636	64
 Loretta	636
@@ -64671,6 +64678,7 @@ sursautait	640	4
 survivras	640	2
 survivrez	640	16
 survivront	640	32
+swiped	640
 sédentarité	640	128
 sélectionneurs	640
 t'approches	640	514
@@ -81094,7 +81102,6 @@ scandés	656
 schelling	656
 scholl	656
 scintille	656	6
-scroll	656
 scrutent	656	32
 searle	656
 seco	656

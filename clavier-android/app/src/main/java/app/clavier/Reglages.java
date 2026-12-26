@@ -182,10 +182,17 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         ui.toggle(c, "trail", "Trace lumineuse", null, true);
         ui.toggle(c, "autoSpace", "Espace automatique après un mot glissé", "Le mot suivant se détache tout seul, glissé ou tapé", true);
         ui.toggle(c, "swipeDeleteWord", "Effacer retire tout le mot glissé", null, true);
-        ui.slider(c, "swipeShape", "Importance du tracé", 20, 200, 90, "");
-        ui.slider(c, "swipeFreq", "Importance des mots courants", 10, 150, 55, "");
-        ui.slider(c, "swipeTol", "Tolérance", 60, 160, 100, " %");
+        ui.slider(c, "swipeShape", "Importance du tracé", 20, 200, 50, "");
+        ui.slider(c, "swipeFreq", "Importance des mots courants", 10, 150, 80, "");
+        ui.slider(c, "swipeTol", "Tolérance", 60, 160, 120, " %");
         hint(c, "Mauvais mot mais tracé précis : montez le tracé. Mots rares proposés trop souvent : montez les mots courants. Mot non reconnu : montez la tolérance.");
+        ui.toggle(c, "rec", "Enregistrer mes tracés", "Les 300 derniers mots glissés, pour régler le swipe sur votre geste. Rien ne part tout seul.", false);
+        LinearLayout tr = new LinearLayout(this);
+        LinearLayout.LayoutParams ltr = Ui.lp(0, -2, 1);
+        ltr.rightMargin = ui.px(8);
+        tr.addView(ui.button("Partager les tracés", false, v -> partagerTraces()), ltr);
+        tr.addView(ui.button("Effacer", false, v -> { Traces.effacer(this); android.widget.Toast.makeText(this, "Tracés effacés", android.widget.Toast.LENGTH_SHORT).show(); }), Ui.lp(-2, -2, 0));
+        c.addView(tr, Ui.lp(-1, -2, 0));
 
         c = card("Frappe");
         ui.choice(c, "autocorrect", "Correction automatique", new String[]{"0", "1", "2"}, new String[]{"Non", "Douce", "Forte"}, 1);
@@ -474,5 +481,12 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         StringBuilder s = new StringBuilder(l.isEmpty() ? "Aucun mot pour l'instant." : "");
         for (int i = 0; i < Math.min(300, l.size()); i++) s.append(l.get(i)[0]).append("  ").append(l.get(i)[1]).append('\n');
         new AlertDialog.Builder(this).setTitle("Mots les plus utilisés").setMessage(s).setPositiveButton("Fermer", null).show();
+    }
+
+    private void partagerTraces() {
+        String t = Traces.lire(this);
+        if (t.isEmpty()) { android.widget.Toast.makeText(this, "Aucun tracé : activez l'option puis glissez quelques phrases", android.widget.Toast.LENGTH_LONG).show(); return; }
+        startActivity(android.content.Intent.createChooser(new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_TEXT, t), "Partager les tracés"));
     }
 }
