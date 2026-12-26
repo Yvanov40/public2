@@ -246,6 +246,14 @@ public final class Dico {
         dirty = true;
     }
 
+    /** Mot glissé, choisi par le clavier : un mot rare est peut-être une erreur, il ne compte que si on le choisit soi-même. */
+    public synchronized void usedAuto(String w) {
+        int i = indexOf(w);
+        if (i >= 0 && i < nMain && cb[i] <= RARE) used(w, false);
+    }
+
+    private static final int RARE = 430;
+
     /** Le clavier avait mal choisi : ce mot n'a pas été voulu. */
     public synchronized void unused(String w) {
         int i = indexOf(w);
@@ -311,7 +319,9 @@ public final class Dico {
         if (!f.exists()) return;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
             String line;
+            boolean sain = false;
             while ((line = r.readLine()) != null) {
+                if (line.equals("#2")) { sain = true; continue; }
                 String[] p = line.split("\t");
                 if (p.length < 2) continue;
                 int c = Integer.parseInt(p[1]);
@@ -323,6 +333,8 @@ public final class Dico {
                     if (m != null && p[0].equals(norm(p[0])) && cb[m] < 430) { dirty = true; continue; }
                     i = addExtra(p[0], 430);
                 }
+                // avant, les mots rares mal devinés en glissant étaient appris : on repart de zéro pour eux
+                if (!sain) { dirty = true; if (i < nMain && cb[i] > RARE) continue; }
                 usage[i] = c;
             }
         } catch (Exception ignored) {
@@ -334,6 +346,7 @@ public final class Dico {
         // fichier provisoire puis renommage : jamais de fichier à moitié écrit si l'appli est coupée
         File tmp = new File(f.getPath() + ".tmp");
         try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
+            w.write("#2\n");
             for (int i = 0; i < n; i++) {
                 if (i >= nMain && cb[i] >= 2000) continue;
                 if (usage[i] > 0 || i >= nMain) w.write(words[i] + "\t" + usage[i] + "\n");

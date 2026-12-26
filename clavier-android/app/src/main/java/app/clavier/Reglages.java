@@ -462,6 +462,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         new AlertDialog.Builder(this).setMessage("Effacer tous les mots appris et l'historique de frappe ?")
                 .setPositiveButton("Effacer", (d, w) -> {
                     new File(getFilesDir(), "appris.txt").delete();
+                    getSharedPreferences("geste", MODE_PRIVATE).edit().clear().apply();
                     sp.edit().putLong("reset", System.currentTimeMillis()).apply();
                 })
                 .setNegativeButton("Annuler", null).show();

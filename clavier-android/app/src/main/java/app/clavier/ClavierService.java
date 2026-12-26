@@ -136,6 +136,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private void applySwipePrefs() {
         swipe.freqW = p.swipeFreq / 100.0;
+        android.content.SharedPreferences g = getSharedPreferences("geste", MODE_PRIVATE);
+        swipe.biasX = g.getFloat("x", 0);
+        swipe.biasY = g.getFloat("y", 0);
         swipe.shapeW = p.swipeShape / 10.0;
         swipe.tolerance = p.swipeTol / 100.0;
     }
@@ -607,11 +610,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
         past = me;
         if (!out.equals(typed)) { undoTyped = typed; undoCorrected = out; } else undoTyped = null;
-        if (!noLearn && dico() != null) for (String w : out.split(" ")) dico().used(w, false);
+        if (!noLearn && dico() != null) for (String w : out.split(" ")) { if (wordSwiped) dico().usedAuto(w); else dico().used(w, false); }
+        if (wordSwiped && correct) adapter(word.toString());
         if (p.rec && !noLearn && wordSwiped && lastPts != null) {
             Traces.ajouter(this, p.layout, word.toString(), swipeCands == null || swipeCands.isEmpty() ? "" : swipeCands.get(0).w, lastPts, lastPts.length / 2);
-            lastPts = null;
         }
+        lastPts = null;
         prevRaw = wordSwiped || !correct || out.contains(" ") ? null : (f != null && f.merge ? out : typed);
         prevOut = out;
         resetWord();
@@ -920,6 +924,13 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         wordSwiped = false;
     }
 
+    /** Le doigt vise souvent un peu à côté, toujours du même côté : le mot gardé dit de combien. */
+    private void adapter(String mot) {
+        if (lastPts == null || noLearn || view == null) return;
+        swipe.adapt(swipe.offset(mot, lastPts, lastPts.length / 2, view.centers()));
+        getSharedPreferences("geste", MODE_PRIVATE).edit().putFloat("x", swipe.biasX).putFloat("y", swipe.biasY).apply();
+    }
+
     private List<Dico.Cand> decode(float[] pts, int count) {
         InputConnection ic = ic();
         CharSequence b = ic == null ? null : ic.getTextBeforeCursor(60, 0);
@@ -1082,6 +1093,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         lastSpaceAfterWord = true;
         lastSpaceTime = System.currentTimeMillis();
         if (!noLearn && dico() != null) dico().used(w, w.equals(typed));
+        if (wordSwiped) adapter(w);
+        lastPts = null;
         resetWord();
         undoTyped = null;
         updateShift();
