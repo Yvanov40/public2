@@ -122,6 +122,19 @@ final class DepthMap {
                 + (d[y1 * w + x0] * (1 - fx) + d[y1 * w + x1] * fx) * fy;
     }
 
+    /** Plus grand décalage (px) avant que deux points voisins du maillage ne se croisent. */
+    static float limit(float[] depth, int nx, int ny, float w, float h) {
+        float gx = 1e-4f, gy = 1e-4f;
+        for (int j = 0; j <= ny; j++) {
+            for (int i = 0; i <= nx; i++) {
+                int k = j * (nx + 1) + i;
+                if (i < nx) gx = Math.max(gx, Math.abs(depth[k + 1] - depth[k]));
+                if (j < ny) gy = Math.max(gy, Math.abs(depth[k + nx + 1] - depth[k]));
+            }
+        }
+        return 0.7f / 1.8f * Math.min(w / nx / gx, h / ny / gy);
+    }
+
     /**
      * Sommets du maillage (nx+1)×(ny+1) d'une photo W×H, vue sous l'inclinaison (tx, ty) de −1 à 1 :
      * le proche part à l'opposé du loin, de {@code amp} pixels au plus. {@code out} : x, y, x, y…

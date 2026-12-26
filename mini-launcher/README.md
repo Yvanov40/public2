@@ -63,6 +63,10 @@ une photo dont le proche glisse devant le lointain. La profondeur est estimée s
 (détachement des bords, netteté, hauteur) et la photo se déforme par un maillage, sans déchirure.
 Android interdit aux applis de lire le fond du téléphone : la photo se choisit donc ici.
 
+19.4 : relief plus fort et indépendant de la cadence du capteur ; la photo bouge aussi quelques secondes toute
+seule au retour sur l'accueil (réglage « Mouvement ») ; choix de la photo depuis le menu de l'accueil > Fond
+d'écran ; lumières plus foncées sur un fond clair.
+
 ## Verre vivant partout (18.2)
 
 Les animations de la recherche (`Glass.java`) vont aussi dans les dossiers et bulles, la carte de

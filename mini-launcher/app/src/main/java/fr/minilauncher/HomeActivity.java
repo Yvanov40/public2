@@ -867,6 +867,44 @@ public final class HomeActivity extends Activity
         startSensors();
     }
 
+    /** Fond d'écran : la photo en 3D du launcher, ou le fond du téléphone. */
+    private void wallpaperMenu() {
+        Store st = Store.get(this);
+        boolean on = Relief.covers(this);
+        List<String> names = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        names.add(on ? "Changer la photo en 3D…" : "Photo en 3D…");
+        acts.add(() -> Relief.pick(this));
+        if (on) {
+            names.add("Enlever la photo en 3D");
+            acts.add(() -> {
+                st.setNum("relief", 0);
+                reliefChanged();
+            });
+        } else if (Relief.hasPhoto(this)) {
+            names.add("Remettre ma photo en 3D");
+            acts.add(() -> {
+                st.setNum("relief", 2);
+                reliefChanged();
+            });
+        }
+        names.add("Fond du téléphone…");
+        acts.add(() -> {
+            try {
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Fond d'écran"));
+            } catch (RuntimeException e) {
+                Toast.makeText(this, "Aucune appli ne sait changer le fond d'écran", Toast.LENGTH_SHORT).show();
+            }
+        });
+        Sheet.list(this, "Fond d'écran", names.toArray(new String[0]), i -> acts.get(i).run());
+    }
+
+    private void reliefChanged() {
+        relief.reload();
+        applyAppearance();
+        startSensors();
+    }
+
     /** Capteurs d'inclinaison et de secousse, selon les réglages. */
     private void startSensors() {
         if (depth == null) {
@@ -1100,12 +1138,7 @@ public final class HomeActivity extends Activity
             if (locked) lockedToast.run();
             else pickWidget();
         }});
-        acts.add(new Object[]{"◩", "Fond d'écran", false, (Runnable) () -> {
-            try {
-                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Fond d'écran"));
-            } catch (ActivityNotFoundException ignored) {
-            }
-        }});
+        acts.add(new Object[]{"◩", "Fond d'écran", false, (Runnable) this::wallpaperMenu});
         acts.add(new Object[]{locked ? "🔓" : "🔒", locked ? "Déverrouiller la disposition" : "Verrouiller la disposition",
                 false, (Runnable) () -> {
             st.setFlag(Store.HOME_LOCKED, !locked);
@@ -1309,6 +1342,10 @@ public final class HomeActivity extends Activity
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == Relief.PICK) {
+            Relief.picked(this, resultCode, data, this::reliefChanged);
+            return;
+        }
         if (requestCode == Minis.REQ_PHOTO) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) Minis.savePhoto(this, data.getData());
             return;

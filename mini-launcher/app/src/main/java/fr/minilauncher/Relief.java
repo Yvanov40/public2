@@ -29,6 +29,7 @@ import java.util.Random;
  */
 final class Relief extends View {
 
+    static final String[] MOVES = {"Quand j'incline", "Aussi au retour sur l'accueil", "Tout le temps"};
     static final String[] NAMES = {"Désactivé", "Lumières flottantes", "Photo en relief", "Photo et lumières"};
     private static final int NX = 36, NY = 80, DW = 54, DH = 120;
 
@@ -42,6 +43,9 @@ final class Relief extends View {
     private final float[] verts = new float[(NX + 1) * (NY + 1) * 2];
     private long loaded = -1;
     private float goalX, goalY, x, y;
+    private long shownAt;      // retour sur l'accueil : la caméra bouge un moment toute seule
+    private static final long SWAY = 7000;
+    private float limit = Float.MAX_VALUE; // au-delà, la photo se replierait sur elle-même
     /** x, y (0..1), distance (0 loin, 1 proche), phase. */
     private final float[][] orbs = new float[34][4];
     private RadialGradient soft, crisp;
@@ -84,6 +88,7 @@ final class Relief extends View {
 
     /** Relit la photo si elle a changé (retour sur l'accueil). */
     void reload() {
+        shownAt = SystemClock.uptimeMillis();
         invalidate();
         Context app = getContext().getApplicationContext();
         if (!covers(app)) {
@@ -102,6 +107,8 @@ final class Relief extends View {
                 if (loaded != stamp) return;
                 photo = b;
                 depth = d;
+                limit = DepthMap.limit(d, NX, NY, getWidth(), getHeight());
+                shownAt = SystemClock.uptimeMillis();
                 invalidate();
             });
         }, "relief").start();
@@ -137,25 +144,39 @@ final class Relief extends View {
         int mode = mode(getContext());
         if (mode == 0) return;
         boolean still = store.speedFactor() == 0f;
-        x = still ? 0f : x + (goalX - x) * 0.35f;
-        y = still ? 0f : y + (goalY - y) * 0.35f;
+        long now = SystemClock.uptimeMillis();
+        int moves = store.num("reliefMove", 1);
+        float sway = still || moves == 0 ? 0f : moves == 2 ? 0.75f
+                : (float) Math.sin(Math.PI * Math.min(1f, (now - shownAt) / (float) SWAY));
+        // L'inclinaison compte davantage ici que pour les icônes : une dizaine de degrés suffit.
+        float gx = clamp(goalX * 1.8f + sway * 0.85f * (float) Math.sin(now / 620.0)),
+                gy = clamp(goalY * 1.8f + sway * 0.5f * (float) Math.cos(now / 830.0));
+        x = still ? 0f : x + (gx - x) * 0.3f;
+        y = still ? 0f : y + (gy - y) * 0.3f;
         float force = store.num("reliefForce", 100) / 100f;
         if (mode >= 2 && photo != null) {
-            DepthMap.mesh(depth, NX, NY, getWidth(), getHeight(), x, y, 16 * dp * force, verts);
+            DepthMap.mesh(depth, NX, NY, getWidth(), getHeight(), x, y, Math.min(limit, 27 * dp * force), verts);
             c.drawBitmapMesh(photo, NX, NY, verts, 0, null, 0, photoPaint);
         }
         if (mode != 2) drawOrbs(c, force, still);
         if (Sheet.typing) return;
-        if (!still && (Math.abs(goalX - x) > 0.002f || Math.abs(goalY - y) > 0.002f)) postInvalidateOnAnimation();
+        boolean chase = Math.abs(gx - x) > 0.002f || Math.abs(gy - y) > 0.002f;
+        if (!still && sway > 0.001f) postInvalidateDelayed(16); // lent : 60 images par seconde suffisent
+        else if (!still && chase) postInvalidateOnAnimation();
         else if (mode != 2 && !still) postInvalidateDelayed(33);
+    }
+
+    private static float clamp(float v) {
+        return Math.max(-1f, Math.min(1f, v));
     }
 
     /** Lumières : loin, petites et nettes, presque immobiles ; près, grandes, floues et mobiles. */
     private void drawOrbs(Canvas c, float force, boolean still) {
-        int accent = store.accent();
+        boolean pale = HomeGrid.darkText; // fond clair : des lumières plus foncées, sinon elles s'y perdent
+        int accent = pale ? Tools.blend(store.accent() | 0xFF000000, 0xFF20306E, 0.45f) : store.accent();
         if (soft == null || gradFor != accent) {
             gradFor = accent;
-            int hot = Tools.blend(accent | 0xFF000000, Color.WHITE, 0.6f);
+            int hot = pale ? accent : Tools.blend(accent | 0xFF000000, Color.WHITE, 0.6f);
             soft = new RadialGradient(0, 0, 1f, new int[]{Tools.withAlpha(accent, 120), Tools.withAlpha(accent, 90),
                     Tools.withAlpha(accent, 0)}, new float[]{0f, 0.7f, 1f}, Shader.TileMode.CLAMP);
             crisp = new RadialGradient(0, 0, 1f, new int[]{Tools.withAlpha(hot, 255), Tools.withAlpha(accent, 90),
@@ -177,12 +198,40 @@ final class Relief extends View {
             m.postTranslate(ox, oy);
             g.setLocalMatrix(m);
             orb.setShader(g);
-            orb.setAlpha((int) (255 * tw * (near > 0.35f ? 0.55f - 0.25f * near : 0.75f)));
+            orb.setAlpha((int) (255 * tw * (near > 0.35f ? (pale ? 0.95f - 0.3f * near : 0.55f - 0.25f * near) : pale ? 1f : 0.75f)));
             c.drawCircle(ox, oy, rad, orb);
         }
     }
 
     // ------------------------------------------------------------ photo
+
+    static final int PICK = 92;
+
+    /** Ouvre la galerie ; la réponse arrive dans onActivityResult (PICK), à passer à picked. */
+    static void pick(android.app.Activity a) {
+        android.content.Intent i = android.os.Build.VERSION.SDK_INT >= 33
+                ? new android.content.Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
+                : new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT)
+                        .addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        try {
+            a.startActivityForResult(i, PICK);
+        } catch (android.content.ActivityNotFoundException e) {
+            android.widget.Toast.makeText(a, "Aucune galerie trouvée", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    static void picked(android.app.Activity a, int result, android.content.Intent data, Runnable after) {
+        if (result != android.app.Activity.RESULT_OK || data == null || data.getData() == null) return;
+        android.widget.Toast.makeText(a, "Calcul du relief…", android.widget.Toast.LENGTH_SHORT).show();
+        Store st = Store.get(a);
+        importPhoto(a, data.getData(), ok -> {
+            if (ok && mode(a) < 2) st.setNum("relief", 2);
+            android.widget.Toast.makeText(a, ok ? "Photo en 3D prête sur l'accueil" : "Cette image n'a pas pu être lue",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            if (ok && !a.isDestroyed()) after.run();
+        });
+    }
 
     interface Done {
         void onDone(boolean ok);

@@ -22,6 +22,7 @@ final class Depth implements SensorEventListener {
     private float baseP = Float.NaN, baseR, curX, curY;
     private float lift; // décalage vers le bas en plus (accueil à portée de pouce)
     private boolean running;
+    private long lastAt; // dernière mesure (ns)
     /** Les plans bougent-ils (effet de profondeur) ? Sinon seul le reflet suit l'inclinaison. */
     boolean move = true;
     /** Reçoit l'inclinaison lissée (−1..1), pour les reflets. */
@@ -65,6 +66,7 @@ final class Depth implements SensorEventListener {
         if (sm != null) sm.unregisterListener(this);
         running = false;
         baseP = Float.NaN;
+        lastAt = 0;
         curX = curY = 0;
         if (tilt != null) tilt.onTilt(0, 0);
         if (token != null && token.getWindowToken() != null) {
@@ -86,12 +88,16 @@ final class Depth implements SensorEventListener {
             baseP = pitch;
             baseR = roll;
         }
-        // Le repos rattrape doucement la tenue actuelle (environ 2 s).
-        baseP += (pitch - baseP) * 0.02f;
-        baseR += (roll - baseR) * 0.02f;
+        // Le repos rattrape doucement la tenue actuelle (environ 3 s), quelle que soit la cadence du
+        // capteur : certains téléphones envoient 50 mesures par seconde, d'autres 400.
+        float dt = lastAt == 0 ? 0.02f : Math.max(0f, Math.min(0.1f, (e.timestamp - lastAt) / 1e9f));
+        lastAt = e.timestamp;
+        float rest = 1f - (float) Math.exp(-dt / 3f), quick = 1f - (float) Math.exp(-dt / 0.09f);
+        baseP += (pitch - baseP) * rest;
+        baseR += (roll - baseR) * rest;
         float tx = clamp((roll - baseR) / 0.35f), ty = clamp((pitch - baseP) / 0.35f);
-        curX += (tx - curX) * 0.2f;
-        curY += (ty - curY) * 0.2f;
+        curX += (tx - curX) * quick;
+        curY += (ty - curY) * quick;
         if (Sheet.typing) { // l'accueil est caché : seul le reflet du panneau suit
             FolderWheelView.setTilt(curX, curY);
             return;
