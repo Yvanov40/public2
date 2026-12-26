@@ -43,8 +43,25 @@ android {
         noCompress 'txt'
     }
 
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                maxHeapSize = '2g'
+                maxParallelForks = 2
+                testLogging { events 'passed', 'failed'; exceptionFormat 'full' }
+            }
+        }
+    }
+
     lint {
         abortOnError false
         checkReleaseBuilds false
     }
+}
+
+dependencies {
+    // tests seulement : l'appli elle-même n'a aucune dépendance
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
 }

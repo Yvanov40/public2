@@ -1,0 +1,60 @@
+name: Tests Clavier
+
+# Vérifie la saisie (swipe, corrections, T9…) et dessine le clavier dans tous ses états (planches rangées dans clavier-android/captures).
+on:
+  push:
+    paths:
+      - 'clavier-android/**'
+      - '!clavier-android/captures/**'
+      - '.github/workflows/clavier-tests.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clavier-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clavier-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+          cache-read-only: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.16-sdk35
+      - id: t
+        run: |
+          mkdir -p captures
+          set -o pipefail
+          gradle testReleaseUnitTest --console=plain 2>&1 | tee /tmp/log.txt
+      - name: Ranger les planches et le résultat
+        if: ${{ !cancelled() }}
+        run: |
+          rm -f captures/*
+          grep -vE '^\s+at (org.junit|java|jdk|org.gradle|org.robolectric)|^$|UP-TO-DATE|NO-SOURCE' /tmp/log.txt | tail -150 | cut -c1-300 > captures/resultat.txt || true
+          sudo apt-get install -y -qq imagemagick > /dev/null 2>&1 || true
+          cd app/build/captures 2>/dev/null || cd /tmp
+          for g in theme g p r; do
+            ls $g-*.png > /dev/null 2>&1 || continue
+            case $g in r) t=2x1; w=640;; p) t=1x1; w=786;; *) t=3x; w=560;; esac
+            montage -label '%t' $g-*.png -resize ${w}x -tile $t -geometry +8+8 -background '#888' -quality 84 "$GITHUB_WORKSPACE/clavier-android/captures/$g.jpg"
+          done
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A clavier-android/captures
+          git commit -qm "Clavier : captures des tests" || exit 0
+          git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"

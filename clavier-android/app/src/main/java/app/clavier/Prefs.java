@@ -8,8 +8,8 @@ public final class Prefs {
     public String layout, theme, dictLang;
     public boolean numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
             frenchSpace, preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
-            dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, swapPunct;
-    public int keyHeight, vibrate, longPress, autocorrect, oneHandWidth, swipeFreq, swipeShape, swipeTol, bottomPad;
+            dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, swapPunct, anim, live, borders, bold, majAuto, majInstall;
+    public int keyHeight, vibrate, longPress, autocorrect, oneHandWidth, swipeFreq, swipeShape, swipeTol, bottomPad, radius;
 
     public static SharedPreferences sp(Context c) {
         return c.getSharedPreferences("reglages", Context.MODE_PRIVATE);
@@ -44,6 +44,13 @@ public final class Prefs {
         p.t9Mode = s.getBoolean("t9Mode", false);
         p.learn = s.getBoolean("learn", true);
         p.swapPunct = s.getBoolean("swapPunct", true);
+        p.anim = s.getBoolean("anim", true);
+        p.live = s.getBoolean("live", true);
+        p.borders = s.getBoolean("borders", true);
+        p.bold = s.getBoolean("bold", false);
+        p.majAuto = s.getBoolean("majAuto", true);
+        p.majInstall = s.getBoolean("majInstall", false);
+        p.radius = s.getInt("radius", 10);
         p.keyHeight = s.getInt("keyHeight", 54);
         p.vibrate = s.getInt("vibrate", 12);
         p.longPress = s.getInt("longPress", 320);

@@ -1,6 +1,7 @@
 package app.clavier;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -11,6 +12,9 @@ import android.os.Looper;
 import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedText;
 import android.view.inputmethod.ExtractedTextRequest;
@@ -18,6 +22,7 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.InputMethodSubtype;
+import android.widget.FrameLayout;
 
 import java.io.File;
 import java.io.InputStream;
@@ -27,7 +32,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Le clavier : logique de saisie (mots en cours, corrections, swipe, T9, dictée). */
-public final class ClavierService extends InputMethodService implements ClavierView.Listener, Dictee.Callback,
+public class ClavierService extends InputMethodService implements ClavierView.Listener, Dictee.Callback,
         SharedPreferences.OnSharedPreferenceChangeListener {
 
     // Dictionnaire partagé (chargé une fois, en arrière-plan)
@@ -37,6 +42,8 @@ public final class ClavierService extends InputMethodService implements ClavierV
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private ClavierView view;
+    private FrameLayout root;
+    private Panneau panel;
     private Prefs p;
     private final Swipe swipe = new Swipe();
     private Dictee dictee;
@@ -62,6 +69,7 @@ public final class ClavierService extends InputMethodService implements ClavierV
     private boolean lastWasSpace, lastSpaceAfterWord;
     private long lastSpaceTime;
     private String dictPrefix = "";
+    private boolean dictOpen, dictCaps;
 
     // T9
     private final StringBuilder t9 = new StringBuilder();
@@ -92,14 +100,27 @@ public final class ClavierService extends InputMethodService implements ClavierV
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences s, String key) {
+        if (key != null && key.startsWith("maj")) {
+            if (view != null) main.post(this::updateBadge);
+            return;
+        }
         p = Prefs.load(this);
         applySwipePrefs();
         if ("english".equals(key)) loadDico();
+        if ("t9Mode".equals(key) && (page.equals("t9") || page.equals("lettres"))) {
+            if (word.length() > 0) commitWord(false);
+            t9Commit(false);
+            page = p.t9Mode ? "t9" : "lettres";
+        }
         if ("reset".equals(key) && dico() != null) {
             dico().clearLearning();
             saveUser();
         }
-        if (view != null) main.post(this::refreshLayout);
+        if (view != null) main.post(() -> {
+            refreshLayout();
+            showSuggestions();
+            if (panel != null) openPanel(false); // redessiné aux nouvelles couleurs
+        });
     }
 
     private void applySwipePrefs() {
@@ -147,9 +168,75 @@ public final class ClavierService extends InputMethodService implements ClavierV
     public View onCreateInputView() {
         view = new ClavierView(this);
         view.setListener(this);
+        panel = null;
+        root = new Racine(this);
+        root.addView(view, new FrameLayout.LayoutParams(-1, -2));
         refreshLayout();
-        return view;
+        updateBadge();
+        return root;
     }
+
+    /** Conteneur du clavier : laisse la place de la barre de navigation quand Android dessine dessous. */
+    private static final class Racine extends FrameLayout {
+        Racine(Context c) { super(c); }
+
+        @Override
+        public WindowInsets onApplyWindowInsets(WindowInsets in) {
+            int b = Build.VERSION.SDK_INT >= 30
+                    ? in.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.tappableElement()).bottom
+                    : in.getSystemWindowInsetBottom();
+            if (b != getPaddingBottom()) setPadding(0, 0, 0, b);
+            return in;
+        }
+    }
+
+    // ---------------------------------------------------------------- panneau rapide et mises à jour
+
+    private void openPanel(boolean entree) {
+        if (root == null) return;
+        if (word.length() > 0) commitWord(false);
+        t9Commit(false);
+        int[] pos = panel == null ? null : panel.position();
+        Ui.remove(panel);
+        panel = new Panneau(this, view.palette(), p, new Panneau.Actions() {
+            @Override public void fermer() { closePanel(true); }
+            @Override public void tousLesReglages(boolean maj) { openSettings("maj", maj); }
+        }, entree);
+        root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        if (pos != null) panel.replacer(pos);
+    }
+
+    private void closePanel(boolean anim) {
+        Panneau x = panel;
+        panel = null;
+        if (x != null) x.sortir(anim && p.anim, () -> Ui.remove(x));
+    }
+
+    private void openSettings(String extra, boolean on) {
+        closePanel(false);
+        requestHideSelf(0);
+        startActivity(new Intent(this, Reglages.class).putExtra(extra, on)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+    }
+
+    private void updateBadge() {
+        if (view != null) view.setBadge(MiseAJour.enAttente(this) != null);
+    }
+
+    private void checkUpdates() {
+        if (!p.majAuto || !MiseAJour.aVerifier(this)) return;
+        MiseAJour.verifier(this, (i, err) -> {
+            updateBadge();
+            if (i != null && view != null && word.length() == 0) view.message("Mise à jour disponible : ouvrez les réglages", 3500);
+        });
+    }
+
+    private final Runnable autoInstall = () -> {
+        MiseAJour.Info i = MiseAJour.enAttente(this);
+        if (i != null && p.majInstall && Build.VERSION.SDK_INT >= 31 && !isInputViewShown() && MiseAJour.autorisee(this)) {
+            MiseAJour.installer(this, i, true, null);
+        }
+    };
 
     @Override
     public boolean onEvaluateFullscreenMode() { return false; }
@@ -191,13 +278,33 @@ public final class ClavierService extends InputMethodService implements ClavierV
         refreshLayout();
         updateShift();
         showSuggestions();
+        main.removeCallbacks(autoInstall);
+        styleWindow();
+        checkUpdates();
+    }
+
+    /** Barre de navigation de la même couleur que le clavier. */
+    private void styleWindow() {
+        if (root == null || getWindow() == null || getWindow().getWindow() == null) return;
+        Palette c = view.palette();
+        root.setBackgroundColor(c.bg2);
+        Window w = getWindow().getWindow();
+        if (Build.VERSION.SDK_INT < 35) w.setNavigationBarColor(c.bg2);
+        if (Build.VERSION.SDK_INT >= 30 && w.getInsetsController() != null) {
+            int f = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            w.getInsetsController().setSystemBarsAppearance(c.dark ? 0 : f, f);
+        }
     }
 
     @Override
     public void onFinishInputView(boolean finishing) {
         super.onFinishInputView(finishing);
         stopDictation();
+        closePanel(false);
         saveUser();
+        // l'installation ferme le clavier : on attend qu'il ne serve plus
+        main.removeCallbacks(autoInstall);
+        main.postDelayed(autoInstall, 20000);
     }
 
     @Override
@@ -213,7 +320,7 @@ public final class ClavierService extends InputMethodService implements ClavierV
         selStart = ns;
         selEnd = ne;
         boolean composing = word.length() > 0 || t9.length() > 0;
-        if (composing && (ns != ne || (ce >= 0 && ns != ce) || cs < 0)) {
+        if (composing && (ns != ne || ce >= 0 && ns != ce || cs < 0 && !stillThere())) {
             // le curseur a bougé ailleurs : on abandonne le mot en cours
             resetWord();
             t9.setLength(0);
@@ -221,10 +328,20 @@ public final class ClavierService extends InputMethodService implements ClavierV
             if (ic != null) ic.finishComposingText();
             showSuggestions();
         }
-        if (!composing && (ns != os)) {
-            undoTyped = null;
-        }
         if (word.length() == 0 && t9.length() == 0) updateShift();
+    }
+
+    /** Annonce en retard de l'appli (frappe rapide) : le mot en cours est-il toujours juste avant le curseur ? */
+    private boolean stillThere() {
+        InputConnection ic = ic();
+        String w = t9.length() > 0 ? t9Text() : word.toString();
+        CharSequence b = ic == null ? null : ic.getTextBeforeCursor(w.length(), 0);
+        return b != null && w.contentEquals(b);
+    }
+
+    private String t9Text() {
+        String w = t9c.isEmpty() ? "" : t9c.get(Math.min(t9i, t9c.size() - 1));
+        return w.substring(0, Math.min(w.length(), t9.length()));
     }
 
     private void refreshLayout() {
@@ -242,20 +359,21 @@ public final class ClavierService extends InputMethodService implements ClavierV
             default: d = Disposition.lettres(p.layout, p.numberRow, p.digitHints);
         }
         view.configure(p, d);
+        styleWindow();
         view.setShift(shift);
-        view.setEnterLabel(enterLabel());
+        view.setEnterIcon(enterIcon());
         view.setSpaceLabel(p.english ? "FR · EN" : "Français");
     }
 
-    private String enterLabel() {
-        if (multiLine && enterAction != EditorInfo.IME_ACTION_SEARCH && enterAction != EditorInfo.IME_ACTION_SEND) return "⏎";
+    private String enterIcon() {
+        if (multiLine && enterAction != EditorInfo.IME_ACTION_SEARCH && enterAction != EditorInfo.IME_ACTION_SEND) return Icones.ENTREE;
         switch (enterAction) {
-            case EditorInfo.IME_ACTION_GO: return "Aller";
-            case EditorInfo.IME_ACTION_SEARCH: return "🔍";
-            case EditorInfo.IME_ACTION_SEND: return "➤";
-            case EditorInfo.IME_ACTION_NEXT: return "➔";
-            case EditorInfo.IME_ACTION_DONE: return "✓";
-            default: return "⏎";
+            case EditorInfo.IME_ACTION_GO:
+            case EditorInfo.IME_ACTION_NEXT: return Icones.SUIVANT;
+            case EditorInfo.IME_ACTION_SEARCH: return Icones.LOUPE;
+            case EditorInfo.IME_ACTION_SEND: return Icones.ENVOYER;
+            case EditorInfo.IME_ACTION_DONE: return Icones.OK;
+            default: return Icones.ENTREE;
         }
     }
 
@@ -651,15 +769,26 @@ public final class ClavierService extends InputMethodService implements ClavierV
         wordSwiped = false;
     }
 
+    private List<Dico.Cand> decode(float[] pts, int count) {
+        float kw = view.keyW(), kh = view.keyH();
+        float[] u = new float[2 * count];
+        for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
+        return swipe.decode(dico(), u, count, view.centers(), 6);
+    }
+
+    @Override
+    public String onSwipeLive(float[] pts, int count) {
+        if (dico() == null) return null;
+        List<Dico.Cand> r = decode(pts, count);
+        return r.isEmpty() ? null : applyCase(r.get(0).w, shift > 0, shift == 2);
+    }
+
     @Override
     public void onSwipe(float[] pts, int count) {
         if (dictee != null && dictee.running()) stopDictation();
         Dico d = dico();
         if (d == null) { view.message("Dictionnaire en cours de chargement…", 1500); return; }
-        float kw = view.keyW(), kh = view.keyH();
-        float[] u = new float[2 * count];
-        for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
-        List<Dico.Cand> res = swipe.decode(d, u, count, view.centers(), 6);
+        List<Dico.Cand> res = decode(pts, count);
         if (res.isEmpty()) { view.message("Mot non reconnu", 1000); return; }
         InputConnection ic = ic();
         if (ic == null) return;
@@ -695,6 +824,11 @@ public final class ClavierService extends InputMethodService implements ClavierV
     @Override
     public boolean onLongPress(Disposition.Key k) {
         switch (k.code) {
+            case Disposition.SYM:
+            case Disposition.ABC:
+            case Disposition.MIC:
+                openPanel(true);
+                return true;
             case ' ': {
                 InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
                 if (imm != null) imm.showInputMethodPicker();
@@ -786,23 +920,15 @@ public final class ClavierService extends InputMethodService implements ClavierV
     @Override
     public void onTool(int code) {
         switch (code) {
-            case Disposition.SETTINGS: {
-                Intent i = new Intent(this, Reglages.class);
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(i);
+            case ClavierView.PANEL:
+                openPanel(true);
                 break;
-            }
             case Disposition.ONEHAND:
                 Prefs.sp(this).edit().putBoolean("oneHand", !p.oneHand).apply();
                 break;
-            case Disposition.T9: {
-                boolean on = !page.equals("t9");
-                if (!on) t9Commit(false);
-                Prefs.sp(this).edit().putBoolean("t9Mode", on).apply();
-                if (!page.equals("num")) page = on ? "t9" : "lettres";
-                refreshLayout();
+            case Disposition.T9:
+                Prefs.sp(this).edit().putBoolean("t9Mode", !p.t9Mode).apply();
                 break;
-            }
             case ClavierView.PASTE: {
                 InputConnection ic = ic();
                 if (ic != null) {
@@ -819,10 +945,10 @@ public final class ClavierService extends InputMethodService implements ClavierV
                 }
                 break;
             }
-            case -100:
+            case ClavierView.SIDE:
                 Prefs.sp(this).edit().putBoolean("oneHandRight", !p.oneHandRight).apply();
                 break;
-            case -101:
+            case ClavierView.EXIT_ONEHAND:
                 if (page.equals("t9")) onTool(Disposition.T9);
                 else Prefs.sp(this).edit().putBoolean("oneHand", false).apply();
                 break;
@@ -947,10 +1073,7 @@ public final class ClavierService extends InputMethodService implements ClavierV
     private void startDictation() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             view.message("Autorisez le micro (réglages du clavier)", 2500);
-            Intent i = new Intent(this, Reglages.class);
-            i.putExtra("micro", true);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
+            openSettings("micro", true);
             return;
         }
         if (!Dictee.available(this)) {
@@ -960,7 +1083,7 @@ public final class ClavierService extends InputMethodService implements ClavierV
         if (word.length() > 0) commitWord(true);
         if (t9.length() > 0) t9Commit(false);
         if (dictee == null) dictee = new Dictee(this, this);
-        dictPrefix = "";
+        dictOpen = false;
         view.setDictation(true, "");
         dictee.start(p.dictLang, p.dictContinuous, p.dictOffline);
     }
@@ -1006,17 +1129,21 @@ public final class ClavierService extends InputMethodService implements ClavierV
         InputConnection ic = ic();
         if (ic == null) return;
         view.setDictation(true, text);
-        if (text.isEmpty()) { ic.setComposingText("", 1); return; }
+        if (text.isEmpty()) { ic.setComposingText("", 1); dictOpen = false; return; }
+        if (!dictOpen) { // mesuré avant que le texte provisoire ne soit affiché
+            dictOpen = true;
+            dictPrefix = dictLead(text);
+            dictCaps = capsHere();
+        }
         String t = commands(text);
-        String lead = dictLead(t);
-        if (capsHere() || lead.isEmpty() && charBefore().isEmpty()) t = cap(t);
-        ic.setComposingText(lead + t, 1);
+        ic.setComposingText(dictPrefix + (dictCaps ? cap(t) : t), 1);
     }
 
     @Override
     public void onFinal(String text) {
         InputConnection ic = ic();
         if (ic == null) return;
+        dictOpen = false;
         String t = commands(text).trim();
         if (t.isEmpty()) { ic.setComposingText("", 1); return; }
         ic.setComposingText("", 1);

@@ -1,0 +1,44 @@
+package app.clavier;
+import android.content.*; import android.os.*; import android.text.*; import android.view.*; import android.view.inputmethod.*; import android.widget.*;
+import org.junit.*; import static org.junit.Assert.*; import org.junit.runner.*; import org.robolectric.*; import org.robolectric.shadows.*; import org.robolectric.util.ReflectionHelpers;
+import java.io.*; import java.util.*; import java.util.concurrent.atomic.*;
+/** Le vrai service, branché sur un vrai EditText, avec les annonces de curseur différées comme sur un téléphone. */
+@RunWith(RobolectricTestRunner.class)
+public class SaisieTest {
+  ClavierService s; EditText e; InputConnection ic; ClavierView v; int[] sel={0,0}; EditorInfo ei; boolean lent;
+  static Dico D;
+  @Before public void init() throws Exception {
+    s=Robolectric.setupService(Srv.class); e=new EditText(s); e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+    e.setText("",TextView.BufferType.EDITABLE); ei=new EditorInfo(); ic=e.onCreateInputConnection(ei); Srv.ic=ic;
+    Dico d=new Dico(); d.load(new InputStream[]{new FileInputStream("src/main/assets/fr.txt")},new int[]{0});
+    AtomicReference<Dico> r=ReflectionHelpers.getStaticField(ClavierService.class,"DICO"); r.set(d); D=d;
+    Prefs.sp(s).edit().putBoolean("majAuto",false).putString("theme","sombre").commit();
+    View root=s.onCreateInputView(); v=ReflectionHelpers.getField(s,"view"); s.onStartInputView(ei,false); lay(root);
+  }
+  View root; void lay(View r){ root=r; r.measure(View.MeasureSpec.makeMeasureSpec(1179,View.MeasureSpec.EXACTLY),0); r.layout(0,0,1179,r.getMeasuredHeight()); }
+  void sync(){ int a=e.getSelectionStart(),b=e.getSelectionEnd(); if(a!=sel[0]||b!=sel[1]){ int cs=BaseInputConnection.getComposingSpanStart(e.getText()),ce=BaseInputConnection.getComposingSpanEnd(e.getText()); int os=sel[0],oe=sel[1]; sel[0]=a;sel[1]=b; s.onUpdateSelection(os,oe,a,b,cs,ce);} }
+  void idle(int ms){ ShadowLooper.idleMainLooper(ms,java.util.concurrent.TimeUnit.MILLISECONDS); }
+  Disposition.Key k(int code){ for(List<Disposition.Key> r:v.disposition().rows) for(Disposition.Key q:r) if(q.code==code) return q; throw new RuntimeException(""+code); }
+  void ev(int a,float x,float y){ MotionEvent m=MotionEvent.obtain(0,SystemClock.uptimeMillis(),a,x,y,0); v.dispatchTouchEvent(m); m.recycle(); }
+  void tap(int code){ lay(root); Disposition.Key q=k(code); ev(0,q.cx(),q.cy()); idle(30); ev(1,q.cx(),q.cy()); if(!lent) sync(); idle(30); }
+  void type(String t){ for(char c:t.toCharArray()) tap(c); }
+  void hold(int code){ lay(root); Disposition.Key q=k(code); ev(0,q.cx(),q.cy()); idle(500); ev(1,q.cx(),q.cy()); sync(); idle(30);}
+  void glide(String w){ lay(root); float px=k(w.charAt(0)).cx(),py=k(w.charAt(0)).cy(); ev(0,px,py); for(char ch:w.substring(1).toCharArray()){ float x=k(ch).cx(),y=k(ch).cy(); for(int i=1;i<=8;i++){idle(8);ev(2,px+(x-px)*i/8,py+(y-py)*i/8);} px=x;py=y;} ev(1,px,py); sync(); idle(30);}
+  String txt(){ return e.getText().toString(); }
+  @Test public void corrige(){ type("ca etait "); assertEquals("Ça était ",txt()); }
+  @Test public void annule(){ type("bonjoir "); assertEquals("Bonjour ",txt()); tap(Disposition.DEL); assertEquals("Bonjoir",txt()); }
+  @Test public void swipe(){ glide("bonjour"); glide("tout"); glide("monde"); assertEquals("Bonjour tout monde",txt()); type("."); assertEquals("Bonjour tout monde.",txt()); glide("merci"); assertEquals("Bonjour tout monde. Merci",txt()); tap(Disposition.DEL); assertEquals("Bonjour tout monde. ",txt()); }
+  @Test public void ponctuation(){ type("salut ,"); assertEquals("Salut, ",txt()); type("oui  "); assertEquals("Salut, oui. ",txt()); }
+  @Test public void elision(){ type("j'aime l'eau "); assertEquals("J'aime l'eau ",txt()); }
+  @Test public void rapide(){ // annonces de curseur en retard
+    type("oui "); lent=true; tap('m'); s.onUpdateSelection(3,3,4,4,-1,-1); lent=true; tap('e'); tap('r'); lent=false; sel[0]=sel[1]=e.getSelectionStart(); type("ci "); assertEquals("Oui merci ",txt()); }
+  @Test public void accent(){ type("caf"); hold('e'); type(" "); assertEquals("Café ",txt()); }
+  @Test public void t9(){ Prefs.sp(s).edit().putBoolean("t9Mode",true).commit(); idle(50); assertEquals("t9",v.disposition().name); for(char c:"2665687".toCharArray()) tap(c); tap(' '); assertEquals("Bonjour ",txt()); }
+  @Test public void panneau(){ hold(Disposition.SYM); idle(400); assertNotNull(ReflectionHelpers.getField(s,"panel")); Prefs.sp(s).edit().putString("theme","aurore").commit(); idle(400); assertEquals(2,((ViewGroup)root).getChildCount()); assertEquals("azerty",v.disposition().name); ReflectionHelpers.callInstanceMethod(s,"closePanel",ReflectionHelpers.ClassParameter.from(boolean.class,true)); idle(400); assertEquals(1,((ViewGroup)root).getChildCount()); type("oui"); assertEquals("Oui",txt()); }
+  @Test public void curseurAilleurs(){ type("bonjour"); e.setSelection(2); sync(); type("x"); assertEquals("Boxnjour",txt()); }
+  @Test public void maj() throws Exception {
+    MiseAJour.Info i=MiseAJour.lire("{\"body\":\"notes\",\"assets\":[{\"name\":\"clavier-v9.apk\",\"digest\":\"sha256:ab\",\"browser_download_url\":\"https://x/9\"},{\"name\":\"clavier-v12.apk\",\"digest\":null,\"browser_download_url\":\"https://x/12\"},{\"name\":\"clavier.apk\",\"digest\":null,\"browser_download_url\":\"https://x\"}]}");
+    assertEquals(12,i.version); assertEquals("https://x/12",i.url); assertEquals("",i.sha); assertEquals("notes",i.notes);
+  }
+  public static class Srv extends ClavierService { static InputConnection ic; @Override public InputConnection getCurrentInputConnection(){return ic;} }
+}

@@ -1,15 +1,16 @@
 package app.clavier;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.media.AudioManager;
-import android.os.Build;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.MotionEvent;
@@ -17,16 +18,19 @@ import android.view.View;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/** La vue du clavier : barre de suggestions + touches, dessin et gestes. */
+/** La vue du clavier : barre du haut + touches, dessin, animations et gestes. */
 public final class ClavierView extends View {
 
-    public static final int PASTE = -15, SWITCH_IME = -16, EMOJI = -17;
+    public static final int PASTE = -15, SWITCH_IME = -16, PANEL = -17, SIDE = -100, EXIT_ONEHAND = -101;
 
     public interface Listener {
         void onKey(Disposition.Key k, float x, float y);
         void onText(String s);
         void onSwipe(float[] pts, int count);
+        /** Mot deviné pendant le geste (ou null). */
+        String onSwipeLive(float[] pts, int count);
         boolean onLongPress(Disposition.Key k);
         void onCursor(int delta);
         void onDeleteWords(int n);
@@ -38,28 +42,38 @@ public final class ClavierView extends View {
     private Listener listener;
     private Disposition disp;
     private Prefs prefs;
+    private Palette pal;
+    private String palId = "";
     private final float dp;
 
-    // couleurs
-    private int cBg, cKey, cKeySpecial, cKeyPressed, cText, cTextDim, cAccent, cStrip, cTrail, cShadow;
-    private final Paint pKey = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pTrail = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pIcon = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pBg = new Paint();
+    private final Paint pAccent = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rf = new RectF();
-    private final Path path = new Path();
+    private final Path ribbon = new Path();
+    private final Typeface tfNormal = Typeface.create("sans-serif", Typeface.NORMAL);
+    private final Typeface tfMedium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
-    // géométrie
-    private float stripH, rowH, areaX, areaW, keyW = 1, keyH = 1;
+    // géométrie (cible) et zone réellement dessinée (animée)
+    private float stripH, rowH, areaX, areaW, drawX, drawW, keyW = 1, keyH = 1;
     private int shift;
-    private String enterLabel = "⏎", spaceLabel = "Français";
+    private String enterIcon = Icones.ENTREE, spaceLabel = "Français";
 
     // barre du haut
     private List<String> sugg = new ArrayList<>();
     private int suggBold = -1;
+    private final String[] slotText = new String[3];
+    private final long[] slotTime = new long[3];
+    private int pressedSlot = -1;
     private String stripMsg;
-    private long stripMsgUntil;
-    private static final int[] TOOLS = {Disposition.SETTINGS, Disposition.ONEHAND, Disposition.T9, PASTE, SWITCH_IME};
-    private static final String[] TOOL_L = {"⚙", "✋", "T9", "📋", "🌐"};
+    private long stripMsgUntil, toolsTime;
+    private boolean badge;
+    private String live;
+    private long liveTime;
+    private static final int[] TOOLS = {PANEL, Disposition.ONEHAND, Disposition.T9, PASTE, SWITCH_IME};
+    private static final String[] TOOL_I = {Icones.REGLAGES, Icones.UNE_MAIN, Icones.T9, Icones.COLLER, Icones.GLOBE};
 
     // gestes
     private static final int M_NONE = 0, M_PRESS = 1, M_SWIPE = 2, M_POPUP = 3, M_CURSOR = 4, M_DELW = 5, M_STRIP = 6, M_DONE = 7, M_PANEL = 8;
@@ -70,17 +84,35 @@ public final class ClavierView extends View {
     private float[] trail = new float[512];
     private int trailN;
     private String[] popAlts;
-    private float popX, popY, popCell;
+    private float popX, popY, popCell, popShift;
+    private boolean popRev;
     private int popSel;
+    private long popTime;
     private int delWords;
+    private long lastLive;
+
+    // animations
+    private long lastFrame;
+    private long pageTime = -10000;
+    private float pageX, pageY;
+    private boolean areaMoving;
+    private float shiftAnim;
+    /** Trace dessinée : garde ses points après la fin du geste, le temps de s'effacer. */
+    private float[] tx = new float[256], ty = new float[256];
+    private long[] tt = new long[256];
+    private int tn;
+    private static final int TRAIL_LIFE = 420;
+    private Disposition.Key bubble;
+    private long bubbleTime, bubbleEnd;
 
     // dictée
     private boolean dictating;
-    private float rms;
+    private float rms, level;
+    private long dictTime;
     private String dictText = "";
 
-    private Vibrator vib;
-    private AudioManager audio;
+    private final Vibrator vib;
+    private final AudioManager audio;
 
     private final Runnable longPress = this::onLongPressTimer;
     private final Runnable repeat = new Runnable() {
@@ -97,102 +129,113 @@ public final class ClavierView extends View {
         dp = c.getResources().getDisplayMetrics().density;
         vib = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
         audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        pTrail.setStyle(Paint.Style.STROKE);
-        pTrail.setStrokeCap(Paint.Cap.ROUND);
-        pTrail.setStrokeJoin(Paint.Join.ROUND);
         pText.setTextAlign(Paint.Align.CENTER);
     }
 
     public void setListener(Listener l) { listener = l; }
 
     public void configure(Prefs p, Disposition d) {
+        boolean newPage = disp != null && !disp.name.equals(d.name);
+        boolean first = disp == null;
         prefs = p;
         disp = d;
-        applyTheme();
+        String id = p.theme + (Palette.night(getContext()) ? "n" : "j");
+        if (pal == null || !id.equals(palId)) { pal = Palette.of(getContext(), p.theme); palId = id; }
+        mode = mode == M_STRIP || mode == M_PANEL ? M_NONE : mode;
+        if (downKey != null) reset(); // la touche appartient à l'ancienne page
+        bubble = null;
         requestLayout();
         layoutKeys();
+        if (first || !animer()) { drawX = areaX; drawW = areaW; }
+        if (newPage) { pageTime = now(); }
+        shaders();
         invalidate();
     }
 
     public Disposition disposition() { return disp; }
+    public Palette palette() { return pal; }
+    public float stripHeight() { return stripH; }
 
     public void setShift(int s) { if (s != shift) { shift = s; invalidate(); } }
-    public void setEnterLabel(String s) { enterLabel = s; invalidate(); }
+    public void setEnterIcon(String s) { enterIcon = s; invalidate(); }
     public void setSpaceLabel(String s) { spaceLabel = s; invalidate(); }
+    /** Pastille sur l'icône des réglages : une mise à jour attend. */
+    public void setBadge(boolean b) { if (b != badge) { badge = b; invalidate(); } }
 
     public void setSuggestions(List<String> s, int bold) {
+        boolean wasEmpty = sugg.isEmpty();
         sugg = s == null ? new ArrayList<>() : s;
         suggBold = bold;
+        live = null;
+        long n = now();
+        if (sugg.isEmpty() && !wasEmpty) toolsTime = n;
+        for (int slot = 0; slot < 3; slot++) {
+            int i = slotToIndex(slot);
+            String t = i < 0 ? null : sugg.get(i);
+            if (t != null && !t.equals(slotText[slot])) slotTime[slot] = n;
+            slotText[slot] = t;
+        }
         invalidate();
     }
 
     public void message(String m, int ms) {
         stripMsg = m;
-        stripMsgUntil = System.currentTimeMillis() + ms;
+        stripMsgUntil = now() + ms;
         invalidate();
         postDelayed(this::invalidate, ms + 20);
     }
 
     public void setDictation(boolean on, String text) {
+        if (on && !dictating) { dictTime = now(); level = 0; }
         dictating = on;
         dictText = text == null ? "" : text;
         invalidate();
     }
 
-    public void setRms(float r) { rms = r; if (dictating) invalidate(); }
-
-    // ---------------------------------------------------------------- thème
-
-    private void applyTheme() {
-        String t = prefs.theme;
-        if (t.equals("auto")) {
-            int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-            t = night == Configuration.UI_MODE_NIGHT_YES ? "sombre" : "clair";
-        }
-        switch (t) {
-            case "clair":
-                cBg = 0xFFE4E7EC; cKey = 0xFFFFFFFF; cKeySpecial = 0xFFC9CED6; cKeyPressed = 0xFFB4BBC6;
-                cText = 0xFF1B1F24; cTextDim = 0xFF6B7280; cAccent = 0xFF2563EB; cStrip = 0xFFE4E7EC; cShadow = 0x33000000;
-                break;
-            case "noir":
-                cBg = 0xFF000000; cKey = 0xFF161616; cKeySpecial = 0xFF0C0C0C; cKeyPressed = 0xFF333333;
-                cText = 0xFFEDEDED; cTextDim = 0xFF8A8A8A; cAccent = 0xFF60A5FA; cStrip = 0xFF000000; cShadow = 0x00000000;
-                break;
-            default:
-                cBg = 0xFF1E2127; cKey = 0xFF3A3F47; cKeySpecial = 0xFF2B2F36; cKeyPressed = 0xFF575E69;
-                cText = 0xFFF2F4F7; cTextDim = 0xFF9AA3AF; cAccent = 0xFF60A5FA; cStrip = 0xFF1E2127; cShadow = 0x55000000;
-        }
-        cTrail = (cAccent & 0x00FFFFFF) | 0xCC000000;
-    }
+    public void setRms(float r) { rms = r; }
 
     // ---------------------------------------------------------------- géométrie
 
+    private static long now() { return SystemClock.uptimeMillis(); }
+
+    private boolean animer() { return prefs != null && prefs.anim && ValueAnimator.areAnimatorsEnabled(); }
+
+    private boolean reduced() { return prefs.oneHand || disp.name.equals("t9"); }
+
+    private float rowPx() { return rowH * (disp != null && disp.rowUnits == 4 ? 1.12f : 1f); }
+
+    private void sizes() {
+        stripH = 46 * dp;
+        rowH = (prefs == null ? 54 : prefs.keyHeight) * dp;
+    }
+
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
-        int w = MeasureSpec.getSize(wSpec);
-        stripH = 42 * dp;
-        rowH = (prefs == null ? 54 : prefs.keyHeight) * dp;
+        sizes();
         int rows = disp == null ? 4 : disp.rows.size();
-        float extra = disp != null && disp.rowUnits == 4 ? rowH * 0.15f * rows : 0; // T9 et pavé : touches plus hautes
-        int h = (int) (stripH + rows * rowH + extra + (prefs == null ? 0 : prefs.bottomPad) * dp);
-        setMeasuredDimension(w, h);
+        int h = (int) (stripH + rows * rowPx() + (4 + (prefs == null ? 0 : prefs.bottomPad)) * dp);
+        setMeasuredDimension(MeasureSpec.getSize(wSpec), h);
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         layoutKeys();
+        if (ow != w) { drawX = areaX; drawW = areaW; }
+        shaders();
+    }
+
+    private void shaders() {
+        if (getHeight() == 0 || pal == null) return;
+        pBg.setShader(new LinearGradient(0, 0, 0, getHeight(), pal.bg1, pal.bg2, Shader.TileMode.CLAMP));
     }
 
     private void layoutKeys() {
         if (disp == null || getWidth() == 0) return;
-        float W = getWidth();
-        boolean one = prefs.oneHand || disp.name.equals("t9");
-        areaW = one ? W * prefs.oneHandWidth / 100f : W;
-        areaX = one && prefs.oneHandRight ? W - areaW : 0;
-        if (!one) areaX = 0;
-        float rh = rowH * (disp.rowUnits == 4 ? 1.15f : 1f);
-        float unit = areaW / disp.rowUnits;
-        float y = stripH;
+        sizes();
+        float side = 3 * dp, full = getWidth() - 2 * side;
+        areaW = reduced() ? full * prefs.oneHandWidth / 100f : full;
+        areaX = side + (reduced() && prefs.oneHandRight ? full - areaW : 0);
+        float rh = rowPx(), unit = areaW / disp.rowUnits, y = stripH;
         for (List<Disposition.Key> row : disp.rows) {
             float sum = 0;
             for (Disposition.Key k : row) sum += k.units;
@@ -216,256 +259,456 @@ public final class ClavierView extends View {
         for (float[] x : c) { x[0] = Float.NaN; x[1] = Float.NaN; }
         if (disp == null) return c;
         for (List<Disposition.Key> row : disp.rows)
-            for (Disposition.Key k : row) {
+            for (Disposition.Key k : row)
                 if (k.code >= 'a' && k.code <= 'z' && k.label.length() == 1) {
                     c[k.code - 'a'][0] = k.cx() / keyW;
                     c[k.code - 'a'][1] = k.cy() / keyH;
                 }
-            }
         return c;
     }
 
+    private static boolean spacer(Disposition.Key k) { return k.code == 0; }
+
     private Disposition.Key keyAt(float x, float y) {
         if (disp == null) return null;
+        List<Disposition.Key> target = disp.rows.get(disp.rows.size() - 1);
+        for (List<Disposition.Key> row : disp.rows) if (y < row.get(0).y + row.get(0).h) { target = row; break; }
         Disposition.Key best = null;
         float bd = Float.MAX_VALUE;
-        int nr = disp.rows.size();
-        List<Disposition.Key> target = disp.rows.get(nr - 1);
-        for (int ri = 0; ri < nr; ri++) {
-            List<Disposition.Key> row = disp.rows.get(ri);
-            if (row.isEmpty()) continue;
-            Disposition.Key f = row.get(0);
-            if (y < f.y + f.h) { target = row; break; }
-        }
-        {
-            List<Disposition.Key> row = target;
-            for (Disposition.Key k : row) {
-                if (k.code == 0 && k.label.isEmpty()) continue;
-                float dx = x < k.x ? k.x - x : (x > k.x + k.w ? x - k.x - k.w : 0);
-                if (dx < bd) { bd = dx; best = k; }
-            }
+        for (Disposition.Key k : target) {
+            if (spacer(k)) continue;
+            float dx = x < k.x ? k.x - x : Math.max(0, x - k.x - k.w);
+            if (dx < bd) { bd = dx; best = k; }
         }
         return best;
     }
+
+    // ---------------------------------------------------------------- courbes
+
+    private static float clamp(float t) { return Math.max(0, Math.min(1, t)); }
+    private static float easeOut(float t) { t = 1 - clamp(t); return 1 - t * t * t; }
+    /** Arrive un peu trop loin puis revient (effet ressort). */
+    private static float spring(float t) { t = clamp(t) - 1; return 1 + 2.4f * t * t * t + 1.4f * t * t; }
 
     // ---------------------------------------------------------------- dessin
 
     @Override
     protected void onDraw(Canvas c) {
-        if (disp == null) return;
-        c.drawColor(cBg);
-        drawStrip(c);
-        float r = 7 * dp, g = 3 * dp;
-        boolean caps = shift > 0;
-        for (List<Disposition.Key> row : disp.rows) {
+        if (disp == null || pal == null) return;
+        long n = now();
+        float dt = lastFrame == 0 ? 16 : Math.min(50, n - lastFrame);
+        lastFrame = n;
+        boolean anim = animer();
+        boolean more = false;
+
+        c.drawPaint(pBg);
+
+        // glissement du mode une main
+        if (anim && (Math.abs(drawX - areaX) > 0.5f || Math.abs(drawW - areaW) > 0.5f)) {
+            float k = 1 - (float) Math.exp(-dt / 55f);
+            drawX += (areaX - drawX) * k;
+            drawW += (areaW - drawW) * k;
+            areaMoving = true;
+            more = true;
+        } else { drawX = areaX; drawW = areaW; areaMoving = false; }
+
+        float shiftTo = shift > 0 ? 1 : 0;
+        if (anim && Math.abs(shiftAnim - shiftTo) > 0.01f) { shiftAnim += (shiftTo - shiftAnim) * (1 - (float) Math.exp(-dt / 40f)); more = true; }
+        else shiftAnim = shiftTo;
+
+        float page = anim ? (n - pageTime) / 230f : 2;
+        if (page < 1.6f) more = true;
+
+        pAccent.setShader(new LinearGradient(drawX, stripH, drawX + drawW, getHeight(), pal.accent, pal.accent2, Shader.TileMode.CLAMP));
+        for (List<Disposition.Key> row : disp.rows)
             for (Disposition.Key k : row) {
-                if (k.code == 0 && k.label.isEmpty()) continue;
-                boolean pressed = (mode == M_PRESS || mode == M_POPUP || mode == M_CURSOR || mode == M_DELW) && k == downKey;
-                int col = pressed ? cKeyPressed : (k.special ? cKeySpecial : cKey);
-                if (k.code == Disposition.SHIFT && shift == 2) col = cAccent;
-                if (k.code == Disposition.ENTER) col = pressed ? cKeyPressed : cAccent;
-                rf.set(k.x + g, k.y + g, k.x + k.w - g, k.y + k.h - g);
-                if (cShadow != 0) {
-                    pKey.setColor(cShadow);
-                    rf.offset(0, 1.2f * dp);
-                    c.drawRoundRect(rf, r, r, pKey);
-                    rf.offset(0, -1.2f * dp);
-                }
-                pKey.setColor(col);
-                c.drawRoundRect(rf, r, r, pKey);
-                drawLabel(c, k, caps);
+                if (spacer(k)) continue;
+                boolean down = k == downKey && (mode == M_PRESS || mode == M_POPUP || mode == M_CURSOR || mode == M_DELW || mode == M_DONE);
+                if (down) k.press = 1;
+                else if (k.press > 0) { k.press = anim ? k.press - dt / 190f : 0; if (k.press < 0) k.press = 0; else more = true; }
+                if (k.glow > 0) { k.glow = anim ? k.glow - dt / 380f : 0; if (k.glow < 0) k.glow = 0; else more = true; }
+                drawKey(c, k, page);
             }
-        }
-        if (prefs.oneHand || disp.name.equals("t9")) drawPanel(c);
-        if (mode == M_SWIPE && prefs.trail && trailN > 1) drawTrail(c);
-        if (mode == M_PRESS && prefs.preview && downKey != null && !downKey.special && downKey.code != ' ' && disp.rowUnits == 10) drawPreview(c, downKey, caps);
-        if (mode == M_POPUP) drawPopup(c);
-        if (dictating) drawDictation(c);
+
+        if (reduced()) drawPanel(c);
+        more |= drawStrip(c, n, anim);
+        more |= drawTrail(c, n);
+        more |= drawBubble(c, n, anim);
+        if (mode == M_POPUP) more |= drawPopup(c, n, anim);
+        if (dictating) { drawDictation(c, n, dt, anim); more = true; }
+
+        if (more) postInvalidateOnAnimation(); else lastFrame = 0;
     }
 
-    private void drawLabel(Canvas c, Disposition.Key k, boolean caps) {
-        String l = k.label;
-        int color = k.code == Disposition.ENTER || (k.code == Disposition.SHIFT && shift == 2) ? 0xFFFFFFFF : cText;
-        float size;
-        if (k.code == Disposition.ENTER) { l = enterLabel; size = enterLabel.length() > 2 ? 0.27f : 0.40f; }
-        else if (k.code == ' ') {
-            l = disp.rowUnits == 4 ? "␣" : spaceLabel;
-            size = disp.rowUnits == 4 ? 0.42f : 0.26f;
-            if (disp.rowUnits != 4) color = cTextDim;
-        } else if (k.code == Disposition.SHIFT) { l = shift == 2 ? "⇪" : "⇧"; size = 0.46f; if (shift == 1) color = cAccent; }
-        else if (k.isLetter() && l.length() == 1) { if (caps) l = l.toUpperCase(); size = 0.44f; }
-        else if (l.length() > 3) size = 0.27f;
-        else if (l.length() > 1) size = disp.rowUnits == 4 ? 0.34f : 0.30f;
-        else size = 0.42f;
+    private float dx(float x) { return areaMoving ? drawX + (x - areaX) / areaW * drawW : x; }
+
+    private void drawKey(Canvas c, Disposition.Key k, float page) {
+        float scale = 1, a = 1;
+        if (page < 1.6f) {
+            // changement de page : vague depuis la touche appuyée
+            float d = (float) Math.hypot(k.cx() - pageX, k.cy() - pageY) / Math.max(1, getWidth());
+            float t = page - d * 0.55f;
+            scale = 0.72f + 0.28f * spring(t);
+            a = clamp(t * 2.2f);
+            if (a <= 0) return;
+        }
+        float press = k.press * k.press;
+        scale *= 1 - 0.07f * press;
+        float l = dx(k.x), r = dx(k.x + k.w), cx = (l + r) / 2, cy = k.cy();
+        float gx = 2.6f * dp, gy = 4 * dp;
+        float hw = ((r - l) / 2 - gx) * scale, hh = (k.h / 2 - gy) * scale;
+        rf.set(cx - hw, cy - hh, cx + hw, cy + hh);
+        float rad = Math.min(prefs.radius * dp, hh);
+        boolean primary = k.code == Disposition.ENTER || (k.code == Disposition.SHIFT && shift == 2);
+        int base = k.special ? pal.keySpecial : pal.key;
+        boolean solid = prefs.borders || k.special || k.code == ' ' || press > 0.02f || k.glow > 0.02f;
+
+        if (primary) {
+            pAccent.setAlpha((int) (255 * a));
+            c.drawRoundRect(rf, rad, rad, pAccent);
+            if (press > 0) { pFill.setColor(Palette.alpha(0x44FFFFFF, press * a)); c.drawRoundRect(rf, rad, rad, pFill); }
+        } else if (solid) {
+            int col = Palette.mix(base, pal.keyPressed, press);
+            if (k.code == Disposition.SHIFT) col = Palette.mix(col, pal.accent, 0.22f * shiftAnim);
+            if (k.glow > 0) col = Palette.mix(col, pal.accent, 0.5f * k.glow);
+            float s = prefs.borders ? 1 : (k.special || k.code == ' ' ? 0.75f : Math.max(press, k.glow));
+            if (prefs.borders && press < 0.9f) {
+                pFill.setColor(Palette.alpha(pal.shadow, a * (1 - press)));
+                rf.offset(0, 1.6f * dp);
+                c.drawRoundRect(rf, rad, rad, pFill);
+                rf.offset(0, -1.6f * dp);
+            }
+            pFill.setColor(Palette.alpha(col, a * s));
+            c.drawRoundRect(rf, rad, rad, pFill);
+        }
+        c.save();
+        c.scale(scale, scale, cx, cy);
+        drawLabel(c, k, cx, cy, l, r, a);
+        c.restore();
+    }
+
+    private void text(Canvas c, String s, float x, float cy, float size, int color, Typeface tf) {
+        pText.setTypeface(tf);
+        pText.setTextSize(size);
         pText.setColor(color);
-        pText.setTextSize(k.h * size);
-        pText.setTypeface(k.special ? Typeface.DEFAULT : Typeface.DEFAULT);
-        float y = k.cy() - (pText.descent() + pText.ascent()) / 2;
-        if (disp.rowUnits == 4 && k.hint != null && k.code != ' ') {
-            // T9 : chiffre en gros, lettres dessous
-            pText.setTextSize(k.h * 0.22f);
-            pText.setColor(cTextDim);
-            c.drawText(k.hint, k.cx(), k.y + k.h * 0.30f, pText);
-            pText.setTextSize(k.h * 0.36f);
-            pText.setColor(color);
-            String s = caps && k.code != Disposition.T9_PUNCT ? l.toUpperCase() : l;
-            c.drawText(s, k.cx(), k.y + k.h * 0.70f, pText);
-            return;
-        }
-        c.drawText(l, k.cx(), y, pText);
-        if (k.hint != null && prefs.digitHints) {
-            pText.setTextSize(k.h * 0.20f);
-            pText.setColor(cTextDim);
-            c.drawText(k.hint, k.x + k.w - 9 * dp, k.y + 15 * dp, pText);
+        c.drawText(s, x, cy - (pText.descent() + pText.ascent()) / 2, pText);
+    }
+
+    private String icon(Disposition.Key k) {
+        switch (k.code) {
+            case Disposition.SHIFT: return shift == 2 ? Icones.MAJ_BLOQ : Icones.MAJ;
+            case Disposition.DEL: return Icones.EFFACER;
+            case Disposition.ENTER: return enterIcon;
+            case Disposition.MIC: return Icones.MICRO;
+            case Disposition.T9_NEXT: return Icones.CYCLE;
+            case ' ': return disp.rowUnits == 4 ? Icones.ESPACE : null;
+            default: return null;
         }
     }
 
-    private void drawStrip(Canvas c) {
-        pKey.setColor(cStrip);
-        c.drawRect(0, 0, getWidth(), stripH, pKey);
-        float W = getWidth();
-        String msg = null;
-        if (mode == M_DELW) msg = "⌫  " + delWords + (delWords > 1 ? " mots" : " mot");
-        else if (dictating) msg = dictText.isEmpty() ? "🎤 Parlez… (touchez pour arrêter)" : "🎤 " + dictText;
-        else if (stripMsg != null && System.currentTimeMillis() < stripMsgUntil) msg = stripMsg;
-        float ty = stripH / 2;
-        if (msg != null) {
-            pText.setTextSize(15 * dp);
-            pText.setColor(cText);
-            pText.setTypeface(Typeface.DEFAULT);
-            String m = ellipsize(msg, W - 24 * dp);
-            c.drawText(m, W / 2, ty - (pText.descent() + pText.ascent()) / 2, pText);
+    private void drawLabel(Canvas c, Disposition.Key k, float cx, float cy, float l, float r, float a) {
+        int txt = Palette.alpha(pal.text, a), dim = Palette.alpha(pal.dim, a);
+        Typeface letter = prefs.bold ? tfMedium : tfNormal;
+        float u = Math.min(k.h, keyW * (disp.rowUnits == 4 ? 0.9f : 1.5f));
+        String ic = icon(k);
+        if (ic != null) {
+            int col = txt;
+            if (k.code == Disposition.ENTER || k.code == Disposition.SHIFT && shift == 2) col = Palette.alpha(pal.onAccent, a);
+            else if (k.code == Disposition.SHIFT) col = Palette.mix(txt, Palette.alpha(pal.accent, a), shiftAnim);
+            float size = Math.min(u * 0.44f, 26 * dp);
+            if (k.code == Disposition.SHIFT) size *= 1 + 0.12f * (float) Math.sin(shiftAnim * Math.PI);
+            Icones.draw(c, ic, cx, cy, size, col, k.code == Disposition.SHIFT && shift > 0, pIcon);
             return;
+        }
+        if (k.code == ' ') {
+            text(c, spaceLabel, cx, cy, u * 0.24f, dim, tfNormal);
+            // repères : la barre se glisse
+            if (prefs.spaceCursor && r - l > 90 * dp) {
+                Icones.draw(c, Icones.GAUCHE, l + 15 * dp, cy, 11 * dp, Palette.alpha(dim, 0.55f), false, pIcon);
+                Icones.draw(c, Icones.DROITE, r - 15 * dp, cy, 11 * dp, Palette.alpha(dim, 0.55f), false, pIcon);
+            }
+            return;
+        }
+        String s = k.label;
+        boolean caps = shift > 0;
+        if (disp.name.equals("t9") && k.hint != null) {
+            if (caps && k.code != Disposition.T9_PUNCT) s = s.toUpperCase(Locale.FRENCH);
+            text(c, s, cx, cy + k.h * 0.10f, u * 0.32f, txt, letter);
+            text(c, k.hint, cx, cy - k.h * 0.23f, u * 0.19f, dim, tfMedium);
+            return;
+        }
+        if (k.isLetter() && s.length() == 1) {
+            text(c, caps ? s.toUpperCase(Locale.FRENCH) : s, cx, cy, u * 0.43f, txt, letter);
+        } else if (s.length() > 1) {
+            text(c, s, cx, cy, u * 0.27f, txt, tfMedium);
+            if (k.code == Disposition.SYM) Icones.draw(c, Icones.REGLAGES, r - 11.5f * dp, k.y + 12.5f * dp, 9.5f * dp, dim, false, pIcon);
+        } else text(c, s, cx, cy, u * 0.41f, txt, letter);
+        if (k.hint != null && prefs.digitHints) text(c, k.hint, r - 8.5f * dp, k.y + 12.5f * dp, Math.min(u * 0.19f, 11 * dp), dim, tfNormal);
+    }
+
+    /** Position (0, 1, 2) → indice de la suggestion, -1 si vide. */
+    private int slotToIndex(int slot) {
+        int n = Math.min(3, sugg.size());
+        if (n == 1) return slot == 1 ? 0 : -1;
+        if (n == 2) return slot == 1 ? 0 : (slot == 2 ? 1 : -1);
+        return slot < n ? slot : -1;
+    }
+
+    private boolean drawStrip(Canvas c, long n, boolean anim) {
+        float W = getWidth(), cy = stripH / 2 + dp;
+        boolean more = false;
+        String msg = null, ic = null;
+        if (mode == M_DELW) {
+            msg = delWords == 0 ? "Relâchez pour annuler" : "Effacer " + delWords + (delWords > 1 ? " mots" : " mot");
+            ic = Icones.EFFACER;
+        } else if (dictating) {
+            msg = dictText.isEmpty() ? "Je vous écoute…" : dictText;
+        } else if (n < stripMsgUntil && stripMsg != null) msg = stripMsg;
+        if (msg != null) {
+            pText.setTypeface(tfMedium);
+            pText.setTextSize(15 * dp);
+            String m = ellipsize(msg, W - 70 * dp, true);
+            float tw = pText.measureText(m);
+            text(c, m, W / 2 + (ic != null ? 12 * dp : 0), cy, 15 * dp, pal.text, tfMedium);
+            if (ic != null) Icones.draw(c, ic, W / 2 - tw / 2 - 8 * dp, cy, 19 * dp, pal.accent, false, pIcon);
+            return false;
+        }
+        if (live != null) {
+            // mot deviné pendant le geste
+            float t = anim ? (n - liveTime) / 130f : 1;
+            if (t < 1) more = true;
+            pText.setTypeface(tfMedium);
+            pText.setTextSize(18 * dp);
+            float tw = Math.min(W - 40 * dp, pText.measureText(live));
+            float s = 0.9f + 0.1f * spring(t);
+            pill(c, W / 2, cy, (tw / 2 + 18 * dp) * s, 17 * dp * s, Palette.alpha(pal.accent, 0.20f));
+            text(c, live, W / 2, cy, 18 * dp * s, pal.text, tfMedium);
+            return more;
         }
         if (sugg.isEmpty()) {
             float cw = W / TOOLS.length;
             for (int i = 0; i < TOOLS.length; i++) {
-                boolean on = (TOOLS[i] == Disposition.ONEHAND && prefs.oneHand) || (TOOLS[i] == Disposition.T9 && disp.name.equals("t9"));
-                pText.setTextSize((TOOL_L[i].equals("T9") ? 15 : 18) * dp);
-                pText.setTypeface(Typeface.DEFAULT_BOLD);
-                pText.setColor(on ? cAccent : cTextDim);
-                c.drawText(TOOL_L[i], cw * i + cw / 2, ty - (pText.descent() + pText.ascent()) / 2, pText);
+                float t = anim ? (n - toolsTime - i * 18) / 200f : 1;
+                if (t < 1) more = true;
+                boolean on = TOOLS[i] == Disposition.ONEHAND && prefs.oneHand || TOOLS[i] == Disposition.T9 && disp.name.equals("t9");
+                float x = cw * i + cw / 2, s = 0.7f + 0.3f * spring(t);
+                if (on || pressedSlot == i) pill(c, x, cy, 24 * dp, 16 * dp, Palette.alpha(pal.accent, on ? 0.24f : 0.14f));
+                Icones.draw(c, TOOL_I[i], x, cy, 21 * dp * s, Palette.alpha(on ? pal.accent : pal.dim, clamp(t * 1.5f)), false, pIcon);
+                if (i == 0 && badge) {
+                    pFill.setColor(pal.bg1);
+                    c.drawCircle(x + 10 * dp, cy - 8 * dp, 5.5f * dp, pFill);
+                    pFill.setColor(pal.accent2);
+                    c.drawCircle(x + 10 * dp, cy - 8 * dp, 3.8f * dp, pFill);
+                }
             }
-            return;
+            return more;
         }
-        int n = Math.min(3, sugg.size());
         float cw = W / 3;
-        for (int i = 0; i < n; i++) {
-            int slot = n == 1 ? 1 : (n == 2 ? i * 2 : i);
-            if (n == 2) slot = i == 0 ? 1 : 2;
-            String s = sugg.get(i);
-            boolean bold = i == suggBold;
-            pText.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        for (int slot = 0; slot < 3; slot++) {
+            int i = slotToIndex(slot);
+            if (i < 0) continue;
+            float t = anim ? (n - slotTime[slot]) / 150f : 1;
+            if (t < 1) more = true;
+            float e = easeOut(t), x = cw * slot + cw / 2;
+            boolean b = i == suggBold;
+            pText.setTypeface(b ? tfMedium : tfNormal);
             pText.setTextSize(16.5f * dp);
-            pText.setColor(bold ? cText : cTextDim);
-            String e = ellipsize(s, cw - 10 * dp);
-            c.drawText(e, cw * slot + cw / 2, ty - (pText.descent() + pText.ascent()) / 2, pText);
-            if (slot > 0) {
-                pKey.setColor(cTextDim & 0x40FFFFFF);
-                c.drawRect(cw * slot, stripH * 0.28f, cw * slot + dp, stripH * 0.72f, pKey);
-            }
+            String s = ellipsize(sugg.get(i), cw - 26 * dp, false);
+            float tw = pText.measureText(s);
+            if (b) pill(c, x, cy, Math.min(cw / 2 - 3 * dp, tw / 2 + 14 * dp) * (0.92f + 0.08f * e), 16 * dp, Palette.alpha(pal.accent, pressedSlot == slot ? 0.38f : 0.20f));
+            else if (pressedSlot == slot) pill(c, x, cy, cw / 2 - 3 * dp, 16 * dp, Palette.alpha(pal.dim, 0.22f));
+            text(c, s, x, cy + (1 - e) * 5 * dp, 16.5f * dp, Palette.alpha(b ? pal.text : pal.dim, 0.35f + 0.65f * e), b ? tfMedium : tfNormal);
         }
+        return more;
     }
 
-    /** Position (0, 1, 2) de la suggestion i dans la barre. */
-    private int slotToIndex(int slot) {
-        int n = Math.min(3, sugg.size());
-        for (int i = 0; i < n; i++) {
-            int s = n == 1 ? 1 : (n == 2 ? (i == 0 ? 1 : 2) : i);
-            if (s == slot) return i;
-        }
-        return -1;
+    private void pill(Canvas c, float cx, float cy, float hw, float hh, int color) {
+        pFill.setColor(color);
+        rf.set(cx - hw, cy - hh, cx + hw, cy + hh);
+        c.drawRoundRect(rf, hh, hh, pFill);
     }
 
-    private String ellipsize(String s, float max) {
+    /** Raccourcit au début (dictée : on garde la fin) ou à la fin. */
+    private String ellipsize(String s, float max, boolean keepEnd) {
         if (pText.measureText(s) <= max) return s;
-        while (s.length() > 1 && pText.measureText(s + "…") > max) s = s.substring(1);
-        return "…" + s;
+        while (s.length() > 1 && pText.measureText(s + "…") > max) s = keepEnd ? s.substring(1) : s.substring(0, s.length() - 1);
+        return keepEnd ? "…" + s : s + "…";
+    }
+
+    private float[] panelBox() {
+        float left = areaX > 6 * dp ? 0 : areaX + areaW, right = areaX > 6 * dp ? areaX : getWidth();
+        return new float[]{left, right};
     }
 
     private void drawPanel(Canvas c) {
-        float W = getWidth();
-        float px = prefs.oneHandRight ? 0 : areaX + areaW;
-        float pw = W - areaW;
-        if (pw < 10 * dp) return;
-        float top = stripH, bottom = getHeight();
-        float mid = (top + bottom) / 2;
-        pText.setColor(cTextDim);
-        pText.setTypeface(Typeface.DEFAULT);
-        pText.setTextSize(Math.min(pw * 0.5f, 26 * dp));
-        c.drawText(prefs.oneHandRight ? "◀" : "▶", px + pw / 2, (top + mid) / 2 + pText.getTextSize() / 3, pText);
-        c.drawText("⤢", px + pw / 2, (mid + bottom) / 2 + pText.getTextSize() / 3, pText);
-    }
-
-    private void drawTrail(Canvas c) {
-        int start = Math.max(0, trailN - 90);
-        float base = 7 * dp;
-        for (int i = start + 1; i < trailN; i++) {
-            float t = (float) (i - start) / (trailN - start);
-            pTrail.setColor(cTrail);
-            pTrail.setAlpha((int) (40 + 180 * t));
-            pTrail.setStrokeWidth(base * (0.35f + 0.65f * t));
-            c.drawLine(trail[2 * i - 2], trail[2 * i - 1], trail[2 * i], trail[2 * i + 1], pTrail);
+        float[] b = panelBox();
+        float w = b[1] - b[0];
+        if (w < 26 * dp) return;
+        float cx = (b[0] + b[1]) / 2, top = stripH, h = getHeight() - top;
+        float r = Math.min(w * 0.36f, 21 * dp);
+        for (int i = 0; i < 2; i++) {
+            float y = top + h * (i == 0 ? 0.32f : 0.68f);
+            pFill.setColor(Palette.alpha(pal.keySpecial, 0.85f));
+            c.drawCircle(cx, y, r, pFill);
+            Icones.draw(c, i == 1 ? Icones.AGRANDIR : (areaX > 6 * dp ? Icones.GAUCHE : Icones.DROITE), cx, y, r * 1.0f, pal.dim, false, pIcon);
         }
     }
 
-    private void drawPreview(Canvas c, Disposition.Key k, boolean caps) {
-        float w = k.w * 1.25f, h = k.h * 1.15f;
-        float x = k.cx() - w / 2, y = k.y - h - 2 * dp;
-        if (y < 0) y = 0;
-        x = Math.max(0, Math.min(getWidth() - w, x));
-        rf.set(x, y, x + w, y + h);
-        pKey.setColor(cKeyPressed);
-        c.drawRoundRect(rf, 9 * dp, 9 * dp, pKey);
-        String l = caps && k.isLetter() ? k.label.toUpperCase() : k.label;
-        pText.setColor(cText);
-        pText.setTypeface(Typeface.DEFAULT);
-        pText.setTextSize(h * 0.55f);
-        c.drawText(l, x + w / 2, y + h / 2 - (pText.descent() + pText.ascent()) / 2, pText);
+    // ---- trace du swipe
+
+    private void trailPoint(float x, float y) {
+        if (!prefs.trail) return;
+        if (tn > 0) {
+            float ddx = x - tx[tn - 1], ddy = y - ty[tn - 1];
+            if (ddx * ddx + ddy * ddy < 9 * dp * dp / 4) return;
+            // léger lissage : la trace suit le doigt sans trembler
+            x = tx[tn - 1] + ddx * 0.8f;
+            y = ty[tn - 1] + ddy * 0.8f;
+        }
+        if (tn == tx.length) {
+            tx = java.util.Arrays.copyOf(tx, tn * 2);
+            ty = java.util.Arrays.copyOf(ty, tn * 2);
+            tt = java.util.Arrays.copyOf(tt, tn * 2);
+        }
+        tx[tn] = x; ty[tn] = y; tt[tn] = now();
+        tn++;
     }
 
-    private void drawPopup(Canvas c) {
-        if (popAlts == null) return;
-        float h = keyH * 0.95f;
-        rf.set(popX, popY, popX + popCell * popAlts.length, popY + h);
-        pKey.setColor(cShadow == 0 ? 0xFF222222 : cShadow);
-        RectF sh = new RectF(rf);
-        sh.offset(0, 2 * dp);
-        c.drawRoundRect(sh, 9 * dp, 9 * dp, pKey);
-        pKey.setColor(cKeySpecial == 0xFF0C0C0C ? 0xFF262626 : cKey);
-        c.drawRoundRect(rf, 9 * dp, 9 * dp, pKey);
+    private boolean drawTrail(Canvas c, long n) {
+        if (tn == 0) return false;
+        int life = animer() ? TRAIL_LIFE : (mode == M_SWIPE ? 1 << 20 : 0);
+        int s = 0;
+        while (s < tn && n - tt[s] > life) s++;
+        if (s >= tn - 1) { if (mode != M_SWIPE) tn = 0; return mode == M_SWIPE; }
+        pFill.setShader(new LinearGradient(tx[s], ty[s], tx[tn - 1] + 1, ty[tn - 1] + 1, pal.accent2, pal.accent, Shader.TileMode.CLAMP));
+        float fade = mode == M_SWIPE ? 1 : clamp(1 - (n - tt[tn - 1]) / (float) Math.max(1, life));
+        for (int pass = 0; pass < 2; pass++) {
+            buildRibbon(s, n, life, pass == 0 ? 11 * dp : 4.6f * dp);
+            pFill.setAlpha((int) ((pass == 0 ? 60 : 235) * fade));
+            c.drawPath(ribbon, pFill);
+        }
+        pFill.setShader(null);
+        pFill.setAlpha(255);
+        if (mode == M_SWIPE) {
+            pFill.setColor(Palette.alpha(pal.accent, 0.30f));
+            c.drawCircle(tx[tn - 1], ty[tn - 1], 13 * dp, pFill);
+            pFill.setColor(pal.accent);
+            c.drawCircle(tx[tn - 1], ty[tn - 1], 5.5f * dp, pFill);
+        }
+        return true;
+    }
+
+    /** Ruban effilé le long de la trace (un seul contour : pas de « perles » en transparence). */
+    private void buildRibbon(int s, long n, int life, float half) {
+        ribbon.rewind();
+        int m = tn - s;
+        float[] lx = new float[m], ly = new float[m], rx = new float[m], ry = new float[m];
+        for (int i = 0; i < m; i++) {
+            int k = s + i, a = Math.max(s, k - 1), b = Math.min(tn - 1, k + 1);
+            float vx = tx[b] - tx[a], vy = ty[b] - ty[a];
+            float len = (float) Math.max(0.001, Math.hypot(vx, vy));
+            float t = clamp(1 - (n - tt[k]) / (float) life);
+            float w = half * (0.12f + 0.88f * t) * Math.min(1, (i + 1) / 4f);
+            lx[i] = tx[k] - vy / len * w; ly[i] = ty[k] + vx / len * w;
+            rx[i] = tx[k] + vy / len * w; ry[i] = ty[k] - vx / len * w;
+        }
+        ribbon.moveTo(lx[0], ly[0]);
+        for (int i = 1; i < m; i++) ribbon.quadTo(lx[i - 1], ly[i - 1], (lx[i - 1] + lx[i]) / 2, (ly[i - 1] + ly[i]) / 2);
+        ribbon.lineTo(lx[m - 1], ly[m - 1]);
+        ribbon.lineTo(rx[m - 1], ry[m - 1]);
+        for (int i = m - 2; i >= 0; i--) ribbon.quadTo(rx[i + 1], ry[i + 1], (rx[i + 1] + rx[i]) / 2, (ry[i + 1] + ry[i]) / 2);
+        ribbon.close();
+    }
+
+    // ---- bulle de la touche
+
+    private boolean drawBubble(Canvas c, long n, boolean anim) {
+        Disposition.Key k = bubble;
+        if (k == null || !prefs.preview) return false;
+        boolean held = mode == M_PRESS && k == downKey;
+        // reste visible un instant : une frappe rapide se voit quand même
+        float out = held ? 0 : (n - Math.max(bubbleEnd, bubbleTime + 60)) / (anim ? 110f : 40f);
+        if (out >= 1) { bubble = null; return false; }
+        out = clamp(out);
+        float in = anim ? spring((n - bubbleTime) / 120f) : 1;
+        float s = (0.55f + 0.45f * in) * (1 - 0.15f * out), a = 1 - out;
+        float w = Math.max(k.w * 1.2f, 40 * dp) * s, h = k.h * 1.02f * s;
+        float cx = Math.max(w / 2 + dp, Math.min(getWidth() - w / 2 - dp, k.cx()));
+        float bottom = Math.max(k.y + 2 * dp, k.h * 1.02f + dp);
+        rf.set(cx - w / 2, bottom - h, cx + w / 2, bottom);
+        float r = Math.min(h / 2, (prefs.radius + 4) * dp);
+        shadow(c, r, a);
+        pFill.setColor(Palette.alpha(Palette.mix(pal.keyPressed, pal.accent, 0.12f), a));
+        c.drawRoundRect(rf, r, r, pFill);
+        String l = shift > 0 && k.isLetter() ? k.label.toUpperCase(Locale.FRENCH) : k.label;
+        text(c, l, cx, bottom - h / 2, h * 0.52f, Palette.alpha(pal.text, a), tfMedium);
+        return !held || in < 1 || n - bubbleTime < 130;
+    }
+
+    /** Ombre douce sous rf. */
+    private void shadow(Canvas c, float r, float a) {
+        for (int i = 3; i >= 1; i--) {
+            pFill.setColor(Palette.alpha(0x1C000000, a));
+            float d = i * 1.7f * dp;
+            c.drawRoundRect(rf.left - d, rf.top - d + 2 * dp, rf.right + d, rf.bottom + d + 2 * dp, r + d, r + d, pFill);
+        }
+    }
+
+    private boolean drawPopup(Canvas c, long n, boolean anim) {
+        if (popAlts == null) return false;
+        float t = anim ? (n - popTime) / 150f : 1, s = 0.7f + 0.3f * spring(t);
+        float h = keyH * 0.98f, r = Math.min(h / 2, (prefs.radius + 5) * dp), total = popCell * popAlts.length;
+        c.save();
+        c.scale(s, s, downKey == null ? popX : downKey.cx(), popY + h);
+        rf.set(popX, popY, popX + total, popY + h);
+        shadow(c, r, clamp(t * 2));
+        pFill.setColor(Palette.mix(pal.key, pal.accent, pal.dark ? 0.08f : 0.03f));
+        c.drawRoundRect(rf, r, r, pFill);
         for (int i = 0; i < popAlts.length; i++) {
-            float x = popX + i * popCell;
-            if (i == popSel) {
-                pKey.setColor(cAccent);
-                rf.set(x + 2 * dp, popY + 2 * dp, x + popCell - 2 * dp, popY + h - 2 * dp);
-                c.drawRoundRect(rf, 7 * dp, 7 * dp, pKey);
+            float x = popX + (popRev ? popAlts.length - 1 - i : i) * popCell;
+            boolean sel = i == popSel;
+            if (sel) {
+                pAccent.setAlpha(255);
+                rf.set(x + 3 * dp, popY + 3 * dp, x + popCell - 3 * dp, popY + h - 3 * dp);
+                c.drawRoundRect(rf, r - 3 * dp, r - 3 * dp, pAccent);
             }
-            String s = popAlts[i];
-            if (shift > 0 && s.length() == 1 && Character.isLetter(s.charAt(0))) s = s.toUpperCase();
-            pText.setColor(i == popSel ? 0xFFFFFFFF : cText);
-            pText.setTypeface(Typeface.DEFAULT);
-            pText.setTextSize(h * 0.45f);
-            c.drawText(s, x + popCell / 2, popY + h / 2 - (pText.descent() + pText.ascent()) / 2, pText);
+            String l = popAlts[i];
+            if (shift > 0 && l.length() == 1 && Character.isLetter(l.charAt(0)) && !l.equals("ß")) l = l.toUpperCase(Locale.FRENCH);
+            text(c, l, x + popCell / 2, popY + h / 2, h * (sel ? 0.46f : 0.40f), sel ? pal.onAccent : pal.text, tfMedium);
         }
+        c.restore();
+        return t < 1;
     }
 
-    private void drawDictation(Canvas c) {
-        pKey.setColor((cBg & 0x00FFFFFF) | 0xE6000000);
-        c.drawRect(0, stripH, getWidth(), getHeight(), pKey);
-        float cx = getWidth() / 2f, cy = (stripH + getHeight()) / 2f;
-        float lvl = Math.max(0, Math.min(1, (rms + 2) / 12f));
-        float r0 = 34 * dp;
-        pKey.setColor((cAccent & 0x00FFFFFF) | 0x44000000);
-        c.drawCircle(cx, cy, r0 + 30 * dp * lvl, pKey);
-        pKey.setColor(cAccent);
-        c.drawCircle(cx, cy, r0, pKey);
-        pText.setColor(0xFFFFFFFF);
-        pText.setTextSize(28 * dp);
-        c.drawText("🎤", cx, cy - (pText.descent() + pText.ascent()) / 2, pText);
-        pText.setColor(cTextDim);
-        pText.setTextSize(13 * dp);
-        c.drawText("Touchez pour arrêter", cx, getHeight() - 14 * dp, pText);
+    private void drawDictation(Canvas c, long n, float dt, boolean anim) {
+        float in = anim ? easeOut((n - dictTime) / 260f) : 1;
+        float W = getWidth(), H = getHeight(), cx = W / 2, cy = stripH + (H - stripH) * 0.46f;
+        float to = clamp((rms + 2) / 11f);
+        level += (to - level) * (1 - (float) Math.exp(-dt / 70f));
+        pFill.setColor(Palette.alpha(pal.bg2, 0.94f * in));
+        c.drawRect(0, stripH, W, H, pFill);
+        // barres sonores de part et d'autre du micro
+        float t = n / 1000f, bw = 4 * dp, step = 9 * dp;
+        int bars = (int) ((W / 2 - 62 * dp) / step);
+        for (int i = 0; i < bars; i++) {
+            float fall = 1 - (float) i / bars;
+            float wave = 0.5f + 0.5f * (float) Math.sin(t * 7.5f - i * 0.75f) * (float) Math.sin(t * 3.1f + i * 0.4f);
+            float hh = (3 + (4 + 40 * level) * wave * fall) * dp * in;
+            pFill.setColor(Palette.alpha(Palette.mix(pal.accent, pal.accent2, 1 - fall), (0.25f + 0.75f * fall) * in));
+            for (int sgn = -1; sgn <= 1; sgn += 2) {
+                float x = cx + sgn * (54 * dp + i * step);
+                c.drawRoundRect(x - bw / 2, cy - hh, x + bw / 2, cy + hh, bw / 2, bw / 2, pFill);
+            }
+        }
+        float r0 = 34 * dp * (0.6f + 0.4f * (anim ? spring((n - dictTime) / 300f) : 1));
+        for (int i = 2; i >= 1; i--) {
+            pFill.setColor(Palette.alpha(pal.accent, 0.16f * in));
+            c.drawCircle(cx, cy, r0 + i * (3 + 11 * level) * dp, pFill);
+        }
+        pAccent.setAlpha(255);
+        c.drawCircle(cx, cy, r0, pAccent);
+        Icones.draw(c, Icones.MICRO, cx, cy, 30 * dp, pal.onAccent, false, pIcon);
+        text(c, "Touchez pour arrêter", cx, H - 24 * dp, 13.5f * dp, Palette.alpha(pal.dim, in), tfNormal);
     }
 
     // ---------------------------------------------------------------- gestes
@@ -473,8 +716,9 @@ public final class ClavierView extends View {
     private void feedback() {
         if (prefs.vibrate > 0 && vib != null) {
             try {
-                if (Build.VERSION.SDK_INT >= 26) vib.vibrate(VibrationEffect.createOneShot(prefs.vibrate, VibrationEffect.DEFAULT_AMPLITUDE));
+                vib.vibrate(VibrationEffect.createOneShot(prefs.vibrate, VibrationEffect.DEFAULT_AMPLITUDE));
             } catch (Exception ignored) {
+                // pas de vibreur
             }
         }
         if (prefs.sound && audio != null) audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, 0.4f);
@@ -483,52 +727,52 @@ public final class ClavierView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (disp == null || listener == null) return true;
-        int action = e.getActionMasked();
-        int idx = e.getActionIndex();
+        int action = e.getActionMasked(), idx = e.getActionIndex();
         if (dictating) {
-            if (action == MotionEvent.ACTION_UP) {
-                // la barre du haut reste utilisable pendant la dictée pour arrêter aussi
-                listener.onStopDictation();
-            }
+            if (action == MotionEvent.ACTION_UP) listener.onStopDictation();
             return true;
         }
         switch (action) {
             case MotionEvent.ACTION_DOWN:
-            case MotionEvent.ACTION_POINTER_DOWN: {
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (action == MotionEvent.ACTION_DOWN && activeId != -1) { cancelTimers(); reset(); }
                 if (activeId != -1) {
-                    if (mode == M_PRESS && !repeating) {
-                        // frappe rapide à deux pouces : on valide la touche précédente tout de suite
-                        removeCallbacks(longPress);
-                        Disposition.Key k = downKey;
-                        float x = downX, y = downY;
-                        reset();
-                        listener.onKey(k, x, y);
-                    } else {
-                        return true; // geste en cours : on ignore le second doigt
-                    }
+                    if (mode != M_PRESS || repeating) return true; // geste en cours : second doigt ignoré
+                    // frappe rapide à deux pouces : on valide la touche précédente tout de suite
+                    cancelTimers();
+                    Disposition.Key k = downKey;
+                    float x = downX, y = downY;
+                    reset();
+                    listener.onKey(k, x, y);
                 }
                 start(e.getPointerId(idx), e.getX(idx), e.getY(idx));
                 break;
-            }
             case MotionEvent.ACTION_MOVE: {
                 int p = e.findPointerIndex(activeId);
                 if (p < 0) break;
-                // points historiques pour un tracé fluide
+                // points intermédiaires pour un tracé fluide
                 for (int h = 0; h < e.getHistorySize(); h++) move(e.getHistoricalX(p, h), e.getHistoricalY(p, h));
                 move(e.getX(p), e.getY(p));
+                liveWord();
                 break;
             }
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_POINTER_UP: {
+            case MotionEvent.ACTION_POINTER_UP:
                 if (e.getPointerId(idx) == activeId) up(e.getX(idx), e.getY(idx));
                 break;
-            }
             case MotionEvent.ACTION_CANCEL:
+                cancelTimers();
                 reset();
+                live = null;
                 invalidate();
                 break;
         }
         return true;
+    }
+
+    private void cancelTimers() {
+        removeCallbacks(longPress);
+        removeCallbacks(repeat);
     }
 
     private void start(int id, float x, float y) {
@@ -537,51 +781,66 @@ public final class ClavierView extends View {
         downY = y;
         trailN = 0;
         repeating = false;
-        if (y < stripH) { mode = M_STRIP; return; }
-        boolean one = prefs.oneHand || disp.name.equals("t9");
-        if (one && (x < areaX || x > areaX + areaW)) { mode = M_PANEL; return; }
+        invalidate();
+        if (y < stripH) {
+            mode = M_STRIP;
+            pressedSlot = (int) (x / (getWidth() / (float) (sugg.isEmpty() ? TOOLS.length : 3)));
+            return;
+        }
+        if (reduced() && (x < areaX - 2 * dp || x > areaX + areaW + 2 * dp)) { mode = M_PANEL; return; }
         downKey = keyAt(x, y);
         if (downKey == null) { mode = M_NONE; return; }
         mode = M_PRESS;
+        pageX = x;
+        pageY = y;
+        if (!downKey.special && downKey.code != ' ' && disp.rowUnits == 10) { bubble = downKey; bubbleTime = now(); bubbleEnd = 0; }
         feedback();
         addTrail(x, y);
-        boolean needLong = downKey.alts != null || downKey.code == ' ' || downKey.code == Disposition.SHIFT
-                || downKey.code == Disposition.DEL || downKey.code == Disposition.MIC || downKey.code == Disposition.ENTER;
-        if (needLong) postDelayed(longPress, downKey.code == Disposition.DEL ? 380 : prefs.longPress);
-        invalidate();
+        postDelayed(longPress, downKey.code == Disposition.DEL ? 380 : prefs.longPress);
+    }
+
+    private boolean canSwipe() {
+        return prefs.swipe && disp.letters && disp.rowUnits == 10 && downKey.isLetter();
     }
 
     private void move(float x, float y) {
-        float dx = x - downX, dy = y - downY;
-        float d = (float) Math.hypot(dx, dy);
+        float ddx = x - downX, d = (float) Math.hypot(ddx, y - downY);
         switch (mode) {
             case M_PRESS:
                 if (repeating) return;
-                if (downKey.code == ' ' && prefs.spaceCursor && Math.abs(dx) > 0.6f * keyW) {
-                    removeCallbacks(longPress);
+                addTrail(x, y);
+                if (downKey.code == ' ' && prefs.spaceCursor && Math.abs(ddx) > 0.6f * keyW) {
+                    cancelTimers();
                     mode = M_CURSOR;
-                    cursorRef = downX + Math.signum(dx) * 0.3f * keyW;
+                    cursorRef = downX + Math.signum(ddx) * 0.3f * keyW;
                     move(x, y);
-                } else if (downKey.code == Disposition.DEL && prefs.delSwipe && dx < -0.8f * keyW) {
-                    removeCallbacks(longPress);
+                } else if (downKey.code == Disposition.DEL && prefs.delSwipe && ddx < -0.8f * keyW) {
+                    cancelTimers();
                     mode = M_DELW;
                     move(x, y);
-                } else if (prefs.swipe && disp.letters && disp.rowUnits == 10 && (downKey.isLetter() || downKey.code == '\'') && d > 0.55f * keyW) {
-                    removeCallbacks(longPress);
+                } else if (d > 0.55f * keyW && canSwipe()) {
+                    cancelTimers();
                     mode = M_SWIPE;
-                    addTrail(x, y);
+                    bubbleEnd = now();
+                    tn = 0;
+                    for (int i = 0; i < trailN; i++) trailPoint(trail[2 * i], trail[2 * i + 1]);
+                    downKey.glow = 1;
                 }
-                addTrail(x, y);
                 invalidate();
                 break;
-            case M_SWIPE:
+            case M_SWIPE: {
                 addTrail(x, y);
+                trailPoint(x, y);
+                Disposition.Key k = y < stripH ? null : keyAt(x, y);
+                if (k != null && k.isLetter()) k.glow = Math.max(k.glow, 1 - 0.8f * clamp((float) Math.hypot((x - k.cx()) / k.w, (y - k.cy()) / k.h) * 1.6f));
                 invalidate();
                 break;
+            }
             case M_POPUP: {
-                int s = (int) Math.floor((x - popX) / popCell);
+                int s = (int) Math.floor((x + popShift - popX) / popCell);
                 s = Math.max(0, Math.min(popAlts.length - 1, s));
-                if (y < popY - keyH * 1.2f || y > downY + keyH * 1.5f) s = -1;
+                if (popRev) s = popAlts.length - 1 - s;
+                if (y > downY + keyH * 1.5f) s = -1; // glisser vers le bas = annuler
                 if (s != popSel) { popSel = s; invalidate(); }
                 break;
             }
@@ -595,12 +854,22 @@ public final class ClavierView extends View {
                 break;
             }
             case M_DELW: {
-                int n = Math.max(1, 1 + (int) ((-dx - 0.8f * keyW) / (0.9f * keyW)));
-                if (dx > -0.5f * keyW) n = 0;
-                if (n != delWords) { delWords = n; invalidate(); }
+                int n = Math.max(1, 1 + (int) ((-ddx - 0.8f * keyW) / (0.9f * keyW)));
+                if (ddx > -0.5f * keyW) n = 0;
+                if (n != delWords) { delWords = n; feedback(); invalidate(); }
                 break;
             }
         }
+    }
+
+    /** Devine le mot pendant le geste (au plus ~14 fois par seconde). */
+    private void liveWord() {
+        if (mode != M_SWIPE || !prefs.live || trailN < 6) return;
+        long n = now();
+        if (n - lastLive < 70) return;
+        lastLive = n;
+        String w = listener.onSwipeLive(trail, trailN);
+        if (w != null && !w.equals(live)) { live = w; liveTime = n; invalidate(); }
     }
 
     private void addTrail(float x, float y) {
@@ -608,77 +877,66 @@ public final class ClavierView extends View {
             float lx = trail[2 * trailN - 2], ly = trail[2 * trailN - 1];
             if (Math.abs(x - lx) + Math.abs(y - ly) < 2 * dp) return;
         }
-        if (2 * trailN + 2 > trail.length) {
-            float[] t = new float[trail.length * 2];
-            System.arraycopy(trail, 0, t, 0, trail.length);
-            trail = t;
-        }
+        if (2 * trailN + 2 > trail.length) trail = java.util.Arrays.copyOf(trail, trail.length * 2);
         trail[2 * trailN] = x;
         trail[2 * trailN + 1] = y;
         trailN++;
     }
 
     private void up(float x, float y) {
-        removeCallbacks(longPress);
-        removeCallbacks(repeat);
+        cancelTimers();
         int m = mode;
         Disposition.Key k = downKey;
-        float dx = downX, dy = downY;
+        float x0 = downX, y0 = downY;
         float[] pts = null;
-        int n = trailN;
         if (m == M_SWIPE) {
             addTrail(x, y);
-            n = trailN;
-            pts = new float[2 * n];
-            System.arraycopy(trail, 0, pts, 0, 2 * n);
+            pts = java.util.Arrays.copyOf(trail, 2 * trailN);
         }
+        int n = trailN;
         String[] alts = popAlts;
-        int sel = popSel;
-        int dw = delWords;
+        int sel = popSel, dw = delWords;
+        boolean rep = repeating;
         reset();
+        live = null;
         invalidate();
         switch (m) {
             case M_PRESS:
-                if (!repeating && k != null) listener.onKey(k, dx, dy);
+                if (!rep && k != null) listener.onKey(k, x0, y0);
                 break;
             case M_SWIPE:
                 if (n >= 3) listener.onSwipe(pts, n);
-                else if (k != null) listener.onKey(k, dx, dy);
+                else if (k != null) listener.onKey(k, x0, y0);
                 break;
             case M_POPUP:
-                if (alts != null && sel >= 0) {
-                    if (alts[sel].equals("⚙")) listener.onTool(Disposition.SETTINGS);
-                    else listener.onText(alts[sel]);
-                }
+                if (alts != null && sel >= 0) listener.onText(alts[sel]);
                 break;
             case M_DELW:
                 if (dw > 0) listener.onDeleteWords(dw);
                 break;
             case M_STRIP:
-                if (y < stripH + 10 * dp && Math.abs(x - dx) < 40 * dp) stripTap(x);
+                if (y < stripH + 12 * dp && Math.abs(x - x0) < 40 * dp) stripTap(x0);
                 break;
-            case M_PANEL: {
-                float mid = (stripH + getHeight()) / 2f;
-                if (dy < mid) listener.onTool(-100); // changer de côté
-                else listener.onTool(-101);          // quitter le mode une main
+            case M_PANEL:
+                listener.onTool(y0 < (stripH + getHeight()) / 2f ? SIDE : EXIT_ONEHAND);
                 break;
-            }
         }
     }
 
     private void stripTap(float x) {
         float W = getWidth();
         if (sugg.isEmpty()) {
-            int i = (int) (x / (W / TOOLS.length));
-            if (i >= 0 && i < TOOLS.length) listener.onTool(TOOLS[i]);
+            pageX = x;
+            pageY = 0;
+            listener.onTool(TOOLS[Math.max(0, Math.min(TOOLS.length - 1, (int) (x / (W / TOOLS.length))))]);
             return;
         }
-        int slot = (int) (x / (W / 3));
-        int i = slotToIndex(Math.max(0, Math.min(2, slot)));
+        int i = slotToIndex(Math.max(0, Math.min(2, (int) (x / (W / 3)))));
         if (i >= 0) listener.onSuggestion(i);
     }
 
     private void reset() {
+        if (bubble != null && bubbleEnd == 0) bubbleEnd = now();
         mode = M_NONE;
         activeId = -1;
         downKey = null;
@@ -686,6 +944,8 @@ public final class ClavierView extends View {
         popSel = -1;
         delWords = 0;
         trailN = 0;
+        pressedSlot = -1;
+        repeating = false;
     }
 
     private void onLongPressTimer() {
@@ -697,26 +957,36 @@ public final class ClavierView extends View {
             postDelayed(repeat, 60);
             return;
         }
-        if (k.code == ' ' || k.code == Disposition.SHIFT || k.code == Disposition.ENTER || (k.code == Disposition.MIC && (k.alts == null))) {
-            if (listener.onLongPress(k)) { mode = M_DONE; feedback(); invalidate(); }
+        if (k.alts == null || k.alts.length == 0) {
+            if (listener.onLongPress(k)) {
+                if (downKey == k) mode = M_DONE;
+                feedback();
+                invalidate();
+            }
             return;
         }
-        if (k.alts == null || k.alts.length == 0) return;
-        if (k.alts.length == 1 && k.alts[0].equals("⚙")) {
-            mode = M_DONE;
-            feedback();
-            listener.onTool(Disposition.SETTINGS);
-            return;
-        }
+        // le premier choix est toujours sous le doigt ; près du bord droit, la rangée s'ouvre vers la gauche
         popAlts = k.alts;
-        popCell = Math.max(keyW * 0.95f, 34 * dp);
-        float total = popCell * popAlts.length;
-        popX = Math.max(2 * dp, Math.min(getWidth() - total - 2 * dp, k.cx() - popCell / 2));
-        popY = Math.max(0, k.y - keyH * 1.0f);
-        popSel = (int) Math.floor((downX - popX) / popCell);
-        popSel = Math.max(0, Math.min(popAlts.length - 1, popSel));
+        int n = popAlts.length;
+        popCell = Math.min(Math.max(keyW, 36 * dp), (getWidth() - 8 * dp) / n);
+        float total = popCell * n, min = 4 * dp, max = getWidth() - total - 4 * dp;
+        float right = k.cx() - popCell / 2, left = k.cx() + popCell / 2 - total;
+        popRev = right > max && left >= min;
+        popX = Math.max(min, Math.min(max, popRev ? left : right));
+        popShift = popX + (popRev ? n - 0.5f : 0.5f) * popCell - downX;
+        popY = Math.max(2 * dp, k.y - keyH * 0.98f);
+        popSel = 0;
+        popTime = now();
+        bubble = null;
         mode = M_POPUP;
         feedback();
         invalidate();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        cancelTimers();
+        reset();
     }
 }

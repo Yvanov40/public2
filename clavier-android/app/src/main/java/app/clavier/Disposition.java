@@ -19,6 +19,8 @@ public final class Disposition {
         public String text;        // texte à écrire (si différent du libellé)
         // géométrie en pixels (calculée par la vue)
         public float x, y, w, h;
+        // animations (0 à 1) : enfoncement, éclat au passage du swipe
+        float press, glow;
 
         Key(String label, int code, float units) {
             this.label = label;
@@ -112,7 +114,6 @@ public final class Disposition {
         List<Key> r = new ArrayList<>();
         r.add(sp(lettersPage ? "?123" : "ABC", lettersPage ? SYM : ABC, 1.5f));
         Key mic = sp("🎤", MIC, 1f);
-        mic.alts = new String[]{"⚙"};
         r.add(mic);
         Key comma = k(",");
         comma.alts = new String[]{"'", "\"", "-", ";", ":", "(", ")", "_"};
@@ -259,7 +260,6 @@ public final class Disposition {
         r.add(sp);
         r.add(sp("⟳", T9_NEXT, 1));
         Key mic = sp("🎤", MIC, 1);
-        mic.alts = new String[]{"⚙"};
         r.add(mic);
         d.rows.add(r);
         return d;

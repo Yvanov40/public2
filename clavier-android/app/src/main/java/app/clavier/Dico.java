@@ -296,15 +296,18 @@ public final class Dico {
 
     public synchronized void saveUser(File f) {
         if (!dirty) return;
-        try (Writer w = new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8)) {
+        // fichier provisoire puis renommage : jamais de fichier à moitié écrit si l'appli est coupée
+        File tmp = new File(f.getPath() + ".tmp");
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
             for (int i = 0; i < n; i++) {
                 if (i >= nMain && cb[i] >= 2000) continue;
                 if (usage[i] > 0 || i >= nMain) w.write(words[i] + "\t" + usage[i] + "\n");
             }
             for (Map.Entry<String, Integer> e : pending.entrySet()) w.write(e.getKey() + "\t" + e.getValue() + "\tp\n");
-            dirty = false;
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            return;
         }
+        if (tmp.renameTo(f)) dirty = false;
     }
 
     // ---------------------------------------------------------------- frappe : complétion et correction

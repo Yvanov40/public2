@@ -2,12 +2,17 @@ name: APK Clavier
 
 # Compile le clavier (swipe, dictée, une main, T9) et le publie dans la release « clavier ».
 # clavier.apk est toujours la dernière version.
+# Une version n'est publiée que lorsque NOUVEAUTES.md change : les essais ne dérangent pas le téléphone.
 on:
   push:
     paths:
-      - 'clavier-android/**'
-      - '.github/workflows/clavier-apk.yml'
+      - 'clavier-android/NOUVEAUTES.md'
   workflow_dispatch:
+    inputs:
+      cle:
+        description: "Seulement relire la clé de signature (la garde en vie, ne compile rien)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -17,7 +22,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Lancé tous les 3 jours par clavier-cle.yml (branche main) : relire la clé suffit à la garder dans le cache
+  cle:
+    if: ${{ inputs.cle }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.clavier/signing.keystore
+          key: clavier-signing-v1
+          fail-on-cache-miss: true
+
   build:
+    if: ${{ !inputs.cle }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -67,7 +84,7 @@ jobs:
 
       - name: Compilation
         run: |
-          ARGS="assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.${{ github.run_number }}"
+          ARGS="testReleaseUnitTest assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.${{ github.run_number }}"
           gradle $ARGS || { echo "Nouvelle tentative dans 60 s"; sleep 60; gradle $ARGS; }
 
       - name: Nommer l'APK avec sa version
@@ -95,7 +112,8 @@ jobs:
           name: Clavier v${{ github.run_number }}
           prerelease: true
           make_latest: false
-          body: "Version 0.${{ github.run_number }} — compilée depuis ${{ github.sha }}. `clavier.apk` est toujours la dernière version."
+          # affiché aussi dans l'appli quand une mise à jour est proposée
+          body_path: clavier-android/NOUVEAUTES.md
           files: |
             clavier-android/clavier-v${{ github.run_number }}.apk
             clavier-android/clavier.apk

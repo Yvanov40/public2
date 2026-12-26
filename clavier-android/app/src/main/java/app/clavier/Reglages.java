@@ -6,338 +6,473 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.content.res.Configuration;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
-import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 
+import java.io.BufferedReader;
 import java.io.File;
-import java.util.List;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 
-/** Écran de réglages (et de mise en route). */
-public final class Reglages extends Activity {
+/** Écran de réglages : mise en route, mises à jour, aperçu en direct et toutes les options. */
+public final class Reglages extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private SharedPreferences sp;
+    private Ui ui;
+    private Palette pal;
+    private String theme;
+    private ScrollView sv;
+    private HorizontalScrollView themes;
     private LinearLayout root;
-    private TextView status;
-    private float dp;
-    private int cText, cDim, cCard, cAccent;
+    private ClavierView apercu;
+    private TextView[] etapes;
+    private TextView majTitre, majTexte, majBouton;
+    private View majBarre;
+    private FrameLayout majFond;
+    private boolean majEnCours, attendAutorisation;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = Prefs.sp(this);
-        dp = getResources().getDisplayMetrics().density;
-        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        cText = night ? 0xFFF2F4F7 : 0xFF111827;
-        cDim = night ? 0xFF9AA3AF : 0xFF6B7280;
-        cCard = night ? 0xFF262A31 : 0xFFFFFFFF;
-        cAccent = night ? 0xFF60A5FA : 0xFF2563EB;
-        build();
-        if (getIntent().getBooleanExtra("micro", false)) askMic();
+        sp.registerOnSharedPreferenceChangeListener(this);
+        build(0, 0);
+        MiseAJour.ecran = this::majEtat;
+        traiter(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        traiter(i);
+    }
+
+    private void traiter(Intent i) {
+        if (i.getBooleanExtra("micro", false)) askMic();
+        if (i.getBooleanExtra("maj", false)) {
+            i.removeExtra("maj");
+            sv.post(() -> sv.scrollTo(0, 0));
+            if (MiseAJour.enAttente(this) != null) installer(); else verifier();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        sp.unregisterOnSharedPreferenceChangeListener(this);
+        MiseAJour.ecran = null;
+        super.onDestroy();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refreshStatus();
-    }
-
-    private int px(float v) { return (int) (v * dp + 0.5f); }
-
-    private void build() {
-        ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(px(16), px(20), px(16), px(40));
-        sv.addView(root);
-        setContentView(sv);
-        sv.setFitsSystemWindows(true);
-
-        TextView title = new TextView(this);
-        title.setText("Clavier Swipe");
-        title.setTextSize(26);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(cText);
-        root.addView(title);
-
-        // ------------------------------------------------ mise en route
-        LinearLayout c = card("Mise en route");
-        status = new TextView(this);
-        status.setTextColor(cDim);
-        status.setTextSize(14);
-        status.setPadding(0, 0, 0, px(8));
-        c.addView(status);
-        c.addView(button("1. Activer le clavier", v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))));
-        c.addView(button("2. Le choisir comme clavier", v -> {
-            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            if (imm != null) imm.showInputMethodPicker();
-        }));
-        c.addView(button("3. Autoriser le micro (dictée)", v -> askMic()));
-        EditText test = new EditText(this);
-        test.setHint("Zone d'essai : tapez ou glissez ici");
-        test.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        test.setMinLines(2);
-        test.setTextColor(cText);
-        test.setHintTextColor(cDim);
-        c.addView(test, new LinearLayout.LayoutParams(-1, -2));
-
-        // ------------------------------------------------ disposition
-        c = card("Disposition");
-        choice(c, "layout", "Disposition des lettres", new String[]{"azerty", "qwerty", "qwertz"}, new String[]{"AZERTY", "QWERTY", "QWERTZ"}, "azerty");
-        toggle(c, "numberRow", "Rangée de chiffres", "Toujours visible au-dessus des lettres", false);
-        toggle(c, "digitHints", "Chiffres sur la 1re rangée", "Appui long sur A, Z, E… pour 1, 2, 3…", true);
-        slider(c, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
-        slider(c, "bottomPad", "Marge sous le clavier", 0, 40, 0, " dp");
-        choice(c, "theme", "Thème", new String[]{"auto", "clair", "sombre", "noir"}, new String[]{"Auto", "Clair", "Sombre", "Noir"}, "auto");
-
-        // ------------------------------------------------ swipe
-        c = card("Swipe (glisser)");
-        toggle(c, "swipe", "Écrire en glissant", null, true);
-        toggle(c, "trail", "Afficher la trace du doigt", null, true);
-        toggle(c, "autoSpace", "Espace automatique entre les mots glissés", null, true);
-        toggle(c, "swipeDeleteWord", "⌫ efface tout le mot glissé", null, true);
-        slider(c, "swipeShape", "Importance du tracé", 20, 200, 90, "");
-        slider(c, "swipeFreq", "Importance des mots fréquents", 10, 150, 55, "");
-        slider(c, "swipeTol", "Tolérance (tracés approximatifs)", 60, 160, 100, " %");
-        hint(c, "Tracé fort : suit votre geste au plus près. Fréquence forte : préfère les mots courants. Tolérance haute : accepte des tracés qui passent loin des touches.");
-
-        // ------------------------------------------------ frappe
-        c = card("Frappe");
-        choice(c, "autocorrect", "Correction automatique", new String[]{"0", "1", "2"}, new String[]{"Non", "Douce", "Forte"}, "1");
-        hint(c, "Douce : accents évidents (ca → ça, etait → était) et fautes de frappe sur mots inconnus. ⌫ juste après annule la correction.");
-        toggle(c, "autoCap", "Majuscule en début de phrase", null, true);
-        toggle(c, "doubleSpace", "Double espace → point", null, true);
-        toggle(c, "swapPunct", "Ponctuation collée au mot (« mot , » → « mot, »)", null, true);
-        toggle(c, "frenchSpace", "Espace fine avant ? ! : ;", "Typographie française", false);
-        toggle(c, "recapture", "Reprendre le mot en effaçant", "Pour le corriger avec les suggestions", true);
-        toggle(c, "english", "Mots anglais aussi", "Français + anglais dans le même dictionnaire", false);
-        toggle(c, "learn", "Apprendre mes mots", "Les mots tapés deux fois sont retenus", true);
-        toggle(c, "preview", "Aperçu de la touche", null, true);
-        slider(c, "longPress", "Délai de l'appui long", 150, 700, 320, " ms");
-        slider(c, "vibrate", "Vibration", 0, 50, 12, " ms");
-        toggle(c, "sound", "Son des touches", null, false);
-
-        // ------------------------------------------------ gestes
-        c = card("Gestes rapides");
-        toggle(c, "spaceCursor", "Glisser sur espace = déplacer le curseur", null, true);
-        toggle(c, "delSwipe", "Glisser ⌫ vers la gauche = effacer des mots", null, true);
-        hint(c, "Appui long sur espace : changer de clavier. Appui long sur 🎤 : réglages. Appui long sur ⇧ : majuscules bloquées. Barre du haut (sans suggestion) : réglages, une main, T9, coller, clavier suivant.");
-
-        // ------------------------------------------------ une main
-        c = card("Une main");
-        toggle(c, "oneHand", "Mode une main", "Clavier réduit et collé sur un côté", false);
-        toggle(c, "oneHandRight", "Côté droit", "Sinon côté gauche", true);
-        slider(c, "oneHandWidth", "Largeur en mode une main", 55, 95, 78, " %");
-        toggle(c, "t9Mode", "T9 (9 touches, prédiction)", "Touche ⟳ : mot suivant ; barre du haut : choisir le mot", false);
-
-        // ------------------------------------------------ dictée
-        c = card("Dictée");
-        choice(c, "dictLang", "Langue", new String[]{"fr-FR", "fr-CA", "fr-BE", "en-US", "en-GB"}, new String[]{"FR", "CA", "BE", "US", "GB"}, "fr-FR");
-        toggle(c, "dictContinuous", "Dictée continue", "Continue après les pauses jusqu'à ce que vous touchiez", true);
-        toggle(c, "dictOffline", "Hors ligne si possible", "Android 13+ : reconnaissance sur le téléphone", false);
-        toggle(c, "dictCommands", "Ponctuation à la voix", "« virgule », « point », « à la ligne », « point d'interrogation »…", true);
-
-        // ------------------------------------------------ mots appris
-        c = card("Mots appris");
-        TextView learned = new TextView(this);
-        learned.setTextColor(cDim);
-        c.addView(learned);
-        c.addView(button("Voir les mots appris", v -> showLearned()));
-        c.addView(button("Tout oublier", v -> new AlertDialog.Builder(this)
-                .setMessage("Effacer tous les mots appris et l'historique de frappe ?")
-                .setPositiveButton("Effacer", (d, w) -> {
-                    new File(getFilesDir(), "appris.txt").delete();
-                    sp.edit().putLong("reset", System.currentTimeMillis()).apply();
-                    learned.setText("Effacé (pris en compte au prochain démarrage du clavier)");
-                })
-                .setNegativeButton("Annuler", null).show()));
-        learned.setText(learnedSummary());
-    }
-
-    private String learnedSummary() {
-        File f = new File(getFilesDir(), "appris.txt");
-        if (!f.exists()) return "Aucun mot appris pour l'instant.";
-        return "Historique de frappe : " + (f.length() / 1024 + 1) + " Ko";
-    }
-
-    private void showLearned() {
-        File f = new File(getFilesDir(), "appris.txt");
-        StringBuilder s = new StringBuilder();
-        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) {
-            String line;
-            int n = 0;
-            java.util.ArrayList<String[]> l = new java.util.ArrayList<>();
-            while ((line = r.readLine()) != null) {
-                String[] p = line.split("\t");
-                if (p.length >= 2) l.add(p);
-            }
-            l.sort((a, b) -> Integer.parseInt(b[1]) - Integer.parseInt(a[1]));
-            for (String[] p : l) {
-                s.append(p[0]).append("  (").append(p[1]).append(p.length > 2 ? ", en attente" : "").append(")\n");
-                if (++n > 300) break;
-            }
-        } catch (Exception e) {
-            s.append("Aucun mot.");
+        if (attendAutorisation) {
+            attendAutorisation = false;
+            if (MiseAJour.autorisee(this)) installer();
+        } else if (!majEnCours) {
+            majAffiche(null);
+            if (sp.getBoolean("majAuto", true) && MiseAJour.aVerifier(this)) verifier();
         }
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setPadding(px(20), px(10), px(20), px(10));
-        t.setTextIsSelectable(true);
-        ScrollView sv = new ScrollView(this);
-        sv.addView(t);
-        new AlertDialog.Builder(this).setTitle("Mots les plus utilisés").setView(sv).setPositiveButton("OK", null).show();
-    }
-
-    private void askMic() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
-        } else refreshStatus();
     }
 
     @Override
-    public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
-        refreshStatus();
+    public void onWindowFocusChanged(boolean f) {
+        super.onWindowFocusChanged(f);
+        if (f) refreshStatus(); // retour du sélecteur de clavier
     }
 
-    private void refreshStatus() {
-        if (status == null) return;
-        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        boolean enabled = false;
-        if (imm != null) {
-            List<InputMethodInfo> l = imm.getEnabledInputMethodList();
-            for (InputMethodInfo i : l) if (i.getPackageName().equals(getPackageName())) enabled = true;
+    @Override
+    public void onSharedPreferenceChanged(SharedPreferences s, String key) {
+        if (key == null || key.startsWith("maj")) return;
+        if (key.equals("theme") && !sp.getString("theme", "auto").equals(theme)) {
+            int y = sv.getScrollY(), x = themes.getScrollX();
+            // après le clic en cours, sinon la vue touchée disparaît sous le doigt
+            sv.post(() -> { build(y, x); refreshStatus(); majAffiche(null); });
+        } else majApercu();
+    }
+
+    // ---------------------------------------------------------------- construction
+
+    private void build(int scrollY, int scrollX) {
+        theme = sp.getString("theme", "auto");
+        pal = Palette.of(this, theme);
+        ui = new Ui(this, pal);
+        fenetre();
+
+        sv = new ScrollView(this);
+        sv.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{pal.bg1, pal.bg2}));
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setClipToPadding(false);
+        sv.setOnApplyWindowInsetsListener((v, in) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+            } else v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            return in;
+        });
+        root = ui.col();
+        root.setPadding(ui.px(16), ui.px(18), ui.px(16), ui.px(36));
+        root.setFocusableInTouchMode(true); // pas de clavier ouvert d'office
+        sv.addView(root);
+        setContentView(sv);
+
+        TextView title = ui.text("Clavier Swipe", 29, pal.text, true);
+        title.setPadding(ui.px(4), 0, 0, ui.px(14));
+        root.addView(title);
+
+        cartePremiersPas();
+        carteMaj();
+
+        // ------------------------------------------------ apparence
+        LinearLayout c = card("Apparence");
+        FrameLayout cadre = new FrameLayout(this) {
+            @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                getParent().requestDisallowInterceptTouchEvent(true); // l'aperçu se touche et se glisse
+                return super.dispatchTouchEvent(e);
+            }
+        };
+        apercu = new ClavierView(this);
+        apercu.setListener(new Demo());
+        cadre.addView(apercu, new FrameLayout.LayoutParams(-1, -2));
+        cadre.setBackground(ui.round(pal.bg2, 14));
+        cadre.setClipToOutline(true);
+        c.addView(cadre);
+        themes = new HorizontalScrollView(this);
+        themes.setHorizontalScrollBarEnabled(false);
+        themes.setPadding(0, ui.px(14), 0, ui.px(6));
+        themes.addView(ui.themes());
+        c.addView(themes);
+        ui.slider(c, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
+        ui.slider(c, "radius", "Arrondi des touches", 0, 26, 10, " dp");
+        ui.slider(c, "bottomPad", "Marge sous le clavier", 0, 40, 0, " dp");
+        ui.toggle(c, "borders", "Contour des touches", "Sinon les lettres sont posées sur le fond", true);
+        ui.toggle(c, "bold", "Lettres plus épaisses", null, false);
+        ui.toggle(c, "anim", "Animations", "Touches, trace, changements de page", true);
+        ui.toggle(c, "preview", "Bulle au-dessus de la touche", null, true);
+        majApercu();
+
+        c = card("Disposition");
+        ui.choice(c, "layout", "Lettres", new String[]{"azerty", "qwerty", "qwertz"}, new String[]{"AZERTY", "QWERTY", "QWERTZ"}, "azerty");
+        ui.toggle(c, "numberRow", "Rangée de chiffres", "Toujours visible au-dessus des lettres", false);
+        ui.toggle(c, "digitHints", "Chiffres sur la première rangée", "Appui long sur A, Z, E…", true);
+
+        c = card("Swipe");
+        ui.toggle(c, "swipe", "Écrire en glissant", null, true);
+        ui.toggle(c, "live", "Mot deviné pendant le geste", "Affiché en haut avant de lever le doigt", true);
+        ui.toggle(c, "trail", "Trace lumineuse", null, true);
+        ui.toggle(c, "autoSpace", "Espace automatique entre les mots", null, true);
+        ui.toggle(c, "swipeDeleteWord", "Effacer retire tout le mot glissé", null, true);
+        ui.slider(c, "swipeShape", "Importance du tracé", 20, 200, 90, "");
+        ui.slider(c, "swipeFreq", "Importance des mots courants", 10, 150, 55, "");
+        ui.slider(c, "swipeTol", "Tolérance", 60, 160, 100, " %");
+        hint(c, "Mauvais mot mais tracé précis : montez le tracé. Mots rares proposés trop souvent : montez les mots courants. Mot non reconnu : montez la tolérance.");
+
+        c = card("Frappe");
+        ui.choice(c, "autocorrect", "Correction automatique", new String[]{"0", "1", "2"}, new String[]{"Non", "Douce", "Forte"}, 1);
+        hint(c, "Effacer juste après une correction la retire.");
+        ui.toggle(c, "autoCap", "Majuscule en début de phrase", null, true);
+        ui.toggle(c, "doubleSpace", "Double espace pour un point", null, true);
+        ui.toggle(c, "swapPunct", "Ponctuation collée au mot", "« mot , » devient « mot, »", true);
+        ui.toggle(c, "frenchSpace", "Espace fine avant ? ! : ;", "Typographie française", false);
+        ui.toggle(c, "recapture", "Reprendre le mot en effaçant", "Pour le corriger avec les suggestions", true);
+        ui.toggle(c, "english", "Mots anglais en plus", null, false);
+        ui.slider(c, "longPress", "Durée de l'appui long", 150, 700, 320, " ms");
+        ui.slider(c, "vibrate", "Vibration", 0, 50, 12, " ms");
+        ui.toggle(c, "sound", "Son des touches", null, false);
+
+        c = card("Gestes");
+        ui.toggle(c, "spaceCursor", "Glisser sur espace déplace le curseur", null, true);
+        ui.toggle(c, "delSwipe", "Glisser effacer vers la gauche", "Efface plusieurs mots d'un coup", true);
+        hint(c, "Appuis longs : ?123 ou micro pour les réglages rapides, espace pour changer de clavier, majuscule pour la bloquer, entrée pour aller à la ligne.");
+
+        c = card("Une main");
+        ui.toggle(c, "oneHand", "Clavier réduit sur un côté", null, false);
+        ui.toggle(c, "oneHandRight", "Côté droit", "Sinon à gauche", true);
+        ui.slider(c, "oneHandWidth", "Largeur", 55, 95, 78, " %");
+        ui.toggle(c, "t9Mode", "T9", "9 touches, le mot est deviné", false);
+
+        c = card("Dictée");
+        ui.choice(c, "dictLang", "Langue", new String[]{"fr-FR", "fr-BE", "fr-CH", "fr-CA", "en-US"}, new String[]{"France", "Belg.", "Suisse", "Canada", "Anglais"}, "fr-FR");
+        ui.toggle(c, "dictContinuous", "Continuer après les pauses", "Jusqu'à ce que vous touchiez le clavier", true);
+        ui.toggle(c, "dictCommands", "Ponctuation à la voix", "« virgule », « point », « à la ligne »…", true);
+        ui.toggle(c, "dictOffline", "Hors ligne si possible", "À partir d'Android 13", false);
+
+        c = card("Mots appris");
+        ui.toggle(c, "learn", "Apprendre mes mots", "Gardés sur ce téléphone, jamais envoyés", true);
+        LinearLayout r = ui.row();
+        LinearLayout.LayoutParams l = Ui.lp(0, -2, 1);
+        l.setMarginEnd(ui.px(8));
+        r.addView(ui.button("Voir", false, v -> showLearned()), l);
+        r.addView(ui.button("Tout oublier", false, v -> oublier()), Ui.lp(0, -2, 1));
+        LinearLayout.LayoutParams lr = Ui.lp(-1, -2, 0);
+        lr.topMargin = ui.px(6);
+        c.addView(r, lr);
+
+        sv.post(() -> { sv.scrollTo(0, scrollY); themes.scrollTo(scrollX, 0); });
+    }
+
+    private void fenetre() {
+        Window w = getWindow();
+        if (Build.VERSION.SDK_INT < 35) {
+            w.setStatusBarColor(pal.bg1);
+            w.setNavigationBarColor(pal.bg2);
         }
-        String cur = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
-        boolean selected = cur != null && cur.startsWith(getPackageName() + "/");
-        boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-        status.setText((enabled ? "✅" : "⬜") + " Clavier activé\n" + (selected ? "✅" : "⬜") + " Clavier choisi\n"
-                + (mic ? "✅" : "⬜") + " Micro autorisé" + (Dictee.available(this) ? "" : " (aucune reconnaissance vocale trouvée)"));
+        if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false);
+            WindowInsetsController ic = w.getDecorView().getWindowInsetsController();
+            int f = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if (ic != null) ic.setSystemBarsAppearance(pal.dark ? 0 : f, f);
+        } else {
+            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | (pal.dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
+        }
     }
-
-    // ---------------------------------------------------------------- éléments
 
     private LinearLayout card(String title) {
-        TextView t = new TextView(this);
-        t.setText(title);
-        t.setTextSize(13);
-        t.setAllCaps(true);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(cAccent);
-        t.setPadding(px(4), px(22), 0, px(6));
-        root.addView(t);
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(px(14), px(10), px(14), px(10));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(cCard);
-        bg.setCornerRadius(px(14));
-        c.setBackground(bg);
-        root.addView(c, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout c = ui.col();
+        c.setPadding(ui.px(16), ui.px(14), ui.px(16), ui.px(14));
+        c.setBackground(ui.round(Palette.alpha(pal.key, pal.dark ? 0.55f : 0.85f), 22));
+        TextView t = ui.text(title, 18, pal.text, true);
+        t.setPadding(0, 0, 0, ui.px(8));
+        c.addView(t);
+        LinearLayout.LayoutParams l = Ui.lp(-1, -2, 0);
+        l.bottomMargin = ui.px(14);
+        root.addView(c, l);
         return c;
     }
 
-    private Button button(String label, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(l);
-        return b;
-    }
-
     private void hint(LinearLayout c, String s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(12.5f);
-        t.setTextColor(cDim);
-        t.setPadding(0, px(4), 0, px(6));
+        TextView t = ui.text(s, 13, pal.dim, false);
+        t.setPadding(0, ui.px(6), 0, ui.px(6));
+        t.setLineSpacing(0, 1.12f);
         c.addView(t);
     }
 
-    private void toggle(LinearLayout c, String key, String label, String sub, boolean def) {
-        Switch s = new Switch(this);
-        s.setText(sub == null ? label : label + "\n" + sub);
-        s.setTextColor(cText);
-        s.setTextSize(15);
-        s.setChecked(sp.getBoolean(key, def));
-        s.setPadding(0, px(8), 0, px(8));
-        s.setOnCheckedChangeListener((v, on) -> sp.edit().putBoolean(key, on).apply());
-        c.addView(s, new LinearLayout.LayoutParams(-1, -2));
+    // ---------------------------------------------------------------- aperçu
+
+    private void majApercu() {
+        Prefs p = Prefs.load(this);
+        p.keyHeight = Math.round(p.keyHeight * 0.80f);
+        p.bottomPad = 0;
+        p.vibrate = 0;
+        p.sound = false;
+        apercu.configure(p, p.t9Mode ? Disposition.t9() : Disposition.lettres(p.layout, p.numberRow, p.digitHints));
     }
 
-    private void slider(LinearLayout c, String key, String label, int min, int max, int def, String unit) {
-        TextView t = new TextView(this);
-        t.setTextColor(cText);
-        t.setTextSize(15);
-        t.setPadding(0, px(8), 0, 0);
-        int val = sp.getInt(key, def);
-        t.setText(label + " : " + val + unit);
-        SeekBar s = new SeekBar(this);
-        s.setMax(max - min);
-        s.setProgress(val - min);
-        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar b, int p, boolean u) { t.setText(label + " : " + (p + min) + unit); }
-            @Override public void onStartTrackingTouch(SeekBar b) { }
-            @Override public void onStopTrackingTouch(SeekBar b) { sp.edit().putInt(key, b.getProgress() + min).apply(); }
-        });
-        c.addView(t);
-        c.addView(s, new LinearLayout.LayoutParams(-1, -2));
-    }
-
-    /** Choix en boutons ; les clés « autocorrect » sont stockées en entier. */
-    private void choice(LinearLayout c, String key, String label, String[] values, String[] labels, String def) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextColor(cText);
-        t.setTextSize(15);
-        t.setPadding(0, px(8), 0, px(4));
-        c.addView(t);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        boolean isInt = key.equals("autocorrect");
-        String cur = isInt ? String.valueOf(sp.getInt(key, Integer.parseInt(def))) : sp.getString(key, def);
-        Button[] bs = new Button[values.length];
-        for (int i = 0; i < values.length; i++) {
-            Button b = new Button(this);
-            b.setText(labels[i]);
-            b.setAllCaps(false);
-            b.setTextSize(13);
-            final int k = i;
-            bs[i] = b;
-            b.setOnClickListener(v -> {
-                if (isInt) sp.edit().putInt(key, Integer.parseInt(values[k])).apply();
-                else sp.edit().putString(key, values[k]).apply();
-                for (int j = 0; j < bs.length; j++) style(bs[j], j == k);
-            });
-            style(b, values[i].equals(cur));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            lp.setMargins(px(2), 0, px(2), 0);
-            row.addView(b, lp);
+    /** L'aperçu réagit aux gestes mais n'écrit rien. */
+    private final class Demo implements ClavierView.Listener {
+        private int maj;
+        @Override public void onKey(Disposition.Key k, float x, float y) {
+            if (k.code == Disposition.SHIFT) maj = 1 - maj; else maj = 0;
+            apercu.setShift(maj);
         }
-        c.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        @Override public void onText(String s) { }
+        @Override public void onSwipe(float[] pts, int count) { }
+        @Override public String onSwipeLive(float[] pts, int count) { return null; }
+        @Override public boolean onLongPress(Disposition.Key k) { return false; }
+        @Override public void onCursor(int d) { }
+        @Override public void onDeleteWords(int n) { }
+        @Override public void onSuggestion(int i) { }
+        @Override public void onStopDictation() { }
+        @Override public void onTool(int code) {
+            if (code == Disposition.ONEHAND || code == ClavierView.EXIT_ONEHAND && !sp.getBoolean("t9Mode", false)) inverse("oneHand", false);
+            else if (code == Disposition.T9 || code == ClavierView.EXIT_ONEHAND) inverse("t9Mode", false);
+            else if (code == ClavierView.SIDE) inverse("oneHandRight", true);
+        }
+        private void inverse(String k, boolean def) { sp.edit().putBoolean(k, !sp.getBoolean(k, def)).apply(); }
     }
 
-    private void style(Button b, boolean on) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(px(10));
-        bg.setColor(on ? cAccent : (cCard == 0xFFFFFFFF ? 0xFFE5E7EB : 0xFF3A3F47));
-        b.setBackground(bg);
-        b.setTextColor(on ? 0xFFFFFFFF : cText);
-        b.setGravity(Gravity.CENTER);
+    // ---------------------------------------------------------------- premiers pas
+
+    private void cartePremiersPas() {
+        LinearLayout c = card("Mise en route");
+        String[] l = {"Activer le clavier", "Le choisir comme clavier", "Autoriser le micro pour la dictée"};
+        etapes = new TextView[3];
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            LinearLayout r = ui.row();
+            r.setPadding(0, ui.px(5), 0, ui.px(5));
+            r.addView(ui.text(l[i], 15.5f, pal.text, false), Ui.lp(0, -2, 1));
+            etapes[i] = ui.button("", true, v -> etape(k));
+            etapes[i].setMinHeight(ui.px(38));
+            etapes[i].setPadding(ui.px(16), ui.px(8), ui.px(16), ui.px(8));
+            r.addView(etapes[i]);
+            c.addView(r);
+        }
+        EditText test = new EditText(this);
+        test.setHint("Essayez le clavier ici");
+        test.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        test.setTextColor(pal.text);
+        test.setHintTextColor(pal.dim);
+        test.setBackground(ui.round(Palette.alpha(pal.dim, 0.16f), 14));
+        test.setPadding(ui.px(14), ui.px(13), ui.px(14), ui.px(13));
+        LinearLayout.LayoutParams lp = Ui.lp(-1, -2, 0);
+        lp.topMargin = ui.px(8);
+        c.addView(test, lp);
+    }
+
+    private void etape(int i) {
+        if (i == 0) startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+        else if (i == 1) {
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showInputMethodPicker();
+        } else askMic();
+    }
+
+    private void refreshStatus() {
+        if (etapes == null) return;
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        boolean enabled = false;
+        if (imm != null) for (InputMethodInfo i : imm.getEnabledInputMethodList()) if (i.getPackageName().equals(getPackageName())) enabled = true;
+        String cur = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        boolean[] ok = {enabled, cur != null && cur.startsWith(getPackageName() + "/"),
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED};
+        String[] a = {"Activer", "Choisir", "Autoriser"};
+        for (int i = 0; i < 3; i++) {
+            etapes[i].setText(ok[i] ? "Fait" : a[i]);
+            etapes[i].setEnabled(!ok[i]);
+            etapes[i].setTextColor(ok[i] ? pal.dim : pal.onAccent);
+            etapes[i].setBackground(ok[i] ? ui.round(Palette.alpha(pal.dim, 0.16f), 14) : ui.ripple(ui.gradient(14), 14));
+        }
+    }
+
+    private void askMic() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int rc, String[] p, int[] g) { refreshStatus(); }
+
+    // ---------------------------------------------------------------- mises à jour
+
+    private void carteMaj() {
+        LinearLayout c = card("Mises à jour");
+        majTitre = ui.text("", 15.5f, pal.text, true);
+        c.addView(majTitre);
+        majTexte = ui.text("", 13.5f, pal.dim, false);
+        majTexte.setPadding(0, ui.px(4), 0, ui.px(10));
+        majTexte.setLineSpacing(0, 1.15f);
+        c.addView(majTexte);
+        majFond = new FrameLayout(this);
+        majFond.setBackground(ui.round(Palette.alpha(pal.dim, 0.25f), 4));
+        majFond.setClipToOutline(true);
+        majBarre = new View(this);
+        majBarre.setBackground(ui.gradient(4));
+        majBarre.setPivotX(0);
+        majFond.addView(majBarre, new FrameLayout.LayoutParams(-1, -1));
+        majFond.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lf = Ui.lp(-1, ui.px(7), 0);
+        lf.bottomMargin = ui.px(12);
+        c.addView(majFond, lf);
+        majBouton = ui.button("", true, v -> { if (MiseAJour.enAttente(this) != null) installer(); else verifier(); });
+        c.addView(majBouton);
+        ui.toggle(c, "majAuto", "Vérifier automatiquement", "Deux fois par jour au plus ; une pastille prévient", true);
+        if (Build.VERSION.SDK_INT >= 31) ui.toggle(c, "majInstall", "Installer sans demander", "Quand le clavier ne sert pas", false);
+        majAffiche(null);
+    }
+
+    private void majAffiche(String erreur) {
+        if (majTitre == null || majEnCours) return;
+        MiseAJour.Info i = MiseAJour.enAttente(this);
+        int v = MiseAJour.version(this);
+        majFond.setVisibility(View.GONE);
+        majBouton.setEnabled(true);
+        majBouton.setAlpha(1);
+        if (i != null) {
+            majTitre.setText("Version " + i.version + " disponible");
+            majTexte.setText(erreur != null ? erreur : "Vous avez la version " + v + "." + (i.notes.isEmpty() ? "" : "\n\n" + i.notes));
+            majBouton.setText("Installer la mise à jour");
+        } else {
+            majTitre.setText("Version " + v);
+            long d = sp.getLong("majDate", 0);
+            majTexte.setText(erreur != null ? erreur : d == 0 ? "Pas encore vérifié."
+                    : "Le clavier est à jour. Vérifié " + android.text.format.DateUtils.getRelativeTimeSpanString(d, System.currentTimeMillis(), 60000).toString().toLowerCase() + ".");
+            majBouton.setText("Vérifier maintenant");
+        }
+    }
+
+    private void verifier() {
+        majBouton.setText("Vérification…");
+        majBouton.setEnabled(false);
+        majBouton.setAlpha(0.6f);
+        MiseAJour.verifier(this, (i, err) -> { if (!isDestroyed()) majAffiche(err); });
+    }
+
+    private void installer() {
+        MiseAJour.Info i = MiseAJour.enAttente(this);
+        if (i == null || majEnCours) return;
+        if (!MiseAJour.autorisee(this)) {
+            new AlertDialog.Builder(this).setTitle("Une autorisation, une seule fois")
+                    .setMessage("Android demande votre accord pour que le clavier installe ses propres mises à jour. Activez l'interrupteur puis revenez ici.")
+                    .setPositiveButton("Continuer", (d, w) -> { attendAutorisation = true; startActivity(MiseAJour.demandeAutorisation(this)); })
+                    .setNegativeButton("Plus tard", null).show();
+            return;
+        }
+        majEnCours = true;
+        majBouton.setEnabled(false);
+        majBouton.setAlpha(0.6f);
+        majBarre.setScaleX(0);
+        majFond.setVisibility(View.VISIBLE);
+        MiseAJour.installer(this, i, false, this::majEtat);
+    }
+
+    private void majEtat(int pourcent, String texte, boolean fini) {
+        if (isDestroyed()) return;
+        if (fini) {
+            majEnCours = false;
+            majAffiche(texte);
+            return;
+        }
+        majTexte.setText(texte);
+        majBarre.animate().scaleX(pourcent / 100f).setDuration(120);
+    }
+
+    // ---------------------------------------------------------------- mots appris
+
+    private void oublier() {
+        new AlertDialog.Builder(this).setMessage("Effacer tous les mots appris et l'historique de frappe ?")
+                .setPositiveButton("Effacer", (d, w) -> {
+                    new File(getFilesDir(), "appris.txt").delete();
+                    sp.edit().putLong("reset", System.currentTimeMillis()).apply();
+                })
+                .setNegativeButton("Annuler", null).show();
+    }
+
+    private void showLearned() {
+        ArrayList<String[]> l = new ArrayList<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(new File(getFilesDir(), "appris.txt")), StandardCharsets.UTF_8))) {
+            for (String line; (line = r.readLine()) != null; ) {
+                String[] p = line.split("\t");
+                if (p.length >= 2) l.add(p);
+            }
+        } catch (Exception ignored) {
+            // rien d'appris pour l'instant
+        }
+        l.sort((a, b) -> Integer.parseInt(b[1]) - Integer.parseInt(a[1]));
+        StringBuilder s = new StringBuilder(l.isEmpty() ? "Aucun mot pour l'instant." : "");
+        for (int i = 0; i < Math.min(300, l.size()); i++) s.append(l.get(i)[0]).append("  ").append(l.get(i)[1]).append('\n');
+        new AlertDialog.Builder(this).setTitle("Mots les plus utilisés").setMessage(s).setPositiveButton("Fermer", null).show();
     }
 }
