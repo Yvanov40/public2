@@ -734,7 +734,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         long now = System.currentTimeMillis();
         if (word.length() > 0) {
             String w = commitWord(true);
-            if (!w.endsWith("'")) ic.commitText(" ", 1);
+            // après une élision (« l' ») pas d'espace, mais après 'mot' entre apostrophes, si
+            if (!w.endsWith("'") || dico() == null || !dico().known(w)) ic.commitText(" ", 1);
             lastWasSpace = true;
             lastSpaceAfterWord = true;
             lastSpaceTime = now;
