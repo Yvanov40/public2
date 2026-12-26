@@ -1,2 +1,4 @@
-• Plus besoin d'espace après un mot glissé : la lettre ou le chiffre suivant se détache tout seul.
-• La ponctuation reste collée au mot.
+• Majuscules automatiques : prénoms, villes, pays (Paris, Chloé, Saint-Étienne…).
+• Correction automatique refaite : plusieurs fautes par mot, espace en trop ou oubliée, apostrophe tapée à la place d'une lettre.
+• Elle tient compte du mot d'avant : « tu peux », « il m'a dit », « je suis à ».
+• Effacer juste après une correction la retire, comme avant.

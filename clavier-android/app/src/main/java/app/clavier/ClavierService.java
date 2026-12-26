@@ -59,6 +59,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private boolean wordSwiped;
     private List<String> shown = new ArrayList<>();
     private List<Dico.Cand> lastCands;
+    // correction automatique prévue pour le mot en cours (calculée pour fixFor)
+    private Dico.Fix fix;
+    private String fixFor;
+    private int ctx = -1;                 // ce qu'attend la grammaire ; -1 : pas encore regardé
+    private String prevRaw, prevOut;      // mot validé juste avant : tel que tapé, tel qu'écrit
+    private boolean manualShift, capManual;
+    private float[] lastTap;
+    private final Runnable suggest = this::computeSuggestions;
 
     // état
     private int shift;                // 0 non, 1 une lettre, 2 verrouillé
@@ -386,6 +394,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         taps.clear();
         wordSwiped = false;
         lastCands = null;
+        fix = null;
+        fixFor = null;
+        ctx = -1;
+        capManual = false;
     }
 
     private String charBefore() {
@@ -396,6 +408,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     private void updateShift() {
+        manualShift = false;
         if (shift == 2) { if (view != null) view.setShift(2); return; }
         int s = 0;
         if (p.autoCap && !noAutoCap && info != null && word.length() == 0 && t9.length() == 0) {
@@ -423,7 +436,59 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     // ---------------------------------------------------------------- suggestions
 
+    /** Le mot en cours, avec la majuscule du début (même après une apostrophe tapée par erreur). */
+    private static boolean firstUp(String w) {
+        int i = w.length() > 1 && w.charAt(0) == '\'' ? 1 : 0;
+        return !w.isEmpty() && Character.isUpperCase(w.charAt(i));
+    }
+
+    private static boolean allUp(String w) {
+        return w.length() > 1 && w.equals(w.toUpperCase(Locale.FRENCH)) && !w.equals(w.toLowerCase(Locale.FRENCH)) && Dico.norm(w).length() > 1;
+    }
+
+    private float[][] tapArray() { return taps.size() == word.length() ? taps.toArray(new float[0][]) : null; }
+
+    /** Texte avant le mot en cours. */
+    private String textBeforeWord() {
+        InputConnection ic = ic();
+        CharSequence b = ic == null ? null : ic.getTextBeforeCursor(60 + word.length(), 0);
+        if (b == null) return "";
+        String s = b.toString();
+        return s.endsWith(word.toString()) ? s.substring(0, s.length() - word.length()) : s;
+    }
+
+    /** Calcule (une fois par mot tapé) la correction que fera l'espace. */
+    private Dico.Fix currentFix() {
+        String typed = word.toString();
+        if (typed.equals(fixFor)) return fix;
+        fixFor = typed;
+        fix = null;
+        Dico d = dico();
+        if (d == null || noCorrect || wordSwiped || typed.isEmpty() || allUp(typed)) return null;
+        String before = null;
+        if (ctx < 0) { before = textBeforeWord(); ctx = d.context(before); }
+        String prev = null;
+        if (prevRaw != null) {
+            if (before == null) before = textBeforeWord();
+            if (before.endsWith(prevOut + " ")) prev = prevRaw;
+        }
+        fix = d.correct(typed, tapArray(), view.centers(), ctx, prev, p.autocorrect, capManual);
+        if (fix != null && !fix.merge && applyCase(fix.out, firstUp(typed), false).equals(typed)) fix = null;
+        return fix;
+    }
+
+    private String fixText(Dico.Fix f, String typed) {
+        return applyCase(f.out, f.merge ? firstUp(prevOut) : firstUp(typed), false);
+    }
+
     private void showSuggestions() {
+        main.removeCallbacks(suggest);
+        // pendant la frappe : la touche s'affiche d'abord, le calcul suit
+        if (word.length() > 0 && !wordSwiped && !page.equals("t9")) main.postDelayed(suggest, 8);
+        else computeSuggestions();
+    }
+
+    private void computeSuggestions() {
         if (view == null) return;
         if (page.equals("t9")) {
             if (t9.length() == 0) view.setSuggestions(null, -1);
@@ -437,14 +502,17 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             return;
         }
         String typed = word.toString();
-        boolean firstUp = Character.isUpperCase(typed.charAt(0));
-        boolean allUp = typed.length() > 1 && typed.equals(typed.toUpperCase(Locale.FRENCH)) && !typed.equals(typed.toLowerCase(Locale.FRENCH));
+        boolean firstUp = firstUp(typed), allUp = allUp(typed);
         if (wordSwiped) {
             // après un swipe : le mot choisi au milieu, les autres autour
             List<String> s = new ArrayList<>();
             if (lastCands != null) for (Dico.Cand c : lastCands) {
                 String w = applyCase(c.w, firstUp, allUp);
                 if (!s.contains(w)) s.add(w);
+                if (d.alsoName(c.idx) && !firstUp && s.size() < 3) { // « pierre » : Pierre est proposé aussi
+                    String n = applyCase(c.w, true, false);
+                    if (!s.contains(n)) s.add(n);
+                }
             }
             s.remove(typed);
             List<String> out = new ArrayList<>();
@@ -455,18 +523,19 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             view.setSuggestions(out, out.indexOf(typed));
             return;
         }
-        float[][] tp = taps.size() == typed.length() ? taps.toArray(new float[0][]) : null;
-        // les taps ne correspondent qu'aux lettres (œ etc. décalent) : sinon pas de correction de proximité
-        if (tp != null && Dico.norm(typed).length() != tp.length) tp = null;
-        List<Dico.Cand> cands = d.suggest(typed, tp, view.centers(), 1.0, 8);
+        Dico.Fix f = currentFix();
+        List<Dico.Cand> cands = d.suggest(typed, tapArray(), view.centers(), 1.0, 8, Math.max(ctx, 0));
         lastCands = cands;
-        String auto = noCorrect ? null : d.autocorrect(typed, cands, p.autocorrect);
+        String auto = f == null ? null : fixText(f, typed);
         List<String> out = new ArrayList<>();
         String low = typed.toLowerCase(Locale.FRENCH);
         // gauche : ce qui est tapé ; milieu : la correction ou le meilleur ; droite : le suivant
         String mid = auto != null ? auto : (cands.isEmpty() ? null : cands.get(0).w);
         out.add(typed);
-        if (mid != null && !mid.equals(low)) out.add(applyCase(mid, firstUp, allUp));
+        if (auto != null) out.add(auto);
+        else if (mid != null && !mid.equals(low)) { String m = applyCase(mid, firstUp, allUp); if (!m.equals(typed)) out.add(m); }
+        int known = d.indexOf(typed);
+        if (d.alsoName(known) && !firstUp && out.size() < 3) out.add(applyCase(d.word(known), true, false));
         for (Dico.Cand c : cands) {
             if (out.size() >= 3) break;
             String w = applyCase(c.w, firstUp, allUp);
@@ -485,25 +554,24 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         String typed = word.toString();
         String out = typed;
-        if (correct && !wordSwiped && !noCorrect && dico() != null) {
-            List<Dico.Cand> cands = lastCands;
-            if (cands == null) {
-                float[][] tp = taps.size() == typed.length() ? taps.toArray(new float[0][]) : null;
-                cands = dico().suggest(typed, tp, view.centers(), 1.0, 8);
-            }
-            String a = dico().autocorrect(typed, cands, p.autocorrect);
-            if (a != null) {
-                boolean firstUp = Character.isUpperCase(typed.charAt(0));
-                boolean allUp = typed.length() > 1 && typed.equals(typed.toUpperCase(Locale.FRENCH)) && !typed.equals(typed.toLowerCase(Locale.FRENCH));
-                out = applyCase(a, firstUp, allUp);
-            }
+        main.removeCallbacks(suggest);
+        Dico.Fix f = correct ? currentFix() : null;
+        if (f != null) out = fixText(f, typed);
+        if (f != null && f.merge && ic != null) {
+            // « met fre » : on efface aussi le mot d'avant et son espace
+            String before = prevOut + " ";
+            ic.setComposingText("", 1);
+            ic.deleteSurroundingText(before.length(), 0);
+            typed = before + typed;
         }
         if (ic != null) {
             ic.setComposingText(out, 1);
             ic.finishComposingText();
         }
         if (!out.equals(typed)) { undoTyped = typed; undoCorrected = out; } else undoTyped = null;
-        if (!noLearn && dico() != null) dico().used(out, false);
+        if (!noLearn && dico() != null) for (String w : out.split(" ")) dico().used(w, false);
+        prevRaw = wordSwiped || !correct || out.contains(" ") ? null : (f != null && f.merge ? out : typed);
+        prevOut = out;
         resetWord();
         return out;
     }
@@ -515,6 +583,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (dictee != null && dictee.running()) stopDictation();
         if (page.equals("t9")) { t9Key(k); return; }
         int code = k.code;
+        lastTap = page.equals("lettres") ? toUnits(x, y) : null;
         switch (code) {
             case Disposition.SHIFT: {
                 long now = System.currentTimeMillis();
@@ -522,6 +591,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 else if (shift == 1 && now - lastShiftTap < 350) shift = 2;
                 else shift = 0;
                 lastShiftTap = now;
+                manualShift = shift > 0;
                 view.setShift(shift);
                 return;
             }
@@ -560,6 +630,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (noSuggest) {
             ic.commitText(c, 1);
         } else {
+            if (word.length() == 0) capManual = shift > 0 && manualShift;
             word.append(c);
             taps.add(toUnits(x, y));
             setComposing();
@@ -585,7 +656,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             if (noSuggest) ic.commitText(c, 1);
             else {
                 word.append(c);
-                taps.clear(); // les positions ne collent plus
+                taps.add(null);
                 setComposing();
             }
             if (shift == 1) { shift = 0; view.setShift(0); }
@@ -611,8 +682,17 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 showSuggestions();
                 return;
             }
-            word.append(s);
-            taps.clear();
+            word.append('\'');
+            taps.add(lastTap); // peut-être un « n » ou une espace à côté : la correction en tiendra compte
+            setComposing();
+            showSuggestions();
+            return;
+        }
+        if (c == '\'' && !noSuggest && !noCorrect && page.equals("lettres") && lastTap != null && startOfWord()) {
+            // « 'a » : souvent un « l » ou un « m » raté juste au-dessus
+            word.append('\'');
+            taps.add(lastTap);
+            undoTyped = null;
             setComposing();
             showSuggestions();
             return;
@@ -634,6 +714,11 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (page.equals("sym") && c == '\'') { page = "lettres"; refreshLayout(); }
         updateShift();
         showSuggestions();
+    }
+
+    private boolean startOfWord() {
+        String b = charBefore();
+        return b.isEmpty() || Character.isWhitespace(b.charAt(0));
     }
 
     private String frenchSpace(char c) {
@@ -790,6 +875,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     private List<Dico.Cand> decode(float[] pts, int count) {
+        InputConnection ic = ic();
+        CharSequence b = ic == null ? null : ic.getTextBeforeCursor(60, 0);
+        swipe.ctx = b == null ? 0 : dico().context(b.toString());
         float kw = view.keyW(), kh = view.keyH();
         float[] u = new float[2 * count];
         for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
@@ -926,6 +1014,18 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             showSuggestions();
             return;
         }
+        Dico.Fix f = currentFix();
+        if (f != null && f.merge && w.equals(fixText(f, typed))) {
+            commitWord(true);
+            ic.commitText(" ", 1);
+            lastWasSpace = true;
+            lastSpaceAfterWord = true;
+            lastSpaceTime = System.currentTimeMillis();
+            updateShift();
+            showSuggestions();
+            return;
+        }
+        prevRaw = null;
         ic.setComposingText(w, 1);
         ic.finishComposingText();
         ic.commitText(" ", 1);

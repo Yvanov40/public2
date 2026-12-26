@@ -34,6 +34,12 @@ public class SaisieTest {
   @Test public void apostrophes(){ glide("cest"); glide("jai"); glide("dabord"); glide("aujourdhui"); assertEquals("C'est j'ai d'abord aujourd'hui",txt()); tap(Disposition.DEL); assertEquals("C'est j'ai d'abord ",txt()); }
   @Test public void apostrophesTapees(){ type("cest quil jai "); assertEquals("C'est qu'il j'ai ",txt()); type("peutetre "); assertEquals("C'est qu'il j'ai peut-être ",txt()); }
   @Test public void reprise(){ type("c'est "); tap(Disposition.DEL); tap(Disposition.DEL); type("t "); assertEquals("C'est ",txt()); }
+  @Test public void messageReel(){ // vrai message d'essai, tapé vite sans se relire
+    type("tu pzjw aussi met fre led majuscules et amzliorer la xorrectio'automatique regarde jai ecrit avec 'a xlrrexiton sans reprend ree la ");
+    assertEquals("Tu peux aussi mettre les majuscules et améliorer la correction automatique regarde j'ai écrit avec la correction sans reprendre la ",txt()); }
+  @Test public void majuscules(){ type("jean va a paris avec chloe et une pierre "); assertEquals("Jean va à Paris avec Chloé et une pierre ",txt()); glide("marseille"); glide("et"); glide("kevin"); assertEquals("Jean va à Paris avec Chloé et une pierre Marseille et Kevin",txt()); }
+  @Test public void recolleAnnule(){ type("oui met fre "); assertEquals("Oui mettre ",txt()); tap(Disposition.DEL); assertEquals("Oui met fre",txt()); }
+  @Test public void motsRespectes(){ type("on dit 'bonjour' et wesh mdr stp "); assertEquals("On dit 'bonjour' et wesh mdr stp ",txt()); tap(Disposition.SHIFT); type("zorglub "); assertEquals("On dit 'bonjour' et wesh mdr stp Zorglub ",txt()); }
   @Test public void elision(){ type("j'aime l'eau "); assertEquals("J'aime l'eau ",txt()); }
   @Test public void rapide(){ // annonces de curseur en retard
     type("oui "); lent=true; tap('m'); s.onUpdateSelection(3,3,4,4,-1,-1); lent=true; tap('e'); tap('r'); lent=false; sel[0]=sel[1]=e.getSelectionStart(); type("ci "); assertEquals("Oui merci ",txt()); }

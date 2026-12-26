@@ -37,14 +37,16 @@ public final class Dico {
     String[] words = new String[0];
     String[] norms = new String[0];
     short[] cb = new short[0];
+    short[] role = new short[0];      // rôles grammaticaux (voir contexte()) et PRENOM_POSSIBLE
     int[] usage = new int[0];
     int n, nMain;
 
     final HashMap<String, Integer> exact = new HashMap<>();
     final HashMap<String, Integer> bestByNorm = new HashMap<>(); // forme normalisée -> mot le plus fréquent
+    byte[] lcp;              // lettres communes avec le mot précédent dans byNorm
+    final float[][] big = new float[27][27]; // rareté de chaque enchaînement de lettres (-log10)
     int[] byNorm;            // indices triés par forme normalisée
     int[][] buckets;         // [première*26+dernière] -> indices
-    int[][] byLen;           // longueur normalisée -> indices
     int[] byT9;              // indices triés par code T9
     String[] t9;             // code T9 par indice
 
@@ -57,11 +59,12 @@ public final class Dico {
 
     // ---------------------------------------------------------------- chargement
 
-    /** Charge un ou plusieurs fichiers « mot\tcentibels ». penalty s'ajoute aux fréquences du fichier. */
+    /** Charge un ou plusieurs fichiers « mot\tcentibels[\trôles] ». penalty s'ajoute aux fréquences du fichier. */
     public void load(InputStream[] files, int[] penalty) throws Exception {
         HashMap<String, Integer> pos = new HashMap<>(160000);
         ArrayList<String> ws = new ArrayList<>(130000);
         ArrayList<Short> cs = new ArrayList<>(130000);
+        ArrayList<Short> ms = new ArrayList<>(130000);
         for (int f = 0; f < files.length; f++) {
             BufferedReader r = new BufferedReader(new InputStreamReader(files[f], StandardCharsets.UTF_8), 1 << 16);
             String line;
@@ -69,14 +72,17 @@ public final class Dico {
                 int t = line.indexOf('\t');
                 if (t <= 0) continue;
                 String w = line.substring(0, t);
-                int c = Integer.parseInt(line.substring(t + 1).trim()) + penalty[f];
-                Integer p = pos.get(w);
+                int t2 = line.indexOf('\t', t + 1);
+                int c = Integer.parseInt(line.substring(t + 1, t2 < 0 ? line.length() : t2).trim()) + penalty[f];
+                String low = w.toLowerCase(Locale.ROOT);
+                Integer p = pos.get(low);
                 if (p != null) {
                     if (c < cs.get(p)) cs.set(p, (short) c);
                 } else {
-                    pos.put(w, ws.size());
+                    pos.put(low, ws.size());
                     ws.add(w);
                     cs.add((short) c);
+                    ms.add(t2 < 0 ? 0 : Short.parseShort(line.substring(t2 + 1).trim()));
                 }
             }
             r.close();
@@ -86,12 +92,14 @@ public final class Dico {
         words = new String[cap];
         norms = new String[cap];
         cb = new short[cap];
+        role = new short[cap];
         usage = new int[cap];
         for (int i = 0; i < n; i++) {
             words[i] = ws.get(i);
             norms[i] = norm(words[i]);
             cb[i] = cs.get(i);
-            exact.put(words[i], i);
+            role[i] = ms.get(i);
+            exact.put(words[i].toLowerCase(Locale.ROOT), i);
             Integer b = bestByNorm.get(norms[i]);
             if (b == null || cb[b] > cb[i]) bestByNorm.put(norms[i], i);
         }
@@ -104,26 +112,41 @@ public final class Dico {
         Arrays.sort(tmp, (a, b) -> norms[a].compareTo(norms[b]));
         byNorm = new int[nMain];
         for (int i = 0; i < nMain; i++) byNorm[i] = tmp[i];
+        lcp = new byte[nMain];
+        for (int i = 1; i < nMain; i++) {
+            String x = norms[byNorm[i - 1]], y = norms[byNorm[i]];
+            int k = 0, m = Math.min(Math.min(x.length(), y.length()), 120);
+            while (k < m && x.charAt(k) == y.charAt(k)) k++;
+            lcp[i] = (byte) k;
+        }
+        for (float[] r : big) Arrays.fill(r, 0.5f);
+        for (int i = 0; i < nMain; i++) {
+            if (cb[i] > 620) continue;
+            int prev = 26;
+            for (int k = 0; k <= norms[i].length(); k++) {
+                int c = k < norms[i].length() ? norms[i].charAt(k) - 'a' : 26;
+                if (c < 0 || c > 26) continue;
+                big[prev][c]++;
+                prev = c;
+            }
+        }
+        for (float[] r : big) {
+            float t = 0;
+            for (float x : r) t += x;
+            for (int k = 0; k < 27; k++) r[k] = (float) -Math.log10(r[k] / t);
+        }
 
         int[] cnt = new int[26 * 26];
-        int[] lcnt = new int[40];
         for (int i = 0; i < nMain; i++) {
             int k = bucket(norms[i]);
             if (k >= 0) cnt[k]++;
-            int L = Math.min(norms[i].length(), 39);
-            lcnt[L]++;
         }
         buckets = new int[26 * 26][];
         for (int k = 0; k < cnt.length; k++) buckets[k] = new int[cnt[k]];
-        byLen = new int[40][];
-        for (int L = 0; L < 40; L++) byLen[L] = new int[lcnt[L]];
         Arrays.fill(cnt, 0);
-        Arrays.fill(lcnt, 0);
         for (int i = 0; i < nMain; i++) {
             int k = bucket(norms[i]);
             if (k >= 0) buckets[k][cnt[k]++] = i;
-            int L = Math.min(norms[i].length(), 39);
-            byLen[L][lcnt[L]++] = i;
         }
 
         t9 = new String[words.length];
@@ -190,12 +213,11 @@ public final class Dico {
     }
 
     public boolean known(String w) {
-        return w != null && (exact.containsKey(w) || exact.containsKey(w.toLowerCase(Locale.ROOT)));
+        return w != null && exact.containsKey(w.toLowerCase(Locale.ROOT));
     }
 
     public int indexOf(String w) {
-        Integer i = exact.get(w);
-        if (i == null) i = exact.get(w.toLowerCase(Locale.ROOT));
+        Integer i = exact.get(w.toLowerCase(Locale.ROOT));
         return i == null ? -1 : i;
     }
 
@@ -203,6 +225,7 @@ public final class Dico {
     public synchronized void used(String w, boolean force) {
         if (w == null) return;
         w = w.toLowerCase(Locale.ROOT);
+        if (w.startsWith("'")) return;
         if (w.length() < 1 || w.length() > 30 || norm(w).isEmpty()) return;
         Integer i = exact.get(w);
         if (i != null) {
@@ -238,6 +261,7 @@ public final class Dico {
             cb = Arrays.copyOf(cb, cap);
             usage = Arrays.copyOf(usage, cap);
             t9 = Arrays.copyOf(t9, cap);
+            role = Arrays.copyOf(role, cap);
         }
         words[n] = w;
         norms[n] = norm(w);
@@ -284,14 +308,18 @@ public final class Dico {
                 String[] p = line.split("\t");
                 if (p.length < 2) continue;
                 int c = Integer.parseInt(p[1]);
-                Integer i = exact.get(p[0]);
+                Integer i = exact.get(p[0].toLowerCase(Locale.ROOT));
                 if (p.length >= 3 && p[2].equals("p")) { pending.put(p[0], c); continue; }
-                if (i == null) i = addExtra(p[0], 430);
+                if (i == null) {
+                    // « jai », « etait » appris par une ancienne version : ce sont des fautes, on les oublie
+                    Integer m = bestByNorm.get(norm(p[0]));
+                    if (m != null && p[0].equals(norm(p[0])) && cb[m] < 430) { dirty = true; continue; }
+                    i = addExtra(p[0], 430);
+                }
                 usage[i] = c;
             }
         } catch (Exception ignored) {
         }
-        dirty = false;
     }
 
     public synchronized void saveUser(File f) {
@@ -318,42 +346,45 @@ public final class Dico {
      * centers : centre de chaque lettre a-z en unités de touche (NaN si absente).
      */
     public List<Cand> suggest(String typed, float[][] taps, float[][] centers, double freqW, int max) {
+        return suggest(typed, taps, centers, freqW, max, 0);
+    }
+
+    public List<Cand> suggest(String typed, float[][] taps, float[][] centers, double freqW, int max, int ctx) {
         String low = typed.toLowerCase(Locale.ROOT);
         String tn = norm(low);
         ArrayList<Cand> out = new ArrayList<>();
         if (tn.isEmpty()) return out;
         HashMap<String, Cand> seen = new HashMap<>();
-        boolean tapsOk = taps != null && taps.length == tn.length() && centers != null;
+
 
         // 1. même forme sans accents (accents retrouvés) et complétions
         int lo = lowerBound(tn), scanned = 0;
         for (int k = lo; k < byNorm.length && scanned < 60000; k++, scanned++) {
             int i = byNorm[k];
             if (!norms[i].startsWith(tn)) break;
-            consider(i, tn, low, tapsOk ? taps : null, centers, freqW, seen);
+            consider(i, tn, low, freqW, ctx, seen);
         }
-        for (int i = nMain; i < n; i++) if (cb[i] < 2000 && norms[i].startsWith(tn)) consider(i, tn, low, tapsOk ? taps : null, centers, freqW, seen);
+        for (int i = nMain; i < n; i++) if (cb[i] < 2000 && norms[i].startsWith(tn)) consider(i, tn, low, freqW, ctx, seen);
 
-        // 2. corrections de proximité (même longueur)
-        int L = tn.length();
-        if (tapsOk && L >= 2 && L < 40) {
-            for (int i : byLen[L]) proximity(i, tn, taps, centers, freqW, seen);
-            for (int i = nMain; i < n; i++) if (cb[i] < 2000 && norms[i].length() == L) proximity(i, tn, taps, centers, freqW, seen);
+        // 2. fautes de frappe : touches voisines, lettres en trop, oubliées ou inversées
+        if (tn.length() >= 2) {
+            char[] t = raw(typed);
+            double budget = exact.containsKey(low) ? 1.9 : Math.min(maxEdit(tn), novel(tn) - 1.0);
+            for (Cand c : fuzzy(t, places(typed, taps, centers), centers, budget, 6, ctx))
+                if (c.kind == 3) put(seen, c);
         }
-        // 3. une lettre en trop, en moins ou inversée (mots inconnus seulement)
-        if (L >= 3 && !exact.containsKey(low)) edits(tn, freqW, seen);
         out.addAll(seen.values());
         out.sort((a, b) -> Double.compare(a.cost, b.cost));
         if (out.size() > max) return new ArrayList<>(out.subList(0, max));
         return out;
     }
 
-    private void consider(int i, String tn, String low, float[][] taps, float[][] centers, double freqW, HashMap<String, Cand> seen) {
+    private void consider(int i, String tn, String low, double freqW, int ctx, HashMap<String, Cand> seen) {
         String nm = norms[i];
-        double c = freqW * cost(i) / 100.0;
+        double c = freqW * cost(i) / 100.0 - bonus(i, ctx);
         int kind;
         if (nm.length() == tn.length()) {
-            if (words[i].equals(low)) { kind = 0; c -= 0.4; }
+            if (words[i].equalsIgnoreCase(low)) { kind = 0; c -= 0.4; }
             else { kind = 1; c += 0.15; }
         } else {
             kind = 2;
@@ -362,61 +393,342 @@ public final class Dico {
         put(seen, new Cand(words[i], i, c, kind));
     }
 
-    private void proximity(int i, String tn, float[][] taps, float[][] centers, double freqW, HashMap<String, Cand> seen) {
-        String nm = norms[i];
-        double sp = 0;
-        int diff = 0;
-        for (int k = 0; k < nm.length(); k++) {
-            char a = nm.charAt(k);
-            if (a == tn.charAt(k)) continue;
-            int ci = a - 'a';
-            if (ci < 0 || ci >= 26 || Float.isNaN(centers[ci][0])) return;
-            float dx = taps[k][0] - centers[ci][0], dy = taps[k][1] - centers[ci][1];
-            double d2 = dx * dx + dy * dy;
-            if (d2 > 1.45 * 1.45) return;
-            int ti = tn.charAt(k) - 'a';
-            double d0 = 0;
-            if (ti >= 0 && ti < 26 && !Float.isNaN(centers[ti][0])) {
-                float ex = taps[k][0] - centers[ti][0], ey = taps[k][1] - centers[ti][1];
-                d0 = ex * ex + ey * ey;
-            }
-            sp += Math.max(0, d2 - d0);
-            if (++diff > 2) return;
-        }
-        if (diff == 0) return;
-        double c = freqW * cost(i) / 100.0 + 1.0 + 2.2 * sp;
-        put(seen, new Cand(words[i], i, c, 3));
+    // ---------------------------------------------------------------- fautes de frappe
+
+    /** Le mot peut aussi être un prénom ou une ville (« pierre », « tours »). */
+    public static final int PRENOM_POSSIBLE = 4096;
+
+    double bonus(int i, int ctx) { return (role[i] & ctx & 4095) != 0 ? 0.8 : 0; }
+
+    public boolean alsoName(int i) { return i >= 0 && i < n && (role[i] & PRENOM_POSSIBLE) != 0; }
+
+    static final int APRES_VERBE = 8192;
+
+    /** contexte() plus : le mot précédent est-il un verbe conjugué (et rien d'autre) ? */
+    public int context(String before) {
+        int c = contexte(before);
+        int e = before.length();
+        while (e > 0 && before.charAt(e - 1) == ' ') e--;
+        int b = e;
+        while (b > 0 && Character.isLetter(before.charAt(b - 1))) b--;
+        int i = b < e ? indexOf(before.substring(b, e)) : -1;
+        if (i >= 0 && (role[i] & 63) != 0 && (role[i] & 960) == 0) c |= APRES_VERBE;
+        return c;
     }
 
-    private void edits(String tn, double freqW, HashMap<String, Cand> seen) {
-        int L = tn.length();
-        StringBuilder b = new StringBuilder(L + 1);
-        for (int i = 0; i < L; i++) { // suppression
-            b.setLength(0);
-            b.append(tn, 0, i).append(tn, i + 1, L);
-            edit(b.toString(), freqW, seen, 1.7);
-        }
-        for (int i = 0; i + 1 < L; i++) { // inversion
-            b.setLength(0);
-            b.append(tn);
-            char c = b.charAt(i);
-            b.setCharAt(i, b.charAt(i + 1));
-            b.setCharAt(i + 1, c);
-            edit(b.toString(), freqW, seen, 1.3);
-        }
-        for (int i = 0; i <= L; i++) { // insertion
-            for (char c = 'a'; c <= 'z'; c++) {
-                b.setLength(0);
-                b.append(tn, 0, i).append(c).append(tn, i, L);
-                edit(b.toString(), freqW, seen, 1.9);
+    /**
+     * Ce qu'attend la grammaire après ce texte : personne du verbe après un pronom,
+     * genre et nombre après un article, infinitif ou participe après certains verbes.
+     */
+    public static int contexte(String before) {
+        String b = before.toLowerCase(Locale.ROOT).replace('’', '\'');
+        int end = b.length();
+        for (int tour = 0; tour < 3; tour++) {
+            while (end > 0 && b.charAt(end - 1) == ' ') end--;
+            int st = end;
+            if (st > 0 && b.charAt(st - 1) == '\'') st--;
+            while (st > 0 && (Character.isLetter(b.charAt(st - 1)) || b.charAt(st - 1) == '-')) st--;
+            if (st == end) return 0;
+            switch (b.substring(st, end)) {
+                case "ne": case "n'": case "me": case "m'": case "te": case "t'": case "se": case "s'": case "y": case "en":
+                    end = st;
+                    continue; // on regarde plus loin : « tu ne me … »
+                case "je": case "j'": return 1;
+                case "tu": return 2;
+                case "il": case "elle": case "on": case "ça": case "qui": case "c'": case "cela": return 4;
+                case "nous": return 8;
+                case "vous": return 16;
+                case "ils": case "elles": return 32;
+                case "le": case "un": case "ce": case "cet": case "du": case "au": case "mon": case "ton": case "son": return 64;
+                case "la": case "une": case "cette": case "ma": case "ta": case "sa": return 128;
+                case "l'": case "notre": case "votre": case "chaque": case "leur": return 64 | 128;
+                case "les": case "des": case "ces": case "mes": case "tes": case "ses": case "aux": case "nos": case "vos":
+                case "leurs": case "plusieurs": case "quelques": case "deux": case "trois": return 256 | 512;
+                case "pour": case "sans": case "peux": case "peut": case "veux": case "veut": case "vais": case "vas": case "va":
+                case "faut": case "dois": case "doit": case "allons": case "allez": case "vont": case "pouvez": case "voulez":
+                case "pourrais": case "voudrais": case "aller": case "faire": return 1024;
+                case "ai": case "as": case "a": case "avons": case "avez": case "ont": case "avait": case "avais": case "été": return 2048;
+                default: return 0;
             }
         }
+        return 0;
     }
 
-    private void edit(String nm, double freqW, HashMap<String, Cand> seen, double pen) {
-        Integer i = bestByNorm.get(nm);
-        if (i == null) return;
-        put(seen, new Cand(words[i], i, freqW * cost(i) / 100.0 + pen, 3));
+    /** Lettres tapées, sans accents ; l'apostrophe et l'espace restent (ce sont peut-être des touches voisines). */
+    static char[] raw(String typed) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < typed.length(); i++) {
+            char c = typed.charAt(i);
+            if (c == '\'' || c == '’') s.append('\'');
+            else if (c == ' ') s.append(' ');
+            else s.append(norm(String.valueOf(c)));
+        }
+        return s.toString().toCharArray();
+    }
+
+    /** Position du doigt pour chaque caractère de raw(typed) ; null si inconnue. */
+    static float[][] places(String typed, float[][] taps, float[][] centers) {
+        ArrayList<float[]> l = new ArrayList<>();
+        boolean ok = taps != null && taps.length == typed.length();
+        for (int i = 0; i < typed.length(); i++) {
+            char c = typed.charAt(i);
+            int k = c == '\'' || c == '’' || c == ' ' ? 1 : norm(String.valueOf(c)).length();
+            for (int j = 0; j < k; j++) l.add(ok ? taps[i] : null);
+        }
+        return l.toArray(new float[0][]);
+    }
+
+    /** Coût (-log10) d'un mot inconnu, d'après ses enchaînements de lettres : « pzjw » coûte bien plus cher que « zorglub ». */
+    double novel(String nm) {
+        double c = 2.6;
+        int prev = 26;
+        for (int k = 0; k <= nm.length(); k++) {
+            int x = k < nm.length() ? nm.charAt(k) - 'a' : 26;
+            if (x < 0 || x > 26) { prev = 26; continue; }
+            c += big[prev][x];
+            prev = x;
+        }
+        return c;
+    }
+
+    private static final double EXTRA = 2.3, MISSING = 2.1, SWAP = 1.4, FAR = 3.0;
+
+    /** Coût de la touche visée c quand le doigt a fait t au point p. */
+    private static double sub(char t, float[] p, int c, float[][] centers) {
+        if (t - 'a' == c) return 0;
+        if (t == ' ') return "cvbnx".indexOf('a' + c) >= 0 ? 1.7 : FAR;
+        int ti = t - 'a';
+        boolean own = ti >= 0 && ti < 26 && centers != null && !Float.isNaN(centers[ti][0]);
+        if (p == null) {
+            if (!own) return FAR;
+            p = centers[ti];
+        }
+        if (centers == null || Float.isNaN(centers[c][0])) return FAR;
+        float dx = p[0] - centers[c][0], dy = p[1] - centers[c][1];
+        double d2 = dx * dx + dy * dy, d0 = 0;
+        if (own) {
+            float ex = p[0] - centers[ti][0], ey = p[1] - centers[ti][1];
+            d0 = ex * ex + ey * ey;
+        }
+        if (d2 > 2.6) return FAR;
+        return Math.min(FAR, 0.5 + 1.1 * Math.max(0, d2 - d0));
+    }
+
+    /** Mots les plus probables pour cette suite de touches ; coût total = fréquence + fautes. */
+    List<Cand> fuzzy(char[] t, float[][] pos, float[][] centers, double budget, int max, int ctx) {
+        ArrayList<Cand> best = new ArrayList<>();
+        int L = t.length;
+        if (L == 0 || L > 40 || budget <= 0) return best;
+        double[][] sc = new double[L][26];
+        double[] ex = new double[L];
+        for (int j = 0; j < L; j++) {
+            for (int c = 0; c < 26; c++) sc[j][c] = sub(t[j], pos == null ? null : pos[j], c, centers) + (j == 0 && t[0] != '\'' && t[0] - 'a' != c ? 0.2 : 0);
+            ex[j] = t[j] == '\'' ? (j == 0 ? 2.0 : 0.9) : t[j] == ' ' ? 1.7 : j > 0 && t[j] == t[j - 1] ? 0.9 : j > 1 && t[j - 1] == ' ' && t[j] == t[j - 2] ? 0.9 : EXTRA;
+        }
+        int maxD = L + 4;
+        double[][] D = new double[maxD + 2][L + 1];
+        for (int j = 1; j <= L; j++) D[0][j] = D[0][j - 1] + ex[j - 1];
+        double worst = 1e9; // coût total du dernier retenu
+        int valid = 0;      // lignes de D calculées et utilisables
+        int dead = Integer.MAX_VALUE; // au-delà de ce préfixe, tout dépasse le budget
+        for (int k = 0; k < byNorm.length; k++) {
+            int com = lcp[k];
+            if (com >= dead) continue;
+            dead = Integer.MAX_VALUE;
+            int i = byNorm[k];
+            String nm = norms[i];
+            int W = nm.length();
+            int from = Math.min(com, valid);
+            valid = from;
+            int stop = Math.min(W, maxD);
+            boolean cut = false;
+            for (int d = from + 1; d <= stop; d++) {
+                if (row(D, d, nm, t, sc, ex, L) > budget) { dead = d; cut = true; valid = d; break; }
+                valid = d;
+            }
+            if (cut || W > maxD || W == 0) continue;
+            worst = keep(best, i, D[W][L], budget, max, worst, ctx, nm, t);
+        }
+        for (int i = nMain; i < n; i++) {
+            if (cb[i] >= 2000 || norms[i].length() > maxD || norms[i].isEmpty()) continue;
+            boolean cut = false;
+            for (int d = 1; d <= norms[i].length() && !cut; d++) cut = row(D, d, norms[i], t, sc, ex, L) > budget;
+            if (!cut) worst = keep(best, i, D[norms[i].length()][L], budget, max, worst, ctx, norms[i], t);
+        }
+        return best;
+    }
+
+    private static double row(double[][] D, int d, String nm, char[] t, double[][] sc, double[] ex, int L) {
+        int c = nm.charAt(d - 1) - 'a';
+        if (c < 0 || c >= 26) return 1e9;
+        double miss = d > 1 && nm.charAt(d - 2) == nm.charAt(d - 1) ? 0.9 : MISSING;
+        double[] A = D[d - 1], R = D[d];
+        R[0] = A[0] + miss + (d == 1 ? 0.3 : 0);
+        double min = R[0];
+        for (int j = 1; j <= L; j++) {
+            double v = Math.min(A[j - 1] + sc[j - 1][c], Math.min(A[j] + miss, R[j - 1] + ex[j - 1]));
+            if (d > 1 && j > 1 && t[j - 1] == nm.charAt(d - 2) && t[j - 2] == nm.charAt(d - 1) && t[j - 1] != t[j - 2])
+                v = Math.min(v, D[d - 2][j - 2] + SWAP);
+            R[j] = v;
+            if (v < min) min = v;
+        }
+        return min;
+    }
+
+    private double keep(ArrayList<Cand> best, int i, double edit, double budget, int max, double worst, int ctx, String nm, char[] t) {
+        if (edit > budget) return worst;
+        double c = cost(i) / 100.0 + edit - bonus(i, ctx);
+        if (c >= worst) return worst;
+        int kind = edit > 0.01 ? 3 : 1;
+        int p = best.size();
+        while (p > 0 && best.get(p - 1).cost > c) p--;
+        best.add(p, new Cand(words[i], i, c, kind));
+        if (best.size() > max) best.remove(best.size() - 1);
+        return best.size() == max ? best.get(max - 1).cost : 1e9;
+    }
+
+    /** Résultat d'une correction. merge : le mot précédent est repris aussi (« met fre » → « mettre »). */
+    public static final class Fix {
+        public final String out;
+        public final boolean merge;
+        Fix(String out, boolean merge) { this.out = out; this.merge = merge; }
+        @Override public String toString() { return out + (merge ? " (recollé)" : ""); }
+    }
+
+    /** Plus le mot est long, plus on peut accepter de fautes. */
+    private static double maxEdit(String nm) { return Math.max(5.2, Math.min(8, 0.72 * nm.length())); }
+
+    private static String core(String low) {
+        int a = 0, b = low.length();
+        while (a < b && low.charAt(a) == '\'') a++;
+        while (b > a && low.charAt(b - 1) == '\'') b--;
+        return low.substring(a, b);
+    }
+
+    /** Coût d'avoir vraiment voulu écrire ce qui est tapé. */
+    private double literal(String low, int ctx) {
+        String c = core(low);
+        double q = (low.startsWith("'") ? 2.0 : 0) + (low.length() > 1 && low.endsWith("'") ? 1.0 : 0);
+        Integer i = exact.get(c);
+        return q + (i != null ? cost(i) / 100.0 - bonus(i, ctx) : novel(norm(c)));
+    }
+
+    private Cand one(String low, float[][] pos, float[][] centers, double budget, int ctx) {
+        List<Cand> l = fuzzy(raw(low), pos, centers, budget, 1, ctx);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /**
+     * Correction automatique de typed, ou null s'il faut le laisser.
+     * prev : mot tapé juste avant (une seule espace entre les deux) ou null ;
+     * level 1 = douce, 2 = forte ; manualCap : la majuscule a été demandée (sans doute un nom propre).
+     */
+    public Fix correct(String typed, float[][] taps, float[][] centers, int ctx, String prev, int level, boolean manualCap) {
+        if (level <= 0 || typed.isEmpty()) return null;
+        String low = typed.toLowerCase(Locale.ROOT).replace('’', '\'');
+        String nm = norm(low), core = core(low);
+        if (nm.isEmpty() || low.length() > 40) return null;
+        for (int i = 0; i < low.length(); i++) if (!Character.isLetter(low.charAt(i)) && low.charAt(i) != '\'' && low.charAt(i) != '-') return null;
+        double easy = level >= 2 ? 0.5 : 0;
+        int ti = indexOf(low);
+        boolean known = ti >= 0;
+        double lit = literal(low, ctx);
+
+        // accents et apostrophes oubliés
+        Integer same = bestByNorm.get(nm);
+        if (same != null && !low.startsWith("'") && !low.endsWith("'")) {
+            if (!known) return new Fix(words[same], false);
+            if (same != ti) {
+                boolean apos = words[same].indexOf('\'') >= 0 && low.indexOf('\'') < 0;
+                if (cost(ti) - cost(same) > (apos ? 120 : 70) && low.equals(nm)) return new Fix(words[same], false);
+            }
+        }
+
+        // mot recollé avec le précédent
+        if (prev != null && prev.length() >= 2 && nm.length() <= 5 && !low.contains("'")) {
+            String pl = prev.toLowerCase(Locale.ROOT);
+            int pi = indexOf(pl);
+            boolean odd = !known && !exact.containsKey(core) || cost(Math.max(ti, 0)) > 480 || pi < 0;
+            if (odd && prev.length() + low.length() <= 24) {
+                String j = pl + " " + low;
+                float[][] pos = new float[raw(j).length][];
+                float[][] cur = places(typed, taps, centers);
+                System.arraycopy(cur, 0, pos, pos.length - cur.length, cur.length);
+                Cand c = one(j, pos, centers, 6.0, 0);
+                if (c != null) {
+                    double sep = literal(pl, 0);
+                    if (pi < 0) { Cand a = one(pl, null, centers, 5.0, 0); if (a != null) sep = Math.min(sep, a.cost); }
+                    Cand b = one(low, cur, centers, 5.0, ctx);
+                    sep += b == null ? lit : Math.min(lit, b.cost);
+                    if (c.cost + 1.0 - easy < sep) return new Fix(c.w, true);
+                }
+            }
+        }
+
+        if (known) {
+            String w = words[ti];
+            // homophones que la grammaire tranche : « je suis a » → « à », « il ma dit » → « m'a »
+            if (low.equals("a") && (ctx & APRES_VERBE) != 0) return new Fix("à", false);
+            if ((ctx & 4) != 0 && (low.equals("ma") || low.equals("ta"))) return new Fix(low.charAt(0) + "'a", false);
+            // mot connu mais rare, touche voisine d'un mot bien plus courant : « led » → « les »
+            if (nm.length() >= 2 && usage[ti] < 3 && !manualCap && ti < nMain && cost(ti) > (nm.length() == 2 ? 480 : 440)) {
+                Cand c = one(low, places(typed, taps, centers), centers, 1.9, ctx);
+                if (c != null && !norms[c.idx].equals(nm) && norms[c.idx].length() == nm.length() && c.cost + 1.2 - easy < lit) return new Fix(c.w, false);
+            }
+            return !w.equals(w.toLowerCase(Locale.ROOT)) ? new Fix(w, false) : null; // majuscule d'un nom propre
+        }
+
+        double budget = manualCap ? 1.9 : Math.min(maxEdit(nm), lit - 1.0);
+        float[][] pos = places(typed, taps, centers);
+        Cand c = one(low, pos, centers, budget, ctx);
+        double bc = c == null ? 1e9 : c.cost;
+        String out = c == null ? null : c.w;
+
+        // espace oubliée, ou remplacée par la touche d'à côté (« correctio'automatique »)
+        if (nm.length() >= 4 && !manualCap && bc > 5.2) {
+            for (int k = 1; k < low.length(); k++) {
+                char ch = low.charAt(k);
+                for (int eat = 0; eat <= 1; eat++) {
+                    if (eat == 1 && (ch == '-' || "cvbn'".indexOf(ch) < 0 || k + 1 >= low.length())) continue;
+                    if (ch == '-' || low.charAt(k - 1) == '-') continue;
+                    String a = low.substring(0, k), b = low.substring(k + eat);
+                    Integer ia = piece(a), ib = piece(b);
+                    if (ia == null && ib == null) continue;
+                    double cost = eat == 1 ? 1.7 : ia != null && ib != null ? 1.2 : 2.1;
+                    String wa, wb;
+                    double lim = Math.min(bc, lit - 1.0 + easy) - 0.1 - cost;
+                    if (ia != null) { wa = words[ia]; cost += cost(ia) / 100.0; }
+                    else {
+                        if (a.length() < 4 || pos.length != low.length()) continue;
+                        double rest = lim - cost(ib) / 100.0;
+                        Cand x = one(a, Arrays.copyOfRange(pos, 0, k), centers, Math.min(5, rest - 1.5), ctx);
+                        if (x == null) continue;
+                        wa = x.w; cost += x.cost;
+                    }
+                    if (ib != null) { wb = words[ib]; cost += cost(ib) / 100.0; }
+                    else {
+                        if (b.length() < 4 || pos.length != low.length()) continue;
+                        double rest = lim - cost(ia) / 100.0;
+                        Cand x = one(b, Arrays.copyOfRange(pos, k + eat, pos.length), centers, Math.min(5, rest - 1.5), 0);
+                        if (x == null) continue;
+                        wb = x.w; cost += x.cost;
+                    }
+                    if (cost + 0.1 < bc && cost + 1.0 - easy < lit) { bc = cost; out = wa + (wa.endsWith("'") ? "" : " ") + wb; }
+                }
+            }
+        }
+        if (out == null || out.equals(typed)) return null;
+        double margin = manualCap ? 1.0 : low.startsWith("'") ? 0.4 : 0.5;
+        return bc + margin - easy < lit ? new Fix(out, false) : null;
+    }
+
+    /** Morceau crédible d'un mot à couper en deux. */
+    private Integer piece(String s) {
+        if (s.length() == 1 && !s.equals("a") && !s.equals("à") && !s.equals("y")) return null;
+        Integer i = exact.get(s);
+        if (i == null) i = bestByNorm.get(s);
+        if (i == null || cost(i) > (s.length() <= 2 ? 330 : s.length() == 3 ? 420 : 560)) return null;
+        return i;
     }
 
     private static void put(HashMap<String, Cand> seen, Cand c) {
@@ -431,31 +743,6 @@ public final class Dico {
             if (norms[byNorm[m]].compareTo(key) < 0) lo = m + 1; else hi = m;
         }
         return lo;
-    }
-
-    /**
-     * Correction automatique : renvoie le mot à mettre à la place de typed, ou null.
-     * level 1 = doux (mots inconnus et accents évidents), 2 = fort.
-     */
-    public String autocorrect(String typed, List<Cand> cands, int level) {
-        if (level <= 0 || cands == null || cands.isEmpty() || typed.length() < 1) return null;
-        String low = typed.toLowerCase(Locale.ROOT);
-        Cand best = null;
-        for (Cand c : cands) if (c.kind != 2) { best = c; break; }
-        if (best == null || best.w.equals(low)) return null;
-        int ti = indexOf(low);
-        if (ti >= 0) {
-            // mot connu : on ne change que pour des accents bien plus fréquents (ou en mode fort)
-            // (et des apostrophes encore plus nettes : « quelle » reste, « dune » devient « d'une »)
-            boolean apos = best.w.indexOf('\'') >= 0 && low.indexOf('\'') < 0;
-            if (best.kind == 1 && cost(ti) - cost(best.idx) > (apos ? 120 : 70)) return best.w;
-            if (level >= 2 && best.kind == 3 && cost(ti) - cost(best.idx) > 250 && typed.length() > 2) return best.w;
-            return null;
-        }
-        if (best.kind == 1) return best.w;
-        if (typed.length() < 2) return null;
-        if (best.kind == 3 && (level >= 2 || best.cost < 8.5)) return best.w;
-        return null;
     }
 
     // ---------------------------------------------------------------- T9
