@@ -12,16 +12,16 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:javaPreCompileReleaseUnitTest
-> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseShaders
 > Task :app:mergeReleaseAssets
 > Task :app:processReleaseUnitTestJavaRes
+> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToRuntimeJar
 > Task :app:bundleReleaseClassesToCompileJar
+> Task :app:bundleReleaseClassesToRuntimeJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 > Task :app:generateReleaseUnitTestConfig
@@ -33,18 +33,16 @@ SaisieTest > ponctuation PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
 RenduTest > ecrans PASSED
-RenduTest > gestes PASSED
 SaisieTest > messageReel PASSED
-RenduTest > themes PASSED
+RenduTest > gestes PASSED
 SaisieTest > panneau PASSED
+RenduTest > themes PASSED
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > apostrophes PASSED
 SaisieTest > t9 PASSED
 SaisieTest > maj PASSED
 SaisieTest > swipe PASSED
-SaisieTest > motsRespectes FAILED
-    org.junit.ComparisonFailure: expected:<On dit 'bonjour'[ ]et wesh mdr stp > but was:<On dit 'bonjour'[]et wesh mdr stp >
-        at app.clavier.SaisieTest.motsRespectes(SaisieTest.java:42)
+SaisieTest > motsRespectes PASSED
 SaisieTest > espaceAuto PASSED
 SaisieTest > majuscules PASSED
 SaisieTest > apostrophesTapees PASSED
@@ -52,18 +50,10 @@ SaisieTest > corrige PASSED
 SaisieTest > reprise PASSED
 SaisieTest > espaceAutoChiffres PASSED
 SaisieTest > recolleAnnule PASSED
-24 tests completed, 1 failed
-> Task :app:testReleaseUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798321603669.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798321777739.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
-FAILURE: Build failed with an exception.
-* What went wrong:
-Execution failed for task ':app:testReleaseUnitTest'.
-> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
-* Try:
-> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD FAILED in 33s
+BUILD SUCCESSFUL in 45s
 25 actionable tasks: 25 executed
