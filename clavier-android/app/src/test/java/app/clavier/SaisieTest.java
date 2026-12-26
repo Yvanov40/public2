@@ -10,7 +10,7 @@ public class SaisieTest {
   @Before public void init() throws Exception {
     s=Robolectric.setupService(Srv.class); e=new EditText(s); e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
     e.setText("",TextView.BufferType.EDITABLE); ei=new EditorInfo(); ic=e.onCreateInputConnection(ei); Srv.ic=ic;
-    Dico d=new Dico(); d.load(new InputStream[]{new FileInputStream("src/main/assets/fr.txt")},new int[]{0});
+    Dico d=new Dico(); d.load(new InputStream[]{new FileInputStream("src/main/assets/fr.txt")},new int[]{0}); d.loadPairs(new FileInputStream("src/main/assets/paires.bin"));
     AtomicReference<Dico> r=ReflectionHelpers.getStaticField(ClavierService.class,"DICO"); r.set(d); D=d;
     Prefs.sp(s).edit().putBoolean("majAuto",false).putString("theme","sombre").commit();
     View root=s.onCreateInputView(); android.app.Activity a=Robolectric.buildActivity(android.app.Activity.class).setup().get(); a.setContentView(root,new ViewGroup.LayoutParams(-1,-2)); v=ReflectionHelpers.getField(s,"view"); s.onStartInputView(ei,false); lay(root);
@@ -40,6 +40,10 @@ public class SaisieTest {
   @Test public void majuscules(){ type("jean va a paris avec chloe et une pierre "); assertEquals("Jean va à Paris avec Chloé et une pierre ",txt()); glide("marseille"); glide("et"); glide("kevin"); assertEquals("Jean va à Paris avec Chloé et une pierre Marseille et Kevin",txt()); }
   @Test public void recolleAnnule(){ type("oui met fre "); assertEquals("Oui mettre ",txt()); tap(Disposition.DEL); assertEquals("Oui met fre",txt()); }
   @Test public void motsRespectes(){ type("on dit 'bonjour' et wesh mdr stp "); assertEquals("On dit 'bonjour' et wesh mdr stp ",txt()); tap(Disposition.SHIFT); type("zorglub "); assertEquals("On dit 'bonjour' et wesh mdr stp Zorglub ",txt()); }
+  @Test public void contexte(){ type("il faudrait que ca corrigez les a peu pres "); assertEquals("Il faudrait que ça corrige les à peu près ",txt()); }
+  @Test public void motSuivant(){ type("je sais pas ou est la voiture "); assertEquals("Je sais pas où est la voiture ",txt()); }
+  @Test public void contexteAnnule(){ type("il faut que tu peut "); assertEquals("Il faut que tu peux ",txt()); tap(Disposition.DEL); assertEquals("Il faut que tu peut",txt()); type(" venir "); assertEquals("Il faut que tu peut venir ",txt()); }
+  @Test public void glisseEnContexte(){ glide("il"); glide("faudrait"); glide("que"); glide("ca"); glide("corrige"); glide("les"); assertEquals("Il faudrait que ça corrige les",txt()); }
   @Test public void elision(){ type("j'aime l'eau "); assertEquals("J'aime l'eau ",txt()); }
   @Test public void rapide(){ // annonces de curseur en retard
     type("oui "); lent=true; tap('m'); s.onUpdateSelection(3,3,4,4,-1,-1); lent=true; tap('e'); tap('r'); lent=false; sel[0]=sel[1]=e.getSelectionStart(); type("ci "); assertEquals("Oui merci ",txt()); }

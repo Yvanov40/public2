@@ -65,7 +65,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private int ctx = -1;                 // ce qu'attend la grammaire ; -1 : pas encore regardé
     private String prevRaw, prevOut;      // mot validé juste avant : tel que tapé, tel qu'écrit
     private boolean manualShift, capManual;
+    private Dico.Past past;               // mot précédent, revu quand on connaît le suivant
     private float[] lastTap;
+    private List<Dico.Cand> swipeCands;
     private final Runnable suggest = this::computeSuggestions;
 
     // état
@@ -153,6 +155,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                     } else {
                         d.load(new InputStream[]{getAssets().open("fr.txt")}, new int[]{0});
                     }
+                    d.loadPairs(getAssets().open("paires.bin"));
                     d.loadUser(user);
                     DICO.set(d);
                 } catch (Exception e) {
@@ -477,6 +480,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return fix;
     }
 
+    /** Choix du swipe, si le mot écrit en vient (sinon l'utilisateur a choisi lui-même : on n'y touche plus). */
+    private List<Dico.Cand> pastCands(String out) {
+        List<Dico.Cand> l = swipeCands;
+        return l != null && !l.isEmpty() && l.get(0).w.equalsIgnoreCase(out) ? l : new ArrayList<>();
+    }
+
     private String fixText(Dico.Fix f, String typed) {
         return applyCase(f.out, f.merge ? firstUp(prevOut) : firstUp(typed), false);
     }
@@ -568,6 +577,21 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             ic.setComposingText(out, 1);
             ic.finishComposingText();
         }
+        Dico.Past me = f != null && f.merge || capManual || noCorrect || allUp(typed) || out.contains(" ") || out.contains("'") && !wordSwiped && f == null ? null
+                : new Dico.Past(typed, out, wordSwiped ? null : tapArray(), Math.max(ctx, 0), wordSwiped ? pastCands(out) : null);
+        if (past != null && correct && ic != null && dico() != null && !(f != null && f.merge)) {
+            // « ou est » → « où est » : le mot qu'on vient d'écrire éclaire celui d'avant
+            String better = dico().revise(past, out, view.centers(), p.autocorrect);
+            CharSequence b = better == null ? null : ic.getTextBeforeCursor(past.out.length() + 1 + out.length(), 0);
+            if (b != null && (past.out + " " + out).contentEquals(b)) {
+                better = applyCase(better, firstUp(past.out), false);
+                ic.deleteSurroundingText(b.length(), 0);
+                ic.commitText(better + " " + out, 1);
+                typed = past.out + " " + typed;
+                out = better + " " + out;
+            }
+        }
+        past = me;
         if (!out.equals(typed)) { undoTyped = typed; undoCorrected = out; } else undoTyped = null;
         if (!noLearn && dico() != null) for (String w : out.split(" ")) dico().used(w, false);
         prevRaw = wordSwiped || !correct || out.contains(" ") ? null : (f != null && f.merge ? out : typed);
@@ -780,6 +804,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         if (ic == null) return;
         lastWasSpace = false;
+        past = null; // l'utilisateur revient en arrière : on ne retouche plus ce qui est écrit
+        prevRaw = null;
         if (undoTyped != null && word.length() == 0) {
             // annuler la correction automatique : on remet ce qui avait été tapé
             CharSequence before = ic.getTextBeforeCursor(undoCorrected.length() + 1, 0);
@@ -882,7 +908,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         float kw = view.keyW(), kh = view.keyH();
         float[] u = new float[2 * count];
         for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
-        return swipe.decode(dico(), u, count, view.centers(), 6);
+        return swipe.decode(dico(), u, count, view.centers(), 10);
     }
 
     @Override
@@ -918,6 +944,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         taps.clear();
         wordSwiped = true;
         lastCands = res;
+        swipeCands = res;
         undoTyped = null;
         lastWasSpace = false;
         if (w.endsWith("'")) {
@@ -1027,6 +1054,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             return;
         }
         prevRaw = null;
+        past = null; // choisi à la main
         ic.setComposingText(w, 1);
         ic.finishComposingText();
         ic.commitText(" ", 1);

@@ -398,7 +398,103 @@ public final class Dico {
     /** Le mot peut aussi être un prénom ou une ville (« pierre », « tours »). */
     public static final int PRENOM_POSSIBLE = 4096;
 
-    double bonus(int i, int ctx) { return (role[i] & ctx & 4095) != 0 ? 0.8 : 0; }
+    // ctx : 14 bits de grammaire, puis (numéro du mot précédent + 1)
+    private static final int PREV = 14, STRICT = 4096;
+
+    /** Poids des paires de mots (0 = ignorées). */
+    public double pairW = 0.85;
+
+    /** Ce que le contexte retire au coût d'un mot (peut être négatif : mot improbable ici). */
+    double bonus(int i, int ctx) {
+        if (ctx == 0) return 0;
+        double b = (role[i] & ctx & 4095) != 0 ? 0.8 : 0;
+        int prev = (ctx >>> PREV) - 1;
+        if (prev >= 0) {
+            double g = pairW * pair(prev, i);
+            b = b > 0 && g > 0 ? Math.max(b, g) + 0.2 : b + g;
+        }
+        if (suite != null) for (int x : suite) if (x == i) b += 3;
+        return b;
+    }
+
+    // ---------------------------------------------------------------- paires de mots
+
+    private int[] pairStart = new int[0], pairNext = new int[0];
+    private byte[] pairGain = new byte[0], pairCount = new byte[0];
+    private int[] suite;      // fin attendue d'une expression figée (« à peu » → « près »)
+    private static final String[][] FIGEES = {
+            {"a peu", "près"}, {"tout de", "suite", "même"}, {"s'il vous", "plaît"}, {"s'il te", "plaît"}, {"tout a", "l'heure", "fait"},
+            {"en train", "de", "d'"}, {"de temps", "en"}, {"il y", "a", "avait", "aura", "aurait"}, {"petit a", "petit"}, {"au fur", "et"},
+            {"n'importe", "quoi", "qui", "quel", "quelle", "où", "comment"}, {"en ce", "moment"}, {"de toute", "façon"}, {"de toutes", "façons"},
+            {"tout le", "monde"}, {"bien", "sûr"}, {"quand", "même"}, {"a cause", "de", "du", "des"}, {"grâce", "à", "au", "aux"}, {"parce", "que", "qu'il", "qu'elle", "qu'on"},
+            {"il faudrait", "que", "qu'on"}, {"il faut", "que", "qu'on"}, {"bonne", "nuit", "année", "journée", "soirée"}, {"a côte", "de", "du"}, {"en même", "temps"}, {"du tout", "le"}};
+    private final HashMap<String, int[]> figees = new HashMap<>();
+
+    /** Paires de mots françaises : pour chaque mot, les suivants et leur affinité (log10, en vingtièmes). */
+    public void loadPairs(InputStream in) throws Exception {
+        java.io.DataInputStream r = new java.io.DataInputStream(new java.io.BufferedInputStream(in, 1 << 16));
+        int nw = r.readInt(), np = r.readInt(), at = 0, last = -1;
+        int[] st = new int[nMain + 1], nx = new int[np];
+        byte[] g = new byte[np], ct = new byte[nMain + 1];
+        for (int k = 0; k < nw; k++) {
+            int w = last + 1 + var(r);
+            for (int x = last + 1; x <= w; x++) st[x] = at;
+            last = w;
+            ct[w] = r.readByte();
+            int m = var(r), v = -1;
+            for (int j = 0; j < m; j++) { v += 1 + var(r); nx[at] = v; g[at++] = r.readByte(); }
+        }
+        for (int x = last + 1; x <= nMain; x++) st[x] = at;
+        r.close();
+        pairNext = nx;
+        pairGain = g;
+        pairCount = ct;
+        pairStart = st;
+        for (String[] f : FIGEES) {
+            int[] l = new int[f.length - 1];
+            for (int k = 1; k < f.length; k++) l[k - 1] = indexOf(f[k]);
+            figees.put(norms2(f[0]), l);
+        }
+    }
+
+    private static int var(java.io.DataInputStream r) throws Exception {
+        int v = 0, sh = 0, b;
+        do { b = r.readUnsignedByte(); v |= (b & 127) << sh; sh += 7; } while (b > 127);
+        return v;
+    }
+
+    private static String norms2(String s) {
+        int k = s.indexOf(' ');
+        return k < 0 ? norm(s) : norm(s.substring(0, k)) + " " + norm(s.substring(k + 1));
+    }
+
+    private boolean hasPairs(int i) { return i >= 0 && i + 1 < pairStart.length && pairStart[i + 1] > pairStart[i]; }
+
+    /** Affinité de b juste après a : > 0 si la suite est courante, < 0 si elle est étonnante, 0 si on ne sait pas. */
+    double pair(int a, int b) {
+        if (!hasPairs(a) || b >= nMain) return 0;
+        int f = find(a, b);
+        if (f >= 0) return pairGain[f] / 20.0;
+        String w = words[b];
+        int ap = w.indexOf('\'');
+        if (ap > 0 && ap < w.length() - 1) { // « l'eau » : ce qui compte est « l' »
+            Integer pre = exact.get(w.substring(0, ap + 1).toLowerCase(Locale.ROOT));
+            if (pre != null && (f = find(a, pre)) >= 0) return Math.min(0.5, pairGain[f] / 20.0);
+            return 0;
+        }
+        // jamais vue : étonnant seulement si les deux mots sont assez courants pour qu'on ait dû la voir
+        double expected = pairCount[a] / 10.0 - cb[b] / 100.0;
+        return -0.8 * Math.max(0, Math.min(1.6, expected - 2.3));
+    }
+
+    private int find(int a, int b) {
+        int lo = pairStart[a], hi = pairStart[a + 1] - 1;
+        while (lo <= hi) {
+            int m = (lo + hi) >>> 1;
+            if (pairNext[m] < b) lo = m + 1; else if (pairNext[m] > b) hi = m - 1; else return m;
+        }
+        return -1;
+    }
 
     public boolean alsoName(int i) { return i >= 0 && i < n && (role[i] & PRENOM_POSSIBLE) != 0; }
 
@@ -413,7 +509,26 @@ public final class Dico {
         while (b > 0 && Character.isLetter(before.charAt(b - 1))) b--;
         int i = b < e ? indexOf(before.substring(b, e)) : -1;
         if (i >= 0 && (role[i] & 63) != 0 && (role[i] & 960) == 0) c |= APRES_VERBE;
+        // le mot précédent entier (« j'ai », « peut-être »), sinon sans son élision
+        while (b > 0 && (Character.isLetter(before.charAt(b - 1)) || before.charAt(b - 1) == '\'' || before.charAt(b - 1) == '-')) b--;
+        String w = before.substring(b, e);
+        if (e > 0 && before.charAt(e - 1) == '\'') { w = wordBack(before, e); b = e - w.length(); }
+        int pi = w.isEmpty() ? -1 : indexOf(w);
+        if (!hasPairs(pi) && w.indexOf('\'') > 0 && !w.endsWith("'")) pi = indexOf(w.substring(w.lastIndexOf('\'') + 1));
+        if (hasPairs(pi) && pi + 1 < 1 << (31 - PREV)) c |= (pi + 1) << PREV;
+        String two = null;
+        int e2 = b;
+        while (e2 > 0 && before.charAt(e2 - 1) == ' ') e2--;
+        if (e2 < b) { String w0 = wordBack(before, e2); if (!w0.isEmpty()) two = norm(w0) + " " + norm(w); }
+        suite = two == null ? null : figees.get(two);
+        if (suite == null) suite = figees.get(norm(w));
         return c;
+    }
+
+    private static String wordBack(String s, int e) {
+        int b = e;
+        while (b > 0 && (Character.isLetter(s.charAt(b - 1)) || s.charAt(b - 1) == '\'')) b--;
+        return s.substring(b, e);
     }
 
     /**
@@ -433,12 +548,14 @@ public final class Dico {
                 case "ne": case "n'": case "me": case "m'": case "te": case "t'": case "se": case "s'": case "y": case "en":
                     end = st;
                     continue; // on regarde plus loin : « tu ne me … »
-                case "je": case "j'": return 1;
-                case "tu": return 2;
-                case "il": case "elle": case "on": case "ça": case "qui": case "c'": case "cela": return 4;
+                case "je": case "j'": return 1 | STRICT;
+                case "tu": return 2 | STRICT;
+                case "il": case "on": case "ça": return 4 | STRICT;
+                case "elle": case "qui": case "c'": case "cela": return 4;
                 case "nous": return 8;
                 case "vous": return 16;
-                case "ils": case "elles": return 32;
+                case "ils": return 32 | STRICT;
+                case "elles": return 32;
                 case "le": case "un": case "ce": case "cet": case "du": case "au": case "mon": case "ton": case "son": return 64;
                 case "la": case "une": case "cette": case "ma": case "ta": case "sa": return 128;
                 case "l'": case "notre": case "votre": case "chaque": case "leur": return 64 | 128;
@@ -640,7 +757,7 @@ public final class Dico {
             if (!known) return new Fix(words[same], false);
             if (same != ti) {
                 boolean apos = words[same].indexOf('\'') >= 0 && low.indexOf('\'') < 0;
-                if (cost(ti) - cost(same) > (apos ? 120 : 70) && low.equals(nm)) return new Fix(words[same], false);
+                if (cost(ti) - cost(same) > (apos ? 120 : 70) && low.equals(nm) && bonus(same, ctx) >= bonus(ti, ctx) - 0.5) return new Fix(words[same], false);
             }
         }
 
@@ -660,7 +777,7 @@ public final class Dico {
                     if (pi < 0) { Cand a = one(pl, null, centers, 5.0, 0); if (a != null) sep = Math.min(sep, a.cost); }
                     Cand b = one(low, cur, centers, 5.0, ctx);
                     sep += b == null ? lit : Math.min(lit, b.cost);
-                    if (c.cost + 1.0 - easy < sep) return new Fix(c.w, true);
+                    if (c.cost + 1.6 - easy < sep) return new Fix(c.w, true);
                 }
             }
         }
@@ -670,10 +787,28 @@ public final class Dico {
             // homophones que la grammaire tranche : « je suis a » → « à », « il ma dit » → « m'a »
             if (low.equals("a") && (ctx & APRES_VERBE) != 0) return new Fix("à", false);
             if ((ctx & 4) != 0 && (low.equals("ma") || low.equals("ta"))) return new Fix(low.charAt(0) + "'a", false);
+            // « ou » / « où », « la » / « là », « mange » / « mangé » : le mot d'avant tranche
+            if (low.equals(nm) && ctx != 0) {
+                int bi = ti;
+                double bb = lit - 0.8;
+                for (int k = lowerBound(nm); k < byNorm.length && norms[byNorm[k]].equals(nm); k++) {
+                    int i = byNorm[k];
+                    double c = cost(i) / 100.0 - bonus(i, ctx) + (words[i].indexOf('\'') >= 0 ? 0.4 : 0);
+                    if (i != ti && c < bb) { bb = c; bi = i; }
+                }
+                if (bi != ti) return new Fix(words[bi], false);
+            }
             // mot connu mais rare, touche voisine d'un mot bien plus courant : « led » → « les »
-            if (nm.length() >= 2 && usage[ti] < 3 && !manualCap && ti < nMain && cost(ti) > (nm.length() == 2 ? 480 : 440)) {
-                Cand c = one(low, places(typed, taps, centers), centers, 1.9, ctx);
-                if (c != null && !norms[c.idx].equals(nm) && norms[c.idx].length() == nm.length() && c.cost + 1.2 - easy < lit) return new Fix(c.w, false);
+            // ou forme impossible après le pronom : « ça corrigez » → « ça corrige »
+            boolean faux = (ctx & STRICT) != 0 && (role[ti] & 63) != 0 && (role[ti] & ctx & 63) == 0 && (role[ti] & ~63 & 4095) == 0;
+            if (faux) lit += 2.2;
+            if (nm.length() >= 2 && !manualCap && ti < nMain && lit > 3.6) {
+                for (Cand c : fuzzy(raw(low), places(typed, taps, centers), centers, Math.min(faux ? 3.4 : 2.4, lit - 1.5), 4, ctx)) {
+                    if (norms[c.idx].equals(nm) || !faux && norms[c.idx].length() != nm.length()) continue;
+                    if (faux && (role[c.idx] & ctx & 63) == 0) continue;
+                    if (c.cost + (faux ? 0.8 : 1.3) - easy < lit) return new Fix(c.w, false);
+                    break;
+                }
             }
             return !w.equals(w.toLowerCase(Locale.ROOT)) ? new Fix(w, false) : null; // majuscule d'un nom propre
         }
@@ -720,6 +855,46 @@ public final class Dico {
         if (out == null || out.equals(typed)) return null;
         double margin = manualCap ? 1.0 : low.startsWith("'") ? 0.4 : 0.5;
         return bc + margin - easy < lit ? new Fix(out, false) : null;
+    }
+
+    /** Un mot déjà écrit, gardé pour être revu quand on connaît le suivant. */
+    public static final class Past {
+        public final String raw, out;
+        final float[][] taps;
+        final int ctx;
+        final List<Cand> swiped;
+        public Past(String raw, String out, float[][] taps, int ctx, List<Cand> swiped) {
+            this.raw = raw; this.out = out; this.taps = taps; this.ctx = ctx; this.swiped = swiped;
+        }
+    }
+
+    /** Le mot suivant (next) rend-il un autre choix bien meilleur pour a ? Renvoie ce mot, ou null. */
+    public String revise(Past a, String next, float[][] centers, int level) {
+        int ni = indexOf(next);
+        if (level <= 0 || ni < 0 || a.out.indexOf(' ') >= 0) return null;
+        String cur = a.out.toLowerCase(Locale.ROOT);
+        double w = a.swiped != null ? 0.6 : 1, best = 1e9, now = 1e9;
+        int bi = -1;
+        List<Cand> l;
+        if (a.swiped != null) l = a.swiped;
+        else {
+            String low = a.raw.toLowerCase(Locale.ROOT), nm = norm(low);
+            if (nm.isEmpty() || low.indexOf('\'') == 0) return null;
+            l = new ArrayList<>(fuzzy(raw(low), places(a.raw, a.taps, centers), centers, 3.0, 12, a.ctx));
+            for (Cand c : l) if (c.kind == 1 && !c.w.equalsIgnoreCase(low)) c.cost += low.equals(nm) ? 0.3 : 2;
+        }
+        for (Cand c : l) {
+            double g = pair(c.idx, ni), v = c.cost - w * pairW * g;
+            if (c.w.equalsIgnoreCase(cur)) now = Math.min(now, v);
+            else if (g > 0.3 && v < best) { best = v; bi = c.idx; }
+        }
+        if (bi < 0) return null;
+        if (now > 1e8) {
+            int ci = indexOf(cur);
+            if (ci < 0 || a.swiped != null) return null;
+            now = cost(ci) / 100.0 - bonus(ci, a.ctx) - pairW * pair(ci, ni);
+        }
+        return best + (a.swiped != null ? 0.7 : 1.2) < now ? words[bi] : null;
     }
 
     /** Morceau crédible d'un mot à couper en deux. */
