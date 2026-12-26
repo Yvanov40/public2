@@ -12,16 +12,16 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:javaPreCompileReleaseUnitTest
+> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseShaders
 > Task :app:mergeReleaseAssets
 > Task :app:processReleaseUnitTestJavaRes
-> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:bundleReleaseClassesToRuntimeJar
+> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 > Task :app:generateReleaseUnitTestConfig
@@ -31,21 +31,27 @@ SaisieTest > accent PASSED
 SaisieTest > annule PASSED
 SaisieTest > ponctuation PASSED
 SaisieTest > rapide PASSED
-SaisieTest > repete PASSED
 RenduTest > ecrans PASSED
-SaisieTest > messageReel PASSED
+SaisieTest > repete PASSED
 RenduTest > gestes PASSED
-SaisieTest > panneau PASSED
+SaisieTest > messageReel PASSED
 RenduTest > themes PASSED
+SaisieTest > panneau PASSED
 SaisieTest > contexteAnnule PASSED
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
+SaisieTest > erreurPasApprise FAILED
+    java.lang.IllegalArgumentException: Prefix string "u" too short: length must be at least 3
+        at app.clavier.SaisieTest.erreurPasApprise(SaisieTest.java:33)
 SaisieTest > apostrophes PASSED
 SaisieTest > t9 PASSED
 SaisieTest > maj PASSED
 SaisieTest > swipe PASSED
 SaisieTest > glisseEnContexte PASSED
 SaisieTest > motsRespectes PASSED
+SaisieTest > doigtDecale FAILED
+    java.lang.AssertionError: biais 0.0
+        at app.clavier.SaisieTest.doigtDecale(SaisieTest.java:31)
 SaisieTest > espaceAuto PASSED
 SaisieTest > majuscules PASSED
 SaisieTest > apostrophesTapees PASSED
@@ -54,10 +60,18 @@ SaisieTest > reprise PASSED
 SaisieTest > motSuivant PASSED
 SaisieTest > espaceAutoChiffres PASSED
 SaisieTest > recolleAnnule PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798323043183.json
+30 tests completed, 2 failed
+> Task :app:testReleaseUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798323429074.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:testReleaseUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
+* Try:
+> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 38s
+BUILD FAILED in 33s
 25 actionable tasks: 25 executed
