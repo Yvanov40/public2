@@ -51,6 +51,10 @@ solaire, proverbe, compagnon, dés, pile ou face, morpion, compteur. Autorisatio
 touchant le widget : agenda (lecture), activité physique (pas), accès aux données d'utilisation (temps
 d'écran). Rien n'est envoyé. La photo est copiée en réduit dans le launcher.
 
+19.3, déplacement sur l'accueil : tirer trop loin vise la case du bord ; un widget ou un dossier étendu pousse
+les éléments plus petits vers les cases libres proches, et un message dit ce qui a bougé ou ce qui bloque (utile
+pour les dossiers invisibles).
+
 ## Fond d'écran en 3D (18.4)
 
 Réglages > Apparence > Fond d'écran en 3D (`Relief.java`, `DepthMap.java`) : le fond suit

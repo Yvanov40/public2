@@ -904,6 +904,8 @@ final class HomeGrid extends FrameLayout {
         }
         int col = Math.round((dragView.getLeft() + dragView.getTranslationX() - left) / cellW);
         int row = Math.round((dragView.getTop() + dragView.getTranslationY() - top) / cellH);
+        col = clampCol(col, dragItem.w);
+        row = clampRow(row, dragItem.h);
         aim(fx, fy, into, col, row, dragItem.w, dragItem.h, dragItem);
     }
 
@@ -928,7 +930,7 @@ final class HomeGrid extends FrameLayout {
     }
 
     private void aim(float x, float y, View into, int col, int row, int w, int h, Store.HomeItem self) {
-        int state = into != null ? DragLight.INTO : fits(col, row, w, h, self) ? DragLight.FREE : DragLight.TAKEN;
+        int state = into != null ? DragLight.INTO : fits(col, row, w, h, self) || (self != null && self == dragItem && makeRoom(col, row, self) != null) ? DragLight.FREE : DragLight.TAKEN;
         col = Math.max(0, Math.min(cols - w, col));
         row = Math.max(0, Math.min(rows - h, row));
         float in = 4 * dp, l = left + col * cellW, t = top + row * cellH;
@@ -942,6 +944,85 @@ final class HomeGrid extends FrameLayout {
             swollen = into;
         }
         invalidate();
+    }
+
+    // Tirer un peu trop loin vise quand même la case du bord.
+    private int clampCol(int col, int w) {
+        return Math.max(0, Math.min(cols - w, col));
+    }
+
+    private int clampRow(int row, int h) {
+        return Math.max(0, Math.min(rows - h, row));
+    }
+
+    private List<Store.HomeItem> blockers(int col, int row, Store.HomeItem it) {
+        List<Store.HomeItem> out = new java.util.ArrayList<>();
+        for (Store.HomeItem o : items) {
+            if (o == it || o.col < 0) continue;
+            if (col < o.col + o.w && o.col < col + it.w && row < o.row + o.h && o.row < row + it.h) out.add(o);
+        }
+        return out;
+    }
+
+    /**
+     * Pousse ce qui gêne vers les cases libres les plus proches : nouvelle case de chaque élément
+     * déplacé, ou null si c'est impossible. Un petit élément ne pousse jamais un plus grand.
+     */
+    private Map<Store.HomeItem, int[]> makeRoom(int col, int row, Store.HomeItem it) {
+        List<Store.HomeItem> out = blockers(col, row, it);
+        for (Store.HomeItem o : out) if (o.w * o.h > it.w * it.h || it.w * it.h == 1) return null;
+        out.sort((a, b) -> b.w * b.h - a.w * a.h); // les plus grands d'abord
+        boolean[][] used = new boolean[cols][rows];
+        for (Store.HomeItem o : items) if (o != it && o.col >= 0 && !out.contains(o)) mark(used, o.col, o.row, o.w, o.h);
+        mark(used, col, row, it.w, it.h);
+        Map<Store.HomeItem, int[]> to = new HashMap<>();
+        for (Store.HomeItem o : out) {
+            int[] best = null;
+            int near = Integer.MAX_VALUE;
+            for (int r = 0; r + o.h <= rows; r++) {
+                for (int c = 0; c + o.w <= cols; c++) {
+                    int d = (c - o.col) * (c - o.col) + (r - o.row) * (r - o.row);
+                    if (d >= near || !empty(used, c, r, o.w, o.h)) continue;
+                    near = d;
+                    best = new int[]{c, r};
+                }
+            }
+            if (best == null) return null;
+            mark(used, best[0], best[1], o.w, o.h);
+            to.put(o, best);
+        }
+        return to;
+    }
+
+    private void mark(boolean[][] used, int col, int row, int w, int h) {
+        for (int c = Math.max(0, col); c < Math.min(cols, col + w); c++) {
+            for (int r = Math.max(0, row); r < Math.min(rows, row + h); r++) used[c][r] = true;
+        }
+    }
+
+    private static boolean empty(boolean[][] used, int col, int row, int w, int h) {
+        for (int c = col; c < col + w; c++) for (int r = row; r < row + h; r++) if (used[c][r]) return false;
+        return true;
+    }
+
+    private String nameOf(Store.HomeItem o) {
+        if (o.folder != null) return "le dossier « " + o.folder + " »";
+        if (o.widget) {
+            AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(o.widgetId);
+            return info == null ? "un widget" : "le widget « " + info.loadLabel(getContext().getPackageManager()) + " »";
+        }
+        if (Minis.is(o.key)) return "le widget « " + Minis.name(o.key) + " »";
+        if (Store.BUBBLE_ALPHA.equals(o.key)) return "la bulle Alphabet";
+        if (Store.BUBBLE_PEOPLE.equals(o.key)) return "la bulle Contacts";
+        if (Store.BUBBLE_MOSAIC.equals(o.key)) return "la bulle Mosaïque";
+        AppRepository.AppEntry e = apps.get(o.key);
+        return e == null ? "une appli" : "« " + e.label + " »";
+    }
+
+    private String namesOf(java.util.Collection<Store.HomeItem> list) {
+        List<String> n = new java.util.ArrayList<>();
+        for (Store.HomeItem o : list) n.add(nameOf(o));
+        return android.text.TextUtils.join(", ", n);
     }
 
     private void swell(View v, float to) {
@@ -1050,13 +1131,40 @@ final class HomeGrid extends FrameLayout {
         float nx = dragView.getLeft() + dragView.getTranslationX();
         float ny = dragView.getTop() + dragView.getTranslationY();
         int col = Math.round((nx - left) / cellW), row = Math.round((ny - top) / cellH);
+        boolean cancelled = fx == -1 && fy == -1; // geste interrompu
+        col = clampCol(col, it.w);
+        row = clampRow(row, it.h);
         resetDragView();
-        if (fits(col, row, it.w, it.h, it)) {
-            it.col = col;
-            it.row = row;
-            store.setHomeItems(items);
+        Map<Store.HomeItem, int[]> from = new HashMap<>();
+        if (!cancelled) {
+            Map<Store.HomeItem, int[]> room = makeRoom(col, row, it);
+            if (room != null) {
+                for (Map.Entry<Store.HomeItem, int[]> e : room.entrySet()) {
+                    Store.HomeItem o = e.getKey();
+                    from.put(o, new int[]{o.col, o.row});
+                    o.col = e.getValue()[0];
+                    o.row = e.getValue()[1];
+                }
+                it.col = col;
+                it.row = row;
+                store.setHomeItems(items);
+                // Ce qui gênait est peut-être invisible (dossier sans icône…) : on dit ce qui a bougé.
+                if (!room.isEmpty()) say("Décalé pour faire de la place : " + namesOf(room.keySet()));
+            } else {
+                say("Pas de place ici, c'est pris par " + namesOf(blockers(col, row, it)));
+            }
         }
         rebuild();
+        if (store.speedFactor() != 0f) {
+            for (Map.Entry<Store.HomeItem, int[]> e : from.entrySet()) { // les éléments poussés glissent
+                View o = viewOf(e.getKey());
+                if (o == null) continue;
+                o.setTranslationX((e.getValue()[0] - e.getKey().col) * cellW);
+                o.setTranslationY((e.getValue()[1] - e.getKey().row) * cellH);
+                o.animate().translationX(0f).translationY(0f).setStartDelay(0).setDuration(320)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();
+            }
+        }
         View v = viewOf(it);
         if (v == null || store.speedFactor() == 0f) return;
         // Elle glisse de là où on l'a lâchée jusqu'à sa case.
@@ -1064,7 +1172,11 @@ final class HomeGrid extends FrameLayout {
         v.setTranslationY(ny - (top + it.row * cellH));
         v.animate().translationX(0f).translationY(0f).setDuration(260)
                 .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
-        land(it);
+        if (from.isEmpty()) land(it); // sinon l'onde couperait le glissement des éléments poussés
+    }
+
+    private void say(String t) {
+        android.widget.Toast.makeText(getContext(), t, android.widget.Toast.LENGTH_LONG).show();
     }
 
     private static final int R_FLYING = 0x7f0b1001; // repère : l'élément est en train de s'engouffrer
