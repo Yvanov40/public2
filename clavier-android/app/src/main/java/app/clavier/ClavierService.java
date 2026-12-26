@@ -68,7 +68,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private Dico.Past past;               // mot précédent, revu quand on connaît le suivant
     private float[] lastTap;
     private List<Dico.Cand> swipeCands;
-    private float[] lastPts;               // dernier tracé, en unités de touche
+    private float[] decodedPts;            // tracé qu'on vient de lire, en unités de touche
+    private float[] lastPts;               // tracé du mot en cours
     private final Runnable suggest = this::computeSuggestions;
 
     // état
@@ -938,7 +939,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         float kw = view.keyW(), kh = view.keyH();
         float[] u = new float[2 * count];
         for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
-        lastPts = u;
+        decodedPts = u;
         return swipe.decode(dico(), u, count, view.centers(), 10);
     }
 
@@ -976,6 +977,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         wordSwiped = true;
         lastCands = res;
         swipeCands = res;
+        lastPts = decodedPts; // seulement ici : le mot d'avant vient d'être validé avec son propre tracé
         undoTyped = null;
         lastWasSpace = false;
         if (w.endsWith("'")) {
