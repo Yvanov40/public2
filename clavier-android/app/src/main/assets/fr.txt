@@ -7213,7 +7213,7 @@ battent	500	32
 bottes	500	512
 bsr	500
 bugs	500	256
-Bugue	500
+bugue	500
 calme-toi	500
 camions	500	256
 cauchemar	500	64
