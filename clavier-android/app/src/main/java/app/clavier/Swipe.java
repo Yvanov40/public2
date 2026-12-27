@@ -46,6 +46,8 @@ public final class Swipe {
     public List<Dico.Cand> decode(Dico d, float[] pts, int count, float[][] centers, int max) {
         ArrayList<Dico.Cand> res = new ArrayList<>();
         if (count < 2) return res;
+        int voulu = max;
+        if (regard != null) max = Math.max(max, LARGE);
         // geste ramené à ce qu'il visait, puis mesuré : la rangée est plus sûre que la colonne
         float mx = milieu(centers, 0), my = milieu(centers, 1);
         float[] q = new float[2 * count];
@@ -94,9 +96,130 @@ public final class Swipe {
             Dico.Cand c = score(d, i, pm, pn, plen, centers, rc, seq, ideal);
             if (c != null) nt = insert(top, nt, c);
         }
+        if (curieux != null || regard != null) for (int i = 0; i < nt; i++) {
+            double[] f = new double[TRAITS];
+            traits(d, top[i].idx, pm, pn, plen, centers, ideal, f);
+            if (curieux != null) curieux.voir(top[i], f);
+            if (regard != null) {
+                double b = ctxW * d.bonus(top[i].idx, ctx); // la grammaire reste entière
+                top[i].cost = (1 - part) * (top[i].cost + b) + part * force * regard.cout(f, f[19] > 0) - b;
+            }
+        }
+        if (regard != null) java.util.Arrays.sort(top, 0, nt, (x, y) -> Double.compare(x.cost, y.cost));
+        nt = Math.min(nt, voulu);
         for (int i = 0; i < nt; i++) res.add(top[i]);
         return res;
     }
+
+    // ---------------------------------------------------------------- second regard
+
+    /** Nombre de mesures prises pour chaque mot du second regard. */
+    static final int TRAITS = 20;
+    private final double[][] al = new double[64][M];
+    private final int[][] ou = new int[64][M];
+    private final int[] suite = new int[64];
+
+    /**
+     * Mesures fines d'un mot face au tracé (déjà ramené à ce qu'il visait et mis à l'échelle) :
+     * forme, passage sur chaque lettre, début, fin, longueur, virages sans lettre…
+     */
+    void traits(Dico d, int i, float[] pm, float[] pn, double plen, float[][] centers, float[] ideal, double[] f) {
+        java.util.Arrays.fill(f, 0);
+        String nm = d.norms[i];
+        int L = 0, prev = -1;
+        for (int k = 0; k < nm.length() && L < suite.length; k++) {
+            int c = nm.charAt(k) - 'a';
+            if (prev < 0 || centers[c][0] != centers[prev][0] || centers[c][1] != centers[prev][1]) suite[L++] = c;
+            prev = c;
+        }
+        double ilen = 0;
+        for (int k = 0; k < L; k++) {
+            float x = centers[suite[k]][0], y = centers[suite[k]][1];
+            if (k > 0) ilen += dist(centers[suite[k - 1]][0], centers[suite[k - 1]][1], x, y);
+            if (k > 0 && k < L - 1) {
+                float[] a = centers[suite[k - 1]], b = centers[suite[k + 1]];
+                double da = dist(a[0], a[1], x, y), db = dist(b[0], b[1], x, y), m = Math.min(cut, 0.3 * Math.min(da, db));
+                x += m * ((a[0] - x) / da + (b[0] - x) / db);
+                y += m * ((a[1] - y) / da + (b[1] - y) / db);
+            }
+            vx[k] = x;
+            vy[k] = y;
+        }
+        idealPath(vx, vy, L, ideal);
+        double loc = 0, mx = 0, my = 0;
+        for (int k = 0; k < N; k++) {
+            mx += pn[2 * k] - ideal[2 * k];
+            my += pn[2 * k + 1] - ideal[2 * k + 1];
+            loc += dist(pn[2 * k], pn[2 * k + 1], ideal[2 * k], ideal[2 * k + 1]);
+        }
+        loc /= N;
+        mx /= N;
+        my /= N;
+        double off = mx * mx + my * my;
+        f[0] = loc * loc;
+        f[1] = souple(pn, ideal, 0, 0);
+        float dr = (float) Math.min(1, 0.5 / Math.max(1e-6, Math.sqrt(off))) * 0.5f;
+        f[2] = souple(pn, ideal, (float) mx * dr, (float) my * dr);
+        f[3] = Math.min(1, off);
+        // chaque lettre prend un point du tracé, dans l'ordre
+        for (int k = 0; k < L; k++) {
+            double best = 1e9;
+            int b = 0;
+            for (int j = 0; j < M; j++) {
+                if (k > 0 && j > 0 && al[k - 1][j - 1] < best) { best = al[k - 1][j - 1]; b = j - 1; }
+                float x = pm[2 * j] - vx[k], y = pm[2 * j + 1] - vy[k];
+                double e = x * x + y * y;
+                al[k][j] = k == 0 ? (j == 0 ? e : 1e9) : best + e;
+                ou[k][j] = b;
+            }
+        }
+        double pire = 0, reste = 0, creux = 0, tour = 0;
+        for (int k = L - 1, j = M - 1; k >= 0; k--) {
+            float x = pm[2 * j] - vx[k], y = pm[2 * j + 1] - vy[k];
+            double e = x * x + y * y;
+            if (k == L - 1) { f[5] = e; f[18] = x * x; }
+            else if (k == 0) f[4] = e;
+            else { f[6] += e; pire = Math.max(pire, e); }
+            if (k > 0) {
+                // entre deux lettres, le doigt va droit : ce qui s'en écarte est un virage inexpliqué
+                int o = ou[k][j];
+                double ux = pm[2 * j] - pm[2 * o], uy = pm[2 * j + 1] - pm[2 * o + 1], n2 = ux * ux + uy * uy, max = 0;
+                for (int q = o + 1; q < j; q++) {
+                    double wx = pm[2 * q] - pm[2 * o], wy = pm[2 * q + 1] - pm[2 * o + 1], t = n2 < 1e-9 ? 0 : Math.max(0, Math.min(1, (wx * ux + wy * uy) / n2));
+                    double h = (wx - t * ux) * (wx - t * ux) + (wy - t * uy) * (wy - t * uy);
+                    reste += h;
+                    max = Math.max(max, h);
+                }
+                creux = Math.max(creux, max);
+                tour += max;
+                j = o;
+            }
+        }
+        f[7] = pire;
+        f[8] = reste / M;
+        f[9] = creux;
+        f[10] = tour;
+        double lr = Math.log((plen + 0.3) / (ilen + 0.3));
+        f[11] = lr;
+        f[12] = lr * lr;
+        f[13] = L;
+        f[14] = plen;
+        f[15] = d.cost(i) / 100.0;
+        f[16] = Math.max(0, d.cost(i) / 100.0 - 5);
+        f[17] = d.crude(i);
+        f[19] = centers['a' - 'a'][0] == centers['b' - 'a'][0] ? 1 : 0; // T9 : a et b sur la même touche
+    }
+
+    /** Poids appris ; sans eux, le premier regard suffit. Suppose que la phrase est pesée ensuite par Langue. */
+    public Regard regard;
+    /** Part du second regard dans la note, et son échelle. */
+    public double part = 0.3, force = 1;
+    /** Mots examinés de près. */
+    static int LARGE = 60;
+
+    /** Pour l'apprentissage des poids : reçoit chaque candidat du second regard. */
+    interface Curieux { void voir(Dico.Cand c, double[] traits); }
+    Curieux curieux;
 
     private final double[] la = new double[N + 1], lb = new double[N + 1];
 

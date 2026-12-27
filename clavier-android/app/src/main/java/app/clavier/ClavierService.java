@@ -187,6 +187,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                     d.loadPairs(getAssets().open("paires.bin"));
                     d.loadUser(user);
                     DICO.set(d);
+                    if (REGARD.get() == null) REGARD.set(new Regard(getAssets().open("geste.txt")));
                     if (LANGUE.get() == null) LANGUE.set(langue());
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -196,6 +197,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     static final java.util.concurrent.atomic.AtomicReference<Langue> LANGUE = new java.util.concurrent.atomic.AtomicReference<>();
+
+    /** Poids appris pour juger les tracés de près. */
+    static final java.util.concurrent.atomic.AtomicReference<Regard> REGARD = new java.util.concurrent.atomic.AtomicReference<>();
 
     /** Le modèle de phrases, lu sur place dans l'appli (rien n'est chargé en mémoire). */
     private Langue langue() {
@@ -1141,7 +1145,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             getSharedPreferences("geste", MODE_PRIVATE).edit().putString(Swipe.MEMOIRE + k, swipe.geste()).apply();
     }
 
-    private List<Dico.Cand> decode(float[] pts, int count) {
+    private List<Dico.Cand> decode(float[] pts, int count, int max) {
         InputConnection ic = ic();
         CharSequence b = ic == null ? null : ic.getTextBeforeCursor(60, 0);
         swipe.ctx = b == null ? 0 : dico().context(b.toString());
@@ -1150,13 +1154,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         float[] u = new float[2 * count];
         for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
         decodedPts = u;
-        return swipe.decode(dico(), u, count, view.centers(), 20);
+        swipe.regard = phrases() == null ? null : REGARD.get(); // réglé pour marcher avec le modèle de phrases
+        return swipe.decode(dico(), u, count, view.centers(), max);
     }
 
     @Override
     public String onSwipeLive(float[] pts, int count) {
         if (dico() == null) return null;
-        List<Dico.Cand> r = decode(pts, count);
+        List<Dico.Cand> r = decode(pts, count, 20);
         Langue lm = phrases();
         if (lm != null && r.size() > 1) {
             InputConnection ic = ic();
@@ -1214,6 +1219,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
         String w = g[g.length - 1];
         for (int i = 1; i < res.size(); i++) if (res.get(i).w.equals(w)) { res.add(0, res.remove(i)); break; }
+        while (res.size() > 20) res.remove(res.size() - 1); // le reste ne servait qu'à la phrase
         return w;
     }
 
@@ -1222,7 +1228,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         dictMain();
         Dico d = dico();
         if (d == null) { view.message("Dictionnaire en cours de chargement…", 1500); return; }
-        List<Dico.Cand> res = decode(pts, count);
+        List<Dico.Cand> res = decode(pts, count, phrases() == null ? 20 : 60);
         if (res.isEmpty()) { view.message("Mot non reconnu", 1000); return; }
         InputConnection ic = ic();
         if (ic == null) return;

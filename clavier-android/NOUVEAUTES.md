@@ -1,4 +1,1 @@
-• Historique du presse-papiers : le bouton Coller montre vos derniers textes et images copiés. Touchez pour coller, épinglez pour garder.
-• Moteur de dictée : les moteurs hors ligne sont dans la liste « Moteur » même avant d'être téléchargés, dont Canary, le plus précis.
- 
- 
+• Glissé plus juste, surtout en T9 : chaque geste est regardé de plus près (virages, début, fin, longueur) avant de choisir le mot.
