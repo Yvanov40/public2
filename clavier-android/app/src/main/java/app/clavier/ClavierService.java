@@ -262,13 +262,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         showSuggestions();
         emojis = new Emojis(this, view.palette(), p, new Emojis.Actions() {
             @Override public void ecrire(String e) { emoji(e); }
-            @Override public void effacer() { backspace(); }
+            @Override public void effacer() { dictMain(); backspace(); }
             @Override public void fermer() { closePanel(true); }
         });
         root.addView(emojis, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private void emoji(String e) {
+        dictMain();
         InputConnection ic = ic();
         if (ic == null) return;
         String b = charBefore();
@@ -476,6 +477,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         super.onUpdateSelection(os, oe, ns, ne, cs, ce);
         selStart = ns;
         selEnd = ne;
+        if (dictOpen && (ns != ne || ce >= 0 && ns != ce)) dictFiger(); // curseur déplacé : la suite s'écrira là
         boolean composing = word.length() > 0 || t9.length() > 0;
         if (composing && (ns != ne || ce >= 0 && ns != ce || cs < 0 && !stillThere())) {
             // le curseur a bougé ailleurs : on abandonne le mot en cours
@@ -768,7 +770,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onKey(Disposition.Key k, float x, float y) {
-        if (dictee != null && dictee.running()) stopDictation();
+        if (k.code == Disposition.MIC && dictee != null && dictee.running()) { onStopDictation(); return; }
+        if (k.isLetter() || page.equals("t9") && k.code >= '2' && k.code <= '9') dictAvantLettre();
+        else if (k.code != Disposition.SHIFT) dictMain();
         if (k.code == Disposition.EMOJI) { openEmojis(); return; }
         if (page.equals("t9")) { t9Key(k); return; }
         int code = k.code;
@@ -830,6 +834,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onText(String s) {
+        if (s.length() == 1 && Character.isLetter(s.charAt(0))) dictAvantLettre(); else dictMain();
         if (page.equals("t9")) {
             t9Commit(true);
             if (word.length() > 0) commitWord(true);
@@ -1169,7 +1174,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onSwipe(float[] pts, int count) {
-        if (dictee != null && dictee.running()) stopDictation();
+        dictMain();
         Dico d = dico();
         if (d == null) { view.message("Dictionnaire en cours de chargement…", 1500); return; }
         List<Dico.Cand> res = decode(pts, count);
@@ -1240,6 +1245,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onCursor(int delta) {
+        dictMain();
         InputConnection ic = ic();
         if (ic == null) return;
         if (word.length() > 0) { ic.finishComposingText(); resetWord(); showSuggestions(); }
@@ -1249,6 +1255,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onDeleteWords(int n) {
+        dictMain();
         InputConnection ic = ic();
         if (ic == null) return;
         if (word.length() > 0) {
@@ -1276,6 +1283,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onSuggestion(int i) {
+        dictMain();
         if (page.equals("t9") && t9.length() > 0) {
             if (i < t9c.size()) { t9i = i; t9Show(); t9Key(new Disposition.Key(" ", ' ', 1)); }
             return;
@@ -1334,11 +1342,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 Prefs.sp(this).edit().putBoolean("t9Mode", !p.t9Mode).apply();
                 break;
             case Disposition.MIC:
-                startDictation();
+                if (dictee != null && dictee.running()) onStopDictation(); else startDictation();
                 break;
             case ClavierView.PASTE: {
                 InputConnection ic = ic();
                 if (ic != null) {
+                    dictMain();
                     if (word.length() > 0) commitWord(false);
                     ic.performContextMenuAction(android.R.id.paste);
                 }
@@ -1528,7 +1537,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (word.length() > 0) commitWord(true);
         if (t9.length() > 0) t9Commit(true);
         if (dictee == null) dictee = new Dictee(this, this);
-        dictOpen = false;
+        dictVider();
         view.setDictation(true, "");
         dictee.start(p.dictLang, p.dictContinuous, p.dictOffline, p.dictEngine);
     }
@@ -1549,6 +1558,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private void stopDictation() {
         if (dictee != null) dictee.stop();
+        dictVider();
         InputConnection ic = ic();
         if (ic != null) ic.finishComposingText();
         if (view != null) view.setDictation(false, "");
@@ -1557,7 +1567,16 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     @Override
     public void onStopDictation() {
         if (dictee != null && dictee.terminer()) return; // les derniers mots arrivent, puis onStopped
-        stopDictation();
+        if (dictee != null) dictee.stop();
+        dictFinir();
+    }
+
+    /** Fin voulue : tout ce qui a été compris est écrit, un mot en cours de frappe reste en cours. */
+    private void dictFinir() {
+        if (view != null) dictPoser(true);
+        dictFiger();
+        dictVider();
+        if (view != null) view.setDictation(false, "");
     }
 
     /** Espace et majuscule à mettre devant le texte dicté. */
@@ -1578,19 +1597,137 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return p.autoCap && !noAutoCap && info != null && ic != null && ic.getCursorCapsMode(info.inputType) != 0;
     }
 
+    // Le clavier reste utilisable pendant la dictée. Dès qu'on touche une touche, le texte provisoire est figé
+    // et la parole attend la fin de la frappe ; elle s'écrit ensuite là où est le curseur.
+
+    private final java.util.ArrayDeque<String> dictFinals = new java.util.ArrayDeque<>();
+    private String dictAttente;                      // dernier texte provisoire, pas encore écrit
+    private String dictEcrit = "", dictFige = "";    // paroles du moteur : affichées, et déjà définitives
+    private String dictVient = "";                   // fin du texte que la dictée vient d'écrire
+    private long dictTouche = -10_000;
+    private final Runnable dictSuite = () -> dictPoser(false);
+
     @Override
     public void onPartial(String text) {
-        InputConnection ic = ic();
-        if (ic == null) return;
         view.setDictation(true, text);
-        if (text.isEmpty()) { ic.setComposingText("", 1); dictOpen = false; return; }
+        dictAttente = text;
+        dictPoser(false);
+    }
+
+    @Override
+    public void onFinal(String text) {
+        view.setDictation(dictee != null && dictee.running(), "");
+        dictFinals.add(text);
+        dictAttente = null;
+        dictPoser(false);
+    }
+
+    private void dictVider() {
+        main.removeCallbacks(dictSuite);
+        dictFinals.clear();
+        dictAttente = null;
+        dictEcrit = dictFige = dictVient = "";
+        dictOpen = false;
+        dictTouche = -10_000;
+    }
+
+    /** L'utilisateur touche au texte pendant la dictée. */
+    private void dictMain() {
+        dictTouche = android.os.SystemClock.uptimeMillis();
+        dictVient = "";
+        dictFiger();
+    }
+
+    private void dictFiger() {
+        if (!dictOpen) return;
+        dictOpen = false;
+        dictFige = dictEcrit;
+        InputConnection ic = ic();
+        if (ic != null) ic.finishComposingText();
+    }
+
+    /** Une lettre tapée juste après un mot dicté commence un nouveau mot. */
+    private void dictAvantLettre() {
+        String fin = dictVient;
+        dictMain();
+        InputConnection ic = ic();
+        if (ic == null || fin.isEmpty() || !p.autoSpace || noSuggest || word.length() > 0 || t9.length() > 0) return;
+        char c = fin.charAt(fin.length() - 1);
+        CharSequence b = ic.getTextBeforeCursor(fin.length(), 0);
+        if (b == null || !fin.contentEquals(b) || !Character.isLetterOrDigit(c) && ".,;:!?…".indexOf(c) < 0) return;
+        ic.commitText(" ", 1);
+        if (!manualShift) updateShift();
+    }
+
+    /** Écrit ce que la dictée a en réserve, sauf si une frappe est en cours. */
+    private void dictPoser(boolean force) {
+        main.removeCallbacks(dictSuite);
+        if (dictFinals.isEmpty() && dictAttente == null) return;
+        InputConnection ic = ic();
+        if (ic == null) { dictVider(); return; }
+        if (!force) {
+            boolean lettres = t9.length() > 0 || word.length() > 0 && !wordSwiped;
+            long r = dictTouche + (lettres ? 2000 : 900) - android.os.SystemClock.uptimeMillis();
+            if (view.touchee()) r = Math.max(r, 200);
+            if (r > 0) { main.postDelayed(dictSuite, r); return; }
+        }
+        while (!dictFinals.isEmpty()) dictFin(ic, dictFinals.poll());
+        String t = dictAttente;
+        dictAttente = null;
+        if (t != null) dictProvisoire(ic, t);
+    }
+
+    /** Ce qui n'est pas encore écrit dans ces paroles. */
+    private String dictReste(InputConnection ic, String brut) {
+        if (dictFige.isEmpty()) return brut;
+        String[] a = Reprise.mots(dictFige), b = Reprise.mots(brut);
+        int j = Reprise.coupe(a, b);
+        if (!dictOpen && j > 0 && a.length > 0 && Reprise.debut(a[a.length - 1], b[j - 1])) {
+            // le dernier mot figé n'était pas fini : on le complète sur place
+            String w = Reprise.nu(a[a.length - 1]), n = Reprise.nu(b[j - 1]);
+            dictMot();
+            CharSequence cs = ic.getTextBeforeCursor(120, 0);
+            String t = cs == null ? "" : cs.toString();
+            int i = t.toLowerCase(Locale.FRENCH).lastIndexOf(w.toLowerCase(Locale.FRENCH)), e = i + w.length();
+            if (i >= 0 && (i == 0 || !Character.isLetter(t.charAt(i - 1))) && (e == t.length() || !Character.isLetter(t.charAt(e)))) {
+                ic.beginBatchEdit();
+                ic.deleteSurroundingText(t.length() - e, 0);
+                ic.commitText(n.substring(w.length()) + t.substring(e), 1);
+                ic.endBatchEdit();
+            }
+            dictFige = Reprise.joindre(b, 0, j);
+        }
+        return Reprise.joindre(b, j, b.length);
+    }
+
+    /** Valide le mot tapé ou glissé avant d'écrire la suite de la dictée. */
+    private void dictMot() {
+        if (word.length() > 0) commitWord(true);
+        if (t9.length() > 0) t9Commit(true);
+        undoTyped = null;
+        past = null;
+        prevRaw = null;
+        lastWasSpace = false;
+        showSuggestions();
+    }
+
+    private void dictProvisoire(InputConnection ic, String brut) {
+        String reste = dictReste(ic, brut);
+        if (Reprise.nu(reste).isEmpty()) {
+            if (dictOpen) ic.setComposingText("", 1);
+            dictOpen = false;
+            return;
+        }
         if (!dictOpen) { // mesuré avant que le texte provisoire ne soit affiché
+            dictMot();
             dictOpen = true;
-            dictPrefix = dictLead(text);
+            dictPrefix = dictLead(reste);
             dictCaps = dictMaj();
         }
-        String t = commands(text);
-        ic.setComposingText(dictPrefix + (dictCaps ? cap(t) : t), 1);
+        String t = commands(reste);
+        dictEcrit = brut;
+        dictVient = dictPrefix + (dictCaps ? cap(t) : t);
+        ic.setComposingText(dictVient, 1);
     }
 
     /** Au milieu d'une phrase, après une pause : pas de majuscule, sauf nom propre. */
@@ -1603,23 +1740,24 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return elision || dico().commun(bas) ? bas + t.substring(e) : t;
     }
 
-    @Override
-    public void onFinal(String text) {
-        InputConnection ic = ic();
-        if (ic == null) return;
+    private void dictFin(InputConnection ic, String brut) {
+        boolean suite = !dictFige.isEmpty();
+        String reste = dictReste(ic, brut);
+        dictFige = dictEcrit = "";
+        String t = suite && Reprise.nu(reste).isEmpty() ? "" : commands(reste).trim();
+        if (dictOpen) ic.setComposingText("", 1);
+        else if (!t.isEmpty()) dictMot();
         dictOpen = false;
-        String t = commands(text).trim();
-        if (t.isEmpty()) { ic.setComposingText("", 1); return; }
-        ic.setComposingText("", 1);
+        if (t.isEmpty()) return;
         String lead = dictLead(t);
         if (t.startsWith(",") || t.startsWith(".") || t.startsWith("?") || t.startsWith("!") || t.startsWith("\n")) lead = "";
         if (dictMaj()) t = cap(t);
         else if (Dictee.locale(this, p.dictLang, p.dictEngine)) t = enSuite(t);
         ic.commitText(lead + t, 1);
+        dictVient = lead + t;
         if (!noLearn && dico() != null) {
             for (String w : t.split("[\\s,.;:!?]+")) if (dico().known(w.toLowerCase(Locale.FRENCH))) dico().used(w, false);
         }
-        view.setDictation(dictee != null && dictee.running(), "");
     }
 
     private static String cap(String t) {
@@ -1664,10 +1802,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     @Override
     public void onStopped(String error) {
         main.post(() -> {
-            InputConnection ic = ic();
-            if (ic != null) ic.finishComposingText();
+            dictFinir();
             if (view != null) {
-                view.setDictation(false, "");
                 if (error != null) view.message(error, 3000);
             }
         });

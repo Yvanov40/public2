@@ -196,6 +196,9 @@ public final class ClavierView extends View {
         invalidate();
     }
 
+    /** Un doigt est posé sur le clavier. */
+    boolean touchee() { return activeId != -1; }
+
     public void setRms(float r) { rms = r; }
 
     // ---------------------------------------------------------------- géométrie
@@ -344,11 +347,15 @@ public final class ClavierView extends View {
             }
 
         if (reduced()) drawPanel(c);
+        if (dictating) {
+            level += (clamp((rms + 2) / 11f) - level) * (1 - (float) Math.exp(-dt / 70f));
+            more = true;
+        }
         more |= drawStrip(c, n, anim);
+        if (dictating) drawMicro(c, n, stripH / 2 + dp, anim);
         more |= drawTrail(c, n);
         more |= drawBubble(c, n, anim);
         if (mode == M_POPUP) more |= drawPopup(c, n, anim);
-        if (dictating) { drawDictation(c, n, dt, anim); more = true; }
 
         if (more) postInvalidateOnAnimation(); else lastFrame = 0;
     }
@@ -491,9 +498,15 @@ public final class ClavierView extends View {
         if (mode == M_DELW) {
             msg = delWords == 0 ? "Relâchez pour annuler" : "Effacer " + delWords + (delWords > 1 ? " mots" : " mot");
             ic = Icones.EFFACER;
-        } else if (dictating) {
-            msg = dictText.isEmpty() ? "Je vous écoute…" : dictText;
         } else if (n < stripMsgUntil && stripMsg != null) msg = stripMsg;
+        else if (dictating && live == null && sugg.isEmpty()) {
+            drawOndes(c, n, cy);
+            pText.setTypeface(tfMedium);
+            pText.setTextSize(15 * dp);
+            String m = ellipsize(dictText.isEmpty() ? "Je vous écoute… vous pouvez taper" : dictText, W - 100 * dp, true);
+            text(c, m, W / 2 - 6 * dp, cy, 15 * dp, dictText.isEmpty() ? pal.dim : pal.text, tfMedium);
+            return false;
+        }
         if (msg != null) {
             pText.setTypeface(tfMedium);
             pText.setTextSize(15 * dp);
@@ -534,8 +547,8 @@ public final class ClavierView extends View {
             return more;
         }
         float cw = suggW() / 3;
-        if (pressedSlot == 3) pill(c, W - 25 * dp, cy, 19 * dp, 16 * dp, Palette.alpha(pal.accent, 0.14f));
-        Icones.draw(c, Icones.MICRO, W - 25 * dp, cy, 20 * dp, pal.dim, false, pIcon);
+        if (pressedSlot == 3 && !dictating) pill(c, W - 25 * dp, cy, 19 * dp, 16 * dp, Palette.alpha(pal.accent, 0.14f));
+        if (!dictating) Icones.draw(c, Icones.MICRO, W - 25 * dp, cy, 20 * dp, pal.dim, false, pIcon);
         for (int slot = 0; slot < 3; slot++) {
             int i = slotToIndex(slot);
             if (i < 0) continue;
@@ -712,35 +725,27 @@ public final class ClavierView extends View {
         return t < 1;
     }
 
-    private void drawDictation(Canvas c, long n, float dt, boolean anim) {
-        float in = anim ? easeOut((n - dictTime) / 260f) : 1;
-        float W = getWidth(), H = getHeight(), cx = W / 2, cy = stripH + (H - stripH) * 0.46f;
-        float to = clamp((rms + 2) / 11f);
-        level += (to - level) * (1 - (float) Math.exp(-dt / 70f));
-        pFill.setColor(Palette.alpha(pal.bg2, (pal.verre ? 0.82f : 0.94f) * in));
-        c.drawRect(0, stripH, W, H, pFill);
-        // barres sonores de part et d'autre du micro
-        float t = n / 1000f, bw = 4 * dp, step = 9 * dp;
-        int bars = (int) ((W / 2 - 62 * dp) / step);
-        for (int i = 0; i < bars; i++) {
-            float fall = 1 - (float) i / bars;
-            float wave = 0.5f + 0.5f * (float) Math.sin(t * 7.5f - i * 0.75f) * (float) Math.sin(t * 3.1f + i * 0.4f);
-            float hh = (3 + (4 + 40 * level) * wave * fall) * dp * in;
-            pFill.setColor(Palette.alpha(Palette.mix(pal.accent, pal.accent2, 1 - fall), (0.25f + 0.75f * fall) * in));
-            for (int sgn = -1; sgn <= 1; sgn += 2) {
-                float x = cx + sgn * (54 * dp + i * step);
-                c.drawRoundRect(x - bw / 2, cy - hh, x + bw / 2, cy + hh, bw / 2, bw / 2, pFill);
-            }
-        }
-        float r0 = 34 * dp * (0.6f + 0.4f * (anim ? spring((n - dictTime) / 300f) : 1));
+    /** Dictée en cours : micro allumé à droite, il bat avec la voix. Les touches restent libres. */
+    private void drawMicro(Canvas c, long n, float cy, boolean anim) {
+        float cx = getWidth() - 25 * dp, r = 14 * dp * (anim ? spring((n - dictTime) / 300f) : 1);
         for (int i = 2; i >= 1; i--) {
-            pFill.setColor(Palette.alpha(pal.accent, 0.16f * in));
-            c.drawCircle(cx, cy, r0 + i * (3 + 11 * level) * dp, pFill);
+            pFill.setColor(Palette.alpha(pal.accent, 0.18f));
+            c.drawCircle(cx, cy, r + i * (1 + 3 * level) * dp, pFill);
         }
-        pAccent.setAlpha(255);
-        c.drawCircle(cx, cy, r0, pAccent);
-        Icones.draw(c, Icones.MICRO, cx, cy, 30 * dp, pal.onAccent, false, pIcon);
-        text(c, "Touchez pour arrêter", cx, H - 24 * dp, 13.5f * dp, Palette.alpha(pal.dim, in), tfNormal);
+        pFill.setColor(pal.accent);
+        c.drawCircle(cx, cy, r, pFill);
+        Icones.draw(c, Icones.MICRO, cx, cy, 17 * dp, pal.onAccent, false, pIcon);
+    }
+
+    /** Petites barres sonores à gauche. */
+    private void drawOndes(Canvas c, long n, float cy) {
+        float t = n / 1000f;
+        for (int i = 0; i < 4; i++) {
+            float wave = 0.5f + 0.5f * (float) Math.sin(t * 7.5f - i * 1.1f) * (float) Math.sin(t * 3.1f + i * 0.7f);
+            float hh = (2 + (2 + 11 * level) * wave) * dp, x = (13 + 6 * i) * dp;
+            pFill.setColor(Palette.mix(pal.accent, pal.accent2, i / 3f));
+            c.drawRoundRect(x - 1.5f * dp, cy - hh, x + 1.5f * dp, cy + hh, 1.5f * dp, 1.5f * dp, pFill);
+        }
     }
 
     // ---------------------------------------------------------------- gestes
@@ -761,10 +766,6 @@ public final class ClavierView extends View {
     public boolean onTouchEvent(MotionEvent e) {
         if (disp == null || listener == null) return true;
         int action = e.getActionMasked(), idx = e.getActionIndex();
-        if (dictating) {
-            if (action == MotionEvent.ACTION_UP) listener.onStopDictation();
-            return true;
-        }
         switch (action) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -1010,6 +1011,7 @@ public final class ClavierView extends View {
 
     private void stripTap(float x) {
         float W = getWidth();
+        if (dictating && (sugg.isEmpty() || slotAt(x) == 3)) { listener.onStopDictation(); return; }
         if (sugg.isEmpty()) {
             pageX = x;
             pageY = 0;
