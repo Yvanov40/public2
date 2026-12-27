@@ -1753,6 +1753,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (t.startsWith(",") || t.startsWith(".") || t.startsWith("?") || t.startsWith("!") || t.startsWith("\n")) lead = "";
         if (dictMaj()) t = cap(t);
         else if (Dictee.locale(this, p.dictLang, p.dictEngine)) t = enSuite(t);
+        CharSequence ap = ic.getTextAfterCursor(1, 0);
+        if (ap != null && ap.length() > 0 && Character.isLetterOrDigit(ap.charAt(0)) && !t.endsWith("\n")) t += " "; // au milieu d'une phrase
         ic.commitText(lead + t, 1);
         dictVient = lead + t;
         if (!noLearn && dico() != null) {
