@@ -1,6 +1,6 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
-> Task :app:generateReleaseResValues
 > Task :app:checkReleaseAarMetadata
+> Task :app:generateReleaseResValues
 > Task :app:javaPreCompileRelease
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
@@ -14,14 +14,14 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:javaPreCompileReleaseUnitTest
 > Task :app:mergeReleaseShaders
 > Task :app:mergeReleaseAssets
-> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseUnitTestJavaRes
+> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToRuntimeJar
 > Task :app:bundleReleaseClassesToCompileJar
+> Task :app:bundleReleaseClassesToRuntimeJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 Note: /home/runner/work/public2/public2/clavier-android/app/src/test/java/app/clavier/SaisieTest.java uses unchecked or unsafe operations.
@@ -31,22 +31,24 @@ Note: Recompile with -Xlint:unchecked for details.
 SaisieTest > phraseReparee PASSED
 RenduTest > entrainement PASSED
 RenduTest > refletVeille PASSED
+SaisieTest > microEnHaut PASSED
 SaisieTest > elision PASSED
 SaisieTest > accent PASSED
 SaisieTest > annule PASSED
+SaisieTest > noteDictee PASSED
 SaisieTest > phraseRemplace PASSED
 SaisieTest > phraseChangeEcran PASSED
 SaisieTest > ponctuation PASSED
+RenduTest > ecrans PASSED
 SaisieTest > phraseEcranModifie PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
-RenduTest > ecrans PASSED
-SaisieTest > messageReel PASSED
 RenduTest > gestes PASSED
 RenduTest > themes PASSED
+SaisieTest > messageReel PASSED
+RenduTest > verre PASSED
 SaisieTest > panneau PASSED
 SaisieTest > contexteAnnule PASSED
-RenduTest > verre PASSED
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > erreurPasApprise PASSED
@@ -65,11 +67,12 @@ SaisieTest > corrige PASSED
 SaisieTest > reprise PASSED
 SaisieTest > motSuivant PASSED
 SaisieTest > espaceAutoChiffres PASSED
+SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798324766754.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798358068606.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 48s
+BUILD SUCCESSFUL in 38s
 25 actionable tasks: 25 executed
