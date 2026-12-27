@@ -999,7 +999,9 @@ public final class Dico {
 
     // ---------------------------------------------------------------- T9
 
-    public List<String> t9(String code, int max) {
+    public List<String> t9(String code, int max) { return t9(code, max, 0); }
+
+    public List<String> t9(String code, int max, int ctx) {
         ArrayList<int[]> found = new ArrayList<>();
         int lo = 0, hi = byT9.length;
         while (lo < hi) {
@@ -1010,9 +1012,9 @@ public final class Dico {
         for (int k = lo, s = 0; k < byT9.length && s < 60000; k++, s++) {
             int i = byT9[k];
             if (!t9[i].startsWith(code)) break;
-            addT9(c, i, code);
+            addT9(c, i, code, ctx);
         }
-        for (int i = nMain; i < n; i++) if (cb[i] < 2000 && t9[i].startsWith(code)) addT9(c, i, code);
+        for (int i = nMain; i < n; i++) if (cb[i] < 2000 && t9[i].startsWith(code)) addT9(c, i, code, ctx);
         c.sort((a, b) -> Double.compare(a.cost, b.cost));
         ArrayList<String> out = new ArrayList<>();
         for (Cand x : c) {
@@ -1022,9 +1024,9 @@ public final class Dico {
         return out;
     }
 
-    private void addT9(ArrayList<Cand> c, int i, String code) {
+    private void addT9(ArrayList<Cand> c, int i, String code, int ctx) {
         int extra = t9[i].length() - code.length();
-        double cost = cost(i) / 100.0 + (extra == 0 ? 0 : 1.2 + 0.25 * extra);
+        double cost = cost(i) / 100.0 - bonus(i, ctx) + (extra == 0 ? 0 : 1.2 + 0.25 * extra);
         c.add(new Cand(words[i], i, cost, extra == 0 ? 0 : 2));
     }
 }

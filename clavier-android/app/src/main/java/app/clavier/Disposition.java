@@ -7,7 +7,7 @@ import java.util.List;
 public final class Disposition {
 
     public static final int SHIFT = -1, DEL = -2, ENTER = -3, SYM = -4, ABC = -5, MIC = -6, SYM2 = -7,
-            T9_NEXT = -8, T9_PUNCT = -9, T9 = -11, NUM = -12, ONEHAND = -13, SETTINGS = -14;
+            T9_NEXT = -8, T9_PUNCT = -9, T9 = -11, NUM = -12, ONEHAND = -13, EMOJI = -19, SETTINGS = -14;
 
     public static final class Key {
         public String label;
@@ -113,10 +113,11 @@ public final class Disposition {
     private void bottomRow(boolean lettersPage) {
         List<Key> r = new ArrayList<>();
         r.add(sp(lettersPage ? "?123" : "ABC", lettersPage ? SYM : ABC, 1.5f));
+        r.add(sp("☺", EMOJI, 1f));
         Key comma = k(",");
         comma.alts = new String[]{"'", "\"", "-", ";", ":", "(", ")", "_"};
         r.add(comma);
-        Key space = sp(" ", ' ', 5f);
+        Key space = sp(" ", ' ', 4f);
         space.special = false;
         space.text = " ";
         r.add(space);
@@ -249,15 +250,17 @@ public final class Disposition {
             d.rows.add(r);
         }
         List<Key> r = new ArrayList<>();
-        r.add(sp("?123", SYM, 1));
+        r.add(sp("?123", SYM, 0.75f));
+        r.add(sp("☺", EMOJI, 0.75f));
         Key sp = sp("␣", ' ', 1);
         sp.special = false;
         sp.text = " ";
         sp.hint = "0";
         sp.alts = new String[]{"0"};
         r.add(sp);
-        r.add(sp("⟳", T9_NEXT, 1));
+        r.add(sp("⟳", T9_NEXT, 0.75f));
         Key q = k("?"); // le micro est dans la barre du haut
+        q.units = 0.75f;
         q.alts = new String[]{"!", ".", ",", "…", ":", ";"};
         r.add(q);
         d.rows.add(r);

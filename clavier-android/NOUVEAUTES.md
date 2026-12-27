@@ -1,6 +1,6 @@
-• Swipe réglé sur de vrais gestes : le clavier apprend jusqu'où va votre doigt, touche par touche.
-• Deux pouces : un mot commencé avant la fin du précédent n'est plus perdu.
-• Largeur du clavier réglable (maintenir ?123).
-• Plus de micro en bas : il reste toujours visible en haut à droite, et la barre d'espace est plus large.
-• Les mots de tous les jours passent devant les mots rares.
- 
+• Smileys : nouvelle touche en bas à gauche, à côté de ?123. Vos derniers utilisés sont toujours en premier.
+• T9 : l'espace écrit le mot proposé en entier, et la ponctuation aussi.
+• T9 : le mot proposé tient compte du mot d'avant.
+• Swipe : apprentissage plus prudent de votre geste.
+• Un mot glissé depuis le bord de l'écran n'est plus pris pour un « retour ».
+• L'entraînement se recale tout seul s'il manque un geste.

@@ -226,6 +226,8 @@ public final class ClavierView extends View {
         layoutKeys();
         if (ow != w) { drawX = areaX; drawW = areaW; }
         shaders();
+        // un mot commencé au bord n'est pas un « retour »
+        if (android.os.Build.VERSION.SDK_INT >= 29) setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, w, h)));
     }
 
     private void shaders() {
@@ -416,6 +418,7 @@ public final class ClavierView extends View {
             case Disposition.DEL: return Icones.EFFACER;
             case Disposition.ENTER: return enterIcon;
             case Disposition.MIC: return Icones.MICRO;
+            case Disposition.EMOJI: return Icones.SMILEY;
             case Disposition.T9_NEXT: return Icones.CYCLE;
             case ' ': return disp.rowUnits == 4 ? Icones.ESPACE : null;
             default: return null;
@@ -774,7 +777,10 @@ public final class ClavierView extends View {
                         attente.add(new float[]{e.getX(idx), e.getY(idx)});
                         return true;
                     }
-                    if (mode != M_PRESS || repeating) return true; // geste en cours : doigt de trop ignoré
+                    if (mode != M_PRESS || repeating) { // geste en cours : doigt de trop ignoré
+                        if (journal != null) journal.accept("doigt de trop mode " + mode + " en " + lieu(e.getX(idx), e.getY(idx)));
+                        return true;
+                    }
                     // frappe rapide à deux pouces : on valide la touche précédente tout de suite
                     cancelTimers();
                     Disposition.Key k = downKey;
@@ -816,6 +822,7 @@ public final class ClavierView extends View {
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
+                if (journal != null) journal.accept("annulé par le téléphone mode " + mode + " en " + lieu(downX, downY) + ", " + trailN + " points");
                 cancelTimers();
                 attenteId = -1;
                 reset();
@@ -825,6 +832,11 @@ public final class ClavierView extends View {
         }
         return true;
     }
+
+    /** Entraînement seulement : dit pourquoi un geste n'a pas compté. */
+    java.util.function.Consumer<String> journal;
+
+    private String lieu(float x, float y) { return Math.round(100 * x / getWidth()) + "%," + Math.round(100 * y / getHeight()) + "%"; }
 
     private int attenteId = -1;
     private final ArrayList<float[]> attente = new ArrayList<>();
@@ -850,7 +862,8 @@ public final class ClavierView extends View {
         trailN = 0;
         repeating = false;
         invalidate();
-        if (y < stripH) {
+        // un geste sur la rangée du haut part parfois un peu trop haut
+        if (y < stripH - (sugg.isEmpty() ? 0 : 5 * dp)) {
             mode = M_STRIP;
             pressedSlot = sugg.isEmpty() ? (int) (x / (getWidth() / (float) TOOLS.length)) : slotAt(x);
             return;
@@ -979,12 +992,14 @@ public final class ClavierView extends View {
                 else if (k != null) listener.onKey(k, x0, y0);
                 break;
             case M_POPUP:
+                if (journal != null) journal.accept("appui long en " + lieu(x0, y0));
                 if (alts != null && sel >= 0) listener.onText(alts[sel]);
                 break;
             case M_DELW:
                 if (dw > 0) listener.onDeleteWords(dw);
                 break;
             case M_STRIP:
+                if (journal != null) journal.accept("parti de la barre du haut en " + lieu(x0, y0));
                 if (y < stripH + 12 * dp && Math.abs(x - x0) < 40 * dp) stripTap(x0);
                 break;
             case M_PANEL:

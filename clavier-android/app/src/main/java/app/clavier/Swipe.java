@@ -23,6 +23,10 @@ public final class Swipe {
     public double cut = 0.12;       // virages coupés par un doigt rapide (unités de touche)
     /** Largeur et hauteur comptées différemment : un doigt pressé se trompe de colonne bien plus que de rangée. */
     public double poidsX = 0.8, poidsY = 1.25;
+    /** Début du nom sous lequel le geste est gardé (change quand le calcul change). */
+    static final String MEMOIRE = "v19";
+    /** Lettres « parfaites » supposées au départ : plus il y en a, plus l'apprentissage est lent. */
+    public double prudence = 100;
     /** La fin du geste est moins précise que son début. */
     public double finLarge = 1.3;
     // ce que fait le doigt : position = milieu + b + a × (visée - milieu) ; a < 1 : il ne va pas jusqu'aux bords
@@ -205,15 +209,22 @@ public final class Swipe {
      * Renvoie faux si le tracé ne ressemble pas au mot (rien n'est appris).
      */
     public boolean apprendre(String word, float[] pts, int count, float[][] centers) {
+        return aligner(word, pts, count, centers, true) <= 0.8;
+    }
+
+    /** À quel point le tracé s'éloigne du mot (0 : parfait, plus de 0,8 : ce n'est pas lui). */
+    public double ecart(String word, float[] pts, int count, float[][] centers) { return aligner(word, pts, count, centers, false); }
+
+    private double aligner(String word, float[] pts, int count, float[][] centers, boolean garder) {
         String nm = Dico.norm(word);
         int[] l = new int[nm.length()];
         int L = 0;
         for (char ch : nm.toCharArray()) {
             int c = ch - 'a';
-            if (c < 0 || c > 25 || Float.isNaN(centers[c][0])) return false;
+            if (c < 0 || c > 25 || Float.isNaN(centers[c][0])) return 99;
             if (L == 0 || centers[c][0] != centers[l[L - 1]][0] || centers[c][1] != centers[l[L - 1]][1]) l[L++] = c;
         }
-        if (L < 2 || count < 3) return false;
+        if (L < 2 || count < 3) return 99;
         float mx = milieu(centers, 0), my = milieu(centers, 1);
         float[] p = resample(pts, count, M);
         // chaque lettre prend un point du tracé, dans l'ordre ; la première et la dernière en tiennent les bouts
@@ -230,14 +241,15 @@ public final class Swipe {
                 de[k][j] = b;
             }
         }
-        if (d[L - 1][M - 1] / L > 0.8) return false;
+        double ecart = d[L - 1][M - 1] / L;
+        if (!garder || ecart > 0.8) return ecart;
         for (int k = L - 1, j = M - 1; k >= 0; k--) {
             noter(0, centers[l[k]][0] - mx, p[2 * j] - mx);
             noter(5, centers[l[k]][1] - my, p[2 * j + 1] - my);
             j = de[k][j];
         }
         regler();
-        return true;
+        return ecart;
     }
 
     private void noter(int o, double vise, double fait) {
@@ -252,7 +264,7 @@ public final class Swipe {
     private void regler() {
         for (int o = 0; o < 10; o += 5) {
             // au départ, on suppose un geste parfait (vaut une trentaine de lettres)
-            double w0 = 30, n = memoire[o] + w0, var = o == 0 ? 8 : 0.7;
+            double w0 = prudence, n = memoire[o] + w0, var = o == 0 ? 8 : 0.7;
             double x = memoire[o + 1] / n, y = memoire[o + 2] / n;
             double xx = (memoire[o + 3] + w0 * var) / n - x * x, xy = (memoire[o + 4] + w0 * var) / n - x * y;
             double a = Math.max(0.75, Math.min(1.12, xy / xx)), b = Math.max(-0.7, Math.min(0.7, y - a * x));

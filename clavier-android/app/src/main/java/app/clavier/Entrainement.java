@@ -41,7 +41,13 @@ public class Entrainement extends Activity {
     private LinearLayout fin;
     private final List<String> mots = new ArrayList<>(), traces = new ArrayList<>();
     private final List<float[]> gestes = new ArrayList<>();
+    private final List<String> notes = new ArrayList<>();
     private int fait;
+
+    static boolean saute(Swipe s, String mot, String suivant, float[] u, int n, float[][] c) {
+        double e = s.ecart(mot, u, n, c), f = s.ecart(suivant, u, n, c);
+        return e > 1.2 && f < 0.6 && f < 0.3 * e;
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -86,6 +92,7 @@ public class Entrainement extends Activity {
 
         clavier = new ClavierView(this);
         clavier.setListener(new Doigt());
+        clavier.journal = s -> { if (notes.size() < 60 && fait < mots.size()) notes.add(mots.get(fait) + " : " + s); };
         Prefs q = Prefs.load(this);
         q.t9Mode = false;
         q.swipe = true;
@@ -141,6 +148,7 @@ public class Entrainement extends Activity {
         StringBuilder s = new StringBuilder("tracés 2 ").append(p.layout).append(' ').append(d.widthPixels).append("px densité ").append(d.density)
                 .append(" touche ").append(Math.round(clavier.keyW())).append('x').append(Math.round(clavier.keyH())).append('\n');
         for (String t : traces) s.append(t).append('\n');
+        for (String t : notes) s.append("# ").append(t).append('\n');
         return s.toString();
     }
 
@@ -153,8 +161,8 @@ public class Entrainement extends Activity {
     private void retenir() {
         Swipe w = new Swipe();
         int bons = 0;
-        for (int i = 0; i < gestes.size(); i++) if (w.apprendre(mots.get(i), gestes.get(i), gestes.get(i).length / 2, clavier.centers())) bons++;
-        if (bons >= 12) getSharedPreferences("geste", MODE_PRIVATE).edit().putString("abc", w.geste()).apply();
+        for (int i = 0; i < gestes.size(); i++) if (gestes.get(i) != null && w.apprendre(mots.get(i), gestes.get(i), gestes.get(i).length / 2, clavier.centers())) bons++;
+        if (bons >= 12) getSharedPreferences("geste", MODE_PRIVATE).edit().putString(Swipe.MEMOIRE + "abc", w.geste()).apply();
     }
 
     private final class Doigt implements ClavierView.Listener {
@@ -163,6 +171,12 @@ public class Entrainement extends Activity {
             float kw = clavier.keyW(), kh = clavier.keyH();
             float[] u = new float[2 * count];
             for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
+            // le geste du mot souligné s'est perdu et l'on est déjà au suivant : on se recale
+            if (fait + 1 < mots.size() && saute(new Swipe(), mots.get(fait), mots.get(fait + 1), u, count, clavier.centers())) {
+                traces.add("# manque " + mots.get(fait));
+                gestes.add(null);
+                fait++;
+            }
             String m = mots.get(fait);
             traces.add(Traces.ligne(m, u, count, clavier.centers()));
             gestes.add(u);

@@ -150,7 +150,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private String geste() {
         String k = view.disposition().name.equals("t9") ? "t9" : "abc";
         if (!k.equals(gesteDe)) {
-            swipe.geste(getSharedPreferences("geste", MODE_PRIVATE).getString(k, null));
+            swipe.geste(getSharedPreferences("geste", MODE_PRIVATE).getString(Swipe.MEMOIRE + k, null));
             gesteDe = k;
         }
         return k;
@@ -197,6 +197,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         view = new ClavierView(this);
         view.setListener(this);
         panel = null;
+        emojis = null;
         root = new Racine(this);
         root.addView(view, new FrameLayout.LayoutParams(-1, -2));
         refreshLayout();
@@ -235,7 +236,38 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (pos != null) panel.replacer(pos);
     }
 
+    private Emojis emojis;
+
+    private void openEmojis() {
+        if (root == null || emojis != null) return;
+        t9Commit(true);
+        if (word.length() > 0) commitWord(true);
+        updateShift();
+        showSuggestions();
+        emojis = new Emojis(this, view.palette(), p, new Emojis.Actions() {
+            @Override public void ecrire(String e) { emoji(e); }
+            @Override public void effacer() { backspace(); }
+            @Override public void fermer() { closePanel(true); }
+        });
+        root.addView(emojis, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void emoji(String e) {
+        InputConnection ic = ic();
+        if (ic == null) return;
+        String b = charBefore();
+        boolean colle = !p.autoSpace || b.isEmpty() || !Character.isLetterOrDigit(b.charAt(0)) && ".,;:!?…)'’".indexOf(b.charAt(0)) < 0;
+        ic.commitText(colle ? e : " " + e, 1);
+        undoTyped = null;
+        past = null;
+        prevRaw = null;
+        lastWasSpace = false;
+    }
+
     private void closePanel(boolean anim) {
+        Emojis y = emojis;
+        emojis = null;
+        if (y != null) { Ui.remove(y); updateShift(); }
         Panneau x = panel;
         panel = null;
         if (x != null) x.sortir(anim && p.anim, () -> Ui.remove(x));
@@ -721,6 +753,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     @Override
     public void onKey(Disposition.Key k, float x, float y) {
         if (dictee != null && dictee.running()) stopDictation();
+        if (k.code == Disposition.EMOJI) { openEmojis(); return; }
         if (page.equals("t9")) { t9Key(k); return; }
         int code = k.code;
         lastTap = page.equals("lettres") ? toUnits(x, y) : null;
@@ -782,7 +815,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     @Override
     public void onText(String s) {
         if (page.equals("t9")) {
-            t9Commit(false);
+            t9Commit(true);
+            if (word.length() > 0) commitWord(true);
             ic().commitText(s, 1);
             return;
         }
@@ -920,7 +954,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private void enter() {
         InputConnection ic = ic();
         if (ic == null) return;
-        if (page.equals("t9")) t9Commit(false);
+        if (page.equals("t9")) t9Commit(true);
         if (word.length() > 0) commitWord(true);
         undoTyped = null;
         lastWasSpace = false;
@@ -975,12 +1009,11 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (selStart != selEnd && selStart >= 0) {
             ic.commitText("", 1);
         } else {
-            CharSequence b = ic.getTextBeforeCursor(2, 0);
+            CharSequence b = ic.getTextBeforeCursor(24, 0);
             if (b == null || b.length() == 0) {
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             } else {
-                int n = b.length() == 2 && Character.isSurrogatePair(b.charAt(0), b.charAt(1)) ? 2 : 1;
-                ic.deleteSurroundingText(n, 0);
+                ic.deleteSurroundingText(Emojis.dernier(b), 0);
             }
             if (p.recapture && !noSuggest) recapture();
         }
@@ -1039,7 +1072,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (lastPts == null || noLearn || view == null) return;
         String k = geste();
         if (swipe.apprendre(mot, lastPts, lastPts.length / 2, view.centers()))
-            getSharedPreferences("geste", MODE_PRIVATE).edit().putString(k, swipe.geste()).apply();
+            getSharedPreferences("geste", MODE_PRIVATE).edit().putString(Swipe.MEMOIRE + k, swipe.geste()).apply();
     }
 
     private List<Dico.Cand> decode(float[] pts, int count) {
@@ -1115,7 +1148,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         if (ic == null) return;
         ic.beginBatchEdit();
-        if (t9.length() > 0) t9Commit(false);
+        if (t9.length() > 0) t9Commit(true);
         if (word.length() > 0) commitWord(true);
         if (p.autoSpace) {
             String b = charBefore();
@@ -1215,7 +1248,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     @Override
     public void onSuggestion(int i) {
         if (page.equals("t9") && t9.length() > 0) {
-            if (i < t9c.size()) { t9i = i; t9Show(); t9Commit(true); }
+            if (i < t9c.size()) { t9i = i; t9Show(); t9Key(new Disposition.Key(" ", ' ', 1)); }
             return;
         }
         if (i < 0 || i >= shown.size() || word.length() == 0) return;
@@ -1331,6 +1364,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
         if (code >= '2' && code <= '9') {
             if (noSuggest) { ic.commitText(String.valueOf((char) code), 1); return; }
+            if (t9.length() == 0) {
+                CharSequence av = ic.getTextBeforeCursor(60, 0);
+                t9Ctx = av == null || dico() == null ? 0 : dico().context(av.toString());
+            }
             t9.append((char) code);
             t9i = 0;
             t9Show();
@@ -1346,8 +1383,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                     punctIdx = (punctIdx + 1) % PUNCT.length();
                     ic.deleteSurroundingText(1, 0);
                 } else {
-                    t9Commit(false);
+                    t9Commit(true);
                     punctIdx = 0;
+                    if (p.swapPunct && lastWasSpace && lastSpaceAfterWord && " ".equals(charBefore())) ic.deleteSurroundingText(1, 0);
+                    lastWasSpace = false;
                 }
                 ic.commitText(String.valueOf(PUNCT.charAt(punctIdx)), 1);
                 lastPunct = now;
@@ -1355,8 +1394,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 return;
             }
             case ' ':
-                if (t9.length() > 0) t9Commit(false);
-                ic.commitText(" ", 1);
+                if (t9.length() == 0) { space(); return; }
+                t9Commit(true); // le mot proposé, en entier
+                if (!elisionAvant(ic)) ic.commitText(" ", 1);
+                lastWasSpace = true;
+                lastSpaceAfterWord = true;
+                lastSpaceTime = System.currentTimeMillis();
                 updateShift();
                 showSuggestions();
                 return;
@@ -1379,24 +1422,26 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 enter();
                 return;
             case Disposition.SYM:
-                t9Commit(false);
+                t9Commit(true);
                 page = "sym";
                 refreshLayout();
                 return;
             case Disposition.MIC:
-                t9Commit(false);
+                t9Commit(true);
                 startDictation();
                 return;
         }
+        t9Commit(true);
         if (code > 0) text(k.text != null ? k.text : k.label); // « ? »
     }
 
     private boolean t9FirstUpper;
+    private int t9Ctx;
 
     private void t9Show() {
         Dico d = dico();
         if (t9.length() == 1) t9FirstUpper = shift > 0;
-        List<String> c = d == null ? new ArrayList<>() : d.t9(t9.toString(), 12);
+        List<String> c = d == null ? new ArrayList<>() : d.t9(t9.toString(), 12, t9Ctx);
         if (c.isEmpty()) {
             // pas de mot connu : on garde le dernier et on complète avec la 1re lettre de la touche
             String prev = t9c.isEmpty() ? "" : t9c.get(Math.min(t9i, t9c.size() - 1));
@@ -1428,7 +1473,6 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (ic != null) {
             ic.setComposingText(w, 1);
             ic.finishComposingText();
-            if (whole) { ic.commitText(" ", 1); }
         }
         if (!noLearn && dico() != null && w.length() > 0) dico().used(w, false);
         t9.setLength(0);
@@ -1451,7 +1495,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             return;
         }
         if (word.length() > 0) commitWord(true);
-        if (t9.length() > 0) t9Commit(false);
+        if (t9.length() > 0) t9Commit(true);
         if (dictee == null) dictee = new Dictee(this, this);
         dictOpen = false;
         view.setDictation(true, "");
