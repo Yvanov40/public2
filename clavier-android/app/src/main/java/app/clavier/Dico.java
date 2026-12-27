@@ -213,6 +213,12 @@ public final class Dico {
         return c;
     }
 
+    /** Mot ordinaire, qui ne prend pas de majuscule. */
+    boolean commun(String w) {
+        int i = indexOf(w);
+        return i >= 0 && !Character.isUpperCase(words[i].charAt(0));
+    }
+
     public boolean known(String w) {
         return w != null && exact.containsKey(w.toLowerCase(Locale.ROOT));
     }

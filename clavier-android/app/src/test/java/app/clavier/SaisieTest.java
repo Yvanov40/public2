@@ -104,4 +104,11 @@ public class SaisieTest {
   @Test public void comprendLaPhrase(){ Langue l=ClavierService.LANGUE.get(); String[][] t={{"tu peux me ","rappeler","rappelle"},{"on se ","retrouve","dépose"},{"je suis ","allé","aller"},{"il faut ","partir","parti"},{"merci pour ton ","message","large"},{"D'accord. je pense ","que","qui"}}; for(String[] x:t){ long[] e=l.etat(x[0]); double a=l.cout(e,x[1],D.cost(D.indexOf(x[1]))/100.0)+D.cost(D.indexOf(x[1]))/100.0,b=l.cout(e,x[2],D.cost(D.indexOf(x[2]))/100.0)+D.cost(D.indexOf(x[2]))/100.0; assertTrue(x[0]+x[1]+" "+a+" / "+b,a<b); } }
   @Test public void sansModele(){ Prefs.sp(s).edit().putBoolean("ia",false).commit(); idle(50); for(String w:"bonjour tout le monde".split(" ")) glide(w); assertEquals("Bonjour tout le monde",txt()); t9On(); for(char c:"6373".toCharArray()) tap(c); tap(' '); assertTrue(txt(),txt().endsWith(" ")); }
   @Test public void modeleDansLAppli(){ ClavierService.LANGUE.set(null); Langue l=ReflectionHelpers.callInstanceMethod(s,"langue"); assertNotNull(l); assertEquals(2,l.etat("ok. je vais")[1]-1); }
+  @Test public void dicteeHorsLigne() throws Exception { assertFalse(Ecoute.prete(s)); assertFalse(Dictee.locale(s,"fr-FR","local"));
+    File d=Ecoute.dossier(s); d.mkdirs(); String[][] f=ReflectionHelpers.getStaticField(Ecoute.class,"FICHIERS"); for(String[] x:f) try(RandomAccessFile r=new RandomAccessFile(new File(d,x[0]),"rw")){ r.setLength(Long.parseLong(x[2])); }
+    assertTrue(Dictee.locale(s,"fr-FR","local")); assertFalse(Dictee.locale(s,"en-US","local")); Prefs.sp(s).edit().putString("dictEngine","local").commit(); idle(50);
+    s.onFinal("bonjour tout le monde"); s.onFinal("Les amis de Paris."); s.onFinal("ça va"); assertEquals("Bonjour tout le monde les amis de Paris. Ça va",txt());
+    Ecoute.supprimer(s); assertFalse(Ecoute.prete(s)); }
+  @Test public void finDePhrase(){ Tour t=new Tour(); float[] bruit=new float[1600],voix=new float[1600]; java.util.Random r=new java.util.Random(1); for(int i=0;i<1600;i++){ bruit[i]=(float)r.nextGaussian()*.002f; voix[i]=(float)r.nextGaussian()*.05f; }
+    for(int i=0;i<50;i++) assertFalse(t.ajouter(bruit,1600)); for(int k=0;k<2;k++){ for(int i=0;i<20;i++) assertFalse(t.ajouter(voix,1600)); for(int i=0;i<10;i++) assertFalse(t.ajouter(bruit,1600)); } int n=0; for(int i=0;i<60;i++) if(t.ajouter(bruit,1600)) n++; assertEquals(1,n); }
 }

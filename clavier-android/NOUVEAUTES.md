@@ -1,4 +1,3 @@
-• Le clavier comprend la phrase : chaque mot est choisi d'après les trois précédents, en swipe comme en T9. Environ trois fois moins d'erreurs sur mes essais.
-• Tout se passe sur le téléphone : rien n'est envoyé. L'appli passe de 4 à environ 25 Mo.
-• Se coupe dans Tous les réglages > Swipe > Comprendre la phrase.
- 
+• Nouveau : dictée hors ligne. Dans Tous les réglages > Dictée, touchez « Installer la dictée hors ligne » (71 Mo, une seule fois, en Wi-Fi de préférence).
+• La voix est comprise sur le téléphone, rien n'est envoyé. En français seulement. Le moteur de Google reste disponible dans « Moteur ».
+• « Tester la dictée » permet de comparer les deux avec votre voix.

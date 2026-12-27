@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 
 /**
  * Mises à jour depuis la release GitHub « clavier ».
- * Seule communication réseau de l'appli : lire le numéro de version et télécharger l'APK.
+ * Avec le téléchargement du modèle de dictée (Ecoute), à la demande, c'est la seule communication réseau de l'appli.
  * Android refuse de toute façon une APK qui n'est pas signée avec la même clé.
  */
 public final class MiseAJour {

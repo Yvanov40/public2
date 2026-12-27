@@ -33,7 +33,7 @@ public final class Dictee implements RecognitionListener {
     }
 
     public static boolean available(Context c) {
-        return SpeechRecognizer.isRecognitionAvailable(c);
+        return Ecoute.prete(c) || SpeechRecognizer.isRecognitionAvailable(c);
     }
 
     public boolean running() { return running; }
@@ -44,9 +44,39 @@ public final class Dictee implements RecognitionListener {
     private int reprises;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
 
+    private static final String NOM_LOCAL = "Hors ligne, dans le clavier (Kroko)";
+    private Ecoute ecoute;
+
+    /** La dictée du clavier sert-elle ? Française seulement. */
+    static boolean locale(Context c, String lang, String moteur) {
+        return lang.startsWith("fr") && Ecoute.prete(c) && (Ecoute.LOCAL.equals(moteur) || !SpeechRecognizer.isRecognitionAvailable(c));
+    }
+
+    /** Arrêt voulu : la dictée du clavier livre encore les derniers mots (vrai), puis appelle onStopped. */
+    boolean terminer() {
+        if (!running || ecoute == null || ecoute.finit()) return false;
+        ecoute.arreter(true);
+        return true;
+    }
+
+    private void ecouter() {
+        ecoute = new Ecoute(ctx, continuous, new Ecoute.Suite() {
+            @Override public void partiel(String t) { if (running) cb.onPartial(t); }
+            @Override public void phrase(String t, long fin) { finParole = fin; if (running) cb.onFinal(t); }
+            @Override public void niveau(float v) { if (running) cb.onLevel(v); }
+            @Override public void fini(String e) {
+                if (!running) return;
+                running = false;
+                ecoute = null;
+                cb.onStopped(e);
+            }
+        });
+    }
+
     /** Les moteurs de reconnaissance installés : {identifiant, nom}. */
     static java.util.List<String[]> moteurs(Context c) {
         java.util.List<String[]> l = new ArrayList<>();
+        if (Ecoute.prete(c)) l.add(new String[]{Ecoute.LOCAL, NOM_LOCAL});
         android.content.pm.PackageManager pm = c.getPackageManager();
         for (android.content.pm.ResolveInfo r : pm.queryIntentServices(new Intent("android.speech.RecognitionService"), 0)) {
             if (r.serviceInfo == null) continue;
@@ -59,6 +89,7 @@ public final class Dictee implements RecognitionListener {
 
     /** Nom du moteur qui servira avec ces réglages. */
     static String nomMoteur(Context c, Prefs p) {
+        if (locale(c, p.dictLang, p.dictEngine)) return NOM_LOCAL;
         if (p.dictOffline && Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) return "reconnaissance hors ligne d'Android";
         String id = p.dictEngine;
         boolean defaut = id.isEmpty();
@@ -82,6 +113,8 @@ public final class Dictee implements RecognitionListener {
         this.continuous = continuous;
         this.offline = offline;
         running = true;
+        if (ecoute != null) { ecoute.arreter(false); ecoute = null; }
+        if (locale(ctx, lang, this.moteur)) { ecouter(); return; }
         if (rec == null) create();
         listen();
     }
@@ -122,6 +155,7 @@ public final class Dictee implements RecognitionListener {
 
     public void stop() {
         running = false;
+        if (ecoute != null) { ecoute.arreter(false); ecoute = null; }
         if (rec != null) {
             try { rec.stopListening(); rec.cancel(); rec.destroy(); } catch (Exception ignored) { }
             rec = null;

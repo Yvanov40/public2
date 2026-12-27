@@ -1555,7 +1555,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     @Override
-    public void onStopDictation() { stopDictation(); }
+    public void onStopDictation() {
+        if (dictee != null && dictee.terminer()) return; // les derniers mots arrivent, puis onStopped
+        stopDictation();
+    }
 
     /** Espace et majuscule à mettre devant le texte dicté. */
     private String dictLead(String text) {
@@ -1584,6 +1587,16 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         ic.setComposingText(dictPrefix + (dictCaps ? cap(t) : t), 1);
     }
 
+    /** Au milieu d'une phrase, après une pause : pas de majuscule, sauf nom propre. */
+    private String enSuite(String t) {
+        int e = 0;
+        while (e < t.length() && Character.isLetter(t.charAt(e))) e++;
+        if (e == 0 || dico() == null) return t;
+        String bas = t.substring(0, e).toLowerCase(Locale.FRENCH);
+        boolean elision = e == 1 && t.length() > 1 && t.charAt(1) == '\'';
+        return elision || dico().commun(bas) ? bas + t.substring(e) : t;
+    }
+
     @Override
     public void onFinal(String text) {
         InputConnection ic = ic();
@@ -1595,6 +1608,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         String lead = dictLead(t);
         if (t.startsWith(",") || t.startsWith(".") || t.startsWith("?") || t.startsWith("!") || t.startsWith("\n")) lead = "";
         if (capsHere()) t = cap(t);
+        else if (Dictee.locale(this, p.dictLang, p.dictEngine)) t = enSuite(t);
         ic.commitText(lead + t, 1);
         if (!noLearn && dico() != null) {
             for (String w : t.split("[\\s,.;:!?]+")) if (dico().known(w.toLowerCase(Locale.FRENCH))) dico().used(w, false);

@@ -235,6 +235,12 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         c.addView(mot[0], Ui.lp(-1, -2, 0));
         LinearLayout.LayoutParams lt = Ui.lp(-1, -2, 0);
         lt.topMargin = ui.px(8);
+        LinearLayout.LayoutParams lh = Ui.lp(-1, -2, 0);
+        lh.topMargin = ui.px(8);
+        TextView[] hl = new TextView[1];
+        hl[0] = ui.button(texteHorsLigne(), false, v -> horsLigne(hl[0], mot[0]));
+        c.addView(hl[0], lh);
+        hint(c, "Rien n'est envoyé : la voix est comprise sur le téléphone, sans réseau. En français seulement. Modèle Kroko, de Banafo (licence CC BY-SA).");
         c.addView(ui.button("Tester la dictée", true, v -> startActivity(new android.content.Intent(this, TestDictee.class))), lt);
         hint(c, "Cinq phrases à lire : pourcentage de mots compris et temps d'attente. Pratique pour comparer deux moteurs.");
         ui.toggle(c, "dictContinuous", "Continuer après les pauses", "Jusqu'à ce que vous touchiez le clavier", true);
@@ -499,6 +505,32 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         StringBuilder s = new StringBuilder(l.isEmpty() ? "Aucun mot pour l'instant." : "");
         for (int i = 0; i < Math.min(300, l.size()); i++) s.append(l.get(i)[0]).append("  ").append(l.get(i)[1]).append('\n');
         new AlertDialog.Builder(this).setTitle("Mots les plus utilisés").setMessage(s).setPositiveButton("Fermer", null).show();
+    }
+
+    private String texteHorsLigne() {
+        return Ecoute.prete(this) ? "Supprimer la dictée hors ligne" : "Installer la dictée hors ligne (" + Ecoute.TAILLE + " Mo)";
+    }
+
+    private void horsLigne(TextView b, TextView moteur) {
+        if (Ecoute.prete(this)) {
+            new AlertDialog.Builder(this).setMessage("Supprimer la dictée hors ligne ? Le moteur du téléphone reprendra la main.")
+                    .setPositiveButton("Supprimer", (d, i) -> {
+                        Ecoute.supprimer(this);
+                        if (Ecoute.LOCAL.equals(sp.getString("dictEngine", ""))) sp.edit().putString("dictEngine", "").apply();
+                        b.setText(texteHorsLigne());
+                        moteur.setText("Moteur : " + Dictee.nomMoteur(this, Prefs.load(this)));
+                    }).setNegativeButton("Annuler", null).show();
+            return;
+        }
+        Ecoute.telecharger(this, (p, err) -> {
+            if (err != null) b.setText("Échec : " + err + ". Toucher pour réessayer");
+            else if (p < 100) b.setText("Téléchargement… " + p + " %");
+            else {
+                sp.edit().putString("dictEngine", Ecoute.LOCAL).apply();
+                b.setText(texteHorsLigne());
+                moteur.setText("Moteur : " + Dictee.nomMoteur(this, Prefs.load(this)));
+            }
+        });
     }
 
     private void choisirMoteur(TextView bouton) {
