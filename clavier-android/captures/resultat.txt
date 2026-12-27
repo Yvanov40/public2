@@ -1,7 +1,7 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:javaPreCompileRelease
-> Task :app:checkReleaseAarMetadata
 > Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
@@ -20,8 +20,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:bundleReleaseClassesToRuntimeJar
+> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 Note: /home/runner/work/public2/public2/clavier-android/app/src/test/java/app/clavier/SaisieTest.java uses unchecked or unsafe operations.
@@ -37,22 +37,25 @@ SaisieTest > elision PASSED
 SaisieTest > accent PASSED
 SaisieTest > annule PASSED
 SaisieTest > noteDictee PASSED
-RenduTest > ecrans PASSED
 SaisieTest > phraseRemplace PASSED
 SaisieTest > phraseChangeEcran PASSED
-RenduTest > gestes PASSED
 SaisieTest > ponctuation PASSED
-RenduTest > themes PASSED
+RenduTest > ecrans PASSED
 SaisieTest > deuxPouces PASSED
-RenduTest > verre PASSED
 SaisieTest > phraseEcranModifie PASSED
+RenduTest > gestes PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
+RenduTest > themes PASSED
+RenduTest > verre PASSED
 SaisieTest > messageReel PASSED
 SaisieTest > sansMicroEnBas PASSED
 SaisieTest > panneau PASSED
 SaisieTest > contexteAnnule PASSED
-SaisieTest > t9EspacePrendLeMot PASSED
+SaisieTest > sansModele PASSED
+SaisieTest > t9EspacePrendLeMot FAILED
+    java.lang.AssertionError: Bonjour Mona?
+        at app.clavier.SaisieTest.t9EspacePrendLeMot(SaisieTest.java:98)
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > t9Ponctuation PASSED
@@ -65,7 +68,9 @@ SaisieTest > maj PASSED
 SaisieTest > espaceApresElision PASSED
 SaisieTest > swipe PASSED
 SaisieTest > smileyEntier PASSED
-SaisieTest > glisseEnContexte PASSED
+SaisieTest > glisseEnContexte FAILED
+    org.junit.ComparisonFailure: expected:<...l faudrait que ça co[rrige] les> but was:<...l faudrait que ça co[urir] les>
+        at app.clavier.SaisieTest.glisseEnContexte(SaisieTest.java:77)
 SaisieTest > motsRespectes PASSED
 SaisieTest > gesteManquant PASSED
 SaisieTest > themeVerre PASSED
@@ -73,19 +78,29 @@ SaisieTest > doigtDecale PASSED
 SaisieTest > espaceAuto PASSED
 SaisieTest > majuscules PASSED
 SaisieTest > apostrophesTapees PASSED
+SaisieTest > comprendLaPhrase PASSED
 SaisieTest > corrige PASSED
 SaisieTest > reprise PASSED
 SaisieTest > t9Suivant PASSED
+SaisieTest > modeleDansLAppli PASSED
 SaisieTest > motSuivant PASSED
 SaisieTest > paumeIgnoree PASSED
 SaisieTest > t9Glisse PASSED
 SaisieTest > espaceAutoChiffres PASSED
 SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798364863024.json
+57 tests completed, 2 failed
+> Task :app:testReleaseUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798403566012.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:testReleaseUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
+* Try:
+> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 1m 7s
+BUILD FAILED in 1m 6s
 25 actionable tasks: 25 executed
