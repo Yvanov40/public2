@@ -47,10 +47,7 @@ public final class Palette {
     private void teindre(Integer fond, Integer touches, Integer lettres, Integer acc, Integer ref) {
         if (acc != null) {
             accent = acc;
-            float[] h = new float[3];
-            Color.colorToHSV(acc, h);
-            h[0] = (h[0] + 28) % 360;
-            accent2 = Color.HSVToColor(h);
+            accent2 = mix(acc, clair(acc) ? 0xFF000000 : 0xFFFFFFFF, 0.12f); // dégradé léger : la couleur reste celle choisie
             onAccent = lisible(acc);
         }
         if (fond != null) {
