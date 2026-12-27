@@ -3,3 +3,4 @@
 • Largeur du clavier réglable (maintenir ?123).
 • Plus de micro en bas : il reste toujours visible en haut à droite, et la barre d'espace est plus large.
 • Les mots de tous les jours passent devant les mots rares.
+ 
