@@ -4,3 +4,4 @@
 • Swipe : apprentissage plus prudent de votre geste.
 • Un mot glissé depuis le bord de l'écran n'est plus pris pour un « retour ».
 • L'entraînement se recale tout seul s'il manque un geste.
+ 
