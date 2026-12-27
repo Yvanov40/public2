@@ -108,7 +108,7 @@ public class Entrainement extends Activity {
         clavier.setVisibility(fini ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
         if (fini) {
             phrase.setText("C'est fini, merci !");
-            compte.setText("Le clavier tient déjà compte de votre décalage. Envoyez les tracés pour régler le reste : ils ne contiennent que ces phrases.");
+            compte.setText("Le clavier tient déjà compte de votre geste. Envoyez les tracés pour régler le reste : ils ne contiennent que ces phrases.");
             return;
         }
         // la phrase du mot en cours
@@ -156,7 +156,10 @@ public class Entrainement extends Activity {
         for (int i = 0; i < x.length; i++) { x[i] = decalages.get(i)[0]; y[i] = decalages.get(i)[1]; }
         java.util.Arrays.sort(x);
         java.util.Arrays.sort(y);
-        getSharedPreferences("geste", MODE_PRIVATE).edit()
+        List<Float> amp = new ArrayList<>();
+        for (float[] o : decalages) if (!Float.isNaN(o[2])) amp.add(o[2]);
+        java.util.Collections.sort(amp);
+        getSharedPreferences("geste", MODE_PRIVATE).edit().putFloat("a", amp.size() < 8 ? 1 : Swipe.borne(amp.get(amp.size() / 2) + 0.03f))
                 .putFloat("x", Math.max(-0.5f, Math.min(0.5f, x[x.length / 2]))).putFloat("y", Math.max(-0.5f, Math.min(0.5f, y[y.length / 2]))).apply();
     }
 
@@ -169,7 +172,7 @@ public class Entrainement extends Activity {
             String m = mots.get(fait);
             traces.add(Traces.ligne(m, u, count, clavier.centers()));
             float[] o = new Swipe().offset(m, u, count, clavier.centers());
-            decalages.add(o == null ? new float[]{Float.NaN, Float.NaN} : o);
+            decalages.add(o == null ? new float[]{Float.NaN, Float.NaN, Float.NaN} : o);
             fait++;
             if (fait == mots.size()) {
                 decalages.removeIf(z -> Float.isNaN(z[0]));

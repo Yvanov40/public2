@@ -228,6 +228,13 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
 
         c = card("Dictée");
         ui.choice(c, "dictLang", "Langue", new String[]{"fr-FR", "fr-BE", "fr-CH", "fr-CA", "en-US"}, new String[]{"France", "Belg.", "Suisse", "Canada", "Anglais"}, "fr-FR");
+        TextView[] mot = new TextView[1];
+        mot[0] = ui.button("Moteur : " + Dictee.nomMoteur(this, Prefs.load(this)), false, v -> choisirMoteur(mot[0]));
+        c.addView(mot[0], Ui.lp(-1, -2, 0));
+        LinearLayout.LayoutParams lt = Ui.lp(-1, -2, 0);
+        lt.topMargin = ui.px(8);
+        c.addView(ui.button("Tester la dictée", true, v -> startActivity(new android.content.Intent(this, TestDictee.class))), lt);
+        hint(c, "Cinq phrases à lire : pourcentage de mots compris et temps d'attente. Pratique pour comparer deux moteurs.");
         ui.toggle(c, "dictContinuous", "Continuer après les pauses", "Jusqu'à ce que vous touchiez le clavier", true);
         ui.toggle(c, "dictCommands", "Ponctuation à la voix", "« virgule », « point », « à la ligne »…", true);
         ui.toggle(c, "dictOffline", "Hors ligne si possible", "À partir d'Android 13", false);
@@ -490,6 +497,22 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         StringBuilder s = new StringBuilder(l.isEmpty() ? "Aucun mot pour l'instant." : "");
         for (int i = 0; i < Math.min(300, l.size()); i++) s.append(l.get(i)[0]).append("  ").append(l.get(i)[1]).append('\n');
         new AlertDialog.Builder(this).setTitle("Mots les plus utilisés").setMessage(s).setPositiveButton("Fermer", null).show();
+    }
+
+    private void choisirMoteur(TextView bouton) {
+        java.util.List<String[]> l = Dictee.moteurs(this);
+        String[] noms = new String[l.size() + 1];
+        noms[0] = "Celui du téléphone";
+        int cur = 0;
+        for (int i = 0; i < l.size(); i++) {
+            noms[i + 1] = l.get(i)[1];
+            if (l.get(i)[0].equals(sp.getString("dictEngine", ""))) cur = i + 1;
+        }
+        new AlertDialog.Builder(this).setTitle("Moteur de dictée").setSingleChoiceItems(noms, cur, (d, i) -> {
+            sp.edit().putString("dictEngine", i == 0 ? "" : l.get(i - 1)[0]).apply();
+            bouton.setText("Moteur : " + Dictee.nomMoteur(this, Prefs.load(this)));
+            d.dismiss();
+        }).setNegativeButton("Annuler", null).show();
     }
 
     private void partagerTraces() {

@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 
 /** Tous les réglages, lus d'un coup. */
 public final class Prefs {
-    public String layout, theme, dictLang;
+    public String layout, theme, dictLang, dictEngine;
     public boolean numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
             frenchSpace, preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
             dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec;
@@ -20,6 +20,7 @@ public final class Prefs {
         Prefs p = new Prefs();
         p.layout = s.getString("layout", "azerty");
         p.theme = s.getString("theme", "auto");
+        p.dictEngine = s.getString("dictEngine", "");
         p.dictLang = s.getString("dictLang", "fr-FR");
         p.numberRow = s.getBoolean("numberRow", false);
         p.digitHints = s.getBoolean("digitHints", true);

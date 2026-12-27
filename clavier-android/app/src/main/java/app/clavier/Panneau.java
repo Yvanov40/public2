@@ -15,6 +15,7 @@ final class Panneau extends FrameLayout {
 
     interface Actions {
         void fermer();
+        void changerClavier();
         void tousLesReglages(boolean maj);
     }
 
@@ -82,6 +83,10 @@ final class Panneau extends FrameLayout {
             if (i % 4 != 3) l.setMarginEnd(ui.px(8));
             r.addView(v, l);
         }
+        View globe = ui.button("Changer de clavier", false, v -> a.changerClavier());
+        LinearLayout.LayoutParams lg = Ui.lp(-1, -2, 0);
+        lg.topMargin = ui.px(10);
+        body.addView(globe, lg);
         ui.slider(body, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
         LinearLayout b = ui.row();
         b.setGravity(Gravity.CENTER);

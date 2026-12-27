@@ -74,8 +74,8 @@ public final class ClavierView extends View {
     private boolean badge;
     private String live;
     private long liveTime;
-    private static final int[] TOOLS = {PANEL, Disposition.ONEHAND, Disposition.T9, PASTE, SWITCH_IME};
-    private static final String[] TOOL_I = {Icones.REGLAGES, Icones.UNE_MAIN, Icones.T9, Icones.COLLER, Icones.GLOBE};
+    private static final int[] TOOLS = {PANEL, Disposition.ONEHAND, Disposition.T9, PASTE, Disposition.MIC};
+    private static final String[] TOOL_I = {Icones.REGLAGES, Icones.UNE_MAIN, Icones.T9, Icones.COLLER, Icones.MICRO};
 
     // gestes
     private static final int M_NONE = 0, M_PRESS = 1, M_SWIPE = 2, M_POPUP = 3, M_CURSOR = 4, M_DELW = 5, M_STRIP = 6, M_DONE = 7, M_PANEL = 8;

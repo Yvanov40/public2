@@ -21,10 +21,13 @@ public final class Swipe {
     public int ctx;                 // ce qu'attend la grammaire (Dico.context)
     public double ctxW = 1.0;       // poids du contexte
     public double cut = 0.12;       // virages coupés par un doigt rapide (unités de touche)
+    public float ampleur = 1;       // un doigt pressé ne va pas au bout : 0,85 = gestes 15 % plus petits, appris aussi
     public float biasX, biasY;      // décalage habituel du doigt (unités de touche), appris à l'usage
     public double drift = 0.5;      // part pardonnée d'un décalage de tout le tracé
     public double rareW = 0.5;      // méfiance envers les mots très rares
-    public double hitW = 1.6;       // poids du passage précis sur chaque lettre
+    public double souple = 0.7;       // part de la comparaison souple (0 à 1)
+    public double soupleK = 2.4;    // échelle de la comparaison souple
+    public double hitW = 1.0;       // poids du passage précis sur chaque lettre
 
     /**
      * pts : tracé en unités de touche (x, y alternés) ; centers : centres a-z (NaN si absente).
@@ -33,9 +36,12 @@ public final class Swipe {
     public List<Dico.Cand> decode(Dico d, float[] pts, int count, float[][] centers, int max) {
         ArrayList<Dico.Cand> res = new ArrayList<>();
         if (count < 2) return res;
-        if (biasX != 0 || biasY != 0) {
+        if (biasX != 0 || biasY != 0 || ampleur != 1) {
             float[] q = new float[2 * count];
-            for (int i = 0; i < count; i++) { q[2 * i] = pts[2 * i] - biasX; q[2 * i + 1] = pts[2 * i + 1] - biasY; }
+            float gx = 0, gy = 0, k = 1 / ampleur;
+            float[] g = resample(pts, count, N); // milieu du geste, indépendant de la vitesse
+            for (int i = 0; i < N; i++) { gx += g[2 * i] / N; gy += g[2 * i + 1] / N; }
+            for (int i = 0; i < count; i++) { q[2 * i] = gx + (pts[2 * i] - gx) * k - biasX; q[2 * i + 1] = gy + (pts[2 * i + 1] - gy) * k - biasY; }
             pts = q;
         }
         float[] pm = resample(pts, count, M);
@@ -77,6 +83,28 @@ public final class Swipe {
         }
         for (int i = 0; i < nt; i++) res.add(top[i]);
         return res;
+    }
+
+    private final double[] la = new double[N + 1], lb = new double[N + 1];
+
+    /**
+     * Écart entre deux tracés quand on laisse l'un avancer plus vite que l'autre par endroits :
+     * un virage coupé ou une boucle ne décale plus toute la suite du mot.
+     */
+    private double souple(float[] p, float[] q, float dx, float dy) {
+        final int B = 5;
+        double[] a = la, b = lb;
+        java.util.Arrays.fill(a, 1e9);
+        a[0] = 0;
+        for (int i = 1; i <= N; i++) {
+            java.util.Arrays.fill(b, 1e9);
+            for (int j = Math.max(1, i - B); j <= Math.min(N, i + B); j++) {
+                float x = p[2 * i - 2] - dx - q[2 * j - 2], y = p[2 * i - 1] - dy - q[2 * j - 1];
+                b[j] = x * x + y * y + Math.min(a[j - 1], Math.min(a[j], b[j - 1]) + 0.004);
+            }
+            double[] t = a; a = b; b = t;
+        }
+        return a[N] / N;
     }
 
     private Dico.Cand score(Dico d, int i, float[] pm, float[] pn, double plen, float[][] centers, double rc, int[] seq, float[] ideal) {
@@ -147,7 +175,12 @@ public final class Swipe {
         mx /= N;
         my /= N;
         double off = Math.min(mx * mx + my * my, 0.25), rare = Math.max(0, d.cost(i) / 100.0 - 5);
-        double cost = shapeW * Math.max(0, loc * loc - drift * off) + hitW * Math.max(0, hit - (L > 2 ? drift * off : 0)) + rareW * rare + hitW * hit + freqW * d.cost(i) / 100.0 - ctxW * d.bonus(i, ctx) + d.crude(i);
+        double forme = Math.max(0, loc * loc - drift * off);
+        if (souple > 0) {
+            float k = (float) (Math.sqrt(off) > 1e-6 ? (1 - Math.sqrt(1 - drift)) * Math.min(1, 0.5 / Math.hypot(mx, my)) : 0);
+            forme = (1 - souple) * forme + souple * soupleK * souple(pn, ideal, (float) mx * k, (float) my * k);
+        }
+        double cost = shapeW * forme + hitW * Math.max(0, hit - (L > 2 ? drift * off : 0)) + rareW * rare + hitW * hit + freqW * d.cost(i) / 100.0 - ctxW * d.bonus(i, ctx) + d.crude(i);
         return new Dico.Cand(d.words[i], i, cost, 4);
     }
 
@@ -169,12 +202,25 @@ public final class Swipe {
         mx /= N;
         my /= N;
         for (int k = 0; k < N; k++) reste += Math.hypot(a[2 * k] - b[2 * k] - mx, a[2 * k + 1] - b[2 * k + 1] - my);
-        return reste / N > 0.45 || Math.hypot(mx, my) > 1 ? null : new float[]{(float) mx, (float) my};
+        if (reste / N > 0.45 || Math.hypot(mx, my) > 1) return null;
+        // ampleur : le geste comparé au mot, chacun autour de son milieu
+        double bx = 0, by = 0, ab = 0, bb = 0;
+        for (int k = 0; k < N; k++) { bx += b[2 * k] / N; by += b[2 * k + 1] / N; }
+        for (int k = 0; k < N; k++) {
+            double x = b[2 * k] - bx, y = b[2 * k + 1] - by;
+            ab += x * (a[2 * k] - mx - bx) + y * (a[2 * k + 1] - my - by);
+            bb += x * x + y * y;
+        }
+        // un mot très court ne dit rien de l'ampleur
+        return new float[]{(float) mx, (float) my, bb / N < 1 ? Float.NaN : (float) (ab / bb)};
     }
+
+    static float borne(float a) { return Math.max(0.75f, Math.min(1.1f, a)); }
 
     /** Un mot gardé affine le réglage : un doigt qui vise toujours trop à droite finit compensé. */
     public void adapt(float[] o) {
         if (o == null) return;
+        if (!Float.isNaN(o[2])) ampleur = borne(ampleur + 0.06f * (o[2] + 0.03f - ampleur));
         biasX = Math.max(-0.5f, Math.min(0.5f, biasX + 0.08f * (o[0] - biasX)));
         biasY = Math.max(-0.5f, Math.min(0.5f, biasY + 0.08f * (o[1] - biasY)));
     }

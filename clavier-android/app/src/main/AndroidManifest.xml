@@ -38,6 +38,10 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
+        <activity
+            android:name=".TestDictee"
+            android:exported="false" />
+
         <service
             android:name=".ClavierService"
             android:exported="true"

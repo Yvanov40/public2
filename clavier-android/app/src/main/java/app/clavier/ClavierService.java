@@ -142,6 +142,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         android.content.SharedPreferences g = getSharedPreferences("geste", MODE_PRIVATE);
         swipe.biasX = g.getFloat("x", 0);
         swipe.biasY = g.getFloat("y", 0);
+        swipe.ampleur = Swipe.borne(g.getFloat("a", 1));
         swipe.shapeW = p.swipeShape / 10.0;
         swipe.tolerance = p.swipeTol / 100.0;
     }
@@ -218,6 +219,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         Ui.remove(panel);
         panel = new Panneau(this, view.palette(), p, new Panneau.Actions() {
             @Override public void fermer() { closePanel(true); }
+            @Override public void changerClavier() { closePanel(false); onTool(ClavierView.SWITCH_IME); }
             @Override public void tousLesReglages(boolean maj) { openSettings("maj", maj); }
         }, entree);
         root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
@@ -1011,7 +1013,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private void adapter(String mot) {
         if (lastPts == null || noLearn || view == null) return;
         swipe.adapt(swipe.offset(mot, lastPts, lastPts.length / 2, view.centers()));
-        getSharedPreferences("geste", MODE_PRIVATE).edit().putFloat("x", swipe.biasX).putFloat("y", swipe.biasY).apply();
+        getSharedPreferences("geste", MODE_PRIVATE).edit().putFloat("x", swipe.biasX).putFloat("y", swipe.biasY).putFloat("a", swipe.ampleur).apply();
     }
 
     private List<Dico.Cand> decode(float[] pts, int count) {
@@ -1241,6 +1243,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             case Disposition.T9:
                 Prefs.sp(this).edit().putBoolean("t9Mode", !p.t9Mode).apply();
                 break;
+            case Disposition.MIC:
+                startDictation();
+                break;
             case ClavierView.PASTE: {
                 InputConnection ic = ic();
                 if (ic != null) {
@@ -1397,7 +1402,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (dictee == null) dictee = new Dictee(this, this);
         dictOpen = false;
         view.setDictation(true, "");
-        dictee.start(p.dictLang, p.dictContinuous, p.dictOffline);
+        dictee.start(p.dictLang, p.dictContinuous, p.dictOffline, p.dictEngine);
     }
 
     private boolean switchToVoiceIme() {

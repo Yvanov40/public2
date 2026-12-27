@@ -38,7 +38,46 @@ public final class Dictee implements RecognitionListener {
 
     public boolean running() { return running; }
 
-    public void start(String lang, boolean continuous, boolean offline) {
+    /** Fin de la dernière parole entendue (uptimeMillis), 0 si aucune. */
+    long finParole;
+    private String moteur = "";
+    private int reprises;
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** Les moteurs de reconnaissance installés : {identifiant, nom}. */
+    static java.util.List<String[]> moteurs(Context c) {
+        java.util.List<String[]> l = new ArrayList<>();
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        for (android.content.pm.ResolveInfo r : pm.queryIntentServices(new Intent("android.speech.RecognitionService"), 0)) {
+            if (r.serviceInfo == null) continue;
+            String nom = String.valueOf(r.serviceInfo.applicationInfo.loadLabel(pm)), service = String.valueOf(r.loadLabel(pm));
+            l.add(new String[]{new android.content.ComponentName(r.serviceInfo.packageName, r.serviceInfo.name).flattenToString(),
+                    service.isEmpty() || service.equals(nom) ? nom : nom + " (" + service + ")"});
+        }
+        return l;
+    }
+
+    /** Nom du moteur qui servira avec ces réglages. */
+    static String nomMoteur(Context c, Prefs p) {
+        if (p.dictOffline && Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) return "reconnaissance hors ligne d'Android";
+        String id = p.dictEngine;
+        boolean defaut = id.isEmpty();
+        if (defaut) {
+            try {
+                id = android.provider.Settings.Secure.getString(c.getContentResolver(), "voice_recognition_service");
+            } catch (Exception e) {
+                id = null; // illisible sur certains téléphones
+            }
+        }
+        android.content.ComponentName cn = id == null ? null : android.content.ComponentName.unflattenFromString(id);
+        if (cn != null) for (String[] m : moteurs(c)) if (cn.flattenToString().equals(m[0])) return m[1] + (defaut ? " (par défaut)" : "");
+        return "celui du téléphone";
+    }
+
+    public void start(String lang, boolean continuous, boolean offline, String moteur) {
+        this.moteur = moteur == null ? "" : moteur;
+        reprises = 0;
+        finParole = 0;
         this.lang = lang;
         this.continuous = continuous;
         this.offline = offline;
@@ -51,7 +90,10 @@ public final class Dictee implements RecognitionListener {
         if (offline && Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) {
             rec = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx);
         } else {
-            rec = SpeechRecognizer.createSpeechRecognizer(ctx);
+            android.content.ComponentName cn = null;
+            // un moteur choisi puis désinstallé : on revient à celui du téléphone
+            for (String[] m : moteurs(ctx)) if (m[0].equals(moteur)) cn = android.content.ComponentName.unflattenFromString(moteur);
+            rec = cn == null ? SpeechRecognizer.createSpeechRecognizer(ctx) : SpeechRecognizer.createSpeechRecognizer(ctx, cn);
         }
         rec.setRecognitionListener(this);
     }
@@ -90,7 +132,7 @@ public final class Dictee implements RecognitionListener {
     @Override public void onBeginningOfSpeech() { gotSpeech = true; }
     @Override public void onRmsChanged(float v) { cb.onLevel(v); }
     @Override public void onBufferReceived(byte[] b) { }
-    @Override public void onEndOfSpeech() { }
+    @Override public void onEndOfSpeech() { finParole = android.os.SystemClock.uptimeMillis(); }
     @Override public void onEvent(int t, Bundle b) { }
 
     @Override
@@ -102,6 +144,7 @@ public final class Dictee implements RecognitionListener {
     @Override
     public void onResults(Bundle b) {
         ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        reprises = 0;
         if (r != null && !r.isEmpty() && running) cb.onFinal(r.get(0));
         else cb.onPartial("");
         again();
@@ -112,6 +155,14 @@ public final class Dictee implements RecognitionListener {
         if (!running) return;
         boolean silence = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
         if (silence && continuous) { cb.onPartial(""); again(); return; }
+        // moteur occupé ou relancé par Android : on réessaie deux fois avant d'abandonner
+        if ((error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT || error == 11) && reprises < 2) {
+            reprises++;
+            try { rec.destroy(); } catch (Exception ignored) { }
+            rec = null;
+            main.postDelayed(() -> { if (running && rec == null) { create(); listen(); } }, 250);
+            return;
+        }
         String msg;
         switch (error) {
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: msg = "Autorisez le micro dans les réglages du clavier"; break;

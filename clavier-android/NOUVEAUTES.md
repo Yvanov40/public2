@@ -1,3 +1,4 @@
-• Nouveau thème Verre : vitre translucide qui floute ce qu'il y a derrière, reflets qui font le tour et accélèrent quand vous tapez. Maintenez ?123, puis choisissez « Verre ».
-• Transparence réglable dans Tous les réglages > Apparence.
-• Réglages > Swipe > Entraîner le swipe : quelques phrases à glisser, et le clavier apprend votre geste.
+• Swipe nettement plus tolérant : un geste approximatif, avec des virages coupés, est bien mieux compris.
+• Le clavier apprend aussi l'ampleur de votre geste, si votre doigt ne va pas au bout des touches.
+• Micro en haut à droite pour dicter. Changer de clavier se fait maintenant dans les réglages rapides (maintenir ?123).
+• Dictée : choix du moteur, et un test qui mesure les mots compris et l'attente.
