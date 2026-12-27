@@ -46,7 +46,7 @@ final class Presse {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService fil = Executors.newSingleThreadExecutor();
     private final ArrayList<Element> liste = new ArrayList<>();
-    private long vu; // heure de la dernière copie déjà traitée
+    private String vu = ""; // dernière copie déjà traitée
     private String enCours = "";
     /** Prévenu quand la liste change. */
     Runnable change;
@@ -70,14 +70,17 @@ final class Presse {
         try {
             ClipboardManager m = c.getSystemService(ClipboardManager.class);
             ClipDescription d = m == null ? null : m.getPrimaryClipDescription();
-            if (d == null || d.getTimestamp() != 0 && d.getTimestamp() == vu) return;
+            if (d == null) return;
             boolean secret = d.getExtras() != null && d.getExtras().getBoolean("android.content.extra.IS_SENSITIVE", false);
-            if (secret) { vu = d.getTimestamp(); ecrire(); return; }
+            if (secret) return;
             Images.Copie im = Images.copiee(c);
-            if (im != null) { vu = d.getTimestamp(); noterImage(im); return; }
-            ClipData k = m.getPrimaryClip();
+            ClipData k = im != null ? null : m.getPrimaryClip();
             CharSequence t = k == null || k.getItemCount() == 0 ? null : k.getItemAt(0).getText();
-            vu = d.getTimestamp();
+            // déjà traitée ? (elle a pu être effacée de l'historique depuis)
+            String cle = d.getTimestamp() + ":" + (im != null ? im.uri.toString() : String.valueOf(t)).hashCode();
+            if (cle.equals(vu)) return;
+            vu = cle;
+            if (im != null) { noterImage(im); return; }
             if (t == null || t.toString().trim().isEmpty() || t.length() > MAX_TEXTE) return;
             Element e = new Element();
             e.texte = t.toString();
@@ -89,7 +92,7 @@ final class Presse {
 
     private void noterImage(Images.Copie im) {
         String s = im.uri.toString();
-        for (Element e : liste) if (e.image() && e.source.equals(s)) { e.quand = System.currentTimeMillis(); fini(); return; }
+        for (Element e : liste) if (e.image() && e.source.equals(s)) { e.quand = maintenant(); fini(); return; }
         if (enCours.equals(s)) return; // Android prévient parfois deux fois
         enCours = s;
         fil.execute(() -> {
@@ -108,10 +111,17 @@ final class Presse {
         });
     }
 
+    /** L'heure, toujours après la copie la plus récente : l'ordre reste juste. */
+    private long maintenant() {
+        long t = System.currentTimeMillis();
+        for (Element e : liste) t = Math.max(t, e.quand + 1);
+        return t;
+    }
+
     private void ajouter(Element e) {
         if (!e.image()) for (int i = 0; i < liste.size(); i++)
             if (e.texte.equals(liste.get(i).texte)) { e.epingle = liste.remove(i).epingle; break; }
-        e.quand = System.currentTimeMillis();
+        e.quand = maintenant();
         liste.add(e);
         fini();
     }
@@ -161,7 +171,7 @@ final class Presse {
     private void lire() {
         try {
             JSONObject o = new JSONObject(new String(new AtomicFile(new File(dossier, "liste.json")).readFully(), StandardCharsets.UTF_8));
-            vu = o.optLong("vu");
+            vu = o.optString("vu");
             JSONArray a = o.getJSONArray("liste");
             for (int i = 0; i < a.length(); i++) {
                 JSONObject x = a.getJSONObject(i);
