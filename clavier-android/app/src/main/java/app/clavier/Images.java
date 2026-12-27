@@ -68,27 +68,48 @@ public final class Images extends ContentProvider {
     /** Prépare une copie de l'image dans le type voulu (hors du fil principal). */
     static Uri preparer(Context c, Copie src, String type) throws IOException {
         File d = new File(c.getCacheDir(), "images");
-        if (!d.isDirectory() && !d.mkdirs()) throw new IOException("stockage plein");
         menage(d);
-        String ext = type.substring(6).replaceAll("[^a-z0-9]", "");
-        File f = new File(d, "image-" + System.currentTimeMillis() + "." + (ext.isEmpty() ? "png" : ext));
-        try {
-            try (InputStream in = c.getContentResolver().openInputStream(src.uri); OutputStream out = new FileOutputStream(f)) {
-                if (in == null) throw new IOException("image introuvable");
-                byte[] b = new byte[32768];
-                long total = 0;
-                for (int n; (n = in.read(b)) > 0; ) {
-                    if ((total += n) > MAX) throw new IOException("image trop lourde");
-                    out.write(b, 0, n);
-                }
-                if (total == 0) throw new IOException("image vide");
+        File f = copier(c, src, d);
+        if (!type.equals(src.type)) {
+            File g = new File(d, f.getName().substring(0, f.getName().lastIndexOf('.') + 1) + extension(type));
+            try {
+                if (!f.equals(g) && !f.renameTo(g)) throw new IOException("stockage plein");
+                convertir(g, type);
+            } catch (IOException | RuntimeException e) {
+                f.delete();
+                g.delete();
+                throw e instanceof IOException ? (IOException) e : new IOException("format non reconnu");
             }
-            if (!type.equals(src.type)) convertir(f, type);
+            f = g;
+        }
+        return new Uri.Builder().scheme("content").authority(c.getPackageName() + ".images").appendPath(f.getName()).build();
+    }
+
+    private static String extension(String type) {
+        String e = type.substring(6).replaceAll("[^a-z0-9]", "");
+        return e.isEmpty() ? "png" : e;
+    }
+
+    /** Recopie l'image telle quelle dans ce dossier. */
+    static File copier(Context c, Copie src, File d) throws IOException {
+        if (!d.isDirectory() && !d.mkdirs()) throw new IOException("stockage plein");
+        long t = System.currentTimeMillis();
+        File f;
+        do f = new File(d, "image-" + t++ + "." + extension(src.type)); while (f.exists());
+        try (InputStream in = c.getContentResolver().openInputStream(src.uri); OutputStream out = new FileOutputStream(f)) {
+            if (in == null) throw new IOException("image introuvable");
+            byte[] b = new byte[32768];
+            long total = 0;
+            for (int n; (n = in.read(b)) > 0; ) {
+                if ((total += n) > MAX) throw new IOException("image trop lourde");
+                out.write(b, 0, n);
+            }
+            if (total == 0) throw new IOException("image vide");
         } catch (IOException | RuntimeException e) {
             f.delete();
             throw e instanceof IOException ? (IOException) e : new IOException("image protégée");
         }
-        return new Uri.Builder().scheme("content").authority(c.getPackageName() + ".images").appendPath(f.getName()).build();
+        return f;
     }
 
     private static void convertir(File f, String type) throws IOException {

@@ -101,10 +101,22 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         Prefs.sp(this).registerOnSharedPreferenceChangeListener(this);
         applySwipePrefs();
         loadDico();
+        presse = new Presse(this);
+        android.content.ClipboardManager m = getSystemService(android.content.ClipboardManager.class);
+        if (m != null) m.addPrimaryClipChangedListener(copie);
     }
+
+    private Presse presse;
+    private Copies copies;
+    private final android.content.ClipboardManager.OnPrimaryClipChangedListener copie = this::noterCopie;
+
+    private void noterCopie() { if (p.presse && presse != null) presse.noter(); }
 
     @Override
     public void onDestroy() {
+        android.content.ClipboardManager m = getSystemService(android.content.ClipboardManager.class);
+        if (m != null) m.removePrimaryClipChangedListener(copie);
+        presse.fermer();
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(this);
         stopDictation();
         saveUser();
@@ -214,6 +226,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         view.setListener(this);
         panel = null;
         emojis = null;
+        copies = null;
         root = new Racine(this);
         root.addView(view, new FrameLayout.LayoutParams(-1, -2));
         refreshLayout();
@@ -268,6 +281,34 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         root.addView(emojis, new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private void ouvrirCopies() {
+        if (root == null || copies != null) return;
+        copies = new Copies(this, view.palette(), p, presse, new Copies.Actions() {
+            @Override public void coller(Presse.Element e) {
+                closePanel(false);
+                if (e.image()) envoyerImage(new Images.Copie(android.net.Uri.fromFile(presse.image(e)), e.type));
+                else collerTexte(e.texte);
+            }
+            @Override public void fermer() { closePanel(false); }
+        });
+        Copies x = copies;
+        presse.change = x::actualiser;
+        root.addView(copies, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void collerTexte(String t) {
+        dictMain();
+        InputConnection ic = ic();
+        if (ic == null) return;
+        ic.commitText(t, 1);
+        undoTyped = null;
+        past = null;
+        prevRaw = null;
+        lastWasSpace = false;
+        updateShift();
+        showSuggestions();
+    }
+
     private void emoji(String e) {
         dictMain();
         InputConnection ic = ic();
@@ -282,6 +323,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     private void closePanel(boolean anim) {
+        Copies z = copies;
+        copies = null;
+        if (z != null) { presse.change = null; Ui.remove(z); updateShift(); }
         Emojis y = emojis;
         emojis = null;
         if (y != null) { Ui.remove(y); updateShift(); }
@@ -357,6 +401,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         updateShift();
         showSuggestions();
         main.removeCallbacks(autoInstall);
+        noterCopie(); // copié pendant que le clavier était fermé
         styleWindow();
         checkUpdates();
     }
@@ -1332,10 +1377,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     /** Le presse-papiers contient-il une image ? Si oui, on s'en occupe (vrai). */
     private boolean collerImage() {
         Images.Copie im = Images.copiee(this);
-        if (im == null) return false;
+        if (im != null) envoyerImage(im);
+        return im != null;
+    }
+
+    private void envoyerImage(Images.Copie im) {
         EditorInfo pour = info;
         String type = Images.accepte(im.type, pour == null ? null : pour.contentMimeTypes);
-        if (type == null) { view.message("Cette appli n'accepte pas d'image ici", 2500); return true; }
+        if (type == null) { view.message("Cette appli n'accepte pas d'image ici", 2500); return; }
         view.message("Collage de l'image…", 4000);
         new Thread(() -> {
             android.net.Uri u = null;
@@ -1352,7 +1401,6 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 view.message(ok ? "Image collée" : erreur != null ? "Image non collée : " + erreur : "L'appli a refusé l'image", ok ? 900 : 2500);
             });
         }, "image").start();
-        return true;
     }
 
     @Override
@@ -1375,7 +1423,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 if (ic != null) {
                     dictMain();
                     if (word.length() > 0) commitWord(false);
-                    if (!collerImage()) ic.performContextMenuAction(android.R.id.paste);
+                    t9Commit(true);
+                    noterCopie();
+                    if (p.presse) ouvrirCopies();
+                    else if (!collerImage()) ic.performContextMenuAction(android.R.id.paste);
                 }
                 break;
             }

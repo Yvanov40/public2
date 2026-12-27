@@ -238,9 +238,9 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         LinearLayout.LayoutParams lh = Ui.lp(-1, -2, 0);
         lh.topMargin = ui.px(8);
         for (Ecoute.Modele m : Ecoute.MODELES) {
-            TextView[] hl = new TextView[1];
-            hl[0] = ui.button(texteHorsLigne(m), false, v -> horsLigne(m, hl[0], mot[0]));
-            c.addView(hl[0], new LinearLayout.LayoutParams(lh));
+            TextView hl = ui.button(texteHorsLigne(m), false, v -> horsLigne(m, mot[0]));
+            boutonsModele.put(m, hl);
+            c.addView(hl, new LinearLayout.LayoutParams(lh));
         }
         hint(c, "Hors ligne, rien n'est envoyé : la voix est comprise sur le téléphone. « En direct » écrit pendant que vous parlez, en français seulement. « Plus précis » se trompe moins, comprend aussi l'anglais, mais n'écrit qu'après une pause et demande un téléphone assez puissant.");
         hint(c, "Modèles : Kroko, de Banafo (CC BY-SA) et Canary 180M Flash, de NVIDIA (CC BY 4.0).");
@@ -249,6 +249,10 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         ui.toggle(c, "dictContinuous", "Continuer après les pauses", "Jusqu'à ce que vous touchiez le clavier", true);
         ui.toggle(c, "dictCommands", "Ponctuation à la voix", "« virgule », « point », « à la ligne »…", true);
         ui.toggle(c, "dictOffline", "Hors ligne si possible", "À partir d'Android 13", false);
+
+        c = card("Presse-papiers");
+        ui.toggle(c, "presse", "Historique des copies", "Le bouton Coller montre vos derniers textes et images. Coupé, il colle directement la dernière copie.", true);
+        hint(c, "Gardé 7 jours sur ce téléphone, jamais envoyé ; ce qui est épinglé reste. Les mots de passe signalés par Android ne sont pas gardés.");
 
         c = card("Mots appris");
         ui.toggle(c, "learn", "Apprendre mes mots", "Gardés sur ce téléphone, jamais envoyés", true);
@@ -514,7 +518,10 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         return (m.prete(this) ? "Supprimer : " : "Installer : ") + m.nom.toLowerCase(java.util.Locale.FRENCH).replace("kroko", "Kroko").replace("canary", "Canary") + (m.prete(this) ? "" : ", " + m.taille + " Mo");
     }
 
-    private void horsLigne(Ecoute.Modele m, TextView b, TextView moteur) {
+    private final java.util.HashMap<Ecoute.Modele, TextView> boutonsModele = new java.util.HashMap<>();
+
+    private void horsLigne(Ecoute.Modele m, TextView moteur) {
+        TextView b = boutonsModele.get(m);
         if (m.prete(this)) {
             new AlertDialog.Builder(this).setMessage("Supprimer ce moteur de dictée ? Il faudra le retélécharger pour s'en resservir.")
                     .setPositiveButton("Supprimer", (d, i) -> {
@@ -525,9 +532,10 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
                     }).setNegativeButton("Annuler", null).show();
             return;
         }
+        moteur.setText("Moteur : téléchargement…");
         Ecoute.telecharger(this, m, (p, err) -> {
-            if (err != null) b.setText("Échec : " + err + ". Toucher pour réessayer");
-            else if (p < 100) b.setText("Téléchargement… " + p + " %");
+            if (err != null) { b.setText("Échec : " + err + ". Toucher pour réessayer"); moteur.setText("Moteur : " + Dictee.nomMoteur(this, Prefs.load(this))); }
+            else if (p < 100) { b.setText("Téléchargement… " + p + " %"); moteur.setText("Moteur : téléchargement… " + p + " %"); }
             else {
                 sp.edit().putString("dictEngine", m.id).apply();
                 b.setText(texteHorsLigne(m));
@@ -537,7 +545,10 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
     }
 
     private void choisirMoteur(TextView bouton) {
-        java.util.List<String[]> l = Dictee.moteurs(this);
+        java.util.List<String[]> l = new java.util.ArrayList<>();
+        // les moteurs hors ligne sont toujours proposés, même pas encore téléchargés
+        for (Ecoute.Modele m : Ecoute.MODELES) if (!m.prete(this)) l.add(new String[]{m.id, m.nom + "\nà télécharger, " + m.taille + " Mo"});
+        l.addAll(Dictee.moteurs(this));
         String[] noms = new String[l.size() + 1];
         noms[0] = "Celui du téléphone";
         int cur = 0;
@@ -546,6 +557,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
             if (l.get(i)[0].equals(sp.getString("dictEngine", ""))) cur = i + 1;
         }
         new AlertDialog.Builder(this).setTitle("Moteur de dictée").setSingleChoiceItems(noms, cur, (d, i) -> {
+            for (Ecoute.Modele m : Ecoute.MODELES) if (i > 0 && l.get(i - 1)[0].equals(m.id) && !m.prete(this)) { d.dismiss(); horsLigne(m, bouton); return; }
             sp.edit().putString("dictEngine", i == 0 ? "" : l.get(i - 1)[0]).apply();
             bouton.setText("Moteur : " + Dictee.nomMoteur(this, Prefs.load(this)));
             d.dismiss();

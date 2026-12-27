@@ -8,7 +8,7 @@ public final class Prefs {
     public String layout, theme, dictLang, dictEngine;
     public boolean numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
             frenchSpace, preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
-            dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec, ia;
+            dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec, ia, presse;
     public int keyHeight, vibrate, longPress, autocorrect, oneHandWidth, largeur, swipeFreq, swipeShape, swipeTol, bottomPad, radius, vitre;
 
     public static SharedPreferences sp(Context c) {
@@ -51,6 +51,7 @@ public final class Prefs {
         p.bold = s.getBoolean("bold", false);
         p.majAuto = s.getBoolean("majAuto", true);
         p.majInstall = s.getBoolean("majInstall", false);
+        p.presse = s.getBoolean("presse", true);
         p.ia = s.getBoolean("ia", true);
         p.rec = s.getBoolean("rec", false);
         p.vitre = s.getInt("vitre", 40);
