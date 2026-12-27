@@ -20,7 +20,7 @@ import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 
 /** Transforme le son en texte au fur et à mesure, sur le téléphone (modèle Kroko, de Banafo). */
-final class Oreille implements AutoCloseable {
+final class Oreille implements Moteur {
 
     private final OrtEnvironment env = OrtEnvironment.getEnvironment();
     private final OrtSession enc, dec, join;
@@ -60,7 +60,8 @@ final class Oreille implements AutoCloseable {
     }
 
     /** Oublie tout : nouvelle dictée. */
-    void recommencer() throws OrtException {
+    @Override
+    public void recommencer() throws OrtException {
         liberer();
         for (Map.Entry<String, NodeInfo> e : enc.getInputInfo().entrySet()) {
             if (e.getKey().equals("x")) continue;
@@ -84,7 +85,8 @@ final class Oreille implements AutoCloseable {
     }
 
     /** Ajoute du son (16 kHz, entre -1 et 1). Renvoie vrai si le texte a changé. */
-    boolean ecouter(float[] son, int n) throws OrtException {
+    @Override
+    public boolean ecouter(float[] son, int n) throws OrtException {
         spectre.ajouter(son, n);
         for (float[] f; (f = spectre.suivante()) != null; ) images.add(f);
         boolean change = false;
@@ -93,7 +95,8 @@ final class Oreille implements AutoCloseable {
     }
 
     /** Fin de la parole : on pousse du silence pour faire sortir les derniers mots. */
-    void finir() throws OrtException { ecouter(new float[(image + avance) * 160], (image + avance) * 160); }
+    @Override
+    public void finir(float calme) throws OrtException { ecouter(new float[(image + avance) * 160], (image + avance) * 160); }
 
     private boolean morceau() throws OrtException {
         float[] x = new float[image * Spectre.BANDES];
@@ -139,7 +142,8 @@ final class Oreille implements AutoCloseable {
         }
     }
 
-    String texte() {
+    @Override
+    public String texte() {
         StringBuilder b = new StringBuilder();
         for (int i : texte) if (i < signes.length && signes[i] != null) b.append(signes[i]);
         return b.toString().replace('▁', ' ').replace('’', '\'').trim();

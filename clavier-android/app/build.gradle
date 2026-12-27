@@ -67,7 +67,7 @@ android {
 }
 
 dependencies {
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.21.1' // dictée hors ligne
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.25.1' // dictée hors ligne
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.16'
 }

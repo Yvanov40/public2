@@ -113,6 +113,7 @@ public class TestDictee extends Activity implements Dictee.Callback {
         return s.isEmpty() ? new String[0] : s.split(" ");
     }
 
+    @Override public void onCalcul() { entendu.setText("Je transcris…"); }
     @Override public void onPartial(String t) { if (!t.isEmpty()) entendu.setText(t); }
     @Override public void onLevel(float r) { bouton.setAlpha(0.75f + 0.25f * Math.max(0, Math.min(1, r / 10f))); }
 

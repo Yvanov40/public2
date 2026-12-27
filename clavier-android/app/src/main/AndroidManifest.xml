@@ -55,6 +55,13 @@
                 android:resource="@xml/method" />
         </service>
 
+        <!-- images collées : lisibles seulement par l'appli à qui on les donne -->
+        <provider
+            android:name=".Images"
+            android:authorities="${applicationId}.images"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver
             android:name=".MajReceiver"
             android:exported="false" />

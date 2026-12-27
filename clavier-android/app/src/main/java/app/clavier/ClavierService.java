@@ -1329,6 +1329,32 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         showSuggestions();
     }
 
+    /** Le presse-papiers contient-il une image ? Si oui, on s'en occupe (vrai). */
+    private boolean collerImage() {
+        Images.Copie im = Images.copiee(this);
+        if (im == null) return false;
+        EditorInfo pour = info;
+        String type = Images.accepte(im.type, pour == null ? null : pour.contentMimeTypes);
+        if (type == null) { view.message("Cette appli n'accepte pas d'image ici", 2500); return true; }
+        view.message("Collage de l'image…", 4000);
+        new Thread(() -> {
+            android.net.Uri u = null;
+            String err = null;
+            try { u = Images.preparer(this, im, type); } catch (java.io.IOException e) { err = e.getMessage(); }
+            android.net.Uri uri = u;
+            String erreur = err;
+            main.post(() -> {
+                if (view == null) return;
+                InputConnection ic = ic();
+                boolean ok = uri != null && ic != null && info == pour // toujours le même champ
+                        && ic.commitContent(new android.view.inputmethod.InputContentInfo(uri, new android.content.ClipDescription("Image", new String[]{type}), null),
+                        InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null);
+                view.message(ok ? "Image collée" : erreur != null ? "Image non collée : " + erreur : "L'appli a refusé l'image", ok ? 900 : 2500);
+            });
+        }, "image").start();
+        return true;
+    }
+
     @Override
     public void onTool(int code) {
         switch (code) {
@@ -1349,7 +1375,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 if (ic != null) {
                     dictMain();
                     if (word.length() > 0) commitWord(false);
-                    ic.performContextMenuAction(android.R.id.paste);
+                    if (!collerImage()) ic.performContextMenuAction(android.R.id.paste);
                 }
                 break;
             }
@@ -1621,6 +1647,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         dictAttente = null;
         dictPoser(false);
     }
+
+    @Override
+    public void onCalcul() { view.setDictation(true, "Je transcris…"); }
 
     private void dictVider() {
         main.removeCallbacks(dictSuite);

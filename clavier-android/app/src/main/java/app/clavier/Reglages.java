@@ -237,10 +237,13 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         lt.topMargin = ui.px(8);
         LinearLayout.LayoutParams lh = Ui.lp(-1, -2, 0);
         lh.topMargin = ui.px(8);
-        TextView[] hl = new TextView[1];
-        hl[0] = ui.button(texteHorsLigne(), false, v -> horsLigne(hl[0], mot[0]));
-        c.addView(hl[0], lh);
-        hint(c, "Rien n'est envoyé : la voix est comprise sur le téléphone, sans réseau. En français seulement. Modèle Kroko, de Banafo (licence CC BY-SA).");
+        for (Ecoute.Modele m : Ecoute.MODELES) {
+            TextView[] hl = new TextView[1];
+            hl[0] = ui.button(texteHorsLigne(m), false, v -> horsLigne(m, hl[0], mot[0]));
+            c.addView(hl[0], new LinearLayout.LayoutParams(lh));
+        }
+        hint(c, "Hors ligne, rien n'est envoyé : la voix est comprise sur le téléphone. « En direct » écrit pendant que vous parlez, en français seulement. « Plus précis » se trompe moins, comprend aussi l'anglais, mais n'écrit qu'après une pause et demande un téléphone assez puissant.");
+        hint(c, "Modèles : Kroko, de Banafo (CC BY-SA) et Canary 180M Flash, de NVIDIA (CC BY 4.0).");
         c.addView(ui.button("Tester la dictée", true, v -> startActivity(new android.content.Intent(this, TestDictee.class))), lt);
         hint(c, "Cinq phrases à lire : pourcentage de mots compris et temps d'attente. Pratique pour comparer deux moteurs.");
         ui.toggle(c, "dictContinuous", "Continuer après les pauses", "Jusqu'à ce que vous touchiez le clavier", true);
@@ -507,27 +510,27 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         new AlertDialog.Builder(this).setTitle("Mots les plus utilisés").setMessage(s).setPositiveButton("Fermer", null).show();
     }
 
-    private String texteHorsLigne() {
-        return Ecoute.prete(this) ? "Supprimer la dictée hors ligne" : "Installer la dictée hors ligne (" + Ecoute.TAILLE + " Mo)";
+    private String texteHorsLigne(Ecoute.Modele m) {
+        return (m.prete(this) ? "Supprimer : " : "Installer : ") + m.nom.toLowerCase(java.util.Locale.FRENCH).replace("kroko", "Kroko").replace("canary", "Canary") + (m.prete(this) ? "" : ", " + m.taille + " Mo");
     }
 
-    private void horsLigne(TextView b, TextView moteur) {
-        if (Ecoute.prete(this)) {
-            new AlertDialog.Builder(this).setMessage("Supprimer la dictée hors ligne ? Le moteur du téléphone reprendra la main.")
+    private void horsLigne(Ecoute.Modele m, TextView b, TextView moteur) {
+        if (m.prete(this)) {
+            new AlertDialog.Builder(this).setMessage("Supprimer ce moteur de dictée ? Il faudra le retélécharger pour s'en resservir.")
                     .setPositiveButton("Supprimer", (d, i) -> {
-                        Ecoute.supprimer(this);
-                        if (Ecoute.LOCAL.equals(sp.getString("dictEngine", ""))) sp.edit().putString("dictEngine", "").apply();
-                        b.setText(texteHorsLigne());
+                        Ecoute.supprimer(this, m);
+                        if (m.id.equals(sp.getString("dictEngine", ""))) sp.edit().putString("dictEngine", "").apply();
+                        b.setText(texteHorsLigne(m));
                         moteur.setText("Moteur : " + Dictee.nomMoteur(this, Prefs.load(this)));
                     }).setNegativeButton("Annuler", null).show();
             return;
         }
-        Ecoute.telecharger(this, (p, err) -> {
+        Ecoute.telecharger(this, m, (p, err) -> {
             if (err != null) b.setText("Échec : " + err + ". Toucher pour réessayer");
             else if (p < 100) b.setText("Téléchargement… " + p + " %");
             else {
-                sp.edit().putString("dictEngine", Ecoute.LOCAL).apply();
-                b.setText(texteHorsLigne());
+                sp.edit().putString("dictEngine", m.id).apply();
+                b.setText(texteHorsLigne(m));
                 moteur.setText("Moteur : " + Dictee.nomMoteur(this, Prefs.load(this)));
             }
         });

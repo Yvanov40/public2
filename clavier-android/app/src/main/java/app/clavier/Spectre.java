@@ -9,7 +9,8 @@ final class Spectre {
     private final float[] poids = new float[FENETRE];
     private final int[] premier = new int[BANDES];
     private final float[][] filtre = new float[BANDES][];
-    private final float[] cos = new float[N / 2], sin = new float[N / 2];
+    private static final float[] cos = new float[N / 2], sin = new float[N / 2];
+    static { for (int i = 0; i < N / 2; i++) { cos[i] = (float) Math.cos(2 * Math.PI * i / N); sin[i] = (float) -Math.sin(2 * Math.PI * i / N); } }
     private final float[] re = new float[N], im = new float[N];
 
     private float[] son = new float[16000];
@@ -19,7 +20,6 @@ final class Spectre {
 
     Spectre() {
         for (int i = 0; i < FENETRE; i++) poids[i] = (float) Math.pow(0.5 - 0.5 * Math.cos(2 * Math.PI * i / (FENETRE - 1)), 0.85);
-        for (int i = 0; i < N / 2; i++) { cos[i] = (float) Math.cos(2 * Math.PI * i / N); sin[i] = (float) -Math.sin(2 * Math.PI * i / N); }
         double bas = mel(20), haut = mel(8000 - 400), d = (haut - bas) / (BANDES + 1);
         for (int b = 0; b < BANDES; b++) {
             double g = bas + b * d, m = g + d, r = m + d;
@@ -72,7 +72,7 @@ final class Spectre {
         re[0] = re[0] * 0.03f * poids[0];
         java.util.Arrays.fill(re, FENETRE, N, 0);
         java.util.Arrays.fill(im, 0);
-        fourier();
+        fourier(re, im);
         float[] r = new float[BANDES];
         for (int b = 0; b < BANDES; b++) {
             float e = 0;
@@ -86,7 +86,8 @@ final class Spectre {
         return r;
     }
 
-    private void fourier() {
+    /** Transformée de Fourier sur place, 512 points. */
+    static void fourier(float[] re, float[] im) {
         for (int i = 1, j = 0; i < N; i++) {
             int bit = N >> 1;
             for (; (j & bit) != 0; bit >>= 1) j ^= bit;
