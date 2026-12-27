@@ -237,8 +237,8 @@ public final class ClavierView extends View {
         if (disp == null || getWidth() == 0) return;
         sizes();
         float side = (pal != null && pal.verre ? 9 : 3) * dp, full = getWidth() - 2 * side;
-        areaW = reduced() ? full * prefs.oneHandWidth / 100f : full;
-        areaX = side + (reduced() && prefs.oneHandRight ? full - areaW : 0);
+        areaW = full * (reduced() ? prefs.oneHandWidth : prefs.largeur) / 100f;
+        areaX = side + (!reduced() ? (full - areaW) / 2 : prefs.oneHandRight ? full - areaW : 0);
         float rh = rowPx(), unit = areaW / disp.rowUnits, y = stripH;
         for (List<Disposition.Key> row : disp.rows) {
             float sum = 0;
@@ -469,11 +469,17 @@ public final class ClavierView extends View {
 
     /** Position (0, 1, 2) → indice de la suggestion, -1 si vide. */
     private int slotToIndex(int slot) {
+        if (slot > 2) return -1; // le micro
         int n = Math.min(3, sugg.size());
         if (n == 1) return slot == 1 ? 0 : -1;
         if (n == 2) return slot == 1 ? 0 : (slot == 2 ? 1 : -1);
         return slot < n ? slot : -1;
     }
+
+    /** Place des propositions : le micro reste toujours à droite. */
+    private float suggW() { return getWidth() - 46 * dp; }
+
+    private int slotAt(float x) { return x >= suggW() ? 3 : Math.max(0, Math.min(2, (int) (x / (suggW() / 3)))); }
 
     private boolean drawStrip(Canvas c, long n, boolean anim) {
         float W = getWidth(), cy = stripH / 2 + dp;
@@ -524,7 +530,9 @@ public final class ClavierView extends View {
             }
             return more;
         }
-        float cw = W / 3;
+        float cw = suggW() / 3;
+        if (pressedSlot == 3) pill(c, W - 25 * dp, cy, 19 * dp, 16 * dp, Palette.alpha(pal.accent, 0.14f));
+        Icones.draw(c, Icones.MICRO, W - 25 * dp, cy, 20 * dp, pal.dim, false, pIcon);
         for (int slot = 0; slot < 3; slot++) {
             int i = slotToIndex(slot);
             if (i < 0) continue;
@@ -757,9 +765,16 @@ public final class ClavierView extends View {
         switch (action) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
-                if (action == MotionEvent.ACTION_DOWN && activeId != -1) { cancelTimers(); reset(); }
+                if (action == MotionEvent.ACTION_DOWN) { attenteId = -1; if (activeId != -1) { cancelTimers(); reset(); } }
                 if (activeId != -1) {
-                    if (mode != M_PRESS || repeating) return true; // geste en cours : second doigt ignoré
+                    if (mode == M_SWIPE && attenteId == -1 && e.getY(idx) >= stripH) {
+                        // l'autre pouce commence déjà : son geste est gardé, un simple contact est ignoré
+                        attenteId = e.getPointerId(idx);
+                        attente.clear();
+                        attente.add(new float[]{e.getX(idx), e.getY(idx)});
+                        return true;
+                    }
+                    if (mode != M_PRESS || repeating) return true; // geste en cours : doigt de trop ignoré
                     // frappe rapide à deux pouces : on valide la touche précédente tout de suite
                     cancelTimers();
                     Disposition.Key k = downKey;
@@ -770,6 +785,19 @@ public final class ClavierView extends View {
                 start(e.getPointerId(idx), e.getX(idx), e.getY(idx));
                 break;
             case MotionEvent.ACTION_MOVE: {
+                int a = attenteId == -1 ? -1 : e.findPointerIndex(attenteId);
+                if (a >= 0) {
+                    for (int h = 0; h < e.getHistorySize(); h++) attente.add(new float[]{e.getHistoricalX(a, h), e.getHistoricalY(a, h)});
+                    attente.add(new float[]{e.getX(a), e.getY(a)});
+                    float[] o = attente.get(0);
+                    if (Math.hypot(e.getX(a) - o[0], e.getY(a) - o[1]) > 1.2f * keyW) {
+                        // vrai second geste : le premier mot est fini
+                        int q = e.findPointerIndex(activeId);
+                        if (q >= 0) up(e.getX(q), e.getY(q));
+                        relais();
+                        break;
+                    }
+                }
                 int p = e.findPointerIndex(activeId);
                 if (p < 0) break;
                 // points intermédiaires pour un tracé fluide
@@ -781,16 +809,33 @@ public final class ClavierView extends View {
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
-                if (e.getPointerId(idx) == activeId) up(e.getX(idx), e.getY(idx));
+                if (e.getPointerId(idx) == attenteId) attenteId = -1;
+                else if (e.getPointerId(idx) == activeId) {
+                    up(e.getX(idx), e.getY(idx));
+                    if (attenteId != -1) relais();
+                }
                 break;
             case MotionEvent.ACTION_CANCEL:
                 cancelTimers();
+                attenteId = -1;
                 reset();
                 live = null;
                 invalidate();
                 break;
         }
         return true;
+    }
+
+    private int attenteId = -1;
+    private final ArrayList<float[]> attente = new ArrayList<>();
+
+    /** Le second doigt prend la suite, avec tout ce qu'il a déjà tracé. */
+    private void relais() {
+        int id = attenteId;
+        attenteId = -1;
+        float[] o = attente.get(0);
+        start(id, o[0], o[1]);
+        for (int i = 1; i < attente.size() && mode != M_NONE; i++) move(attente.get(i)[0], attente.get(i)[1]);
     }
 
     private void cancelTimers() {
@@ -807,7 +852,7 @@ public final class ClavierView extends View {
         invalidate();
         if (y < stripH) {
             mode = M_STRIP;
-            pressedSlot = (int) (x / (getWidth() / (float) (sugg.isEmpty() ? TOOLS.length : 3)));
+            pressedSlot = sugg.isEmpty() ? (int) (x / (getWidth() / (float) TOOLS.length)) : slotAt(x);
             return;
         }
         if (reduced() && (x < areaX - 2 * dp || x > areaX + areaW + 2 * dp)) { mode = M_PANEL; return; }
@@ -956,7 +1001,8 @@ public final class ClavierView extends View {
             listener.onTool(TOOLS[Math.max(0, Math.min(TOOLS.length - 1, (int) (x / (W / TOOLS.length))))]);
             return;
         }
-        int i = slotToIndex(Math.max(0, Math.min(2, (int) (x / (W / 3)))));
+        if (slotAt(x) == 3) { listener.onTool(Disposition.MIC); return; }
+        int i = slotToIndex(slotAt(x));
         if (i >= 0) listener.onSuggestion(i);
     }
 

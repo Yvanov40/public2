@@ -428,12 +428,26 @@ public final class Dico {
     /** Mots grossiers : jamais proposés à la place d'un autre s'il y a un doute (mais libres d'être écrits). */
     double crude(int i) { return (role[i] & 8192) != 0 ? 1.0 : 0; }
 
+    double elisionW = 1;
+    private static final java.util.HashSet<String> ELIDENT = new java.util.HashSet<>(java.util.Arrays.asList("je", "le", "la", "de", "ne", "me", "te", "se", "que", "jusque", "lorsque", "puisque"));
+
+    /** « qu' faire », « d' le » : impossible ; « je ai », « le avion » : presque toujours une erreur. */
+    private double liaison(int prev, int i) {
+        if (norms[i].isEmpty()) return 0;
+        String p = words[prev];
+        char c = norms[i].charAt(0);
+        boolean voyelle = "aeiou".indexOf(c) >= 0;
+        if (p.endsWith("'")) return voyelle || c == 'h' || c == 'y' ? 0 : 4;
+        return voyelle && ELIDENT.contains(p) && (prev >= nMain || i >= nMain || find(prev, i) < 0) ? 1.2 : 0;
+    }
+
     double bonus(int i, int ctx) {
         if (ctx == 0) return 0;
         double b = (role[i] & ctx & 4095) != 0 ? 0.8 : 0;
         int prev = (ctx >>> PREV) - 1;
         if (prev >= 0) {
             double g = pairW * pair(prev, i);
+            b -= elisionW * liaison(prev, i);
             b = b > 0 && g > 0 ? Math.max(b, g) + 0.2 : b + g;
         }
         if (suite != null) for (int x : suite) if (x == i) b += 3;

@@ -9,7 +9,7 @@ public final class Prefs {
     public boolean numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
             frenchSpace, preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
             dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec;
-    public int keyHeight, vibrate, longPress, autocorrect, oneHandWidth, swipeFreq, swipeShape, swipeTol, bottomPad, radius, vitre;
+    public int keyHeight, vibrate, longPress, autocorrect, oneHandWidth, largeur, swipeFreq, swipeShape, swipeTol, bottomPad, radius, vitre;
 
     public static SharedPreferences sp(Context c) {
         return c.getSharedPreferences("reglages", Context.MODE_PRIVATE);
@@ -59,7 +59,8 @@ public final class Prefs {
         p.longPress = s.getInt("longPress", 320);
         p.autocorrect = s.getInt("autocorrect", 1);
         p.oneHandWidth = s.getInt("oneHandWidth", 78);
-        p.swipeFreq = s.getInt("swipeFreq", 80);
+        p.largeur = s.getInt("largeur", 100);
+        p.swipeFreq = s.getInt("swipeFreq", 100);
         p.swipeShape = s.getInt("swipeShape", 50);
         p.swipeTol = s.getInt("swipeTol", 120);
         p.bottomPad = s.getInt("bottomPad", 0);

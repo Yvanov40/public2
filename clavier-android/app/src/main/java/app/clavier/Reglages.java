@@ -168,6 +168,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         themes.addView(ui.themes());
         c.addView(themes);
         ui.slider(c, "vitre", "Transparence (thème Verre)", 0, 80, 40, " %");
+        ui.slider(c, "largeur", "Largeur du clavier", 50, 100, 100, " %");
         ui.slider(c, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
         ui.slider(c, "radius", "Arrondi des touches", 0, 26, 10, " dp");
         ui.slider(c, "bottomPad", "Marge sous le clavier", 0, 40, 0, " dp");
@@ -191,7 +192,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         ui.toggle(c, "autoSpace", "Espace automatique après un mot glissé", "Le mot suivant se détache tout seul, glissé ou tapé", true);
         ui.toggle(c, "swipeDeleteWord", "Effacer retire tout le mot glissé", null, true);
         ui.slider(c, "swipeShape", "Importance du tracé", 20, 200, 50, "");
-        ui.slider(c, "swipeFreq", "Importance des mots courants", 10, 150, 80, "");
+        ui.slider(c, "swipeFreq", "Importance des mots courants", 10, 150, 100, "");
         ui.slider(c, "swipeTol", "Tolérance", 60, 160, 120, " %");
         hint(c, "Mauvais mot mais tracé précis : montez le tracé. Mots rares proposés trop souvent : montez les mots courants. Mot non reconnu : montez la tolérance.");
         ui.toggle(c, "rec", "Enregistrer mes tracés", "Les 300 derniers mots glissés, pour régler le swipe sur votre geste. Rien ne part tout seul.", false);
@@ -218,12 +219,12 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         c = card("Gestes");
         ui.toggle(c, "spaceCursor", "Glisser sur espace déplace le curseur", null, true);
         ui.toggle(c, "delSwipe", "Glisser effacer vers la gauche", "Efface plusieurs mots d'un coup", true);
-        hint(c, "Appuis longs : ?123 ou micro pour les réglages rapides, espace pour changer de clavier, majuscule pour la bloquer, entrée pour aller à la ligne.");
+        hint(c, "Appuis longs : ?123 pour les réglages rapides, espace pour changer de clavier, majuscule pour la bloquer, entrée pour aller à la ligne.");
 
         c = card("Une main");
         ui.toggle(c, "oneHand", "Clavier réduit sur un côté", null, false);
         ui.toggle(c, "oneHandRight", "Côté droit", "Sinon à gauche", true);
-        ui.slider(c, "oneHandWidth", "Largeur", 55, 95, 78, " %");
+        ui.slider(c, "oneHandWidth", "Largeur (une main et T9)", 45, 100, 78, " %");
         ui.toggle(c, "t9Mode", "T9", "9 touches, le mot est deviné", false);
 
         c = card("Dictée");

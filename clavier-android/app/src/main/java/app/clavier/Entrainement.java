@@ -40,7 +40,7 @@ public class Entrainement extends Activity {
     private TextView phrase, compte;
     private LinearLayout fin;
     private final List<String> mots = new ArrayList<>(), traces = new ArrayList<>();
-    private final List<float[]> decalages = new ArrayList<>();
+    private final List<float[]> gestes = new ArrayList<>();
     private int fait;
 
     @Override
@@ -149,18 +149,12 @@ public class Entrainement extends Activity {
         Toast.makeText(this, "Copié : collez-le dans la conversation", Toast.LENGTH_LONG).show();
     }
 
-    /** Le décalage habituel, d'après des mots connus : la valeur du milieu résiste aux gestes ratés. */
+    /** Tous les mots sont connus : la mémoire du geste repart de zéro avec eux. */
     private void retenir() {
-        if (decalages.size() < 12) return;
-        float[] x = new float[decalages.size()], y = new float[x.length];
-        for (int i = 0; i < x.length; i++) { x[i] = decalages.get(i)[0]; y[i] = decalages.get(i)[1]; }
-        java.util.Arrays.sort(x);
-        java.util.Arrays.sort(y);
-        List<Float> amp = new ArrayList<>();
-        for (float[] o : decalages) if (!Float.isNaN(o[2])) amp.add(o[2]);
-        java.util.Collections.sort(amp);
-        getSharedPreferences("geste", MODE_PRIVATE).edit().putFloat("a", amp.size() < 8 ? 1 : Swipe.borne(amp.get(amp.size() / 2) + 0.03f))
-                .putFloat("x", Math.max(-0.5f, Math.min(0.5f, x[x.length / 2]))).putFloat("y", Math.max(-0.5f, Math.min(0.5f, y[y.length / 2]))).apply();
+        Swipe w = new Swipe();
+        int bons = 0;
+        for (int i = 0; i < gestes.size(); i++) if (w.apprendre(mots.get(i), gestes.get(i), gestes.get(i).length / 2, clavier.centers())) bons++;
+        if (bons >= 12) getSharedPreferences("geste", MODE_PRIVATE).edit().putString("abc", w.geste()).apply();
     }
 
     private final class Doigt implements ClavierView.Listener {
@@ -171,20 +165,16 @@ public class Entrainement extends Activity {
             for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
             String m = mots.get(fait);
             traces.add(Traces.ligne(m, u, count, clavier.centers()));
-            float[] o = new Swipe().offset(m, u, count, clavier.centers());
-            decalages.add(o == null ? new float[]{Float.NaN, Float.NaN, Float.NaN} : o);
+            gestes.add(u);
             fait++;
-            if (fait == mots.size()) {
-                decalages.removeIf(z -> Float.isNaN(z[0]));
-                retenir();
-            }
+            if (fait == mots.size()) retenir();
             montrer();
         }
         @Override public void onKey(Disposition.Key k, float x, float y) {
             if (k.code == Disposition.DEL && fait > 0) {
                 fait--;
                 traces.remove(traces.size() - 1);
-                decalages.remove(decalages.size() - 1);
+                gestes.remove(gestes.size() - 1);
                 montrer();
             } else clavier.message("Glissez d'une lettre à l'autre", 1200);
         }

@@ -113,12 +113,10 @@ public final class Disposition {
     private void bottomRow(boolean lettersPage) {
         List<Key> r = new ArrayList<>();
         r.add(sp(lettersPage ? "?123" : "ABC", lettersPage ? SYM : ABC, 1.5f));
-        Key mic = sp("🎤", MIC, 1f);
-        r.add(mic);
         Key comma = k(",");
         comma.alts = new String[]{"'", "\"", "-", ";", ":", "(", ")", "_"};
         r.add(comma);
-        Key space = sp(" ", ' ', 4f);
+        Key space = sp(" ", ' ', 5f);
         space.special = false;
         space.text = " ";
         r.add(space);

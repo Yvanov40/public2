@@ -15,14 +15,20 @@ public final class Swipe {
     static final int M = 80;        // points pour vérifier le passage près des lettres
 
     /** Réglages modifiables depuis l'appli. */
-    public double freqW = 0.8;     // poids de la fréquence
+    public double freqW = 1.0;     // poids de la fréquence
     public double shapeW = 5.0;     // poids de la forme
     public double tolerance = 1.2;  // rayon autour des touches (unités de touche)
     public int ctx;                 // ce qu'attend la grammaire (Dico.context)
     public double ctxW = 1.0;       // poids du contexte
     public double cut = 0.12;       // virages coupés par un doigt rapide (unités de touche)
-    public float ampleur = 1;       // un doigt pressé ne va pas au bout : 0,85 = gestes 15 % plus petits, appris aussi
-    public float biasX, biasY;      // décalage habituel du doigt (unités de touche), appris à l'usage
+    /** Largeur et hauteur comptées différemment : un doigt pressé se trompe de colonne bien plus que de rangée. */
+    public double poidsX = 0.8, poidsY = 1.25;
+    /** La fin du geste est moins précise que son début. */
+    public double finLarge = 1.3;
+    // ce que fait le doigt : position = milieu + b + a × (visée - milieu) ; a < 1 : il ne va pas jusqu'aux bords
+    double ax = 1, ay = 1, bx, by;
+    /** Mémoire du geste, pour chaque axe : poids, visée, position, visée², visée × position (autour du milieu). */
+    private final double[] memoire = new double[10];
     public double drift = 0.5;      // part pardonnée d'un décalage de tout le tracé
     public double rareW = 0.5;      // méfiance envers les mots très rares
     public double souple = 0.7;       // part de la comparaison souple (0 à 1)
@@ -36,14 +42,17 @@ public final class Swipe {
     public List<Dico.Cand> decode(Dico d, float[] pts, int count, float[][] centers, int max) {
         ArrayList<Dico.Cand> res = new ArrayList<>();
         if (count < 2) return res;
-        if (biasX != 0 || biasY != 0 || ampleur != 1) {
-            float[] q = new float[2 * count];
-            float gx = 0, gy = 0, k = 1 / ampleur;
-            float[] g = resample(pts, count, N); // milieu du geste, indépendant de la vitesse
-            for (int i = 0; i < N; i++) { gx += g[2 * i] / N; gy += g[2 * i + 1] / N; }
-            for (int i = 0; i < count; i++) { q[2 * i] = gx + (pts[2 * i] - gx) * k - biasX; q[2 * i + 1] = gy + (pts[2 * i + 1] - gy) * k - biasY; }
-            pts = q;
+        // geste ramené à ce qu'il visait, puis mesuré : la rangée est plus sûre que la colonne
+        float mx = milieu(centers, 0), my = milieu(centers, 1);
+        float[] q = new float[2 * count];
+        for (int i = 0; i < count; i++) {
+            q[2 * i] = (float) (((pts[2 * i] - mx - bx) / ax + mx) * poidsX);
+            q[2 * i + 1] = (float) (((pts[2 * i + 1] - my - by) / ay + my) * poidsY);
         }
+        pts = q;
+        float[][] cc = new float[26][2];
+        for (int c = 0; c < 26; c++) { cc[c][0] = (float) (centers[c][0] * poidsX); cc[c][1] = (float) (centers[c][1] * poidsY); }
+        centers = cc;
         float[] pm = resample(pts, count, M);
         float[] pn = resample(pts, count, N);
         double plen = length(pts, count);
@@ -54,7 +63,7 @@ public final class Swipe {
         for (int c = 0; c < 26; c++) {
             if (Float.isNaN(centers[c][0])) continue;
             start[c] = dist(centers[c][0], centers[c][1], sx, sy) < rs;
-            end[c] = dist(centers[c][0], centers[c][1], ex, ey) < rs;
+            end[c] = dist(centers[c][0], centers[c][1], ex, ey) < rs * finLarge;
         }
         // file des meilleurs (tri par insertion, petite taille)
         Dico.Cand[] top = new Dico.Cand[max];
@@ -185,45 +194,90 @@ public final class Swipe {
         return new Dico.Cand(d.words[i], i, cost, 4);
     }
 
-    /** Décalage moyen du doigt par rapport au mot écrit, décalage déjà connu compris ; null si le tracé ne ressemble pas au mot. */
-    public float[] offset(String word, float[] pts, int count, float[][] centers) {
-        String nm = Dico.norm(word);
-        float[] v = new float[2 * nm.length()];
-        int L = 0;
-        char prev = 0;
-        for (char c : nm.toCharArray()) {
-            if (c < 'a' || c > 'z' || Float.isNaN(centers[c - 'a'][0])) return null;
-            if (prev == 0 || centers[c - 'a'][0] != centers[prev - 'a'][0] || centers[c - 'a'][1] != centers[prev - 'a'][1]) { v[2 * L] = centers[c - 'a'][0]; v[2 * L + 1] = centers[c - 'a'][1]; L++; }
-            prev = c;
-        }
-        if (L < 3 || count < 3) return null;
-        float[] a = resample(pts, count, N), b = resample(v, L, N);
-        double mx = 0, my = 0, reste = 0;
-        for (int k = 0; k < N; k++) { mx += a[2 * k] - b[2 * k]; my += a[2 * k + 1] - b[2 * k + 1]; }
-        mx /= N;
-        my /= N;
-        for (int k = 0; k < N; k++) reste += Math.hypot(a[2 * k] - b[2 * k] - mx, a[2 * k + 1] - b[2 * k + 1] - my);
-        if (reste / N > 0.45 || Math.hypot(mx, my) > 1) return null;
-        // ampleur : le geste comparé au mot, chacun autour de son milieu
-        double bx = 0, by = 0, ab = 0, bb = 0;
-        for (int k = 0; k < N; k++) { bx += b[2 * k] / N; by += b[2 * k + 1] / N; }
-        for (int k = 0; k < N; k++) {
-            double x = b[2 * k] - bx, y = b[2 * k + 1] - by;
-            ab += x * (a[2 * k] - mx - bx) + y * (a[2 * k + 1] - my - by);
-            bb += x * x + y * y;
-        }
-        // un mot très court ne dit rien de l'ampleur
-        return new float[]{(float) mx, (float) my, bb / N < 1 ? Float.NaN : (float) (ab / bb)};
+    private static float milieu(float[][] c, int axe) {
+        float a = 1e9f, b = -1e9f;
+        for (float[] x : c) if (!Float.isNaN(x[axe])) { a = Math.min(a, x[axe]); b = Math.max(b, x[axe]); }
+        return (a + b) / 2;
     }
 
-    static float borne(float a) { return Math.max(0.75f, Math.min(1.1f, a)); }
+    /**
+     * Un mot gardé apprend où va vraiment le doigt pour chaque lettre visée.
+     * Renvoie faux si le tracé ne ressemble pas au mot (rien n'est appris).
+     */
+    public boolean apprendre(String word, float[] pts, int count, float[][] centers) {
+        String nm = Dico.norm(word);
+        int[] l = new int[nm.length()];
+        int L = 0;
+        for (char ch : nm.toCharArray()) {
+            int c = ch - 'a';
+            if (c < 0 || c > 25 || Float.isNaN(centers[c][0])) return false;
+            if (L == 0 || centers[c][0] != centers[l[L - 1]][0] || centers[c][1] != centers[l[L - 1]][1]) l[L++] = c;
+        }
+        if (L < 2 || count < 3) return false;
+        float mx = milieu(centers, 0), my = milieu(centers, 1);
+        float[] p = resample(pts, count, M);
+        // chaque lettre prend un point du tracé, dans l'ordre ; la première et la dernière en tiennent les bouts
+        double[][] d = new double[L][M];
+        int[][] de = new int[L][M];
+        for (int k = 0; k < L; k++) {
+            double best = 1e9;
+            int b = 0;
+            for (int j = 0; j < M; j++) {
+                if (k > 0 && j > 0 && d[k - 1][j - 1] < best) { best = d[k - 1][j - 1]; b = j - 1; }
+                double x = p[2 * j] - (mx + bx + ax * (centers[l[k]][0] - mx)), y = p[2 * j + 1] - (my + by + ay * (centers[l[k]][1] - my));
+                double e = 0.65 * x * x + 1.5 * y * y;
+                d[k][j] = k == 0 ? (j == 0 ? e : 1e9) : best + e;
+                de[k][j] = b;
+            }
+        }
+        if (d[L - 1][M - 1] / L > 0.8) return false;
+        for (int k = L - 1, j = M - 1; k >= 0; k--) {
+            noter(0, centers[l[k]][0] - mx, p[2 * j] - mx);
+            noter(5, centers[l[k]][1] - my, p[2 * j + 1] - my);
+            j = de[k][j];
+        }
+        regler();
+        return true;
+    }
 
-    /** Un mot gardé affine le réglage : un doigt qui vise toujours trop à droite finit compensé. */
-    public void adapt(float[] o) {
-        if (o == null) return;
-        if (!Float.isNaN(o[2])) ampleur = borne(ampleur + 0.06f * (o[2] + 0.03f - ampleur));
-        biasX = Math.max(-0.5f, Math.min(0.5f, biasX + 0.08f * (o[0] - biasX)));
-        biasY = Math.max(-0.5f, Math.min(0.5f, biasY + 0.08f * (o[1] - biasY)));
+    private void noter(int o, double vise, double fait) {
+        for (int i = 0; i < 5; i++) memoire[o + i] *= 0.997; // les gestes récents comptent plus
+        memoire[o]++;
+        memoire[o + 1] += vise;
+        memoire[o + 2] += fait;
+        memoire[o + 3] += vise * vise;
+        memoire[o + 4] += vise * fait;
+    }
+
+    private void regler() {
+        for (int o = 0; o < 10; o += 5) {
+            // au départ, on suppose un geste parfait (vaut une trentaine de lettres)
+            double w0 = 30, n = memoire[o] + w0, var = o == 0 ? 8 : 0.7;
+            double x = memoire[o + 1] / n, y = memoire[o + 2] / n;
+            double xx = (memoire[o + 3] + w0 * var) / n - x * x, xy = (memoire[o + 4] + w0 * var) / n - x * y;
+            double a = Math.max(0.75, Math.min(1.12, xy / xx)), b = Math.max(-0.7, Math.min(0.7, y - a * x));
+            if (o == 0) { ax = a; bx = b; } else { ay = a; by = b; }
+        }
+    }
+
+    public void oublier() { java.util.Arrays.fill(memoire, 0); regler(); }
+
+    /** Mémoire du geste en texte, pour la garder. */
+    public String geste() {
+        StringBuilder s = new StringBuilder();
+        for (double v : memoire) s.append((float) v).append(' ');
+        return s.toString().trim();
+    }
+
+    public void geste(String s) {
+        java.util.Arrays.fill(memoire, 0);
+        String[] v = s == null ? new String[0] : s.split(" ");
+        try {
+            if (v.length == 10) for (int i = 0; i < 10; i++) memoire[i] = Double.parseDouble(v[i]);
+        } catch (NumberFormatException e) {
+            java.util.Arrays.fill(memoire, 0);
+        }
+        regler();
     }
 
     private static int insert(Dico.Cand[] top, int nt, Dico.Cand c) {

@@ -139,12 +139,21 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private void applySwipePrefs() {
         swipe.freqW = p.swipeFreq / 100.0;
-        android.content.SharedPreferences g = getSharedPreferences("geste", MODE_PRIVATE);
-        swipe.biasX = g.getFloat("x", 0);
-        swipe.biasY = g.getFloat("y", 0);
-        swipe.ampleur = Swipe.borne(g.getFloat("a", 1));
+        gesteDe = null;
         swipe.shapeW = p.swipeShape / 10.0;
         swipe.tolerance = p.swipeTol / 100.0;
+    }
+
+    private String gesteDe;
+
+    /** Le doigt ne fait pas le même geste en T9 : chaque clavier a sa mémoire. */
+    private String geste() {
+        String k = view.disposition().name.equals("t9") ? "t9" : "abc";
+        if (!k.equals(gesteDe)) {
+            swipe.geste(getSharedPreferences("geste", MODE_PRIVATE).getString(k, null));
+            gesteDe = k;
+        }
+        return k;
     }
 
     private void loadDico() {
@@ -1028,14 +1037,16 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     /** Le doigt vise souvent un peu à côté, toujours du même côté : le mot gardé dit de combien. */
     private void adapter(String mot) {
         if (lastPts == null || noLearn || view == null) return;
-        swipe.adapt(swipe.offset(mot, lastPts, lastPts.length / 2, view.centers()));
-        getSharedPreferences("geste", MODE_PRIVATE).edit().putFloat("x", swipe.biasX).putFloat("y", swipe.biasY).putFloat("a", swipe.ampleur).apply();
+        String k = geste();
+        if (swipe.apprendre(mot, lastPts, lastPts.length / 2, view.centers()))
+            getSharedPreferences("geste", MODE_PRIVATE).edit().putString(k, swipe.geste()).apply();
     }
 
     private List<Dico.Cand> decode(float[] pts, int count) {
         InputConnection ic = ic();
         CharSequence b = ic == null ? null : ic.getTextBeforeCursor(60, 0);
         swipe.ctx = b == null ? 0 : dico().context(b.toString());
+        geste();
         float kw = view.uniteX(), kh = view.uniteY();
         float[] u = new float[2 * count];
         for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
