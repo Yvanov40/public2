@@ -56,10 +56,10 @@ public final class Phrase {
         for (Piste p : pistes) {
             StringBuilder t = new StringBuilder(avant);
             t.append(coller(p.mots, p.mots.length));
-            int ctx = langue == null ? d.context(t.toString()) : 0;
+            int ctx = d.context(t.toString());
             long[] etat = langue == null ? null : langue.etat(t);
             for (Dico.Cand c : cands) {
-                double v = p.cout + c.cost + (langue == null ? -ctxW * d.bonus(c.idx, ctx) : langue.cout(etat, c.w, d.cost(c.idx) / 100.0));
+                double v = p.cout + c.cost + (langue == null ? -ctxW * d.bonus(c.idx, ctx) : langue.cout(etat, c.w, d.cost(c.idx) / 100.0, d.accord(c.idx, ctx)));
                 if (n.size() >= largeur && v >= n.get(n.size() - 1).cout) continue;
                 String[] m = java.util.Arrays.copyOf(p.mots, p.mots.length + 1);
                 m[p.mots.length] = c.w;

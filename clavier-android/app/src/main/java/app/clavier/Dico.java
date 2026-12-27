@@ -441,6 +441,9 @@ public final class Dico {
         return voyelle && ELIDENT.contains(p) && (prev >= nMain || i >= nMain || find(prev, i) < 0) ? 1.2 : 0;
     }
 
+    /** La grammaire seule (« ça » appelle « corrige »), en complément du modèle de phrases. */
+    double accord(int i, int ctx) { return (role[i] & ctx & 4095) != 0 ? 1 : 0; }
+
     double bonus(int i, int ctx) {
         if (ctx == 0) return 0;
         double b = (role[i] & ctx & 4095) != 0 ? 0.8 : 0;

@@ -15,6 +15,9 @@ public final class Langue {
 
     /** Poids de la phrase, et part de la fréquence du mot déjà comptée par le geste. */
     public double poids = 1.0, dejaCompte = 0.4;
+    /** Poids de la grammaire : faible si la suite de mots a déjà été vue, fort sinon. */
+    public double accord = 0.4, accordNeuf = 2;
+    private boolean vu;
 
     private final ByteBuffer b;
     private final HashMap<String, Integer> ids = new HashMap<>();
@@ -65,13 +68,14 @@ public final class Langue {
         for (; n > 0; n--) {
             long c = etat & (1L << (16 * n)) - 1;
             int p = chercher(n + 1, c << 16 | w);
-            if (p >= 0) return r + (b.get(p + 2) & 0xff) / 32.0;
+            if (p >= 0) { vu = true; return r + (b.get(p + 2) & 0xff) / 32.0; }
             if (n == 1) r -= b.get(repli + (int) c) / 32.0;
             else {
                 int q = chercher(n, c);
                 if (q >= 0) r -= b.get(q + 3) / 32.0;
             }
         }
+        vu = false;
         return r + seul(w);
     }
 
@@ -113,25 +117,30 @@ public final class Langue {
     }
 
     /** Ce que la phrase ajoute au coût d'un mot (moins : le mot tombe bien). rarete : coût du mot seul dans le dictionnaire. */
-    public synchronized double cout(long[] etat, String mot, double rarete) {
+    public double cout(long[] etat, String mot, double rarete) { return cout(etat, mot, rarete, 0); }
+
+    /** gram : 1 si la grammaire attend ce mot. */
+    public synchronized double cout(long[] etat, String mot, double rarete, double gram) {
         long e = etat[0];
         int n = (int) etat[1];
-        double c = 0, u = 0;
+        double c = 0, u = 0, g = 0;
         for (int w : mots(mot)) {
-            if (w == 1) return (poids - dejaCompte) * rarete;
+            if (w == 1) return (poids - dejaCompte) * rarete - accord * gram;
             c += cout(e, n, w);
+            if (gram != 0) { g = gram * (vu ? accord : accordNeuf); gram = 0; }
             u += seul(w);
             e = (e << 16 | w) & 0xffffffffffffL;
             n = Math.min(3, n + 1);
         }
-        return poids * c - dejaCompte * u;
+        return poids * c - dejaCompte * u - g;
     }
 
     /** Range des candidats (coût sans contexte) selon la phrase. */
     public List<Dico.Cand> ranger(Dico d, List<Dico.Cand> l, CharSequence avant) {
         long[] e = etat(avant);
+        int ctx = d.context(avant.toString());
         ArrayList<Dico.Cand> r = new ArrayList<>();
-        for (Dico.Cand c : l) r.add(new Dico.Cand(c.w, c.idx, c.cost + cout(e, c.w, d.cost(c.idx) / 100.0), c.kind));
+        for (Dico.Cand c : l) r.add(new Dico.Cand(c.w, c.idx, c.cost + cout(e, c.w, d.cost(c.idx) / 100.0, d.accord(c.idx, ctx)), c.kind));
         r.sort((x, y) -> Double.compare(x.cost, y.cost));
         return r;
     }
