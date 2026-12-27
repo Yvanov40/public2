@@ -158,7 +158,8 @@ final class Copies extends FrameLayout {
             Bitmap x = BitmapFactory.decodeFile(f.getPath(), o);
             if (x == null) return;
             VIGNETTES.put(f.getName(), x);
-            v.post(() -> v.setImageBitmap(x));
+            // pas v.post : perdu si la carte n'est pas encore affichée
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> v.setImageBitmap(x));
         }, "vignette").start();
     }
 
