@@ -13,6 +13,12 @@ final class Traces {
 
     private static File f(Context c) { return new File(c.getFilesDir(), "traces.txt"); }
 
+    /** Le T9 et la place de ses touches (coin et écarts, en unités de touche) : sans elles, un tracé ne se relit pas. */
+    static String t9(float[][] c) {
+        float x = c['g' - 'a'][0], y = c['a' - 'a'][1];
+        return String.format(java.util.Locale.ROOT, "t9:%.2f,%.2f,%.2f,%.2f", x, y, c['j' - 'a'][0] - x, c['g' - 'a'][1] - y);
+    }
+
     /** pts : positions en unités de touche. */
     static void ajouter(Context c, String layout, String mot, String premier, float[] pts, int n) {
         StringBuilder s = new StringBuilder(layout).append('\t').append(mot).append('\t').append(premier).append('\t');

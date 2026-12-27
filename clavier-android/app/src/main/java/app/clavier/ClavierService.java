@@ -841,7 +841,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (!noLearn && dico() != null) for (String w : out.split(" ")) { if (wordSwiped) dico().usedAuto(w); else dico().used(w, false); }
         if (wordSwiped && correct) adapter(word.toString());
         if (p.rec && !noLearn && wordSwiped && lastPts != null) {
-            Traces.ajouter(this, p.layout, word.toString(), swipeCands == null || swipeCands.isEmpty() ? "" : swipeCands.get(0).w, lastPts, lastPts.length / 2);
+            Traces.ajouter(this, view.disposition().name.equals("t9") ? Traces.t9(view.centers()) : p.layout, word.toString(), swipeCands == null || swipeCands.isEmpty() ? "" : swipeCands.get(0).w, lastPts, lastPts.length / 2);
         }
         lastPts = null;
         prevRaw = wordSwiped || !correct || out.contains(" ") ? null : (f != null && f.merge ? out : typed);

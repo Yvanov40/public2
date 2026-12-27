@@ -208,7 +208,10 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         c = card("Swipe");
         ui.toggle(c, "swipe", "Écrire en glissant", null, true);
         c.addView(ui.button("Entraîner le swipe (2 minutes)", true, v -> startActivity(new android.content.Intent(this, Entrainement.class))), Ui.lp(-1, -2, 0));
-        hint(c, "Quelques phrases à glisser : le clavier apprend votre geste.");
+        LinearLayout.LayoutParams le = Ui.lp(-1, -2, 0);
+        le.topMargin = ui.px(8);
+        c.addView(ui.button("Entraîner le T9 glissé (2 minutes)", false, v -> startActivity(new android.content.Intent(this, Entrainement.class).putExtra("t9", true))), le);
+        hint(c, "Quelques phrases à glisser : le clavier apprend votre geste, à part pour le clavier complet et pour le T9.");
         ui.toggle(c, "ia", "Comprendre la phrase", "Choisit les mots d'après toute la phrase, en swipe et en T9. Tout se passe sur le téléphone.", true);
         ui.toggle(c, "live", "Mot deviné pendant le geste", "Affiché en haut avant de lever le doigt", true);
         ui.toggle(c, "trail", "Trace lumineuse", null, true);

@@ -33,6 +33,27 @@ public class Entrainement extends Activity {
             "il faut encore améliorer le clavier",
             "merci beaucoup pour ton message d'hier soir"};
 
+    /** Phrases du T9 : toutes les touches, des mots courts et des mots longs. */
+    static final String[] PHRASES_T9 = {
+            "bonjour tu vas bien aujourd'hui",
+            "je suis en retard mais j'arrive dans dix minutes",
+            "tu veux manger quoi ce soir",
+            "il faut passer chercher les enfants avant dix-huit heures",
+            "merci pour hier c'était vraiment une bonne soirée",
+            "je ne sais pas encore si je peux venir demain",
+            "envoie moi le message quand tu arrives chez toi"};
+
+    private boolean t9;
+    private String[] phrases;
+
+    /** En T9, un mot dont toutes les lettres sont sur la même touche (« on ») ne se glisse pas. */
+    static boolean glissable(String mot, boolean t9) {
+        String n = Dico.norm(mot);
+        if (!t9) return n.length() > 1;
+        for (int i = 1; i < n.length(); i++) if (Dico.T9.charAt(n.charAt(i) - 'a') != Dico.T9.charAt(n.charAt(0) - 'a')) return true;
+        return false;
+    }
+
     private Ui ui;
     private Palette pal;
     private Prefs p;
@@ -55,7 +76,9 @@ public class Entrainement extends Activity {
         p = Prefs.load(this);
         pal = Palette.of(this, p.theme);
         ui = new Ui(this, pal);
-        for (String s : PHRASES) for (String m : s.split(" ")) if (Dico.norm(m).length() > 1) mots.add(m);
+        t9 = getIntent() != null && getIntent().getBooleanExtra("t9", false);
+        phrases = t9 ? PHRASES_T9 : PHRASES;
+        for (String s : phrases) for (String m : s.split(" ")) if (glissable(m, t9)) mots.add(m);
 
         FrameLayout page = new FrameLayout(this);
         page.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{pal.bg1, pal.bg2}));
@@ -68,8 +91,9 @@ public class Entrainement extends Activity {
         });
         LinearLayout haut = ui.col();
         haut.setPadding(ui.px(22), ui.px(26), ui.px(22), 0);
-        haut.addView(ui.text("Entraîner le swipe", 26, pal.text, true));
-        TextView aide = ui.text("Glissez le mot souligné, à votre vitesse habituelle, sans vous appliquer. Le clavier passe tout seul au suivant.", 14.5f, pal.dim, false);
+        haut.addView(ui.text(t9 ? "Entraîner le T9 glissé" : "Entraîner le swipe", 26, pal.text, true));
+        TextView aide = ui.text(t9 ? "Glissez de touche en touche pour le mot souligné, à votre vitesse habituelle, sans vous appliquer. Une touche sert une seule fois si deux lettres de suite sont dessus."
+                : "Glissez le mot souligné, à votre vitesse habituelle, sans vous appliquer. Le clavier passe tout seul au suivant.", 14.5f, pal.dim, false);
         aide.setPadding(0, ui.px(8), 0, ui.px(26));
         haut.addView(aide);
         phrase = ui.text("", 24, pal.text, false);
@@ -94,9 +118,9 @@ public class Entrainement extends Activity {
         clavier.setListener(new Doigt());
         clavier.journal = s -> { if (notes.size() < 60 && fait < mots.size()) notes.add(mots.get(fait) + " : " + s); };
         Prefs q = Prefs.load(this);
-        q.t9Mode = false;
+        q.t9Mode = t9;
         q.swipe = true;
-        clavier.configure(q, Disposition.lettres(p.layout, p.numberRow, p.digitHints));
+        clavier.configure(q, t9 ? Disposition.t9() : Disposition.lettres(p.layout, p.numberRow, p.digitHints));
         FrameLayout.LayoutParams lc = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         if (pal.verre) {
             // même largeur que la vraie vitre : même geste
@@ -120,16 +144,16 @@ public class Entrainement extends Activity {
         }
         // la phrase du mot en cours
         int n = 0;
-        for (String s : PHRASES) {
+        for (String s : phrases) {
             String[] w = s.split(" ");
             int k = 0;
-            for (String m : w) if (Dico.norm(m).length() > 1) k++;
+            for (String m : w) if (glissable(m, t9)) k++;
             if (fait >= n + k) { n += k; continue; }
             SpannableStringBuilder t = new SpannableStringBuilder();
             for (String m : w) {
                 int at = t.length();
                 t.append(m);
-                boolean glisse = Dico.norm(m).length() > 1;
+                boolean glisse = glissable(m, t9);
                 if (glisse && n == fait) {
                     t.setSpan(new UnderlineSpan(), at, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     t.setSpan(new ForegroundColorSpan(pal.accent), at, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -145,8 +169,8 @@ public class Entrainement extends Activity {
 
     String texte() {
         DisplayMetrics d = getResources().getDisplayMetrics();
-        StringBuilder s = new StringBuilder("tracés 2 ").append(p.layout).append(' ').append(d.widthPixels).append("px densité ").append(d.density)
-                .append(" touche ").append(Math.round(clavier.keyW())).append('x').append(Math.round(clavier.keyH())).append('\n');
+        StringBuilder s = new StringBuilder("tracés 2 ").append(t9 ? Traces.t9(clavier.centers()) : p.layout).append(' ').append(d.widthPixels).append("px densité ").append(d.density)
+                .append(" touche ").append(Math.round(clavier.uniteX())).append('x').append(Math.round(clavier.uniteY())).append('\n');
         for (String t : traces) s.append(t).append('\n');
         for (String t : notes) s.append("# ").append(t).append('\n');
         return s.toString();
@@ -162,13 +186,13 @@ public class Entrainement extends Activity {
         Swipe w = new Swipe();
         int bons = 0;
         for (int i = 0; i < gestes.size(); i++) if (gestes.get(i) != null && w.apprendre(mots.get(i), gestes.get(i), gestes.get(i).length / 2, clavier.centers())) bons++;
-        if (bons >= 12) getSharedPreferences("geste", MODE_PRIVATE).edit().putString(Swipe.MEMOIRE + "abc", w.geste()).apply();
+        if (bons >= 12) getSharedPreferences("geste", MODE_PRIVATE).edit().putString(Swipe.MEMOIRE + (t9 ? "t9" : "abc"), w.geste()).apply();
     }
 
     private final class Doigt implements ClavierView.Listener {
         @Override public void onSwipe(float[] pts, int count) {
             if (fait >= mots.size()) return;
-            float kw = clavier.keyW(), kh = clavier.keyH();
+            float kw = clavier.uniteX(), kh = clavier.uniteY();
             float[] u = new float[2 * count];
             for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
             // le geste du mot souligné s'est perdu et l'on est déjà au suivant : on se recale
@@ -190,7 +214,7 @@ public class Entrainement extends Activity {
                 traces.remove(traces.size() - 1);
                 gestes.remove(gestes.size() - 1);
                 montrer();
-            } else clavier.message("Glissez d'une lettre à l'autre", 1200);
+            } else clavier.message(t9 ? "Glissez d'une touche à l'autre" : "Glissez d'une lettre à l'autre", 1200);
         }
         @Override public String onSwipeLive(float[] pts, int count) { return null; }
         @Override public void onText(String s) { }
