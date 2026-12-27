@@ -47,7 +47,9 @@ final class Presse {
     private final ExecutorService fil = Executors.newSingleThreadExecutor();
     private final ArrayList<Element> liste = new ArrayList<>();
     private String vu = ""; // dernière copie déjà traitée
-    private String enCours = "";
+    private final java.util.HashSet<String> enCours = new java.util.HashSet<>();
+    private long derniere; // dernière image enregistrée déjà vue
+    private boolean cherche;
     /** Prévenu quand la liste change. */
     Runnable change;
 
@@ -66,7 +68,7 @@ final class Presse {
     }
 
     /** Range ce qui vient d'être copié. */
-    void noter() {
+    void noter(boolean images) {
         try {
             ClipboardManager m = c.getSystemService(ClipboardManager.class);
             ClipDescription d = m == null ? null : m.getPrimaryClipDescription();
@@ -80,7 +82,7 @@ final class Presse {
             String cle = d.getTimestamp() + ":" + (im != null ? im.uri.toString() : String.valueOf(t)).hashCode();
             if (cle.equals(vu)) return;
             vu = cle;
-            if (im != null) { noterImage(im); return; }
+            if (im != null) { if (images) noterImage(im); return; }
             if (t == null || t.toString().trim().isEmpty() || t.length() > MAX_TEXTE) return;
             Element e = new Element();
             e.texte = t.toString();
@@ -93,20 +95,75 @@ final class Presse {
     private void noterImage(Images.Copie im) {
         String s = im.uri.toString();
         for (Element e : liste) if (e.image() && e.source.equals(s)) { e.quand = maintenant(); fini(); return; }
-        if (enCours.equals(s)) return; // Android prévient parfois deux fois
-        enCours = s;
+        if (!enCours.add(s)) return; // Android prévient parfois deux fois
         fil.execute(() -> {
             File f = null;
             try { f = Images.copier(c, im, dossier); } catch (IOException ignored) { }
-            File g = f;
+            File deja = f == null ? null : jumelle(f);
+            if (deja != null) f.delete();
+            File g = deja != null ? deja : f;
             main.post(() -> {
-                enCours = "";
+                enCours.remove(s);
                 if (g == null) return;
+                for (Element e : liste) if (e.image() && e.fichier.equals(g.getName())) { e.quand = maintenant(); e.source = s; fini(); return; }
+                if (deja != null) return; // effacée entre-temps
                 Element e = new Element();
                 e.fichier = g.getName();
                 e.type = im.type;
                 e.source = s;
                 ajouter(e);
+            });
+        });
+    }
+
+    /** La même image déjà gardée (copiée puis enregistrée, par exemple), ou null. */
+    private File jumelle(File f) {
+        File[] l = dossier.listFiles((d, n) -> n.startsWith("image-"));
+        if (l == null) return null;
+        for (File g : l) {
+            if (g.equals(f) || g.length() != f.length()) continue;
+            try (java.io.InputStream a = new java.io.BufferedInputStream(new java.io.FileInputStream(f)); java.io.InputStream b = new java.io.BufferedInputStream(new java.io.FileInputStream(g))) {
+                int x;
+                do x = a.read(); while (x == b.read() && x >= 0);
+                if (x < 0) return g;
+            } catch (IOException ignored) { }
+        }
+        return null;
+    }
+
+    static String permission() {
+        return android.os.Build.VERSION.SDK_INT >= 33 ? android.Manifest.permission.READ_MEDIA_IMAGES : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
+    static boolean autorise(Context c) { return c.checkSelfPermission(permission()) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+
+    /** Ajoute les images enregistrées depuis cette date (en secondes) : captures, téléchargements… mais pas les photos de l'appareil. */
+    void noterEnregistrees(long depuis) {
+        if (cherche) return;
+        cherche = true;
+        long vues = derniere;
+        fil.execute(() -> {
+            ArrayList<Images.Copie> l = new ArrayList<>();
+            long max = vues;
+            Uri base = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            try (android.database.Cursor q = c.getContentResolver().query(base, new String[]{"_id", "mime_type", "bucket_display_name"},
+                    "date_added >= ? AND _id > ?", new String[]{String.valueOf(depuis), String.valueOf(vues)}, "_id DESC")) {
+                while (q != null && q.moveToNext() && l.size() < MAX_IMAGES) {
+                    max = Math.max(max, q.getLong(0));
+                    String t = q.getString(1);
+                    if (t == null || !t.startsWith("image/") || "Camera".equalsIgnoreCase(q.getString(2))) continue;
+                    l.add(0, new Images.Copie(android.content.ContentUris.withAppendedId(base, q.getLong(0)), t));
+                }
+            } catch (RuntimeException e) {
+                // autorisation retirée ou galerie indisponible
+            }
+            long m = max;
+            main.post(() -> {
+                cherche = false;
+                if (ferme || m == derniere) return;
+                derniere = m;
+                for (Images.Copie i : l) noterImage(i);
+                ecrire();
             });
         });
     }
@@ -172,6 +229,7 @@ final class Presse {
         try {
             JSONObject o = new JSONObject(new String(new AtomicFile(new File(dossier, "liste.json")).readFully(), StandardCharsets.UTF_8));
             vu = o.optString("vu");
+            derniere = o.optLong("derniere");
             JSONArray a = o.getJSONArray("liste");
             for (int i = 0; i < a.length(); i++) {
                 JSONObject x = a.getJSONObject(i);
@@ -202,7 +260,7 @@ final class Presse {
                 else x.put("texte", e.texte);
                 a.put(x);
             }
-            o.put("vu", vu).put("liste", a);
+            o.put("vu", vu).put("derniere", derniere).put("liste", a);
         } catch (JSONException e) {
             return;
         }
@@ -221,7 +279,10 @@ final class Presse {
         });
     }
 
+    private boolean ferme;
+
     void fermer() {
+        ferme = true;
         change = null;
         fil.shutdown();
     }

@@ -1,1 +1,2 @@
-• Glissé plus juste, surtout en T9 : chaque geste est regardé de plus près (virages, début, fin, longueur) avant de choisir le mot.
+• Couleurs au choix pour chaque thème : fond, touches, lettres, accent et, pour Verre, les reflets. Dans Tous les réglages > Apparence.
+• Presse-papiers : choisissez quelles images garder. Aucune, celles que vous copiez, ou aussi celles que vous enregistrez (captures, téléchargements).

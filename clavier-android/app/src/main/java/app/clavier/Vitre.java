@@ -23,7 +23,7 @@ final class Vitre {
 
     private Vitre() {}
 
-    /** La plaque : translucide, teintée de vert d'eau à gauche et de mauve à droite. Le flou derrière est fait par Android. */
+    /** La plaque : translucide, teintée aux couleurs du thème (vert d'eau à gauche et mauve à droite d'origine). Le flou derrière est fait par Android. */
     static final class Fond extends Drawable {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
@@ -31,7 +31,9 @@ final class Vitre {
         private float opacite;
         private Shader base, gauche, droite;
 
-        Fond(float dp, float opacite) { this.dp = dp; this.opacite = opacite; }
+        private final Palette pal;
+
+        Fond(float dp, float opacite, Palette p) { this.dp = dp; this.opacite = opacite; pal = p; }
 
         void opacite(float o) { if (o != opacite) { opacite = o; prepare(); invalidateSelf(); } }
 
@@ -41,9 +43,9 @@ final class Vitre {
             r.set(b);
             int a = Math.round(255 * opacite) << 24;
             float w = b.width(), h = b.height();
-            base = new LinearGradient(0, b.top, 0, b.bottom, a | 0x3A3C49, a | 0x282932, Shader.TileMode.CLAMP);
-            gauche = new RadialGradient(b.left + w * 0.08f, b.top + h * 0.30f, w * 0.42f, 0x4A7FA5A5, 0x007FA5A5, Shader.TileMode.CLAMP);
-            droite = new RadialGradient(b.left + w * 0.72f, b.top + h * 0.32f, w * 0.55f, 0x46958CBE, 0x00958CBE, Shader.TileMode.CLAMP);
+            base = new LinearGradient(0, b.top, 0, b.bottom, a | pal.bg1 & 0xFFFFFF, a | pal.plaque & 0xFFFFFF, Shader.TileMode.CLAMP);
+            gauche = new RadialGradient(b.left + w * 0.08f, b.top + h * 0.30f, w * 0.42f, 0x4A000000 | pal.teinteG & 0xFFFFFF, pal.teinteG & 0xFFFFFF, Shader.TileMode.CLAMP);
+            droite = new RadialGradient(b.left + w * 0.72f, b.top + h * 0.32f, w * 0.55f, 0x46000000 | pal.teinteD & 0xFFFFFF, pal.teinteD & 0xFFFFFF, Shader.TileMode.CLAMP);
         }
 
         @Override protected void onBoundsChange(Rect b) { prepare(); }
@@ -64,7 +66,6 @@ final class Vitre {
     static final class Reflet extends Drawable implements Runnable {
         private static final float TOUR = 8000;       // durée d'un tour, en ms
         private static final long VEILLE = 15000;      // sans activité, la lumière s'arrête (batterie)
-        private static final int CLAIR = 0xB4C2F0;
 
         private final Paint trait = new Paint(Paint.ANTI_ALIAS_FLAG), lueur = new Paint();
         private final Path bord = new Path();
@@ -80,7 +81,11 @@ final class Vitre {
         private long derniere, activite;
         private boolean prevu;
 
-        Reflet(float dp, boolean anime) {
+        private final int clair, coeur;
+
+        Reflet(float dp, boolean anime, Palette p) {
+            clair = p.reflet & 0xFFFFFF;
+            coeur = Palette.mix(p.reflet, 0xFFFFFFFF, 0.3f) & 0xFFFFFF;
             this.dp = dp;
             this.anime = anime;
             trait.setStyle(Paint.Style.STROKE);
@@ -107,11 +112,11 @@ final class Vitre {
             bord.addRoundRect(r, k, k, Path.Direction.CW);
             mesure.setPath(bord, true);
             // cercle unité, étiré ensuite aux dimensions de la plaque
-            int v = CLAIR;
+            int v = clair;
             tour = new SweepGradient(0, 0,
                     new int[]{0xFFFFFFFF, 0xD0000000 | v, 0x50000000 | v, v, v, 0x50000000 | v, 0xD0000000 | v, 0xFFFFFFFF, 0xD0000000 | v, 0x50000000 | v, v, v, 0x50000000 | v, 0xD0000000 | v, 0xFFFFFFFF},
                     new float[]{0, 0.035f, 0.085f, 0.14f, 0.36f, 0.415f, 0.465f, 0.5f, 0.535f, 0.585f, 0.64f, 0.86f, 0.915f, 0.965f, 1});
-            halo = new RadialGradient(0, 0, 1, new int[]{0x30C8D4FF, 0x10C8D4FF, 0x00C8D4FF}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP);
+            halo = new RadialGradient(0, 0, 1, new int[]{0x30000000 | coeur, 0x10000000 | coeur, coeur}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP);
         }
 
         private void avancer() {

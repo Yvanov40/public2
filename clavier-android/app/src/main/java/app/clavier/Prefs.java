@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 
 /** Tous les réglages, lus d'un coup. */
 public final class Prefs {
-    public String layout, theme, dictLang, dictEngine;
+    public String layout, theme, dictLang, dictEngine, presseImages;
     public boolean numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
             frenchSpace, preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
             dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec, ia, presse;
@@ -52,6 +52,7 @@ public final class Prefs {
         p.majAuto = s.getBoolean("majAuto", true);
         p.majInstall = s.getBoolean("majInstall", false);
         p.presse = s.getBoolean("presse", true);
+        p.presseImages = s.getString("presseImages", "copiees");
         p.ia = s.getBoolean("ia", true);
         p.rec = s.getBoolean("rec", false);
         p.vitre = s.getInt("vitre", 40);

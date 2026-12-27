@@ -17,6 +17,8 @@ public final class Palette {
     public int accent, accent2;   // dégradé d'accent (entrée, trace du swipe)
     public int onAccent;
     public boolean dark;
+    /** Thème Verre : lumière du bord, et teintes de la plaque à gauche et à droite. */
+    public int reflet = 0xFFB4C2F0, teinteG = 0xFF7FA5A5, teinteD = 0xFF958CBE, plaque = 0xFF282932;
     public boolean verre;         // vitre translucide, floutée par Android (voir Vitre)
 
     private Palette(boolean dark, int bg1, int bg2, int key, int special, int pressed, int text, int dim, int accent, int accent2, int onAccent) {
@@ -32,7 +34,61 @@ public final class Palette {
         return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
+    /** Le thème, avec les couleurs choisies par l'utilisateur. */
     public static Palette of(Context c, String id) {
+        Palette p = base(c, id);
+        android.content.SharedPreferences sp = Prefs.sp(c);
+        if (Couleurs.modifie(sp, id)) p.teindre(Couleurs.choisie(sp, id, "fond"), Couleurs.choisie(sp, id, "touches"),
+                Couleurs.choisie(sp, id, "lettres"), Couleurs.choisie(sp, id, "accent"), Couleurs.choisie(sp, id, "reflets"));
+        return p;
+    }
+
+    /** Applique les couleurs choisies ; celles qui ne le sont pas s'accordent aux autres. */
+    private void teindre(Integer fond, Integer touches, Integer lettres, Integer acc, Integer ref) {
+        if (acc != null) {
+            accent = acc;
+            float[] h = new float[3];
+            Color.colorToHSV(acc, h);
+            h[0] = (h[0] + 28) % 360;
+            accent2 = Color.HSVToColor(h);
+            onAccent = lisible(acc);
+        }
+        if (fond != null) {
+            dark = !clair(fond);
+            bg1 = fond;
+            bg2 = plaque = mix(fond, 0xFF000000, dark ? 0.25f : 0.06f);
+            teinteG = teinteD = mix(fond, 0xFFFFFFFF, 0.4f);
+            if (!verre) shadow = dark ? 0x40000000 : 0x24101828;
+            if (touches == null) {
+                key = mix(fond, 0xFFFFFFFF, dark ? 0.14f : 0.75f);
+                keySpecial = dark ? mix(fond, 0xFFFFFFFF, 0.06f) : mix(fond, 0xFF000000, 0.08f);
+            }
+        }
+        if (touches != null) {
+            key = touches;
+            keySpecial = mix(touches, bg2, 0.4f);
+        }
+        if (fond != null || touches != null) keyPressed = mix(key, accent, 0.4f);
+        // sans choix, des lettres qui se lisent sur les nouvelles touches et le nouveau fond
+        if (lettres != null) text = lettres;
+        else if (contraste(text, key) < 4.5 || contraste(text, bg1) < 4.5) {
+            int a = 0xFFFFFFFF, b = 0xFF161B26;
+            text = Math.min(contraste(a, key), contraste(a, bg1)) >= Math.min(contraste(b, key), contraste(b, bg1)) ? a : b;
+        }
+        if (fond != null || touches != null || lettres != null) dim = mix(text, bg1, verre ? 0.12f : 0.35f);
+        if (ref != null) reflet = ref;
+    }
+
+    static double contraste(int a, int b) {
+        double x = Color.luminance(a), y = Color.luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    private static boolean clair(int c) { return contraste(c, 0xFF000000) > contraste(c, 0xFFFFFFFF); }
+
+    private static int lisible(int fond) { return clair(fond) ? 0xFF14161D : 0xFFFFFFFF; }
+
+    private static Palette base(Context c, String id) {
         switch (id) {
             case "verre": {
                 Palette v = new Palette(true, 0xFF3A3C49, 0xFF2A2B35, 0xFF33353F, 0xFF2E3039, 0xFF8089AC, 0xFFFFFFFF, 0xFFF0F2F9, 0xFFB4BFE6, 0xFFC6CFF2, 0xFF14161D);
@@ -67,7 +123,7 @@ public final class Palette {
                 // couleurs dynamiques absentes : thème fixe
             }
         }
-        return of(c, n ? "sombre" : "clair");
+        return base(c, n ? "sombre" : "clair");
     }
 
     private static int sys(Context c, int id) { return c.getColor(id); }

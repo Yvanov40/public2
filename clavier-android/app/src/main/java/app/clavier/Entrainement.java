@@ -101,8 +101,8 @@ public class Entrainement extends Activity {
         if (pal.verre) {
             // même largeur que la vraie vitre : même geste
             lc.leftMargin = lc.rightMargin = ui.px(7);
-            clavier.setBackground(new Vitre.Fond(getResources().getDisplayMetrics().density, 0.6f));
-            clavier.setForeground(new Vitre.Reflet(getResources().getDisplayMetrics().density, p.anim));
+            clavier.setBackground(new Vitre.Fond(getResources().getDisplayMetrics().density, 0.6f, pal));
+            clavier.setForeground(new Vitre.Reflet(getResources().getDisplayMetrics().density, p.anim, pal));
         }
         page.addView(clavier, lc);
         setContentView(page);

@@ -42,6 +42,8 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
     private ScrollView sv;
     private HorizontalScrollView themes;
     private LinearLayout root;
+    private FrameLayout cadre;
+    private String couleur; // en cours de réglage
     private ClavierView apercu;
     private TextView[] etapes;
     private TextView majTitre, majTexte, majBouton;
@@ -103,12 +105,36 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences s, String key) {
-        if (key == null || key.startsWith("maj")) return;
+        if (key == null || key.startsWith("maj") || key.equals("presseDepuis")) return;
+        if (key.startsWith("coul.")) { // l'aperçu suit ; l'écran entier est refait quand le doigt se lève
+            majApercu();
+            if (pal.verre) vitrer(Palette.of(this, theme));
+            else cadre.setBackground(ui.round(Palette.of(this, theme).bg2, 14));
+            return;
+        }
         if (key.equals("theme") && !sp.getString("theme", "auto").equals(theme)) {
-            int y = sv.getScrollY(), x = themes.getScrollX();
-            // après le clic en cours, sinon la vue touchée disparaît sous le doigt
-            sv.post(() -> { build(y, x); refreshStatus(); majAffiche(null); });
+            couleur = null;
+            refaire();
         } else majApercu();
+        if (key.equals("presseImages") && sp.getString(key, "").equals("toutes")) {
+            sp.edit().putLong("presseDepuis", System.currentTimeMillis() / 1000).apply();
+            if (!Presse.autorise(this)) requestPermissions(new String[]{Presse.permission()}, 2);
+        }
+    }
+
+    private void refaire() {
+        int y = sv.getScrollY(), x = themes.getScrollX();
+        // après le geste en cours, sinon la vue touchée disparaît sous le doigt
+        sv.post(() -> { build(y, x); refreshStatus(); majAffiche(null); });
+    }
+
+    /** Thème Verre : la plaque et la lumière autour de l'aperçu. */
+    private void vitrer(Palette p) {
+        float dp = getResources().getDisplayMetrics().density;
+        Vitre.Reflet r = new Vitre.Reflet(dp, sp.getBoolean("anim", true), p);
+        cadre.setBackground(new Vitre.Fond(dp, 0.6f, p));
+        cadre.setForeground(r);
+        apercu.pulse = r::toucher;
     }
 
     // ---------------------------------------------------------------- construction
@@ -145,7 +171,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
 
         // ------------------------------------------------ apparence
         LinearLayout c = card("Apparence");
-        FrameLayout cadre = new FrameLayout(this) {
+        cadre = new FrameLayout(this) {
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
                 getParent().requestDisallowInterceptTouchEvent(true); // l'aperçu se touche et se glisse
                 return super.dispatchTouchEvent(e);
@@ -154,12 +180,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         apercu = new ClavierView(this);
         apercu.setListener(new Demo());
         cadre.addView(apercu, new FrameLayout.LayoutParams(-1, -2));
-        if (pal.verre) {
-            Vitre.Reflet r = new Vitre.Reflet(getResources().getDisplayMetrics().density, sp.getBoolean("anim", true));
-            cadre.setBackground(new Vitre.Fond(getResources().getDisplayMetrics().density, 0.6f));
-            cadre.setForeground(r);
-            apercu.pulse = r::toucher;
-        } else cadre.setBackground(ui.round(pal.bg2, 14));
+        if (pal.verre) vitrer(pal); else cadre.setBackground(ui.round(pal.bg2, 14));
         cadre.setClipToOutline(true);
         c.addView(cadre);
         themes = new HorizontalScrollView(this);
@@ -167,6 +188,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         themes.setPadding(0, ui.px(14), 0, ui.px(6));
         themes.addView(ui.themes());
         c.addView(themes);
+        Couleurs.editeur(c, ui, pal, theme, couleur, r -> { couleur = r; refaire(); }, this::refaire);
         ui.slider(c, "vitre", "Transparence (thème Verre)", 0, 80, 40, " %");
         ui.slider(c, "largeur", "Largeur du clavier", 50, 100, 100, " %");
         ui.slider(c, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
@@ -252,6 +274,8 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
 
         c = card("Presse-papiers");
         ui.toggle(c, "presse", "Historique des copies", "Le bouton Coller montre vos derniers textes et images. Coupé, il colle directement la dernière copie.", true);
+        ui.choice(c, "presseImages", "Images dans l'historique", new String[]{"non", "copiees", "toutes"}, new String[]{"Aucune", "Copiées", "+ Enregistrées"}, "copiees");
+        hint(c, "« + Enregistrées » ajoute aussi vos captures d'écran et les images téléchargées, à partir de maintenant, mais pas les photos de l'appareil. Android demande alors l'accès aux photos : choisissez « Tout autoriser ».");
         hint(c, "Gardé 7 jours sur ce téléphone, jamais envoyé ; ce qui est épinglé reste. Les mots de passe signalés par Android ne sont pas gardés.");
 
         c = card("Mots appris");
@@ -400,7 +424,17 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
     }
 
     @Override
-    public void onRequestPermissionsResult(int rc, String[] p, int[] g) { refreshStatus(); }
+    public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+        refreshStatus();
+        if (rc != 2) return;
+        if (Presse.autorise(this)) {
+            sp.edit().putLong("presseDepuis", System.currentTimeMillis() / 1000).apply();
+        } else {
+            sp.edit().putString("presseImages", "copiees").apply();
+            android.widget.Toast.makeText(this, "Sans l'accès à toutes les photos, seules les images copiées sont gardées", android.widget.Toast.LENGTH_LONG).show();
+            refaire();
+        }
+    }
 
     // ---------------------------------------------------------------- mises à jour
 

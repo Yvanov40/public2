@@ -110,13 +110,44 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private Copies copies;
     private final android.content.ClipboardManager.OnPrimaryClipChangedListener copie = this::noterCopie;
 
-    private void noterCopie() { if (p.presse && presse != null) presse.noter(); }
+    private void noterCopie() {
+        if (!p.presse || presse == null) return;
+        presse.noter(!p.presseImages.equals("non"));
+        noterGalerie();
+    }
+
+    // ---- images enregistrées sur le téléphone, si l'utilisateur l'a demandé et autorisé
+
+    private android.database.ContentObserver galerie;
+    private final Runnable noterGalerie = this::noterGalerie;
+
+    private void noterGalerie() {
+        boolean oui = p.presse && presse != null && p.presseImages.equals("toutes") && Presse.autorise(this);
+        if (oui) presse.noterEnregistrees(Prefs.sp(this).getLong("presseDepuis", Long.MAX_VALUE));
+        if (oui == (galerie != null)) return;
+        if (!oui) {
+            getContentResolver().unregisterContentObserver(galerie);
+            galerie = null;
+            return;
+        }
+        galerie = new android.database.ContentObserver(main) {
+            @Override public void onChange(boolean soi) { // plusieurs signaux par image : on attend la fin
+                main.removeCallbacks(noterGalerie);
+                main.postDelayed(noterGalerie, 900);
+            }
+        };
+        getContentResolver().registerContentObserver(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, galerie);
+    }
 
     @Override
     public void onDestroy() {
         android.content.ClipboardManager m = getSystemService(android.content.ClipboardManager.class);
         if (m != null) m.removePrimaryClipChangedListener(copie);
+        main.removeCallbacks(noterGalerie);
+        if (galerie != null) getContentResolver().unregisterContentObserver(galerie);
+        galerie = null;
         presse.fermer();
+        presse = null;
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(this);
         stopDictation();
         saveUser();
@@ -132,6 +163,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
         p = Prefs.load(this);
         applySwipePrefs();
+        if (key != null && key.startsWith("presse")) noterGalerie();
         if ("english".equals(key)) loadDico();
         if ("t9Mode".equals(key) && (page.equals("t9") || page.equals("lettres"))) {
             if (word.length() > 0) commitWord(false);
@@ -413,6 +445,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     // ---- thème Verre : la fenêtre du clavier est elle-même la vitre
 
     private Vitre.Fond fond;
+    private Palette vitreDe; // couleurs avec lesquelles la vitre a été faite
     private Vitre.Reflet reflet;
     private boolean refletAnime;
     private java.util.function.Consumer<Boolean> flou;
@@ -445,8 +478,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             return;
         }
         boolean f = flouPossible();
+        Palette pal = view.palette();
+        if (pal != vitreDe) { fond = null; reflet = null; vitreDe = pal; }
         if (fond == null) {
-            fond = new Vitre.Fond(dp, opacite(f));
+            fond = new Vitre.Fond(dp, opacite(f), pal);
             w.setFormat(android.graphics.PixelFormat.TRANSLUCENT);
             w.setBackgroundDrawable(fond);
             if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(Math.round(26 * dp));
@@ -458,7 +493,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
         boolean anime = p.anim && android.animation.ValueAnimator.areAnimatorsEnabled();
         if (reflet == null || anime != refletAnime) {
-            reflet = new Vitre.Reflet(dp, anime);
+            reflet = new Vitre.Reflet(dp, anime, pal);
             refletAnime = anime;
             decor.setForeground(reflet);
         }

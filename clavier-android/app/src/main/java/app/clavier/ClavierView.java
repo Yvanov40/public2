@@ -143,7 +143,7 @@ public final class ClavierView extends View {
         boolean first = disp == null;
         prefs = p;
         disp = d;
-        String id = p.theme + (Palette.night(getContext()) ? "n" : "j");
+        String id = Couleurs.signature(getContext(), p.theme);
         if (pal == null || !id.equals(palId)) { pal = Palette.of(getContext(), p.theme); palId = id; }
         mode = mode == M_STRIP || mode == M_PANEL ? M_NONE : mode;
         if (downKey != null) reset(); // la touche appartient à l'ancienne page
