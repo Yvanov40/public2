@@ -114,7 +114,8 @@ public final class Swipe {
         for (int k = 0; k < nm.length() && L < seq.length; k++) {
             int c = nm.charAt(k) - 'a';
             if (c < 0 || c >= 26) return null;
-            if (c != prev) seq[L++] = c;
+            // deux lettres de suite sur la même touche (T9, ou lettre double) : un seul passage
+            if (prev < 0 || centers[c][0] != centers[prev][0] || centers[c][1] != centers[prev][1]) seq[L++] = c;
             prev = c;
         }
         if (L < 2) return null;
@@ -192,7 +193,7 @@ public final class Swipe {
         char prev = 0;
         for (char c : nm.toCharArray()) {
             if (c < 'a' || c > 'z' || Float.isNaN(centers[c - 'a'][0])) return null;
-            if (c != prev) { v[2 * L] = centers[c - 'a'][0]; v[2 * L + 1] = centers[c - 'a'][1]; L++; }
+            if (prev == 0 || centers[c - 'a'][0] != centers[prev - 'a'][0] || centers[c - 'a'][1] != centers[prev - 'a'][1]) { v[2 * L] = centers[c - 'a'][0]; v[2 * L + 1] = centers[c - 'a'][1]; L++; }
             prev = c;
         }
         if (L < 3 || count < 3) return null;

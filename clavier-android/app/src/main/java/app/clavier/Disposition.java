@@ -259,8 +259,9 @@ public final class Disposition {
         sp.alts = new String[]{"0"};
         r.add(sp);
         r.add(sp("⟳", T9_NEXT, 1));
-        Key mic = sp("🎤", MIC, 1);
-        r.add(mic);
+        Key q = k("?"); // le micro est dans la barre du haut
+        q.alts = new String[]{"!", ".", ",", "…", ":", ";"};
+        r.add(q);
         d.rows.add(r);
         return d;
     }

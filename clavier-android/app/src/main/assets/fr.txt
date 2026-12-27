@@ -7213,6 +7213,7 @@ battent	500	32
 bottes	500	512
 bsr	500
 bugs	500	256
+Bugue	500
 calme-toi	500
 camions	500	256
 cauchemar	500	64
@@ -12095,6 +12096,7 @@ bloqués	530	256
 bot	530	64
 Bruges	530	192
 brutale	530	128
+bugué	530
 Bâle	530
 cabinets	530	256
 calvaire	530	64
@@ -22736,6 +22738,7 @@ Bovy	570
 Brahmi	570
 braque	570	199
 Brichard	570
+buguent	570
 Bultot	570
 Béland	570
 Bélisle	570
@@ -26820,6 +26823,8 @@ border	580
 borné	580	64
 bouclée	580	128
 bruins	580
+buguait	580
+bugues	580
 canette	580	128
 cassettes	580	512
 cassées	580	512
@@ -102162,7 +102167,6 @@ brames	674	258
 Brienne-le-Château	674
 briffe	674	5
 broyeuse	674	128
-Bugue	674
 bâché	674	64
 bâtirons	674	8
 bêcheuses	674	512

@@ -588,7 +588,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private void computeSuggestions() {
         if (view == null) return;
-        if (page.equals("t9")) {
+        if (page.equals("t9") && (t9.length() > 0 || word.length() == 0)) {
             if (t9.length() == 0) view.setSuggestions(null, -1);
             else view.setSuggestions(new ArrayList<>(t9c.subList(0, Math.min(3, t9c.size()))), Math.min(t9i, 2));
             return;
@@ -859,6 +859,15 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return "\u202F";
     }
 
+    /** Le texte finit-il par « d' », « qu' », « jusqu' »… ? */
+    private boolean elisionAvant(InputConnection ic) {
+        CharSequence cs = ic.getTextBeforeCursor(12, 0);
+        if (cs == null || cs.length() < 2 || cs.charAt(cs.length() - 1) != '\'' || dico() == null) return false;
+        int i = cs.length() - 1;
+        while (i > 0 && Character.isLetter(cs.charAt(i - 1))) i--;
+        return i < cs.length() - 1 && dico().known(cs.subSequence(i, cs.length()).toString());
+    }
+
     private void space() {
         InputConnection ic = ic();
         if (ic == null) return;
@@ -875,6 +884,13 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             String before = "";
             CharSequence cs = ic.getTextBeforeCursor(2, 0);
             if (cs != null) before = cs.toString();
+            if (!lastWasSpace && elisionAvant(ic)) {
+                // espace par habitude après « d' » : le mot suivant doit se coller (un second appui la met quand même)
+                lastWasSpace = true;
+                lastSpaceAfterWord = false;
+                lastSpaceTime = 0;
+                return;
+            }
             if (p.doubleSpace && lastWasSpace && now - lastSpaceTime < 900 && before.length() == 2
                     && before.charAt(1) == ' ' && Character.isLetterOrDigit(before.charAt(0))) {
                 ic.deleteSurroundingText(1, 0);
@@ -1020,7 +1036,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         CharSequence b = ic == null ? null : ic.getTextBeforeCursor(60, 0);
         swipe.ctx = b == null ? 0 : dico().context(b.toString());
-        float kw = view.keyW(), kh = view.keyH();
+        float kw = view.uniteX(), kh = view.uniteY();
         float[] u = new float[2 * count];
         for (int i = 0; i < count; i++) { u[2 * i] = pts[2 * i] / kw; u[2 * i + 1] = pts[2 * i + 1] / kh; }
         decodedPts = u;
@@ -1088,6 +1104,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         if (ic == null) return;
         ic.beginBatchEdit();
+        if (t9.length() > 0) t9Commit(false);
         if (word.length() > 0) commitWord(true);
         if (p.autoSpace) {
             String b = charBefore();
@@ -1186,7 +1203,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onSuggestion(int i) {
-        if (page.equals("t9")) {
+        if (page.equals("t9") && t9.length() > 0) {
             if (i < t9c.size()) { t9i = i; t9Show(); t9Commit(true); }
             return;
         }
@@ -1278,6 +1295,29 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         if (ic == null) return;
         int code = k.code;
+        // un mot glissé attend encore d'être validé
+        if (word.length() > 0) {
+            if (code == Disposition.T9_NEXT) {
+                if (shown.size() > 1) {
+                    int j = 0;
+                    for (int i = 0; i < shown.size(); i++) if (shown.get(i).contentEquals(word)) j = i + 1;
+                    word.setLength(0);
+                    word.append(shown.get(j % shown.size()));
+                    List<String> tour = new ArrayList<>(shown);
+                    setComposing();
+                    shown = tour;
+                    view.setSuggestions(tour, j % tour.size());
+                }
+                return;
+            }
+            if (code == ' ') { space(); return; }
+            if (code == Disposition.DEL) { backspace(); return; }
+            if (code >= '2' && code <= '9') {
+                spaceAfterSwipe(ic);
+                if (word.length() > 0) commitWord(true);
+                updateShift();
+            } else if (code == Disposition.T9_PUNCT || code == Disposition.SYM) commitWord(true);
+        }
         if (code >= '2' && code <= '9') {
             if (noSuggest) { ic.commitText(String.valueOf((char) code), 1); return; }
             t9.append((char) code);
@@ -1335,7 +1375,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             case Disposition.MIC:
                 t9Commit(false);
                 startDictation();
+                return;
         }
+        if (code > 0) text(k.text != null ? k.text : k.label); // « ? »
     }
 
     private boolean t9FirstUpper;

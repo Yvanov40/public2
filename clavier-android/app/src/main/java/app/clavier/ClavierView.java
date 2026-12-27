@@ -262,14 +262,21 @@ public final class ClavierView extends View {
         float[][] c = new float[26][2];
         for (float[] x : c) { x[0] = Float.NaN; x[1] = Float.NaN; }
         if (disp == null) return c;
+        float ux = uniteX(), uy = uniteY();
         for (List<Disposition.Key> row : disp.rows)
             for (Disposition.Key k : row)
                 if (k.code >= 'a' && k.code <= 'z' && k.label.length() == 1) {
-                    c[k.code - 'a'][0] = k.cx() / keyW;
-                    c[k.code - 'a'][1] = k.cy() / keyH;
+                    c[k.code - 'a'][0] = k.cx() / ux;
+                    c[k.code - 'a'][1] = k.cy() / uy;
+                } else if (disp.name.equals("t9") && k.code >= '2' && k.code <= '9') {
+                    for (int i = 0; i < 26; i++) if (Dico.T9.charAt(i) == k.code) { c[i][0] = k.cx() / ux; c[i][1] = k.cy() / uy; }
                 }
         return c;
     }
+
+    /** Unité des tracés : une touche du clavier complet, même en T9 (la précision du doigt ne dépend pas de la taille des touches). */
+    public float uniteX() { return disp != null && disp.rowUnits == 4 ? (getWidth() - 6 * dp) / 10 : keyW; }
+    public float uniteY() { return disp != null && disp.rowUnits == 4 ? rowH : keyH; }
 
     private static boolean spacer(Disposition.Key k) { return k.code == 0; }
 
@@ -815,8 +822,10 @@ public final class ClavierView extends View {
         postDelayed(longPress, downKey.code == Disposition.DEL ? 380 : prefs.longPress);
     }
 
+    private boolean t9Letters(Disposition.Key k) { return disp.name.equals("t9") && k.code >= '2' && k.code <= '9'; }
+
     private boolean canSwipe() {
-        return prefs.swipe && disp.letters && disp.rowUnits == 10 && downKey.isLetter();
+        return prefs.swipe && disp.letters && (disp.rowUnits == 10 && downKey.isLetter() || t9Letters(downKey));
     }
 
     private void move(float x, float y) {
@@ -834,7 +843,7 @@ public final class ClavierView extends View {
                     cancelTimers();
                     mode = M_DELW;
                     move(x, y);
-                } else if (d > 0.55f * keyW && canSwipe()) {
+                } else if (d > (disp.rowUnits == 4 ? 0.42f : 0.55f) * keyW && canSwipe()) {
                     cancelTimers();
                     mode = M_SWIPE;
                     bubbleEnd = now();
@@ -848,7 +857,7 @@ public final class ClavierView extends View {
                 addTrail(x, y);
                 trailPoint(x, y);
                 Disposition.Key k = y < stripH ? null : keyAt(x, y);
-                if (k != null && k.isLetter()) k.glow = Math.max(k.glow, 1 - 0.8f * clamp((float) Math.hypot((x - k.cx()) / k.w, (y - k.cy()) / k.h) * 1.6f));
+                if (k != null && (k.isLetter() || t9Letters(k))) k.glow = Math.max(k.glow, 1 - 0.8f * clamp((float) Math.hypot((x - k.cx()) / k.w, (y - k.cy()) / k.h) * 1.6f));
                 invalidate();
                 break;
             }
