@@ -112,14 +112,14 @@ public class SaisieTest {
     Ecoute.supprimer(s,Ecoute.DIRECT); assertFalse(Ecoute.DIRECT.prete(s)); assertTrue(Ecoute.PRECIS.prete(s)); Ecoute.supprimer(s,Ecoute.PRECIS); assertFalse(Ecoute.PRECIS.prete(s)); assertNull(Dictee.modele(s,"en-US","precis")); }
   /** Coller une image : l'appli reçoit une copie lisible, sinon un message. */
   @Test public void collerImage() throws Exception { android.net.Uri u=android.net.Uri.parse("content://photos/7"); byte[] o={1,2,3,4}; org.robolectric.Shadows.shadowOf(s.getContentResolver()).registerInputStream(u,new ByteArrayInputStream(o));
-    s.getSystemService(ClipboardManager.class).setPrimaryClip(new ClipData(new ClipDescription("photo",new String[]{"image/png"}),new ClipData.Item(u)));
+    s.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(new ClipData(new ClipDescription("photo",new String[]{"image/png"}),new ClipData.Item(u)));
     InputContentInfo[] r={null}; InputConnection vrai=Srv.ic; Srv.ic=new InputConnectionWrapper(vrai,true){ @Override public boolean commitContent(InputContentInfo i,int f,Bundle b){ assertEquals(InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,f); r[0]=i; return true; } };
     s.onTool(ClavierView.PASTE); idle(100); assertNull("pas voulu",r[0]); assertEquals("",txt());
     ei.contentMimeTypes=new String[]{"image/*"}; s.onTool(ClavierView.PASTE); for(int i=0;i<100&&r[0]==null;i++){ Thread.sleep(20); idle(20); } assertNotNull(r[0]); assertEquals("image/png",r[0].getDescription().getMimeType(0)); assertEquals("app.clavier.swipe.images",r[0].getContentUri().getAuthority());
     Images p=Robolectric.buildContentProvider(Images.class).create("app.clavier.swipe.images").get(); try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(p.openFile(r[0].getContentUri(),"r"))){ assertArrayEquals(o,in.readAllBytes()); }
     for(String x:new String[]{"content://app.clavier.swipe.images/..%2Fsecret","content://app.clavier.swipe.images/a/image-1.png"}) try{ p.openFile(android.net.Uri.parse(x),"r"); fail(x); }catch(FileNotFoundException ok){}
     assertEquals("image/png",Images.accepte("image/webp",new String[]{"image/png","image/gif"})); assertEquals("image/gif",Images.accepte("image/gif",new String[]{"image/*"})); assertNull(Images.accepte("image/png",new String[]{"text/plain"}));
-    s.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("","salut")); assertNull(Images.copiee(s)); Srv.ic=vrai; }
+    s.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("","salut")); assertNull(Images.copiee(s)); Srv.ic=vrai; }
   @Test public void finDePhrase(){ Tour t=new Tour(); float[] bruit=new float[1600],voix=new float[1600]; java.util.Random r=new java.util.Random(1); for(int i=0;i<1600;i++){ bruit[i]=(float)r.nextGaussian()*.002f; voix[i]=(float)r.nextGaussian()*.05f; }
     for(int i=0;i<50;i++) assertFalse(t.ajouter(bruit,1600)); for(int k=0;k<2;k++){ for(int i=0;i<20;i++) assertFalse(t.ajouter(voix,1600)); for(int i=0;i<10;i++) assertFalse(t.ajouter(bruit,1600)); } int n=0; for(int i=0;i<60;i++) if(t.ajouter(bruit,1600)) n++; assertEquals(1,n); }
   /** Taper sans couper la dictée : le texte provisoire se fige, la suite s'écrit après la frappe. */
