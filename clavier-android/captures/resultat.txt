@@ -1,8 +1,8 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:javaPreCompileRelease
 > Task :app:generateReleaseResValues
-> Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
+> Task :app:checkReleaseAarMetadata
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
 > Task :app:mergeReleaseResources
@@ -20,8 +20,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToRuntimeJar
 > Task :app:bundleReleaseClassesToCompileJar
+> Task :app:bundleReleaseClassesToRuntimeJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 Note: /home/runner/work/public2/public2/clavier-android/app/src/test/java/app/clavier/SaisieTest.java uses unchecked or unsafe operations.
@@ -35,16 +35,18 @@ SaisieTest > collerImage PASSED
 SaisieTest > phraseReparee PASSED
 SaisieTest > spectrePrecis PASSED
 SaisieTest > microEnHaut PASSED
-RenduTest > ecrans PASSED
+RenduTest > ecrans FAILED
+    java.lang.IndexOutOfBoundsException: Index 3 out of bounds for length 1
+        at app.clavier.RenduTest.ecrans(RenduTest.java:58)
 SaisieTest > elision PASSED
 SaisieTest > dicteeHorsLigne PASSED
-RenduTest > gestes PASSED
 SaisieTest > accent PASSED
-RenduTest > themes PASSED
+RenduTest > gestes PASSED
 SaisieTest > annule PASSED
-RenduTest > verre PASSED
 SaisieTest > noteDictee PASSED
+RenduTest > themes PASSED
 SaisieTest > phraseRemplace PASSED
+RenduTest > verre PASSED
 SaisieTest > phraseChangeEcran PASSED
 SaisieTest > ponctuation PASSED
 SaisieTest > dicteeCurseur PASSED
@@ -85,9 +87,13 @@ SaisieTest > dicteeEtSwipe PASSED
 SaisieTest > doigtDecale PASSED
 SaisieTest > espaceAuto PASSED
 SaisieTest > majuscules PASSED
+SaisieTest > historiqueImages PASSED
 SaisieTest > apostrophesTapees PASSED
 SaisieTest > comprendLaPhrase PASSED
 SaisieTest > corrige PASSED
+SaisieTest > historiqueTextes FAILED
+    org.junit.ComparisonFailure: expected:<t5[9]> but was:<t5[8]>
+        at app.clavier.SaisieTest.historiqueTextes(SaisieTest.java:142)
 SaisieTest > finDePhrase PASSED
 SaisieTest > reprise PASSED
 SaisieTest > t9Suivant PASSED
@@ -99,10 +105,18 @@ SaisieTest > t9Glisse PASSED
 SaisieTest > espaceAutoChiffres PASSED
 SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798409382368.json
+73 tests completed, 2 failed
+> Task :app:testReleaseUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798409801458.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:testReleaseUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
+* Try:
+> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 54s
+BUILD FAILED in 1m 8s
 25 actionable tasks: 25 executed
