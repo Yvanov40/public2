@@ -1567,6 +1567,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return lead;
     }
 
+    /** Comme capsHere, mais l'espace après le point n'est pas encore là : la dictée l'ajoute. */
+    private boolean dictMaj() {
+        String b = charBefore();
+        return capsHere() || p.autoCap && !noAutoCap && !b.isEmpty() && ".?!…".contains(b);
+    }
+
     private boolean capsHere() {
         InputConnection ic = ic();
         return p.autoCap && !noAutoCap && info != null && ic != null && ic.getCursorCapsMode(info.inputType) != 0;
@@ -1581,7 +1587,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (!dictOpen) { // mesuré avant que le texte provisoire ne soit affiché
             dictOpen = true;
             dictPrefix = dictLead(text);
-            dictCaps = capsHere();
+            dictCaps = dictMaj();
         }
         String t = commands(text);
         ic.setComposingText(dictPrefix + (dictCaps ? cap(t) : t), 1);
@@ -1607,7 +1613,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         ic.setComposingText("", 1);
         String lead = dictLead(t);
         if (t.startsWith(",") || t.startsWith(".") || t.startsWith("?") || t.startsWith("!") || t.startsWith("\n")) lead = "";
-        if (capsHere()) t = cap(t);
+        if (dictMaj()) t = cap(t);
         else if (Dictee.locale(this, p.dictLang, p.dictEngine)) t = enSuite(t);
         ic.commitText(lead + t, 1);
         if (!noLearn && dico() != null) {
