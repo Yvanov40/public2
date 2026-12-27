@@ -175,12 +175,28 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                     d.loadPairs(getAssets().open("paires.bin"));
                     d.loadUser(user);
                     DICO.set(d);
+                    if (LANGUE.get() == null) LANGUE.set(langue());
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
             }
         }, "dico").start();
     }
+
+    static final java.util.concurrent.atomic.AtomicReference<Langue> LANGUE = new java.util.concurrent.atomic.AtomicReference<>();
+
+    /** Le modèle de phrases, lu sur place dans l'appli (rien n'est chargé en mémoire). */
+    private Langue langue() {
+        try (android.content.res.AssetFileDescriptor f = getAssets().openFd("langue.lm"); java.io.FileInputStream s = f.createInputStream()) {
+            return new Langue(s.getChannel().map(java.nio.channels.FileChannel.MapMode.READ_ONLY, f.getStartOffset(), f.getLength()));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null; // le clavier marche sans, en moins bien
+        }
+    }
+
+    /** Le modèle s'il est prêt et voulu. */
+    private Langue phrases() { return p.ia ? LANGUE.get() : null; }
 
     private Dico dico() { return DICO.get(); }
 
@@ -1091,6 +1107,13 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     public String onSwipeLive(float[] pts, int count) {
         if (dico() == null) return null;
         List<Dico.Cand> r = decode(pts, count);
+        Langue lm = phrases();
+        if (lm != null && r.size() > 1) {
+            InputConnection ic = ic();
+            CharSequence b = ic == null ? null : ic.getTextBeforeCursor(60, 0);
+            for (int i = 0; i < r.size(); i++) { Dico.Cand c = r.get(i); r.set(i, new Dico.Cand(c.w, c.idx, c.cost + swipe.ctxW * dico().bonus(c.idx, swipe.ctx), c.kind)); }
+            r = lm.ranger(dico(), r, b == null ? "" : b);
+        }
         return r.isEmpty() ? null : applyCase(r.get(0).w, shift > 0, shift == 2);
     }
 
@@ -1106,10 +1129,16 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         String queue = Phrase.coller(old, old.length);
         boolean suite = phrase.active() && old.length > 0 && p.autocorrect > 0 && txt.length() >= queue.length()
                 && txt.substring(txt.length() - queue.length()).equalsIgnoreCase(queue);
+        phrase.langue = phrases();
         if (!suite) { phrase.commencer(txt); old = new String[0]; queue = ""; }
         List<Dico.Cand> l = new ArrayList<>();
         for (Dico.Cand c : res) l.add(new Dico.Cand(c.w, c.idx, c.cost + swipe.ctxW * d.bonus(c.idx, swipe.ctx), c.kind));
         String[] g = phrase.ajouter(d, l);
+        if (phrase.langue != null) {
+            List<Dico.Cand> r = phrase.langue.ranger(d, l, txt);
+            res.clear();
+            res.addAll(r);
+        }
         if (g.length == 0) return res.get(0).w;
         int deb = old.length + 1 - g.length; // mots devenus trop anciens pour changer
         String vu = txt.substring(txt.length() - queue.length());
@@ -1366,7 +1395,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             if (noSuggest) { ic.commitText(String.valueOf((char) code), 1); return; }
             if (t9.length() == 0) {
                 CharSequence av = ic.getTextBeforeCursor(60, 0);
-                t9Ctx = av == null || dico() == null ? 0 : dico().context(av.toString());
+                t9Avant = av == null ? "" : av.toString();
+                t9Ctx = dico() == null ? 0 : dico().context(t9Avant);
             }
             t9.append((char) code);
             t9i = 0;
@@ -1437,11 +1467,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private boolean t9FirstUpper;
     private int t9Ctx;
+    private String t9Avant = "";
 
     private void t9Show() {
         Dico d = dico();
         if (t9.length() == 1) t9FirstUpper = shift > 0;
-        List<String> c = d == null ? new ArrayList<>() : d.t9(t9.toString(), 12, t9Ctx);
+        List<String> c = d == null ? new ArrayList<>() : phrases() == null ? d.t9(t9.toString(), 12, t9Ctx) : Dico.noms(phrases().ranger(d, d.t9c(t9.toString(), 40), t9Avant), 12);
         if (c.isEmpty()) {
             // pas de mot connu : on garde le dernier et on complète avec la 1re lettre de la touche
             String prev = t9c.isEmpty() ? "" : t9c.get(Math.min(t9i, t9c.size() - 1));

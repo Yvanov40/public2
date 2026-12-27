@@ -16,6 +16,9 @@ public final class Phrase {
     /** Poids du contexte et avance demandée pour changer un mot déjà affiché. */
     public double ctxW = 1.0, marge = 0.5;
 
+    /** Modèle de phrases ; sans lui, seul le mot d'avant compte. */
+    public Langue langue;
+
     private static final class Piste {
         final String[] mots;   // les derniers mots
         final double cout;
@@ -53,9 +56,10 @@ public final class Phrase {
         for (Piste p : pistes) {
             StringBuilder t = new StringBuilder(avant);
             t.append(coller(p.mots, p.mots.length));
-            int ctx = d.context(t.toString());
+            int ctx = langue == null ? d.context(t.toString()) : 0;
+            long[] etat = langue == null ? null : langue.etat(t);
             for (Dico.Cand c : cands) {
-                double v = p.cout + c.cost - ctxW * d.bonus(c.idx, ctx);
+                double v = p.cout + c.cost + (langue == null ? -ctxW * d.bonus(c.idx, ctx) : langue.cout(etat, c.w, d.cost(c.idx) / 100.0));
                 if (n.size() >= largeur && v >= n.get(n.size() - 1).cout) continue;
                 String[] m = java.util.Arrays.copyOf(p.mots, p.mots.length + 1);
                 m[p.mots.length] = c.w;

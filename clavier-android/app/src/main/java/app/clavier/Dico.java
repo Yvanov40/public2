@@ -1001,8 +1001,24 @@ public final class Dico {
 
     public List<String> t9(String code, int max) { return t9(code, max, 0); }
 
-    public List<String> t9(String code, int max, int ctx) {
-        ArrayList<int[]> found = new ArrayList<>();
+    public List<String> t9(String code, int max, int ctx) { return noms(t9Cands(code, ctx), max); }
+
+    static List<String> noms(List<Cand> c, int max) {
+        ArrayList<String> out = new ArrayList<>();
+        for (Cand x : c) {
+            if (!out.contains(x.w)) out.add(x.w);
+            if (out.size() >= max) break;
+        }
+        return out;
+    }
+
+    /** Les mots possibles pour ces touches, sans tenir compte de la phrase. */
+    public List<Cand> t9c(String code, int max) {
+        List<Cand> c = t9Cands(code, 0);
+        return c.size() > max ? c.subList(0, max) : c;
+    }
+
+    private List<Cand> t9Cands(String code, int ctx) {
         int lo = 0, hi = byT9.length;
         while (lo < hi) {
             int m = (lo + hi) >>> 1;
@@ -1016,12 +1032,7 @@ public final class Dico {
         }
         for (int i = nMain; i < n; i++) if (cb[i] < 2000 && t9[i].startsWith(code)) addT9(c, i, code, ctx);
         c.sort((a, b) -> Double.compare(a.cost, b.cost));
-        ArrayList<String> out = new ArrayList<>();
-        for (Cand x : c) {
-            if (!out.contains(x.w)) out.add(x.w);
-            if (out.size() >= max) break;
-        }
-        return out;
+        return c;
     }
 
     private void addT9(ArrayList<Cand> c, int i, String code, int ctx) {

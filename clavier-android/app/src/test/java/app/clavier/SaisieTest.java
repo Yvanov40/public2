@@ -11,7 +11,7 @@ public class SaisieTest {
     s=Robolectric.setupService(Srv.class); e=new EditText(s); e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
     e.setText("",TextView.BufferType.EDITABLE); ei=new EditorInfo(); ic=e.onCreateInputConnection(ei); Srv.ic=ic;
     Dico d=new Dico(); d.load(new InputStream[]{new FileInputStream("src/main/assets/fr.txt")},new int[]{0}); d.loadPairs(new FileInputStream("src/main/assets/paires.bin"));
-    AtomicReference<Dico> r=ReflectionHelpers.getStaticField(ClavierService.class,"DICO"); r.set(d); D=d;
+    AtomicReference<Dico> r=ReflectionHelpers.getStaticField(ClavierService.class,"DICO"); r.set(d); D=d; try(FileInputStream l=new FileInputStream("src/main/assets/langue.lm")){ ClavierService.LANGUE.set(new Langue(l.getChannel().map(java.nio.channels.FileChannel.MapMode.READ_ONLY,0,l.getChannel().size()))); }
     Prefs.sp(s).edit().putBoolean("majAuto",false).putString("theme","sombre").commit();
     View root=s.onCreateInputView(); android.app.Activity a=Robolectric.buildActivity(android.app.Activity.class).setup().get(); a.setContentView(root,new ViewGroup.LayoutParams(-1,-2)); v=ReflectionHelpers.getField(s,"view"); s.onStartInputView(ei,false); lay(root);
   }
@@ -101,4 +101,7 @@ public class SaisieTest {
     ReflectionHelpers.callInstanceMethod(s,"closePanel",ReflectionHelpers.ClassParameter.from(boolean.class,false)); assertNull(ReflectionHelpers.getField(s,"emojis")); glide("pour"); assertEquals("Merci pour",txt()); }
   @Test public void smileyEntier(){ for(String x:new String[]{"a\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67","a\uD83D\uDC4D\uD83C\uDFFD","a\u2764\uFE0F","a\uD83C\uDDEB\uD83C\uDDF7","a\uD83D\uDE00","a1\uFE0F\u20E3"}) assertEquals(x,x.length()-1,Emojis.dernier(x)); assertEquals(4,Emojis.dernier("\uD83C\uDDEB\uD83C\uDDF7\uD83C\uDDE7\uD83C\uDDEA")); assertEquals(1,Emojis.dernier("\uD83D\uDE00a")); assertEquals(0,Emojis.dernier("")); }
   @Test public void gesteManquant(){ lay(root); float[][] c=v.centers(); float[] u=new float[62]; for(int i=0;i<31;i++){ float[] p=sur("merci",i/30f); u[2*i]=p[0]/v.keyW(); u[2*i+1]=p[1]/v.keyH(); } assertTrue(Entrainement.saute(new Swipe(),"voyons","merci",u,31,c)); assertFalse(Entrainement.saute(new Swipe(),"merci","voyons",u,31,c)); }
+  @Test public void comprendLaPhrase(){ Langue l=ClavierService.LANGUE.get(); String[][] t={{"tu peux me ","rappeler","rappelle"},{"on se ","retrouve","dépose"},{"je suis ","allé","aller"},{"il faut ","partir","parti"},{"merci pour ton ","message","large"},{"D'accord. je pense ","que","qui"}}; for(String[] x:t){ long[] e=l.etat(x[0]); double a=l.cout(e,x[1],D.cost(D.indexOf(x[1]))/100.0)+D.cost(D.indexOf(x[1]))/100.0,b=l.cout(e,x[2],D.cost(D.indexOf(x[2]))/100.0)+D.cost(D.indexOf(x[2]))/100.0; assertTrue(x[0]+x[1]+" "+a+" / "+b,a<b); } }
+  @Test public void sansModele(){ Prefs.sp(s).edit().putBoolean("ia",false).commit(); idle(50); for(String w:"bonjour tout le monde".split(" ")) glide(w); assertEquals("Bonjour tout le monde",txt()); t9On(); for(char c:"6373".toCharArray()) tap(c); tap(' '); assertTrue(txt(),txt().endsWith(" ")); }
+  @Test public void modeleDansLAppli(){ ClavierService.LANGUE.set(null); Langue l=ReflectionHelpers.callInstanceMethod(s,"langue"); assertNotNull(l); assertEquals(2,l.etat("ok. je vais")[1]-1); }
 }

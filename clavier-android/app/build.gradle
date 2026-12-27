@@ -40,7 +40,7 @@ android {
     }
 
     androidResources {
-        noCompress 'txt'
+        noCompress 'txt', 'lm'
     }
 
     testOptions {
