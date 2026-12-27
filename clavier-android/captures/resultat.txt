@@ -11,12 +11,12 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:parseReleaseLocalResources
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
 > Task :app:javaPreCompileReleaseUnitTest
 > Task :app:mergeReleaseShaders
-> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseAssets
-> Task :app:processReleaseUnitTestJavaRes
 > Task :app:processReleaseResources
+> Task :app:processReleaseUnitTestJavaRes
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
@@ -43,23 +43,16 @@ RenduTest > ecrans PASSED
 SaisieTest > phraseChangeEcran PASSED
 SaisieTest > ponctuation PASSED
 RenduTest > gestes PASSED
-SaisieTest > dicteeCurseur FAILED
-    java.lang.StringIndexOutOfBoundsException: begin 0, end 12, length 8
-        at app.clavier.SaisieTest.dicteeCurseur(SaisieTest.java:121)
-SaisieTest > deuxPouces PASSED
+SaisieTest > dicteeCurseur PASSED
 RenduTest > themes PASSED
-SaisieTest > phraseEcranModifie PASSED
+SaisieTest > deuxPouces PASSED
 RenduTest > verre PASSED
+SaisieTest > phraseEcranModifie PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
 SaisieTest > messageReel PASSED
 SaisieTest > sansMicroEnBas PASSED
-SaisieTest > dicteeEtPonctuation FAILED
-    java.lang.RuntimeException: 63
-        at app.clavier.SaisieTest.k(SaisieTest.java:21)
-        at app.clavier.SaisieTest.tap(SaisieTest.java:23)
-        at app.clavier.SaisieTest.type(SaisieTest.java:24)
-        at app.clavier.SaisieTest.dicteeEtPonctuation(SaisieTest.java:115)
+SaisieTest > dicteeEtPonctuation PASSED
 SaisieTest > panneau PASSED
 SaisieTest > contexteAnnule PASSED
 SaisieTest > sansModele PASSED
@@ -104,18 +97,10 @@ SaisieTest > t9Glisse PASSED
 SaisieTest > espaceAutoChiffres PASSED
 SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
-69 tests completed, 2 failed
-> Task :app:testReleaseUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798407500222.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798407685212.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
-FAILURE: Build failed with an exception.
-* What went wrong:
-Execution failed for task ':app:testReleaseUnitTest'.
-> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
-* Try:
-> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD FAILED in 52s
+BUILD SUCCESSFUL in 1m 1s
 25 actionable tasks: 25 executed
