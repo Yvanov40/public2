@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
 /** Tous les réglages, lus d'un coup. */
 public final class Prefs {
     public String layout, theme, dictLang, dictEngine, presseImages;
-    public boolean numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
+    public boolean signes, numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
             frenchSpace, preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
             dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, effaceTout, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec, ia, presse;
     public int effaceDuree, keyHeight, vibrate, longPress, autocorrect, oneHandWidth, largeur, swipeFreq, swipeShape, swipeTol, bottomPad, radius, vitre;
@@ -23,6 +23,7 @@ public final class Prefs {
         p.dictEngine = s.getString("dictEngine", "");
         p.dictLang = s.getString("dictLang", "fr-FR");
         p.numberRow = s.getBoolean("numberRow", false);
+        p.signes = s.getBoolean("signes", true);
         p.digitHints = s.getBoolean("digitHints", true);
         p.swipe = s.getBoolean("swipe", true);
         p.trail = s.getBoolean("trail", true);

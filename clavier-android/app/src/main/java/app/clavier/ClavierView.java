@@ -488,7 +488,7 @@ public final class ClavierView extends View {
             text(c, s, cx, cy, u * 0.27f, txt, tfMedium);
             if (k.code == Disposition.SYM) Icones.draw(c, Icones.REGLAGES, r - 11.5f * dp, k.y + 12.5f * dp, 9.5f * dp, dim, false, pIcon);
         } else text(c, s, cx, cy, u * 0.41f, txt, letter);
-        if (k.hint != null && prefs.digitHints) text(c, k.hint, r - 8.5f * dp, k.y + 12.5f * dp, Math.min(u * 0.19f, 11 * dp), dim, tfNormal);
+        if (k.hint != null) text(c, k.hint, r - 8.5f * dp, k.y + 12.5f * dp, Math.min(u * 0.19f, 11 * dp), dim, tfNormal);
     }
 
     /** Position (0, 1, 2) → indice de la suggestion, -1 si vide. */

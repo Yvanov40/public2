@@ -143,6 +143,12 @@ public class SaisieTest {
     s.onFinishInputView(true); assertFalse(micro()); }
   @Test public void dicteeRotationSansRetour(){ dicter(); s.onPartial("je mange"); ReflectionHelpers.setField(s,"sens",3); s.onFinishInputView(true); assertTrue(micro()); idle(3000); assertFalse(micro());
     dicter(); ReflectionHelpers.setField(s,"sens",3); s.onFinishInputView(true); EditorInfo x=new EditorInfo(); x.inputType=ei.inputType; x.packageName="autre.appli"; s.onStartInputView(x,false); assertFalse(micro()); }
+  void longue(int code,int pas){ lay(root); Disposition.Key q=k(code); ev(0,q.cx(),q.cy()); idle(500); if(pas!=0){ ev(2,q.cx()+pas*v.keyW(),q.cy()); idle(20); } ev(1,q.cx()+pas*v.keyW(),q.cy()); sync(); idle(50); }
+  /** Les signes en appui long, sans perdre les accents ni les chiffres. */
+  @Test public void signesLongs(){ type("merci"); longue('b',0); assertEquals("Merci!",txt().replace(" ","")); e.setText(""); sync(); s.onStartInputView(ei,false);
+    longue('q',0); longue('h',0); assertEquals("@-",txt()); longue('c',0); assertTrue(txt(),txt().toLowerCase().endsWith("ç")); longue('c',1); assertTrue(txt(),txt().contains(":")); longue('z',0); assertTrue(txt(),txt().trim().endsWith("2"));
+    for(String t:new String[]{"azerty","qwerty","qwertz"}) for(int n=0;n<2;n++){ java.util.HashSet<String> vus=new java.util.HashSet<>(); for(java.util.List<Disposition.Key> r:Disposition.lettres(t,n==1,true,true).rows) for(Disposition.Key q:r) if(q.isLetter()){ assertNotNull(t+q.label,q.hint); assertTrue(q.hint,vus.add(q.hint)); assertTrue(java.util.Arrays.asList(q.alts).contains(q.hint)); } for(String x:"@ # ( ) ! ? : ; / -".split(" ")) assertTrue(t+x,vus.contains(x)||t.startsWith("qw")&&x.equals("/")); assertEquals(n==0,vus.contains("1")); }
+    for(java.util.List<Disposition.Key> r:Disposition.lettres("azerty",true,true,false).rows) for(Disposition.Key q:r) assertNull(q.hint); }
   /** Fenêtre trop courte : le clavier retrouve sa hauteur tout seul, sans insister à l'infini. */
   @Test public void fenetreTropCourte(){ root.requestLayout(); idle(1000); int h=root.getHeight(), w=root.getWidth(); assertEquals(v.getMeasuredHeight()+root.getPaddingBottom(),h);
     root.layout(0,0,w,h-150); assertEquals(h-150,root.getHeight()); idle(600); assertEquals(h,root.getHeight());

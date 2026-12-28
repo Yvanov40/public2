@@ -720,7 +720,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 break;
             }
             case "t9": d = Disposition.t9(); break;
-            default: d = Disposition.lettres(p.layout, p.numberRow, p.digitHints);
+            default: d = Disposition.lettres(p);
         }
         view.configure(p, d);
         styleWindow();

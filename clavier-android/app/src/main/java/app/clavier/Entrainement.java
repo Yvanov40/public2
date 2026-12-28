@@ -120,7 +120,7 @@ public class Entrainement extends Activity {
         Prefs q = Prefs.load(this);
         q.t9Mode = t9;
         q.swipe = true;
-        clavier.configure(q, t9 ? Disposition.t9() : Disposition.lettres(p.layout, p.numberRow, p.digitHints));
+        clavier.configure(q, t9 ? Disposition.t9() : Disposition.lettres(p));
         FrameLayout.LayoutParams lc = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         if (pal.verre) {
             // même largeur que la vraie vitre : même geste

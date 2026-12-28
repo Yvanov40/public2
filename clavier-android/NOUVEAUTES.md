@@ -1,3 +1,1 @@
-• Maintenez la touche effacer : une petite barre se remplit et, une fois pleine, tout le texte est effacé. « Annuler » le remet. Réglable dans Tous les réglages > Gestes.
-• La dictée continue quand vous tournez le téléphone.
- 
+• Signes en appui long sur les lettres, affichés en petit dans le coin des touches : @ # € & ( ) ! ? : ; et d'autres. En T9 aussi. Réglable dans Tous les réglages > Disposition.

@@ -69,6 +69,24 @@ public final class Disposition {
         }
     }
 
+    /** Signes en appui long : mêmes places que dans la page ?123. La première rangée n'en a que si les chiffres sont ailleurs. */
+    private static final String SIGNES1 = "%«»[]=\\<>°", SIGNES2 = "@#€&_-+()/", SIGNES3 = "*\":;!?'";
+
+    /** Ajoute un signe à l'appui long : d'abord, sauf si un accent courant du français passe devant. */
+    private static void signe(Key key, char s) {
+        String t = String.valueOf(s);
+        List<String> l = new ArrayList<>();
+        if (key.alts != null) for (String a : key.alts) if (!a.equals(t)) l.add(a);
+        l.add(l.isEmpty() || "aeiouc".indexOf(key.code) < 0 ? 0 : 1, t);
+        key.alts = l.toArray(new String[0]);
+        key.hint = t;
+    }
+
+    private static void signes(List<Key> r, String s) {
+        int i = 0;
+        for (Key key : r) if (key.isLetter() && i < s.length()) signe(key, s.charAt(i++));
+    }
+
     private void letterRow(String letters, String digits, float pad) {
         List<Key> r = new ArrayList<>();
         if (pad > 0) r.add(spacer(pad));
@@ -129,7 +147,11 @@ public final class Disposition {
     }
 
     /** Lettres : "azerty", "qwerty" ou "qwertz". */
-    public static Disposition lettres(String type, boolean numbers, boolean digitHints) {
+    public static Disposition lettres(String type, boolean numbers, boolean digitHints) { return lettres(type, numbers, digitHints, true); }
+
+    static Disposition lettres(Prefs p) { return lettres(p.layout, p.numberRow, p.digitHints, p.signes); }
+
+    static Disposition lettres(String type, boolean numbers, boolean digitHints, boolean signes) {
         Disposition d = new Disposition(type, true);
         if (numbers) d.numberRow();
         String dg = numbers || !digitHints ? null : "1234567890";
@@ -166,6 +188,12 @@ public final class Disposition {
             }
         }
         d.rows.add(r3);
+        if (signes) {
+            int n = d.rows.size();
+            if (dg == null) signes(d.rows.get(n - 3), SIGNES1);
+            signes(d.rows.get(n - 2), SIGNES2);
+            signes(r3, SIGNES3);
+        }
         d.bottomRow(true);
         return d;
     }
@@ -235,12 +263,16 @@ public final class Disposition {
         int[][] side = {{DEL}, {ENTER}, {SHIFT}};
         String[] sideL = {"⌫", "⏎", "⇧"};
         int digit = 1;
+        String[] signes = {"", "@#", "€&", "()", "-_", "+=", "/*", "\"'", "%…"};
         for (int i = 0; i < 3; i++) {
             List<Key> r = new ArrayList<>();
             for (String s : lab[i]) {
                 Key key = new Key(s, digit == 1 ? T9_PUNCT : ('0' + digit), 1);
                 key.hint = String.valueOf(digit);
-                key.alts = new String[]{String.valueOf(digit)};
+                List<String> al = new ArrayList<>();
+                al.add(String.valueOf(digit)); // le chiffre d'abord, puis deux signes
+                for (char c : signes[digit - 1].toCharArray()) al.add(String.valueOf(c));
+                key.alts = al.toArray(new String[0]);
                 if (digit == 1) key.alts = new String[]{"1", "'", "-", ":", ";", "@", "(", ")"};
                 key.special = false;
                 r.add(key);

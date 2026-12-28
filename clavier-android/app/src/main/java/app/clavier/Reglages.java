@@ -205,6 +205,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         ui.choice(c, "layout", "Lettres", new String[]{"azerty", "qwerty", "qwertz"}, new String[]{"AZERTY", "QWERTY", "QWERTZ"}, "azerty");
         ui.toggle(c, "numberRow", "Rangée de chiffres", "Toujours visible au-dessus des lettres", false);
         ui.toggle(c, "digitHints", "Chiffres sur la première rangée", "Appui long sur A, Z, E…", true);
+        ui.toggle(c, "signes", "Signes en appui long sur les lettres", "Affichés en petit dans le coin : @ # € & ( ) ! ?…", true);
 
         c = card("Swipe");
         ui.toggle(c, "swipe", "Écrire en glissant", null, true);
@@ -344,7 +345,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         p.bottomPad = 0;
         p.vibrate = 0;
         p.sound = false;
-        apercu.configure(p, p.t9Mode ? Disposition.t9() : Disposition.lettres(p.layout, p.numberRow, p.digitHints));
+        apercu.configure(p, p.t9Mode ? Disposition.t9() : Disposition.lettres(p));
     }
 
     /** L'aperçu réagit aux gestes mais n'écrit rien. */
