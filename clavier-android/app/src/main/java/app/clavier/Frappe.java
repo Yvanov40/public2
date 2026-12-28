@@ -30,7 +30,7 @@ final class Frappe {
     static double partMot = 0.2, partPhrase = 0.85, inconnu = 0.7, neuf = 0.0;
     static double accent = 0.15, juste = 1.3, memeLettres = 0.4, base = 0.5, revoir = 0.7, reviserLettres = 0.3;
     static double colle = 1.0, pointVoulu = 2.6, pointRate = 0.7, oubliEspace = 1.4;
-    static double court = 0.35, parLettre = 0.75, bizarre = 0.5, normal = 6, personne = 2.5, sur = 2.4, tapeJuste = 2;
+    static double court = 0.35, parLettre = 0.75, bizarre = 0.5, normal = 6, personne = 2.5, sur = 2.4, tapeJuste = 0.8;
 
     /** Un calcul : le dictionnaire, la phrase, et l'état de la phrase devant le mot. */
     private static final class Ici {

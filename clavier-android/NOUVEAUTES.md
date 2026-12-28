@@ -4,3 +4,4 @@
 • Les touches s'adaptent à vos doigts si vous tapez toujours un peu à côté. Réglable dans Tous les réglages > Frappe.
  
  
+ 

@@ -64,7 +64,7 @@ public class SaisieTest {
   @Test public void espaceAutoChiffres(){ glide("dans"); tap(Disposition.SYM); tap('5'); assertEquals("Dans 5",txt()); }
   @Test public void ponctuation(){ type("salut ,"); assertEquals("Salut, ",txt()); type("oui  "); assertEquals("Salut, oui. ",txt()); }
   @Test public void apostrophes(){ glide("cest"); glide("jai"); glide("dabord"); glide("aujourdhui"); assertEquals("C'est j'ai d'abord aujourd'hui",txt()); tap(Disposition.DEL); assertEquals("C'est j'ai d'abord ",txt()); }
-  @Test public void apostrophesTapees(){ type("cest quil jai "); assertEquals("C'est qu'il j'ai ",txt()); type("peutetre "); assertEquals("C'est qu'il j'ai peut-être ",txt()); }
+  @Test public void apostrophesTapees(){ type("cest quil est "); assertEquals("C'est qu'il est ",txt()); type("peutetre "); assertEquals("C'est qu'il est peut-être ",txt()); vide(); type("jai dit quil arrive "); assertEquals("J'ai dit qu'il arrive ",txt()); }
   @Test public void reprise(){ type("c'est "); tap(Disposition.DEL); tap(Disposition.DEL); type("t "); assertEquals("C'est ",txt()); }
   @Test public void messageReel(){ // vrai message d'essai, tapé vite sans se relire
     type("tu pzjw aussi met fre led majuscules et amzliorer la xorrectio'automatique regarde jai ecrit avec 'a xlrrexiton sans reprend ree la ");
