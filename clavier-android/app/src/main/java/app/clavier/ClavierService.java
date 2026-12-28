@@ -1047,7 +1047,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (page.equals("t9")) {
             t9Commit(true);
             if (word.length() > 0) commitWord(true);
-            ic().commitText(s, 1);
+            if (s.length() == 1) ic().commitText(frenchSpace(s.charAt(0)) + s, 1); else ic().commitText(s, 1);
             return;
         }
         if (s.length() == 1 && Character.isLetter(s.charAt(0))) {
@@ -1120,29 +1120,32 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         showSuggestions();
     }
 
+    /** Le texte finit-il par un signe et l'espace mis avant lui ? */
+    private static boolean signeEspace(CharSequence b) {
+        int n = b == null ? 0 : b.length();
+        return n > 1 && b.charAt(n - 2) == '\u00A0' && "?!:;".indexOf(b.charAt(n - 1)) >= 0;
+    }
+
     private boolean startOfWord() {
         String b = charBefore();
         return b.isEmpty() || Character.isWhitespace(b.charAt(0));
     }
 
-    /** « nom : » : espace insécable (le « : » ne part jamais seul à la ligne). Rien dans 12:30, https:// ou une adresse. */
-    private String espaceDeux() {
+    /** « nom : », « ça va ? » : espace insécable (le signe ne part jamais seul à la ligne). Rien dans 12:30, un lien ou une adresse. */
+    private String frenchSpace(char c) {
         InputConnection ic = ic();
-        if (noSuggest || noCorrect || ic == null) return "";
-        CharSequence cs = ic.getTextBeforeCursor(8, 0);
+        if (!p.espaceDeux || "?!:;".indexOf(c) < 0 || noSuggest || noCorrect || ic == null) return "";
+        CharSequence cs = ic.getTextBeforeCursor(200, 0);
         String b = cs == null ? "" : cs.toString();
         if (b.isEmpty()) return "";
         char d = b.charAt(b.length() - 1);
-        if (!Character.isLetter(d) && ")»\"”%€".indexOf(d) < 0) return "";
-        return b.toLowerCase(Locale.FRENCH).matches("(?s)(.*[^\\p{L}])?(https?|ftp|mailto|tel)") ? "" : "\u00A0";
-    }
-
-    private String frenchSpace(char c) {
-        if (c == ':' && p.espaceDeux) return espaceDeux();
-        if (!p.frenchSpace || "?!:;".indexOf(c) < 0) return "";
-        String b = charBefore();
-        if (b.isEmpty() || b.equals(" ") || b.equals("\u202F") || b.equals("\u00A0")) return "";
-        return "\u202F";
+        boolean apres = Character.isLetter(d) || Character.isSurrogate(d) || ")»\"”%€…".indexOf(d) >= 0 || c != ':' && Character.isDigit(d);
+        if (!apres) return "";
+        int i = b.length();
+        while (i > 0 && !Character.isWhitespace(b.charAt(i - 1))) i--;
+        String mot = b.substring(i).toLowerCase(Locale.FRENCH);
+        if (mot.contains("://") || mot.startsWith("www.") || c == ':' && mot.matches("(.*[^\\p{L}])?(https?|ftp|mailto|tel)")) return "";
+        return "\u00A0";
     }
 
     /** Le texte finit-il par « d' », « qu' », « jusqu' »… ? */
@@ -1256,7 +1259,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             if (b == null || b.length() == 0) {
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             } else {
-                ic.deleteSurroundingText(Emojis.dernier(b), 0);
+                ic.deleteSurroundingText(signeEspace(b) ? 2 : Emojis.dernier(b), 0); // le signe part avec son espace
             }
             if (p.recapture && !noSuggest) recapture();
         }
@@ -1677,14 +1680,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 long now = System.currentTimeMillis();
                 if (t9.length() == 0 && now - lastPunct < 900) {
                     punctIdx = (punctIdx + 1) % PUNCT.length();
-                    ic.deleteSurroundingText(1, 0);
+                    ic.deleteSurroundingText(signeEspace(ic.getTextBeforeCursor(2, 0)) ? 2 : 1, 0);
                 } else {
                     t9Commit(true);
                     punctIdx = 0;
                     if (p.swapPunct && lastWasSpace && lastSpaceAfterWord && " ".equals(charBefore())) ic.deleteSurroundingText(1, 0);
                     lastWasSpace = false;
                 }
-                ic.commitText(String.valueOf(PUNCT.charAt(punctIdx)), 1);
+                ic.commitText(frenchSpace(PUNCT.charAt(punctIdx)) + PUNCT.charAt(punctIdx), 1);
                 lastPunct = now;
                 updateShift();
                 return;
@@ -2066,7 +2069,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         dictOpen = false;
         if (t.isEmpty()) return;
         String lead = dictLead(t);
-        if (t.startsWith(",") || t.startsWith(".") || t.startsWith("?") || t.startsWith("!") || t.startsWith("\n")) lead = "";
+        if (t.startsWith(",") || t.startsWith(".") || t.startsWith("\n")) lead = "";
+        else if ("?!:;".indexOf(t.charAt(0)) >= 0) lead = frenchSpace(t.charAt(0));
         if (dictMaj()) t = cap(t);
         else if (Dictee.locale(this, p.dictLang, p.dictEngine)) t = enSuite(t);
         CharSequence ap = ic.getTextAfterCursor(1, 0);
@@ -2102,7 +2106,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         // « point » seul en fin de phrase dictée
         if (s.toLowerCase(Locale.FRENCH).endsWith(" point ")) s = s.substring(0, s.length() - 7) + ". ";
         s = s.replaceAll(" +([,.?!…;:])", "$1").replaceAll("\n +", "\n");
-        if (p.espaceDeux) s = s.replaceAll("(?<=\\p{L}):(?= |$)", "\u00A0:");
+        if (p.espaceDeux && !p.dictLang.startsWith("en"))
+            s = s.replaceAll("(?<=[\\p{L})»\"”%€…]):(?=\\s|$)", "\u00A0:").replaceAll("(?<=[\\p{L}\\p{N})»\"”%€…])([?!;])(?=\\s|$|[?!])", "\u00A0$1");
         // majuscule après un point dicté
         StringBuilder b = new StringBuilder(s);
         for (int i = 0; i + 2 < b.length(); i++) {

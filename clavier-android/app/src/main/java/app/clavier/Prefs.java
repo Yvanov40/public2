@@ -7,7 +7,7 @@ import android.content.SharedPreferences;
 public final class Prefs {
     public String layout, theme, dictLang, dictEngine, presseImages;
     public boolean espaceDeux, signes, numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
-            frenchSpace, preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
+            preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
             dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, effaceTout, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec, ia, presse;
     public int effaceDuree, keyHeight, vibrate, longPress, autocorrect, oneHandWidth, largeur, swipeFreq, swipeShape, swipeTol, bottomPad, radius, vitre;
 
@@ -32,7 +32,6 @@ public final class Prefs {
         p.autoCap = s.getBoolean("autoCap", true);
         p.doubleSpace = s.getBoolean("doubleSpace", true);
         p.espaceDeux = s.getBoolean("espaceDeux", true);
-        p.frenchSpace = s.getBoolean("frenchSpace", false);
         p.preview = s.getBoolean("preview", true);
         p.sound = s.getBoolean("sound", false);
         p.spaceCursor = s.getBoolean("spaceCursor", true);
