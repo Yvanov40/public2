@@ -129,7 +129,7 @@ public class SaisieTest {
   /** Taper sans couper la dictée : le texte provisoire se fige, la suite s'écrit après la frappe. */
   void tenir(int ms){ lay(root); Disposition.Key q=k(Disposition.DEL); ev(0,q.cx(),q.cy()); for(int i=0;i<ms;i+=20){ idle(20); sync(); } ev(1,q.cx(),q.cy()); sync(); idle(50); }
   /** Effacer maintenu : la barre pleine vide tout, relâcher avant non, et Annuler remet tout. */
-  @Test public void effacerTout(){ StringBuilder b=new StringBuilder(); for(int i=0;i<900;i++) b.append("ligne ").append(i).append(i%7==0?"\n":" "); String long1=b+"fin."; assertTrue(long1.length()>8000);
+  @Test public void effacerTout(){ e.setFilters(new android.text.InputFilter[0]); StringBuilder b=new StringBuilder(); for(int i=0;i<900;i++) b.append("ligne ").append(i).append(i%7==0?"\n":" "); String long1=b+"fin."; assertTrue(long1.length()>8000);
     for(int cas=0;cas<4;cas++){ String t=cas==0?"Bonjour, ça va ? Oui très bien merci et toi, on se voit demain à midi devant la gare ?":cas==3?"court":long1; e.setText(t); int cur=cas==2?t.length()/2:t.length(); e.setSelection(cur); sel[0]=sel[1]=cur; s.onStartInputView(ei,false);
       tenir(1500); if(cas!=3) assertTrue(txt().length()>t.length()-60&&txt().length()<t.length()); e.setText(t); e.setSelection(cur); sel[0]=sel[1]=cur; s.onStartInputView(ei,false);
       tenir(3000); assertEquals("",txt()); s.onSuggestion(0); sync(); assertEquals("cas "+cas,t,txt()); }
