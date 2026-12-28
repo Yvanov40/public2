@@ -99,8 +99,8 @@ public final class Disposition {
                 if (acc == null) key.alts = new String[]{dg};
                 else {
                     String[] all = new String[acc.length + 1];
-                    System.arraycopy(acc, 0, all, 0, acc.length);
-                    all[acc.length] = dg;
+                    all[0] = dg; // le chiffre d'abord, puis les accents
+                    System.arraycopy(acc, 0, all, 1, acc.length);
                     key.alts = all;
                 }
             } else key.alts = acc;

@@ -93,7 +93,12 @@ public final class ClavierView extends View {
     private int trailN;
     private String[] popAlts;
     private float popX, popY, popCell, popShift;
-    private boolean popRev;
+    private boolean popRev, popChoisi; // un choix a été fait en glissant
+    private long appuiPrevu;           // heure à laquelle l'appui long doit se déclencher
+    private long finFrappe = -10000;   // dernière lettre frappée
+    private float etendue;             // plus grande distance au point de départ
+    private boolean curseurParti;      // le glissé sur espace a déjà déplacé le curseur
+    private boolean enFrappe;          // la touche suit de près une lettre : on tape vite
     private int popSel;
     private long popTime;
     private int delWords;
@@ -803,23 +808,46 @@ public final class ClavierView extends View {
             case MotionEvent.ACTION_POINTER_DOWN:
                 if (action == MotionEvent.ACTION_DOWN) { attenteId = -1; if (activeId != -1) { cancelTimers(); reset(); } }
                 if (activeId != -1) {
-                    if (mode == M_SWIPE && attenteId == -1 && e.getY(idx) >= stripH) {
+                    if (mode == M_SWIPE && attenteId == -1 && e.getY(idx) >= stripH && !frappeGlissee()) {
                         // l'autre pouce commence déjà : son geste est gardé, un simple contact est ignoré
                         attenteId = e.getPointerId(idx);
                         attente.clear();
                         attente.add(new float[]{e.getX(idx), e.getY(idx)});
                         return true;
                     }
-                    if (mode != M_PRESS || repeating) { // geste en cours : doigt de trop ignoré
+                    // l'autre pouce tape déjà : ce que faisait le premier n'était qu'une touche un peu longue ou un peu glissée
+                    if (mode == M_POPUP) {
+                        int n = popSel;
+                        String s = popChoisi && n >= 0 ? popAlts[n] : null;
+                        boolean rien = popChoisi && n < 0;
+                        Disposition.Key k = downKey;
+                        float x = downX - corrX, y = downY - corrY;
+                        cancelTimers();
+                        reset();
+                        if (s != null) listener.onText(s); else if (!rien) frapper(k, x, y);
+                        start(e.getPointerId(idx), e.getX(idx), e.getY(idx));
+                        return true;
+                    }
+                    if (mode == M_PRESS && repeating || mode == M_CURSOR) {
+                        Disposition.Key k = mode == M_CURSOR && !curseurParti ? downKey : null;
+                        float x = downX - corrX, y = downY - corrY;
+                        cancelTimers();
+                        reset();
+                        if (k != null) frapper(k, x, y);
+                        start(e.getPointerId(idx), e.getX(idx), e.getY(idx));
+                        return true;
+                    }
+                    if (mode != M_PRESS && !(mode == M_SWIPE && frappeGlissee())) { // geste en cours : doigt de trop ignoré
                         if (journal != null) journal.accept("doigt de trop mode " + mode + " en " + lieu(e.getX(idx), e.getY(idx)));
                         return true;
                     }
                     // frappe rapide à deux pouces : on valide la touche précédente tout de suite
                     cancelTimers();
                     Disposition.Key k = downKey;
-                    float x = downX, y = downY;
+                    float x = downX - corrX, y = downY - corrY;
                     reset();
-                    listener.onKey(k, x, y);
+                    live = null;
+                    frapper(k, x, y);
                 }
                 start(e.getPointerId(idx), e.getX(idx), e.getY(idx));
                 break;
@@ -883,6 +911,16 @@ public final class ClavierView extends View {
         for (int i = 1; i < attente.size() && mode != M_NONE; i++) move(attente.get(i)[0], attente.get(i)[1]);
     }
 
+    private void frapper(Disposition.Key k, float x, float y) {
+        if (k.isLetter() || t9Letters(k)) finFrappe = now();
+        listener.onKey(k, x, y);
+    }
+
+    /** Le doigt a dérapé sur sa touche sans aller jusqu'à la suivante : c'est une frappe, pas un mot glissé. */
+    private boolean frappeGlissee() {
+        return etendue < (disp.rowUnits == 4 ? enFrappe ? 0.8f : 0.6f : enFrappe ? 0.95f : 0.7f) * keyW;
+    }
+
     private void cancelTimers() {
         removeCallbacks(longPress);
         removeCallbacks(repeat);
@@ -894,6 +932,8 @@ public final class ClavierView extends View {
         downY = y;
         trailN = 0;
         repeating = false;
+        etendue = 0;
+        enFrappe = now() - finFrappe < 350;
         invalidate();
         // un geste sur la rangée du haut part parfois un peu trop haut
         if (y < stripH - (sugg.isEmpty() ? 0 : 5 * dp)) {
@@ -911,7 +951,10 @@ public final class ClavierView extends View {
         if (!downKey.special && downKey.code != ' ' && disp.rowUnits == 10) { bubble = downKey; bubbleTime = now(); bubbleEnd = 0; }
         feedback();
         addTrail(x, y);
-        postDelayed(longPress, downKey.code == Disposition.DEL ? 380 : prefs.longPress);
+        // en pleine frappe, une touche tenue un peu trop n'est pas un appui long
+        long delai = downKey.code == Disposition.DEL ? 380 : enFrappe ? Math.round(prefs.longPress * 1.35) : prefs.longPress;
+        appuiPrevu = now() + delai;
+        postDelayed(longPress, delai);
     }
 
     private boolean t9Letters(Disposition.Key k) { return disp.name.equals("t9") && k.code >= '2' && k.code <= '9'; }
@@ -922,6 +965,7 @@ public final class ClavierView extends View {
 
     private void move(float x, float y) {
         float ddx = x - downX, d = (float) Math.hypot(ddx, y - downY);
+        etendue = Math.max(etendue, d);
         switch (mode) {
             case M_PRESS:
                 if (downKey.code == Disposition.DEL && prefs.effaceHaut && downY - y > 0.7f * keyH && downY - y > 1.2f * Math.abs(ddx)) {
@@ -936,10 +980,11 @@ public final class ClavierView extends View {
                 }
                 if (repeating) return;
                 addTrail(x, y);
-                if (downKey.code == ' ' && prefs.spaceCursor && Math.abs(ddx) > 0.6f * keyW) {
+                if (downKey.code == ' ' && prefs.spaceCursor && Math.abs(ddx) > (enFrappe ? 1f : 0.6f) * keyW) {
                     cancelTimers();
                     mode = M_CURSOR;
-                    cursorRef = downX + Math.signum(ddx) * 0.3f * keyW;
+                    cursorRef = downX + Math.signum(ddx) * (enFrappe ? 0.7f : 0.3f) * keyW;
+                    curseurParti = false;
                     move(x, y);
                 } else if (downKey.code == Disposition.DEL && prefs.delSwipe && ddx < -0.8f * keyW) {
                     cancelTimers();
@@ -968,7 +1013,7 @@ public final class ClavierView extends View {
                 s = Math.max(0, Math.min(popAlts.length - 1, s));
                 if (popRev) s = popAlts.length - 1 - s;
                 if (y > downY + keyH * 1.5f) s = -1; // glisser vers le bas = annuler
-                if (s != popSel) { popSel = s; invalidate(); }
+                if (s != popSel) { popSel = s; popChoisi = true; invalidate(); }
                 break;
             }
             case M_CURSOR: {
@@ -976,6 +1021,7 @@ public final class ClavierView extends View {
                 int steps = (int) ((x - cursorRef) / step);
                 if (steps != 0) {
                     listener.onCursor(steps);
+                    curseurParti = true;
                     cursorRef += steps * step;
                 }
                 break;
@@ -1026,6 +1072,7 @@ public final class ClavierView extends View {
             pts = java.util.Arrays.copyOf(trail, 2 * trailN);
         }
         int n = trailN;
+        boolean derape = m == M_SWIPE && frappeGlissee();
         String[] alts = popAlts;
         int sel = popSel, dw = delWords;
         boolean rep = repeating, tout = effArme;
@@ -1034,11 +1081,14 @@ public final class ClavierView extends View {
         invalidate();
         switch (m) {
             case M_PRESS:
-                if (!rep && k != null) listener.onKey(k, x0 - corrX, y0 - corrY);
+                if (!rep && k != null) frapper(k, x0 - corrX, y0 - corrY);
                 break;
             case M_SWIPE:
-                if (n >= 3) listener.onSwipe(pts, n);
-                else if (k != null) listener.onKey(k, x0 - corrX, y0 - corrY);
+                if (n >= 3 && !derape) listener.onSwipe(pts, n);
+                else if (k != null) frapper(k, x0 - corrX, y0 - corrY);
+                break;
+            case M_CURSOR:
+                if (!curseurParti && k != null) frapper(k, x0 - corrX, y0 - corrY); // à peine glissé : c'est une espace
                 break;
             case M_POPUP:
                 if (journal != null) journal.accept("appui long en " + lieu(x0, y0));
@@ -1090,6 +1140,12 @@ public final class ClavierView extends View {
 
     private void onLongPressTimer() {
         if (mode != M_PRESS || downKey == null) return;
+        if (now() - appuiPrevu > 24) {
+            // le téléphone était occupé : le doigt est peut-être déjà levé, on laisse passer ce qui attend
+            appuiPrevu = now() + 30;
+            postDelayed(longPress, 30);
+            return;
+        }
         Disposition.Key k = downKey;
         if (k.code == Disposition.DEL) {
             repeating = true;
@@ -1118,6 +1174,7 @@ public final class ClavierView extends View {
         popShift = popX + (popRev ? n - 0.5f : 0.5f) * popCell - downX;
         popY = Math.max(2 * dp, k.y - keyH * 0.98f);
         popSel = 0;
+        popChoisi = false;
         popTime = now();
         bubble = null;
         mode = M_POPUP;

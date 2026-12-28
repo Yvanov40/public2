@@ -1,3 +1,2 @@
-• La lumière qui tourne autour du clavier ne s'allume que quand le micro écoute, et sur tous les thèmes.
-• Sa couleur se choisit pour chaque thème : Réglages, Apparence, « Micro ».
- 
+• Appui long : le chiffre vient en premier, puis les accents.
+• Frappe rapide à deux pouces : une touche tenue un peu trop ou un doigt qui dérape reste une lettre, et la suivante n'est plus perdue.

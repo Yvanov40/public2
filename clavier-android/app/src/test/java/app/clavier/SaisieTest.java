@@ -7,6 +7,22 @@ import java.io.*; import java.util.*; import java.util.concurrent.atomic.*;
 public class SaisieTest {
   ClavierService s; EditText e; InputConnection ic; ClavierView v; int[] sel={0,0}; EditorInfo ei; boolean lent;
   static Dico D;
+  /** Un ou deux doigts posés, dans l'ordre ; a = action, i = doigt concerné. */
+  void doigts(int a,int i,float... p){ int n=p.length/2; MotionEvent.PointerProperties[] pp=new MotionEvent.PointerProperties[n]; MotionEvent.PointerCoords[] pc=new MotionEvent.PointerCoords[n]; for(int j=0;j<n;j++){ pp[j]=new MotionEvent.PointerProperties(); pp[j].id=n==1?i:j; pc[j]=new MotionEvent.PointerCoords(); pc[j].x=p[2*j]; pc[j].y=p[2*j+1]; }
+    long t=SystemClock.uptimeMillis(); MotionEvent m=MotionEvent.obtain(t,t,n==1?a:a|i<<MotionEvent.ACTION_POINTER_INDEX_SHIFT,n,pp,pc,0,0,1,1,0,0,0,0); v.dispatchTouchEvent(m); m.recycle(); }
+  /** Deux touches qui se chevauchent : la première tenue « tenue » ms et glissée de « derape » touche avant la seconde. */
+  void chevauche(int a,int b,int tenue,float derape){ lay(root); Disposition.Key p=k(a),q=k(b); float x=p.cx(),y=p.cy(),dx=derape*v.keyW(); doigts(0,0,x,y); if(derape>0) for(int i=1;i<=4;i++){ idle(8); doigts(2,0,x+dx*i/4,y); } idle(tenue); doigts(5,1,x+dx,y,q.cx(),q.cy()); idle(20); doigts(6,0,x+dx,y,q.cx(),q.cy()); idle(20); doigts(1,1,q.cx(),q.cy()); sync(); idle(30); }
+  /** Frappe rapide : aucune lettre perdue ni changée en signe, chiffre ou mot. */
+  @Test public void frappeRapide(){ Prefs.sp(s).edit().putInt("autocorrect",0).commit(); idle(50); s.onStartInputView(ei,false);
+    chevauche('m','e',60,0); chevauche('r','c',360,0); type("i"); assertEquals("Merci",txt()); // tenue trop longtemps pendant que l'autre pouce tape
+    vide(); chevauche('b','o',20,0.65f); chevauche('n','j',20,0.8f); type("our"); assertEquals("Bonjour",txt()); // dérapages
+    vide(); type("sal"); lay(root); Disposition.Key u=k('u'); ev(0,u.cx(),u.cy()); for(int i=1;i<=4;i++){ idle(8); ev(2,u.cx()+0.8f*v.keyW()*i/4,u.cy()); } ev(1,u.cx()+0.8f*v.keyW(),u.cy()); sync(); idle(30); type("t"); assertEquals("Salut",txt());
+    vide(); type("mai"); ev(0,k('s').cx(),k('s').cy()); idle(380); ev(1,k('s').cx(),k('s').cy()); sync(); idle(30); assertEquals("Mais",txt()); // un peu lent en pleine frappe
+    vide(); idle(1000); ev(0,k('s').cx(),k('s').cy()); org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(500)); idle(0); ev(1,k('s').cx(),k('s').cy()); sync(); idle(30); assertEquals("S",txt()); // téléphone occupé
+    vide(); type("oui"); idle(600); chevauche(Disposition.DEL,'s',420,0); assertTrue(txt(),txt().endsWith("s")); // effacer encore tenu
+    vide(); type("oui"); chevauche(' ','n',20,0.7f); type("on"); assertEquals("Oui non",txt()); // espace dérapée
+    vide(); type("oui "); glide("et"); assertEquals("Oui et",txt());
+    vide(); idle(600); glide("et"); assertEquals("Et",txt()); idle(600); glide("de"); assertEquals("Et de",txt()); }
   @Before public void init() throws Exception {
     s=Robolectric.setupService(Srv.class); e=new EditText(s); e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
     e.setText("",TextView.BufferType.EDITABLE); ei=new EditorInfo(); ic=e.onCreateInputConnection(ei); Srv.ic=ic;
@@ -147,7 +163,8 @@ public class SaisieTest {
   void longue(int code,int pas){ lay(root); Disposition.Key q=k(code); ev(0,q.cx(),q.cy()); idle(500); if(pas!=0){ ev(2,q.cx()+pas*v.keyW(),q.cy()); idle(20); } ev(1,q.cx()+pas*v.keyW(),q.cy()); sync(); idle(50); }
   /** Les signes en appui long, sans perdre les accents ni les chiffres. */
   @Test public void signesLongs(){ type("merci"); longue('b',0); assertEquals("Merci\u00A0!",txt()); e.setText(""); sync(); s.onStartInputView(ei,false);
-    longue('q',0); longue('h',0); assertEquals("@-",txt()); longue('c',0); assertTrue(txt(),txt().toLowerCase().endsWith("ç")); longue('c',1); assertTrue(txt(),txt().contains(":")); longue('z',0); assertTrue(txt(),txt().trim().endsWith("2"));
+    longue('q',0); longue('h',0); assertEquals("@-",txt()); longue('c',0); assertTrue(txt(),txt().toLowerCase().endsWith("ç")); longue('c',1); assertTrue(txt(),txt().contains(":")); longue('z',0); assertTrue(txt(),txt().trim().endsWith("2")); longue('e',0); assertTrue(txt(),txt().trim().endsWith("3")); longue('e',1); assertTrue(txt(),txt().endsWith("é")); longue('o',0); assertTrue(txt(),txt().trim().endsWith("9"));
+    for(Disposition x:new Disposition[]{Disposition.lettres("azerty",false,true,true),Disposition.lettres("qwerty",false,true,true),Disposition.t9()}) for(java.util.List<Disposition.Key> r:x.rows) for(Disposition.Key q:r) if(q.hint!=null&&Character.isDigit(q.hint.charAt(0))) assertEquals(q.label,q.hint,q.alts[0]);
     for(String t:new String[]{"azerty","qwerty","qwertz"}) for(int n=0;n<2;n++){ java.util.HashSet<String> vus=new java.util.HashSet<>(); for(java.util.List<Disposition.Key> r:Disposition.lettres(t,n==1,true,true).rows) for(Disposition.Key q:r) if(q.isLetter()){ assertNotNull(t+q.label,q.hint); assertTrue(q.hint,vus.add(q.hint)); assertTrue(java.util.Arrays.asList(q.alts).contains(q.hint)); } for(String x:"@ # ( ) ! ? : ; / -".split(" ")) assertTrue(t+x,vus.contains(x)||t.startsWith("qw")&&x.equals("/")); assertEquals(n==0,vus.contains("1")); }
     for(java.util.List<Disposition.Key> r:Disposition.lettres("azerty",true,true,false).rows) for(Disposition.Key q:r) assertNull(q.hint); }
   void vide(){ e.setText(""); sync(); sel[0]=sel[1]=0; s.onStartInputView(ei,false); }
