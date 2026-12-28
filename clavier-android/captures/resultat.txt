@@ -1,8 +1,8 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:javaPreCompileRelease
 > Task :app:generateReleaseResValues
-> Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
+> Task :app:checkReleaseAarMetadata
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
 > Task :app:mergeReleaseResources
@@ -44,6 +44,7 @@ RenduTest > ecrans PASSED
 SaisieTest > noteDictee PASSED
 SaisieTest > phraseRemplace PASSED
 RenduTest > gestes PASSED
+RenduTest > signes PASSED
 SaisieTest > phraseChangeEcran PASSED
 RenduTest > themes PASSED
 SaisieTest > ponctuation PASSED
@@ -51,19 +52,19 @@ SaisieTest > dicteeCurseur PASSED
 SaisieTest > deuxPouces PASSED
 SaisieTest > phraseEcranModifie PASSED
 SaisieTest > rapide PASSED
-RenduTest > couleurs PASSED
 SaisieTest > repete PASSED
+RenduTest > couleurs PASSED
 RenduTest > entrainementT9 PASSED
 SaisieTest > messageReel PASSED
+SaisieTest > sansMicroEnBas PASSED
 RenduTest > verre PASSED
 RenduTest > barreEffacer PASSED
-SaisieTest > sansMicroEnBas PASSED
 SaisieTest > dicteeEtPonctuation PASSED
 SaisieTest > panneau PASSED
 SaisieTest > contexteAnnule PASSED
 SaisieTest > secondRegard PASSED
-RenduTest > refletMicro PASSED
 SaisieTest > sansModele PASSED
+RenduTest > refletMicro PASSED
 SaisieTest > t9EspacePrendLeMot PASSED
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
@@ -82,6 +83,7 @@ SaisieTest > dicteeArretGardeTout PASSED
 SaisieTest > espaceApresElision PASSED
 SaisieTest > dicteeEtLettres PASSED
 SaisieTest > swipe PASSED
+SaisieTest > signesLongs PASSED
 SaisieTest > dicteeEffacer PASSED
 SaisieTest > smileyEntier PASSED
 SaisieTest > glisseEnContexte PASSED
@@ -112,10 +114,10 @@ SaisieTest > dicteeRotation PASSED
 SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
 SaisieTest > imagesEnregistrees PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798443373661.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798476412450.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 53s
+BUILD SUCCESSFUL in 56s
 25 actionable tasks: 25 executed
