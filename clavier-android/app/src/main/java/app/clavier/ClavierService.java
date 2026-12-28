@@ -266,6 +266,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         root = new Racine(this);
         root.addView(view, new FrameLayout.LayoutParams(-1, -2));
         refreshLayout();
+        if (micro) view.setDictation(true, ""); // écran tourné pendant la dictée
         updateBadge();
         return root;
     }
@@ -356,6 +357,89 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         Copies x = copies;
         presse.change = x::actualiser;
         root.addView(copies, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    // ---- effacer maintenu : tout le texte
+
+    private static final int BLOC = 4000;
+    private String avantEffacer = "";   // ce qui précédait le curseur quand la touche a été maintenue
+    private String toutEfface;          // de quoi annuler
+    private final Runnable oubli = () -> { oublierEfface(); showSuggestions(); };
+
+    private void oublierEfface() {
+        toutEfface = null;
+        main.removeCallbacks(oubli);
+    }
+
+    private static String texte(CharSequence c) { return c == null ? "" : c.toString(); }
+
+    @Override
+    public boolean onEffacerDebut() {
+        InputConnection ic = ic();
+        if (ic == null) return false;
+        undoTyped = null; // on efface pour de bon : pas de retour à la frappe d'origine
+        avantEffacer = texte(ic.getTextBeforeCursor(BLOC, 0)) + texte(ic.getSelectedText(0));
+        return !avantEffacer.isEmpty() || !texte(ic.getTextAfterCursor(1, 0)).isEmpty();
+    }
+
+    /** Ce que la répétition a déjà effacé entre avant et maintenant. */
+    static String dejaEfface(String avant, String reste) {
+        for (int k = Math.min(avant.length(), reste.length()); k >= 0; k--)
+            if (reste.endsWith(avant.substring(0, k))) return k == 0 && !reste.isEmpty() ? "" : avant.substring(k);
+        return "";
+    }
+
+    @Override
+    public void onEffacerTout() {
+        dictMain();
+        InputConnection ic = ic();
+        if (ic == null) return;
+        ic.beginBatchEdit();
+        ic.finishComposingText();
+        resetWord();
+        t9.setLength(0);
+        t9c = new ArrayList<>();
+        t9i = 0;
+        String choisi = texte(ic.getSelectedText(0));
+        if (!choisi.isEmpty()) ic.commitText("", 1);
+        String b = texte(ic.getTextBeforeCursor(BLOC, 0)), a = texte(ic.getTextAfterCursor(BLOC, 0));
+        StringBuilder tout = new StringBuilder(dejaEfface(avantEffacer, b + choisi));
+        tout.insert(0, choisi);
+        while (!b.isEmpty() || !a.isEmpty()) {
+            ic.deleteSurroundingText(b.length(), a.length());
+            tout.insert(0, b).append(a);
+            String b2 = texte(ic.getTextBeforeCursor(BLOC, 0)), a2 = texte(ic.getTextAfterCursor(BLOC, 0));
+            if (b2.equals(b) && a2.equals(a)) {
+                // l'appli refuse ou garde un reste : on sélectionne tout et on remplace
+                ic.performContextMenuAction(android.R.id.selectAll);
+                ic.commitText("", 1);
+                break;
+            }
+            b = b2;
+            a = a2;
+        }
+        ic.endBatchEdit();
+        avantEffacer = "";
+        past = null;
+        prevRaw = null;
+        undoTyped = null;
+        lastWasSpace = false;
+        if (!password && tout.length() > 0) {
+            toutEfface = tout.toString();
+            main.postDelayed(oubli, 10_000);
+        }
+        updateShift();
+        showSuggestions();
+    }
+
+    private void remettre() {
+        String t = toutEfface;
+        dictMain();
+        InputConnection ic = ic();
+        if (t == null || ic == null) return;
+        ic.commitText(t, 1);
+        updateShift();
+        showSuggestions();
     }
 
     private void collerTexte(String t) {
@@ -457,6 +541,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         resetWord();
         t9.setLength(0);
         undoTyped = null;
+        oublierEfface();
         lastWasSpace = false;
         shift = 0;
         refreshLayout();
@@ -466,6 +551,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         noterCopie(); // copié pendant que le clavier était fermé
         styleWindow();
         checkUpdates();
+        if (suspendu) reprendre();
     }
 
     // ---- thème Verre : la fenêtre du clavier est elle-même la vitre
@@ -575,7 +661,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     @Override
     public void onFinishInputView(boolean finishing) {
         super.onFinishInputView(finishing);
-        stopDictation();
+        if ((micro || suspendu) && tourne()) suspendre(); else stopDictation();
+        oublierEfface();
         closePanel(false);
         saveUser();
         // l'installation ferme le clavier : on attend qu'il ne serve plus
@@ -765,6 +852,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private void computeSuggestions() {
         if (view == null) return;
+        if (toutEfface != null) {
+            if (word.length() == 0 && t9.length() == 0) { view.setSuggestions(java.util.Collections.singletonList("Annuler"), 0); return; }
+            oublierEfface();
+        }
         if (page.equals("t9") && (t9.length() > 0 || word.length() == 0)) {
             if (t9.length() == 0) view.setSuggestions(null, -1);
             else view.setSuggestions(new ArrayList<>(t9c.subList(0, Math.min(3, t9c.size()))), Math.min(t9i, 2));
@@ -1403,6 +1494,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onSuggestion(int i) {
+        if (toutEfface != null && word.length() == 0 && t9.length() == 0) { remettre(); return; }
         dictMain();
         if (page.equals("t9") && t9.length() > 0) {
             if (i < t9c.size()) { t9i = i; t9Show(); t9Key(new Disposition.Key(" ", ' ', 1)); }
@@ -1692,6 +1784,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         dictVider();
         view.setDictation(true, "");
         micro(true);
+        sens = sensEcran();
+        tourneA = -10_000;
+        dictAppli = info == null ? null : info.packageName;
         dictee.start(p.dictLang, p.dictContinuous, p.dictOffline, p.dictEngine);
     }
 
@@ -1709,7 +1804,54 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return false;
     }
 
+    // ---- écran tourné : l'appli se recharge et le clavier se ferme un instant. Le micro reste ouvert,
+    // ce qui est dit attend, et la dictée reprend dès que le clavier revient.
+
+    private int sens = -1;             // sens de l'écran la dernière fois
+    private long tourneA = -10_000;
+    private boolean suspendu;
+    private String dictAppli;
+    private final Runnable abandon = this::stopDictation;
+
+    private int sensEcran() {
+        android.view.Display d = getSystemService(android.hardware.display.DisplayManager.class).getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        return d == null ? 0 : d.getRotation();
+    }
+
+    /** L'écran vient-il de tourner ? */
+    private boolean tourne() {
+        long t = android.os.SystemClock.uptimeMillis();
+        int s = sensEcran();
+        if (s != sens) { sens = s; tourneA = t; }
+        return t - tourneA < 3000;
+    }
+
+    private void suspendre() {
+        if (!suspendu) { dictFiger(); suspendu = true; }
+        main.removeCallbacks(abandon);
+        main.postDelayed(abandon, 2500); // le clavier n'est pas revenu : on ferme le micro
+    }
+
+    private void reprendre() {
+        main.removeCallbacks(abandon);
+        suspendu = false;
+        if (noSuggest || info == null || !java.util.Objects.equals(info.packageName, dictAppli)) { stopDictation(); return; } // autre appli ou mot de passe
+        view.setDictation(micro, "");
+        dictPoser(false);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        if (micro) {
+            if (tourne()) suspendre();
+            else dictFiger();
+        }
+        super.onConfigurationChanged(c); // recrée le clavier, puis onStartInputView
+    }
+
     private void stopDictation() {
+        main.removeCallbacks(abandon);
+        suspendu = false;
         if (dictee != null) dictee.stop();
         micro(false);
         dictVider();
@@ -1793,6 +1935,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     /** L'utilisateur touche au texte pendant la dictée. */
     private void dictMain() {
+        if (toutEfface != null) oubli.run(); // on écrit autre chose : plus rien à annuler
         dictTouche = android.os.SystemClock.uptimeMillis();
         dictVient = "";
         dictFiger();
@@ -1822,7 +1965,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     /** Écrit ce que la dictée a en réserve, sauf si une frappe est en cours. */
     private void dictPoser(boolean force) {
         main.removeCallbacks(dictSuite);
-        if (dictFinals.isEmpty() && dictAttente == null) return;
+        if (suspendu || dictFinals.isEmpty() && dictAttente == null) return;
         InputConnection ic = ic();
         if (ic == null) { dictVider(); return; }
         if (!force) {
@@ -1963,6 +2106,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onStopped(String error) {
+        if (suspendu) { main.postDelayed(() -> onStopped(error), 200); return; } // les derniers mots attendent le clavier
         main.post(() -> {
             dictFinir();
             if (view != null) {

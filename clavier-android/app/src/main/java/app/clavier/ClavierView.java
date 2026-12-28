@@ -37,6 +37,10 @@ public final class ClavierView extends View {
         void onSuggestion(int i);
         void onTool(int code);
         void onStopDictation();
+        /** La touche effacer est maintenue. Vrai s'il y a du texte à effacer : la barre s'affiche. */
+        default boolean onEffacerDebut() { return false; }
+        /** La barre est pleine : on vide tout le champ. */
+        default void onEffacerTout() { }
     }
 
     private Listener listener;
@@ -83,6 +87,7 @@ public final class ClavierView extends View {
     private Disposition.Key downKey;
     private float downX, downY, cursorRef;
     private boolean repeating;
+    private long effDebut; // début de la barre « Tout effacer », 0 sinon
     private float[] trail = new float[512];
     private int trailN;
     private String[] popAlts;
@@ -120,6 +125,14 @@ public final class ClavierView extends View {
     private final Runnable repeat = new Runnable() {
         @Override public void run() {
             if (mode == M_PRESS && downKey != null && downKey.code == Disposition.DEL) {
+                if (effDebut > 0 && now() - effDebut >= 1000L * prefs.effaceDuree) {
+                    mode = M_DONE; // plus rien jusqu'à ce que le doigt se lève
+                    effDebut = 0;
+                    listener.onEffacerTout();
+                    feedback();
+                    invalidate();
+                    return;
+                }
                 listener.onKey(downKey, downX, downY);
                 postDelayed(this, 45);
             }
@@ -356,6 +369,7 @@ public final class ClavierView extends View {
         more |= drawTrail(c, n);
         more |= drawBubble(c, n, anim);
         if (mode == M_POPUP) more |= drawPopup(c, n, anim);
+        if (mode == M_PRESS && effDebut > 0 && downKey != null) { drawEfface(c, n); more = true; }
 
         if (more) postInvalidateOnAnimation(); else lastFrame = 0;
     }
@@ -688,6 +702,25 @@ public final class ClavierView extends View {
         String l = shift > 0 && k.isLetter() ? k.label.toUpperCase(Locale.FRENCH) : k.label;
         text(c, l, cx, bottom - h / 2, h * 0.52f, Palette.alpha(pal.text, a), tfMedium);
         return !held || in < 1 || n - bubbleTime < 130;
+    }
+
+    /** Barre qui se remplit au-dessus de la touche effacer maintenue. */
+    private void drawEfface(Canvas c, long n) {
+        float t = clamp((n - effDebut) / (1000f * prefs.effaceDuree)), a = clamp((n - effDebut) / 180f);
+        float w = 150 * dp, h = 42 * dp, bottom = Math.max(downKey.y - 3 * dp, h + 2 * dp);
+        float x = Math.max(6 * dp, Math.min(getWidth() - w - 6 * dp, downKey.cx() - w / 2)), y = bottom - h;
+        rf.set(x, y, x + w, bottom);
+        shadow(c, 14 * dp, a);
+        pFill.setColor(Palette.alpha(Palette.mix(pal.key, pal.keyPressed, 0.25f), a));
+        c.drawRoundRect(rf, 14 * dp, 14 * dp, pFill);
+        text(c, "Tout effacer", x + w / 2, y + 16 * dp, 14 * dp, Palette.alpha(pal.text, a), tfMedium);
+        float l = x + 13 * dp, r = x + w - 13 * dp, by = y + 29 * dp;
+        rf.set(l, by, r, by + 5 * dp);
+        pFill.setColor(Palette.alpha(pal.text, 0.18f * a));
+        c.drawRoundRect(rf, 2.5f * dp, 2.5f * dp, pFill);
+        rf.set(l, by, l + Math.max(5 * dp, (r - l) * t), by + 5 * dp);
+        pFill.setColor(Palette.alpha(0xFFF0525A, a));
+        c.drawRoundRect(rf, 2.5f * dp, 2.5f * dp, pFill);
     }
 
     /** Ombre douce sous rf. */
@@ -1034,6 +1067,7 @@ public final class ClavierView extends View {
         trailN = 0;
         pressedSlot = -1;
         repeating = false;
+        effDebut = 0;
     }
 
     private void onLongPressTimer() {
@@ -1041,6 +1075,8 @@ public final class ClavierView extends View {
         Disposition.Key k = downKey;
         if (k.code == Disposition.DEL) {
             repeating = true;
+            effDebut = prefs.effaceTout && listener.onEffacerDebut() ? now() : 0;
+            invalidate();
             listener.onKey(k, downX, downY);
             postDelayed(repeat, 60);
             return;

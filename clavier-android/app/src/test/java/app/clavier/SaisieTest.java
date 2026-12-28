@@ -127,6 +127,22 @@ public class SaisieTest {
   @Test public void finDePhrase(){ Tour t=new Tour(); float[] bruit=new float[1600],voix=new float[1600]; java.util.Random r=new java.util.Random(1); for(int i=0;i<1600;i++){ bruit[i]=(float)r.nextGaussian()*.002f; voix[i]=(float)r.nextGaussian()*.05f; }
     for(int i=0;i<50;i++) assertFalse(t.ajouter(bruit,1600)); for(int k=0;k<2;k++){ for(int i=0;i<20;i++) assertFalse(t.ajouter(voix,1600)); for(int i=0;i<10;i++) assertFalse(t.ajouter(bruit,1600)); } int n=0; for(int i=0;i<60;i++) if(t.ajouter(bruit,1600)) n++; assertEquals(1,n); }
   /** Taper sans couper la dictée : le texte provisoire se fige, la suite s'écrit après la frappe. */
+  void tenir(int ms){ lay(root); Disposition.Key q=k(Disposition.DEL); ev(0,q.cx(),q.cy()); for(int i=0;i<ms;i+=20){ idle(20); sync(); } ev(1,q.cx(),q.cy()); sync(); idle(50); }
+  /** Effacer maintenu : la barre pleine vide tout, relâcher avant non, et Annuler remet tout. */
+  @Test public void effacerTout(){ StringBuilder b=new StringBuilder(); for(int i=0;i<900;i++) b.append("ligne ").append(i).append(i%7==0?"\n":" "); String long1=b+"fin."; assertTrue(long1.length()>8000);
+    for(int cas=0;cas<4;cas++){ String t=cas==0?"Bonjour, ça va ? Oui très bien merci et toi, on se voit demain à midi devant la gare ?":cas==3?"court":long1; e.setText(t); int cur=cas==2?t.length()/2:t.length(); e.setSelection(cur); sel[0]=sel[1]=cur; s.onStartInputView(ei,false);
+      tenir(1500); if(cas!=3) assertTrue(txt().length()>t.length()-60&&txt().length()<t.length()); e.setText(t); e.setSelection(cur); sel[0]=sel[1]=cur; s.onStartInputView(ei,false);
+      tenir(3000); assertEquals("",txt()); s.onSuggestion(0); sync(); assertEquals("cas "+cas,t,txt()); }
+    tenir(3000); assertEquals("",txt()); type("oui"); assertEquals("Oui",txt()); assertNull(ReflectionHelpers.getField(s,"toutEfface"));
+    Prefs.sp(s).edit().putBoolean("effaceTout",false).commit(); idle(50); e.setText(long1); e.setSelection(long1.length()); sel[0]=sel[1]=long1.length(); s.onStartInputView(ei,false); tenir(3000); assertTrue(txt().length()>8000); }
+  void dicter(){ Dictee d=new Dictee(s,s); ReflectionHelpers.setField(d,"running",true); ReflectionHelpers.setField(s,"dictee",d); ReflectionHelpers.callInstanceMethod(s,"micro",ReflectionHelpers.ClassParameter.from(boolean.class,true)); ReflectionHelpers.setField(s,"sens",(int)ReflectionHelpers.<Integer>callInstanceMethod(s,"sensEcran")); ReflectionHelpers.setField(s,"dictAppli",ei.packageName); }
+  boolean micro(){ return ReflectionHelpers.<Boolean>getField(s,"micro"); }
+  /** L'écran tourne : la dictée continue ; le clavier se ferme pour de bon : elle s'arrête. */
+  @Test public void dicteeRotation(){ dicter(); s.onPartial("je mange"); sync(); ReflectionHelpers.setField(s,"sens",3); s.onFinishInputView(true); s.onFinishInput(); assertTrue(micro()); s.onPartial("je mange ce soir"); idle(500); assertEquals("Je mange",txt());
+    View n=s.onCreateInputView(); assertNotNull(n); s.onStartInputView(ei,false); idle(1200); sync(); assertTrue(micro()); assertEquals("Je mange ce soir",txt()); s.onFinal("je mange ce soir avec toi"); idle(1200); sync(); assertEquals("Je mange ce soir avec toi",txt()); idle(5000); assertTrue(micro());
+    s.onFinishInputView(true); assertFalse(micro()); }
+  @Test public void dicteeRotationSansRetour(){ dicter(); s.onPartial("je mange"); ReflectionHelpers.setField(s,"sens",3); s.onFinishInputView(true); assertTrue(micro()); idle(3000); assertFalse(micro());
+    dicter(); ReflectionHelpers.setField(s,"sens",3); s.onFinishInputView(true); EditorInfo x=new EditorInfo(); x.inputType=ei.inputType; x.packageName="autre.appli"; s.onStartInputView(x,false); assertFalse(micro()); }
   /** Fenêtre trop courte : le clavier retrouve sa hauteur tout seul, sans insister à l'infini. */
   @Test public void fenetreTropCourte(){ root.requestLayout(); idle(1000); int h=root.getHeight(), w=root.getWidth(); assertEquals(v.getMeasuredHeight()+root.getPaddingBottom(),h);
     root.layout(0,0,w,h-150); assertEquals(h-150,root.getHeight()); idle(600); assertEquals(h,root.getHeight());

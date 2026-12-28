@@ -38,6 +38,7 @@ public class RenduTest {
     v.configure(p("braise"),Disposition.pave(false)); put(); settle(); save(v,"g-pave");
     v.configure(p("ocean"),Disposition.lettres("azerty",false,true)); put(); v.setDictation(true,"je serai là vers midi"); for(int i=0;i<20;i++){v.setRms(8);idle(16);v.draw(new Canvas(Bitmap.createBitmap(9,9,Bitmap.Config.ARGB_8888)));} save(v,"g-dictee");
   }
+  @Test public void barreEffacer() throws Exception{ boolean[] fini={false}; v.setListener(new L(){ public boolean onEffacerDebut(){return true;} public void onEffacerTout(){fini[0]=true;} }); for(int i=0;i<2;i++){ v.configure(p(i==0?"sombre":"clair"),i==0?Disposition.lettres("azerty",false,true):Disposition.t9()); put(); settle(); float x=k(Disposition.DEL).cx(),y=k(Disposition.DEL).cy(); fini[0]=false; ev(0,x,y); idle(1700); save(v,"g-effacer"+i); Assert.assertFalse(fini[0]); idle(1200); Assert.assertTrue(fini[0]); ev(1,x,y); settle(); } }
   @Test public void entrainement() throws Exception{
     Prefs.sp(c).edit().putString("theme","verre").commit(); Entrainement a=Robolectric.buildActivity(Entrainement.class).setup().get(); idle(100); ViewGroup page=(ViewGroup)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
     page.measure(View.MeasureSpec.makeMeasureSpec(1179,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(2300,View.MeasureSpec.EXACTLY)); page.layout(0,0,1179,2300); v=(ClavierView)page.getChildAt(1); settle(); save(page,"t-debut");
