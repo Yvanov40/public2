@@ -76,7 +76,7 @@ public class SaisieTest {
     java.lang.reflect.Field fp=Phrase.class.getDeclaredField("pistes"); fp.setAccessible(true); List<Object> pi=(List<Object>)fp.get(ph); java.lang.reflect.Constructor<?> k=pi.get(0).getClass().getDeclaredConstructors()[0]; k.setAccessible(true); pi.add(k.newInstance(new String[]{"bonne"},0.5));
     glide("nuit"); assertEquals("Ici bonne nuit",txt()); type(" "); assertEquals("Ici bonne nuit ",txt()); }
   @Test public void swipe(){ glide("bonjour"); glide("tout"); glide("monde"); assertEquals("Bonjour tout monde",txt()); type("."); assertEquals("Bonjour tout monde.",txt()); glide("merci"); assertEquals("Bonjour tout monde. Merci",txt()); tap(Disposition.DEL); assertEquals("Bonjour tout monde. ",txt()); }
-  @Test public void espaceAuto(){ glide("bonjour"); type("a"); assertEquals("Bonjour a",txt()); type(" "); glide("tout"); type(","); glide("merci"); type(" "); glide("monde"); assertEquals("Bonjour à tout, merci monde",txt()); hold('e'); assertEquals("Bonjour à tout, merci monde é",txt()); }
+  @Test public void espaceAuto(){ glide("bonjour"); type("a"); assertEquals("Bonjour a",txt()); type(" "); glide("tout"); type(","); glide("merci"); type(" "); glide("monde"); assertEquals("Bonjour à tout, merci monde",txt()); longue('e',1); assertEquals("Bonjour à tout, merci monde é",txt()); }
   @Test public void espaceAutoChiffres(){ glide("dans"); tap(Disposition.SYM); tap('5'); assertEquals("Dans 5",txt()); }
   @Test public void ponctuation(){ type("salut ,"); assertEquals("Salut, ",txt()); type("oui  "); assertEquals("Salut, oui. ",txt()); }
   @Test public void apostrophes(){ glide("cest"); glide("jai"); glide("dabord"); glide("aujourdhui"); assertEquals("C'est j'ai d'abord aujourd'hui",txt()); tap(Disposition.DEL); assertEquals("C'est j'ai d'abord ",txt()); }
@@ -95,7 +95,7 @@ public class SaisieTest {
   @Test public void elision(){ type("j'aime l'eau "); assertEquals("J'aime l'eau ",txt()); }
   @Test public void rapide(){ // annonces de curseur en retard
     type("oui "); lent=true; tap('m'); s.onUpdateSelection(3,3,4,4,-1,-1); lent=true; tap('e'); tap('r'); lent=false; sel[0]=sel[1]=e.getSelectionStart(); type("ci "); assertEquals("Oui merci ",txt()); }
-  @Test public void accent(){ type("zzk"); hold('e'); assertEquals("Zzké",txt()); }
+  @Test public void accent(){ type("zzk"); longue('e',1); assertEquals("Zzké",txt()); }
   @Test public void repete(){ type("oui non peut"); Disposition.Key q=k(Disposition.DEL); ev(0,q.cx(),q.cy()); idle(2000); ev(1,q.cx(),q.cy()); assertEquals("",txt()); }
   @Test public void t9(){ Prefs.sp(s).edit().putBoolean("t9Mode",true).commit(); idle(50); assertEquals("t9",v.disposition().name); for(char c:"2665687".toCharArray()) tap(c); tap(' '); assertEquals("Bonjour ",txt()); }
   @Test public void panneau(){ hold(Disposition.SYM); idle(400); assertNotNull(ReflectionHelpers.getField(s,"panel")); Prefs.sp(s).edit().putString("theme","aurore").commit(); idle(400); assertEquals(2,((ViewGroup)root).getChildCount()); assertEquals("azerty",v.disposition().name); ReflectionHelpers.callInstanceMethod(s,"closePanel",ReflectionHelpers.ClassParameter.from(boolean.class,true)); idle(400); assertEquals(1,((ViewGroup)root).getChildCount()); type("oui"); assertEquals("Oui",txt()); }

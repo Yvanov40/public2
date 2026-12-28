@@ -29,7 +29,7 @@ public class RenduTest {
     for(char ch:w.toCharArray()){ float x=k(ch).cx(),y=k(ch).cy(); for(int i=1;i<=7;i++){ idle(9); ev(2,px+(x-px)*i/7,py+(y-py)*i/7);} px=x;py=y; }
     save(v,"g-swipe"); idle(150); ev(1,px,py); idle(80); save(v,"g-swipefin"); settle(); Assert.assertEquals("[S]",keys.toString()); keys.clear();
     for(int code:new int[]{'e','o','.'}){ ev(0,k(code).cx()+8,k(code).cy()); idle(330); idle(200); save(v,"g-alt"+(char)code); ev(1,k(code).cx()+8,k(code).cy()); settle(); }
-    Assert.assertEquals("[T:é, T:ô, T:?]",keys.toString()); keys.clear();
+    Assert.assertEquals("[T:3, T:9, T:?]",keys.toString()); keys.clear();
     // deux pouces
     v.configure(p("clair"),Disposition.symboles(1)); put(); v.draw(new Canvas(Bitmap.createBitmap(1179,900,Bitmap.Config.ARGB_8888))); idle(110); save(v,"g-page"); settle(); save(v,"g-sym");
     v.configure(p("ocean"),Disposition.t9()); put(); settle(); save(v,"g-t9");
