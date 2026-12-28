@@ -1,4 +1,3 @@
-Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:javaPreCompileRelease
 > Task :app:generateReleaseResValues
 > Task :app:checkReleaseAarMetadata
@@ -20,8 +19,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:bundleReleaseClassesToRuntimeJar
+> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 Note: /home/runner/work/public2/public2/clavier-android/app/src/test/java/app/clavier/SaisieTest.java uses unchecked or unsafe operations.
@@ -29,8 +28,8 @@ Note: Recompile with -Xlint:unchecked for details.
 > Task :app:generateReleaseUnitTestConfig
 > Task :app:testReleaseUnitTest
 RenduTest > entrainement PASSED
-RenduTest > refletVeille PASSED
 SaisieTest > smileys PASSED
+RenduTest > refletVeille PASSED
 SaisieTest > collerImage PASSED
 SaisieTest > phraseReparee PASSED
 SaisieTest > spectrePrecis PASSED
@@ -46,28 +45,36 @@ RenduTest > ecrans PASSED
 SaisieTest > phraseChangeEcran PASSED
 SaisieTest > ponctuation PASSED
 RenduTest > gestes PASSED
-SaisieTest > dicteeCurseur PASSED
 RenduTest > signes PASSED
-SaisieTest > deuxPoints PASSED
+SaisieTest > dicteeCurseur PASSED
 RenduTest > themes PASSED
+SaisieTest > deuxPoints PASSED
 SaisieTest > deuxPouces PASSED
 SaisieTest > phraseEcranModifie PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
-SaisieTest > messageReel PASSED
-SaisieTest > sansMicroEnBas PASSED
 RenduTest > couleurs PASSED
-SaisieTest > dicteeEtPonctuation PASSED
+SaisieTest > messageReel FAILED
+    org.junit.ComparisonFailure: expected:<Tu p[eux aussi mettre les majuscules et améliorer la correction automatique regarde j'ai écrit avec la correction sans reprend]re la > but was:<Tu p[zjw aussi met fre les majuscules et améliorer la correction automatique regarde j'ai écrit avec la correctio
+        at app.clavier.SaisieTest.messageReel(SaisieTest.java:71)
+SaisieTest > sansMicroEnBas PASSED
 RenduTest > entrainementT9 PASSED
+SaisieTest > dicteeEtPonctuation PASSED
 RenduTest > verre PASSED
-SaisieTest > panneau PASSED
 RenduTest > barreEffacer PASSED
-SaisieTest > contexteAnnule PASSED
+SaisieTest > panneau PASSED
+SaisieTest > contexteAnnule FAILED
+    org.junit.ComparisonFailure: expected:<Il faut que tu peu[x] > but was:<Il faut que tu peu[t] >
+        at app.clavier.SaisieTest.contexteAnnule(SaisieTest.java:77)
 SaisieTest > secondRegard PASSED
 SaisieTest > sansModele PASSED
-SaisieTest > t9EspacePrendLeMot PASSED
-SaisieTest > contexte PASSED
+SaisieTest > t9EspacePrendLeMot FAILED
+    java.lang.AssertionError: Bonjour mon ?
+        at app.clavier.SaisieTest.t9EspacePrendLeMot(SaisieTest.java:99)
 RenduTest > refletMicro PASSED
+SaisieTest > contexte FAILED
+    org.junit.ComparisonFailure: expected:<...drait que ça corrige[] les à peu près > but was:<...drait que ça corrige[z] les à peu près >
+        at app.clavier.SaisieTest.contexte(SaisieTest.java:75)
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > t9Ponctuation PASSED
 SaisieTest > erreurPasApprise PASSED
@@ -88,7 +95,10 @@ SaisieTest > signesLongs PASSED
 SaisieTest > dicteeEffacer PASSED
 SaisieTest > smileyEntier PASSED
 SaisieTest > glisseEnContexte PASSED
-SaisieTest > motsRespectes PASSED
+SaisieTest > motsRespectes FAILED
+    org.junit.ComparisonFailure: expected:<On dit ['bonjour'] et wesh mdr stp > but was:<On dit [bonjour] et wesh mdr stp >
+        at app.clavier.SaisieTest.motsRespectes(SaisieTest.java:74)
+SaisieTest > doigtAppris PASSED
 SaisieTest > gesteManquant PASSED
 SaisieTest > themeVerre PASSED
 SaisieTest > dicteeEtSwipe PASSED
@@ -97,7 +107,9 @@ SaisieTest > espaceAuto PASSED
 SaisieTest > dicteeRotationSansRetour PASSED
 SaisieTest > majuscules PASSED
 SaisieTest > historiqueImages PASSED
-SaisieTest > apostrophesTapees PASSED
+SaisieTest > apostrophesTapees FAILED
+    org.junit.ComparisonFailure: expected:<C'est qu['il] j'ai > but was:<C'est qu[i] j'ai >
+        at app.clavier.SaisieTest.apostrophesTapees(SaisieTest.java:67)
 SaisieTest > comprendLaPhrase PASSED
 SaisieTest > corrige PASSED
 SaisieTest > historiqueTextes PASSED
@@ -111,14 +123,28 @@ SaisieTest > dicteeMotCoupe PASSED
 SaisieTest > t9Glisse PASSED
 SaisieTest > lumiereMicro PASSED
 SaisieTest > espaceAutoChiffres PASSED
+SaisieTest > t9Erreurs PASSED
 SaisieTest > dicteeRotation PASSED
 SaisieTest > gesteRetreci PASSED
-SaisieTest > recolleAnnule PASSED
+SaisieTest > recolleAnnule FAILED
+    org.junit.ComparisonFailure: expected:<Oui [m]et fre> but was:<Oui []et fre>
+        at app.clavier.SaisieTest.recolleAnnule(SaisieTest.java:73)
 SaisieTest > imagesEnregistrees PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798477489308.json
+SaisieTest > signesParErreur FAILED
+    org.junit.ComparisonFailure: expected:<Je suis l[à]. Tu viens > but was:<Je suis l[a]. Tu viens >
+        at app.clavier.SaisieTest.signesParErreur(SaisieTest.java:167)
+90 tests completed, 8 failed
+> Task :app:testReleaseUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798486662407.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:testReleaseUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
+* Try:
+> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 1m 5s
+BUILD FAILED in 1m 7s
 25 actionable tasks: 25 executed
