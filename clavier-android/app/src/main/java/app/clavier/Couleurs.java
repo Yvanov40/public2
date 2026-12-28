@@ -15,8 +15,8 @@ import android.widget.TextView;
 /** Les couleurs choisies pour chaque thème, et le petit éditeur des réglages. */
 final class Couleurs {
 
-    static final String[] ROLES = {"fond", "touches", "lettres", "accent", "reflets"};
-    private static final String[] NOMS = {"Fond", "Touches", "Lettres", "Accent", "Reflets"};
+    static final String[] ROLES = {"fond", "touches", "lettres", "accent", "reflets", "micro"};
+    private static final String[] NOMS = {"Fond", "Touches", "Lettres", "Accent", "Reflets", "Micro"};
     private static final int[] PROPOSEES = {
             0xFFFFFFFF, 0xFFB8BECB, 0xFF5B6270, 0xFF22252E, 0xFF000000,
             0xFFF25F5C, 0xFFFF9466, 0xFFFFC857, 0xFFB5E36B, 0xFF4CC38A, 0xFF5BD5F5,
@@ -52,6 +52,7 @@ final class Couleurs {
             case "touches": return p.key;
             case "lettres": return p.text;
             case "accent": return p.accent;
+            case "micro": return p.micro;
             default: return p.reflet;
         }
     }
@@ -66,7 +67,7 @@ final class Couleurs {
         Pastille[] active = {null};
         for (int i = 0; i < ROLES.length; i++) {
             String role = ROLES[i];
-            if (role.equals("reflets") && !p.verre) continue;
+            if ((role.equals("reflets") || role.equals("micro")) && !p.verre) continue;
             LinearLayout col = ui.col();
             col.setGravity(Gravity.CENTER_HORIZONTAL);
             Pastille d = new Pastille(ui.c, actuelle(p, role), role.equals(ouvert) ? p.accent : 0, p.dim);
@@ -81,6 +82,11 @@ final class Couleurs {
         }
         carte.addView(r);
         if (active[0] != null) {
+            if (ouvert.equals("micro")) {
+                TextView h = ui.text("La lumière prend cette couleur tant que le micro écoute.", 13, p.dim, false);
+                h.setPadding(0, ui.px(8), 0, 0);
+                carte.addView(h);
+            }
             String k = cle(theme, ouvert);
             LinearLayout l = ui.row();
             for (int x : PROPOSEES) {

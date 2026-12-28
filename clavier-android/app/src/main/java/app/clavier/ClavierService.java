@@ -447,7 +447,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private Vitre.Fond fond;
     private Palette vitreDe; // couleurs avec lesquelles la vitre a été faite
     private Vitre.Reflet reflet;
-    private boolean refletAnime;
+    private boolean refletAnime, micro;
+
+    /** Le micro écoute, ou plus : la lumière du thème Verre le montre. */
+    private void micro(boolean oui) {
+        micro = oui;
+        if (reflet != null) reflet.micro(oui);
+    }
+
     private java.util.function.Consumer<Boolean> flou;
 
     private boolean flouPossible() {
@@ -497,6 +504,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             refletAnime = anime;
             decor.setForeground(reflet);
         }
+        reflet.micro(micro);
         reflet.reveiller();
         Vitre.Reflet r = reflet;
         view.pulse = anime ? r::toucher : null;
@@ -1657,6 +1665,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (dictee == null) dictee = new Dictee(this, this);
         dictVider();
         view.setDictation(true, "");
+        micro(true);
         dictee.start(p.dictLang, p.dictContinuous, p.dictOffline, p.dictEngine);
     }
 
@@ -1676,6 +1685,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private void stopDictation() {
         if (dictee != null) dictee.stop();
+        micro(false);
         dictVider();
         InputConnection ic = ic();
         if (ic != null) ic.finishComposingText();
@@ -1684,13 +1694,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onStopDictation() {
-        if (dictee != null && dictee.terminer()) return; // les derniers mots arrivent, puis onStopped
+        if (dictee != null && dictee.terminer()) { micro(false); return; } // les derniers mots arrivent, puis onStopped
         if (dictee != null) dictee.stop();
         dictFinir();
     }
 
     /** Fin voulue : tout ce qui a été compris est écrit, un mot en cours de frappe reste en cours. */
     private void dictFinir() {
+        micro(false);
         if (view != null) dictPoser(true);
         dictFiger();
         dictVider();
@@ -1734,7 +1745,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     @Override
     public void onFinal(String text) {
-        view.setDictation(dictee != null && dictee.running(), "");
+        boolean suite = dictee != null && dictee.running();
+        if (!suite) micro(false);
+        view.setDictation(suite, "");
         dictFinals.add(text);
         dictAttente = null;
         dictPoser(false);

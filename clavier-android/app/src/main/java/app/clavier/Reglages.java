@@ -134,6 +134,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         Vitre.Reflet r = new Vitre.Reflet(dp, sp.getBoolean("anim", true), p);
         cadre.setBackground(new Vitre.Fond(dp, 0.6f, p));
         cadre.setForeground(r);
+        r.micro("micro".equals(couleur)); // on voit la couleur que l'on règle
         apercu.pulse = r::toucher;
     }
 

@@ -75,17 +75,18 @@ final class Vitre {
         private final float dp;
         private final boolean anime;
         private final float[] pos = new float[2];
-        private SweepGradient tour;
-        private RadialGradient halo;
+        // [0] : couleur habituelle ; [1] : le micro écoute
+        private final SweepGradient[] tour = new SweepGradient[2];
+        private final RadialGradient[] halo = new RadialGradient[2];
+        private final int[] teintes;
+        private boolean micro;
+        private float voix; // passage d'une couleur à l'autre, de 0 à 1
         private float t = 0.03f, elan, allure = 1;   // place sur le bord (0 à 1), élan donné par la frappe, vitesse
         private long derniere, activite;
         private boolean prevu;
 
-        private final int clair, coeur;
-
         Reflet(float dp, boolean anime, Palette p) {
-            clair = p.reflet & 0xFFFFFF;
-            coeur = Palette.mix(p.reflet, 0xFFFFFFFF, 0.3f) & 0xFFFFFF;
+            teintes = new int[]{p.reflet, p.micro};
             this.dp = dp;
             this.anime = anime;
             trait.setStyle(Paint.Style.STROKE);
@@ -97,6 +98,14 @@ final class Vitre {
             activite = SystemClock.uptimeMillis();
             elan = Math.min(1, elan + 0.35f);
             if (!prevu) { derniere = 0; invalidateSelf(); }
+        }
+
+        /** Le micro écoute, ou plus : la lumière change de couleur en douceur, et ne s'endort pas tant qu'il écoute. */
+        void micro(boolean oui) {
+            if (oui == micro) return;
+            micro = oui;
+            if (!anime) voix = oui ? 1 : 0;
+            reveiller();
         }
 
         void reveiller() { activite = SystemClock.uptimeMillis(); derniere = 0; invalidateSelf(); }
@@ -112,17 +121,21 @@ final class Vitre {
             bord.addRoundRect(r, k, k, Path.Direction.CW);
             mesure.setPath(bord, true);
             // cercle unité, étiré ensuite aux dimensions de la plaque
-            int v = clair;
-            tour = new SweepGradient(0, 0,
-                    new int[]{0xFFFFFFFF, 0xD0000000 | v, 0x50000000 | v, v, v, 0x50000000 | v, 0xD0000000 | v, 0xFFFFFFFF, 0xD0000000 | v, 0x50000000 | v, v, v, 0x50000000 | v, 0xD0000000 | v, 0xFFFFFFFF},
-                    new float[]{0, 0.035f, 0.085f, 0.14f, 0.36f, 0.415f, 0.465f, 0.5f, 0.535f, 0.585f, 0.64f, 0.86f, 0.915f, 0.965f, 1});
-            halo = new RadialGradient(0, 0, 1, new int[]{0x30000000 | coeur, 0x10000000 | coeur, coeur}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP);
+            for (int i = 0; i < 2; i++) {
+                int v = teintes[i] & 0xFFFFFF, coeur = Palette.mix(teintes[i], 0xFFFFFFFF, 0.3f) & 0xFFFFFF;
+                tour[i] = new SweepGradient(0, 0,
+                        new int[]{0xFFFFFFFF, 0xD0000000 | v, 0x50000000 | v, v, v, 0x50000000 | v, 0xD0000000 | v, 0xFFFFFFFF, 0xD0000000 | v, 0x50000000 | v, v, v, 0x50000000 | v, 0xD0000000 | v, 0xFFFFFFFF},
+                        new float[]{0, 0.035f, 0.085f, 0.14f, 0.36f, 0.415f, 0.465f, 0.5f, 0.535f, 0.585f, 0.64f, 0.86f, 0.915f, 0.965f, 1});
+                halo[i] = new RadialGradient(0, 0, 1, new int[]{0x30000000 | coeur, 0x10000000 | coeur, coeur}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP);
+            }
         }
 
         private void avancer() {
             long n = SystemClock.uptimeMillis();
             float dt = derniere == 0 ? 0 : Math.min(60, n - derniere);
             derniere = n;
+            if (micro) activite = n;
+            voix += ((micro ? 1 : 0) - voix) * (1 - (float) Math.exp(-dt / 220f));
             float but = n - activite < VEILLE ? 1 : 0;
             allure += (but - allure) * (1 - (float) Math.exp(-dt / 700f));
             elan *= (float) Math.exp(-dt / 450f);
@@ -131,7 +144,7 @@ final class Vitre {
         }
 
         @Override public void draw(Canvas c) {
-            if (tour == null) return;
+            if (tour[0] == null) return;
             if (anime) avancer();
             float cx = r.centerX(), cy = r.centerY(), w = r.width() / 2, h = r.height() / 2;
             mesure.getPosTan(t * mesure.getLength(), pos, null);
@@ -144,9 +157,14 @@ final class Vitre {
             for (int i = -1; i <= 1; i += 2) {
                 m.setScale(g, g);
                 m.postTranslate(cx + i * x, cy + i * y);
-                halo.setLocalMatrix(m);
-                lueur.setShader(halo);
-                c.drawCircle(cx + i * x, cy + i * y, g, lueur);
+                for (int q = 0; q < 2; q++) {
+                    float part = q == 0 ? 1 - voix : voix;
+                    if (part < 0.01f) continue;
+                    halo[q].setLocalMatrix(m);
+                    lueur.setShader(halo[q]);
+                    lueur.setAlpha(Math.round(255 * part));
+                    c.drawCircle(cx + i * x, cy + i * y, g, lueur);
+                }
             }
             c.restoreToCount(s);
 
@@ -160,18 +178,22 @@ final class Vitre {
             m.setRotate((float) Math.toDegrees(Math.atan2(y / h, x / w)));
             m.postScale(w, h);
             m.postTranslate(cx, cy);
-            tour.setLocalMatrix(m);
-            trait.setShader(tour);
             float f = 1 + 0.5f * elan;
-            trait.setAlpha(46);
-            trait.setStrokeWidth(8.5f * dp * f);
-            c.drawPath(bord, trait);
-            trait.setAlpha(95);
-            trait.setStrokeWidth(4 * dp * f);
-            c.drawPath(bord, trait);
-            trait.setAlpha(235);
-            trait.setStrokeWidth(1.7f * dp);
-            c.drawPath(bord, trait);
+            for (int q = 0; q < 2; q++) {
+                float part = q == 0 ? 1 - voix : voix;
+                if (part < 0.01f) continue;
+                tour[q].setLocalMatrix(m);
+                trait.setShader(tour[q]);
+                trait.setAlpha(Math.round(46 * part));
+                trait.setStrokeWidth(8.5f * dp * f);
+                c.drawPath(bord, trait);
+                trait.setAlpha(Math.round(95 * part));
+                trait.setStrokeWidth(4 * dp * f);
+                c.drawPath(bord, trait);
+                trait.setAlpha(Math.round(235 * part));
+                trait.setStrokeWidth(1.7f * dp);
+                c.drawPath(bord, trait);
+            }
             trait.setAlpha(255);
 
             if (anime && isVisible() && (allure > 0.02f || elan > 0.02f)) {
