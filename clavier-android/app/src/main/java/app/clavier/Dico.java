@@ -927,7 +927,7 @@ public final class Dico {
     }
 
     /** Après « tu », « ils »… : verbe à une autre personne, ou « on » pour « ont ». */
-    private boolean impossible(int i, int ctx) {
+    boolean impossible(int i, int ctx) {
         if ((ctx & STRICT) == 0) return false;
         if ((ctx & 32) != 0 && (words[i].equals("on") || words[i].equals("son"))) return true;
         return (role[i] & 63) != 0 && (role[i] & ctx & 63) == 0 && (role[i] & 1024) == 0;

@@ -28,18 +28,18 @@ final class Frappe {
 
     // part de la fréquence du mot et de la phrase dans le coût ; le reste : prudences, en puissances de 10
     static double partMot = 0.2, partPhrase = 0.85, inconnu = 0.7, neuf = 0.0;
-    static double accent = 0.15, juste = 1.0, memeLettres = 0.4, base = 0.5, revoir = 0.7, reviserLettres = 0.3;
+    static double accent = 0.15, juste = 1.3, memeLettres = 0.4, base = 0.5, revoir = 0.7, reviserLettres = 0.3;
     static double colle = 1.0, pointVoulu = 2.6, pointRate = 0.7, oubliEspace = 1.4;
-    static double court = 0.35, parLettre = 0.75;
+    static double court = 0.35, parLettre = 0.75, bizarre = 0.5, normal = 6, personne = 2.5, sur = 2.4;
 
     /** Un calcul : le dictionnaire, la phrase, et l'état de la phrase devant le mot. */
     private static final class Ici {
         final Dico d; final Langue lm; final int ctx; final long[] etat;
         Ici(Dico d, Langue lm, String avant) { this.d = d; this.lm = lm; ctx = d.context(avant); etat = lm.etat(avant); }
         double mot(int i) {
-            double c = d.cost(i) / 100.0, q = lm.brut(etat, d.words[i], d.accord(i, ctx));
+            double c = d.cost(i) / 100.0 + (d.impossible(i, ctx) ? personne : 0), q = lm.brut(etat, d.words[i], d.accord(i, ctx));
             if (Double.isNaN(q)) return (partMot + partPhrase) * c + inconnu;
-            return partMot * c + partPhrase * q + (1 - partMot) * (d.cost(i) - d.cb[i]) / 100.0;
+            return (d.impossible(i, ctx) ? personne : 0) + partMot * d.cost(i) / 100.0 + partPhrase * q + (1 - partMot) * (d.cost(i) - d.cb[i]) / 100.0;
         }
     }
 
@@ -54,16 +54,29 @@ final class Frappe {
     private static List<Lu> lectures(Dico d, String low, float[][] pos, float[][] centers, double budget, int max, int ctx) {
         List<Lu> r = new ArrayList<>();
         String nm = Dico.norm(low);
-        boolean nu = low.equals(nm);
+        boolean nu = low.equals(nm), connu = d.known(low) && !d.impossible(d.indexOf(low), ctx);
+        double etrange = d.novel(nm);
         for (Dico.Cand c : d.fuzzy(Dico.raw(low), pos, centers, budget, max, ctx)) {
             if (c.w.endsWith("'") && !low.endsWith("'")) continue; // « l' » n'est pas un mot entier
             double f = d.fautes(c, ctx) + (c.kind == 3 ? d.crude(c.idx) : 0);
             boolean memes = d.norms[c.idx].equals(nm);
-            if (memes) f = c.w.equalsIgnoreCase(low) ? 0 : nu || low.indexOf('\'') >= 0 && Dico.norm(low).equals(low.replace("'", "")) ? accent : 1.6;
-            if (f > court + parLettre * nm.length()) continue; // « lol » n'est pas « il » : trop de fautes pour si peu de lettres
+            if (memes && !low.startsWith("'")) f = c.w.equalsIgnoreCase(low) ? 0 : nu || low.indexOf('\'') >= 0 && Dico.norm(low).equals(low.replace("'", "")) ? accent : 1.6;
+            // « lol » n'est pas « il » : trop de fautes pour si peu de lettres, sauf si la suite de lettres est très étrange (« pzjw ») ou juste incomplète
+            if (f > court + parLettre * nm.length() + bizarre * Math.max(0, etrange - normal) && !(f < 3 && dans(nm, d.norms[c.idx]))) continue;
+            if (connu && !memes && f > sur) continue; // un mot juste ne change que pour une touche voisine
             r.add(new Lu(c.idx, f));
         }
         return r;
+    }
+
+    /** Un vrai mot, courant et possible ici : « fre » ou « ça corrigez » n'en sont pas. */
+    private static boolean sur(Dico d, int i, int ctx) { return i >= 0 && d.cost(i) < 480 && !d.impossible(i, ctx); }
+
+    /** Les lettres de a sont-elles toutes dans b, dans l'ordre ? */
+    private static boolean dans(String a, String b) {
+        int i = 0;
+        for (int j = 0; j < b.length() && i < a.length(); j++) if (a.charAt(i) == b.charAt(j)) i++;
+        return i == a.length();
     }
 
     private static boolean lettres(String low) {
@@ -86,12 +99,14 @@ final class Frappe {
         if (level <= 0 || typed.isEmpty() || typed.length() > 40) return null;
         String low = typed.toLowerCase(Locale.ROOT).replace('’', '\''), nm = Dico.norm(low);
         if (nm.isEmpty() || !lettres(low)) return null;
+        if (low.length() > 2 && low.startsWith("'") && low.endsWith("'") && d.known(Dico.core(low))) return null; // mot entre apostrophes
         double doux = level >= 2 ? 0 : 0.2;
         if (av != null && !texte.equals(av.debut + av.out + av.sep)) av = null;
         if (av != null && !lettres(av.raw.toLowerCase(Locale.ROOT))) av = null;
         float[][] pos = Dico.places(typed, taps, centers);
         Ici ici = new Ici(d, lm, texte);
         int ti = d.indexOf(low);
+        boolean connu = sur(d, ti, ici.ctx), mot = ti >= 0 && !d.impossible(ti, ici.ctx);
         double budget = majuscule ? 1.9 : Math.max(5.2, Math.min(8, 0.72 * nm.length()));
         double tel = ti >= 0 ? ici.mot(ti) : inconnu(d, low); // écrit tel quel
         if (low.startsWith("'")) tel += 2;
@@ -105,14 +120,14 @@ final class Frappe {
         double fautesSeul = 9;
         for (Lu l : lus) {
             if (l.i == ti) continue;
-            double v = l.f + ici.mot(l.i) + doux + (d.norms[l.i].equals(nm) ? ti < 0 ? 0 : memeLettres : ti < 0 ? base : juste);
+            double v = l.f + ici.mot(l.i) + doux + (d.norms[l.i].equals(nm) ? ti < 0 ? 0 : memeLettres : mot ? juste : base);
             if (v < seul) { seul = v; fautesSeul = l.f; }
             if (v < best) { best = v; out = d.words[l.i]; }
         }
         int repris = 0;
 
         // espace oubliée, ou touche d'à côté à la place
-        if (ti < 0 && nm.length() >= 4 && !majuscule && fautesSeul > 0.4 && pos.length == low.length()) {
+        if (!connu && nm.length() >= 4 && !majuscule && fautesSeul > 0.4 && pos.length == low.length()) {
             for (int k = 1; k < low.length(); k++) {
                 char ch = low.charAt(k);
                 if (ch == '-' || low.charAt(k - 1) == '-') continue;
@@ -153,12 +168,12 @@ final class Frappe {
             String wa = av.out + "'";
             Ici la = new Ici(d, lm, av.debut + wa);
             double v = ti >= 0 ? la.mot(ti) : inconnu(d, low);
-            String mot = ti >= 0 ? d.words[ti] : low;
+            String suite = ti >= 0 ? d.words[ti] : low;
             for (Lu l : lus) {
                 double x = l.f + la.mot(l.i) + (d.norms[l.i].equals(nm) ? 0 : base);
-                if (x < v) { v = x; mot = d.words[l.i]; }
+                if (x < v) { v = x; suite = d.words[l.i]; }
             }
-            return new Dico.Fix(wa + mot, av.out.length() + 1);
+            return new Dico.Fix(wa + suite, av.out.length() + 1);
         }
 
         // le mot d'avant : à revoir, à recoller, ou séparé par un signe qui devait être une espace
@@ -167,7 +182,7 @@ final class Frappe {
             Ici la = new Ici(d, lm, av.debut);
             String al = av.raw.toLowerCase(Locale.ROOT).replace('’', '\''), ao = av.out.toLowerCase(Locale.ROOT), an = Dico.norm(al);
             int ai = d.indexOf(ao);
-            boolean simple = ao.indexOf(' ') < 0;
+            boolean simple = ao.indexOf(' ') < 0 && !al.startsWith("'");
             if (av.choix == null) {
                 av.choix = new ArrayList<>();
                 if (simple && !an.isEmpty()) av.choix = d.fuzzy(Dico.raw(al), Dico.places(av.raw, av.taps, centers), centers, 3.6, 14, la.ctx);
@@ -184,7 +199,7 @@ final class Frappe {
             // recoller
             String joint = an + nm;
             boolean colles = d.bestByNorm.containsKey(joint);
-            if (simple && joint.length() <= 24 && (colles || (ti < 0 || ai < 0 || !al.equals(ao) && !an.equals(Dico.norm(ao)) || nm.length() == 1 || an.length() == 1))) {
+            if (simple && joint.length() <= 24 && (colles || (!connu || ai < 0 || !al.equals(ao) && !an.equals(Dico.norm(ao)) || nm.length() == 1 || an.length() == 1))) {
                 char[] ra = Dico.raw(al), rb = Dico.raw(low), t = Arrays.copyOf(ra, ra.length + 1 + rb.length);
                 t[ra.length] = ' ';
                 System.arraycopy(rb, 0, t, ra.length + 1, rb.length);
@@ -225,7 +240,7 @@ final class Frappe {
                     for (int k = 0; k < lus.size() && k < 14; k++) {
                         Lu l = lus.get(k);
                         if (l.i == ti) continue;
-                        v = va + passe + l.f + lb.mot(l.i) + doux + (d.norms[l.i].equals(nm) ? ti < 0 ? 0 : memeLettres : ti < 0 ? base : juste);
+                        v = va + passe + l.f + lb.mot(l.i) + doux + (d.norms[l.i].equals(nm) ? ti < 0 ? 0 : memeLettres : mot ? juste : base);
                         if (v < limite) { limite = v; out = wa + " " + d.words[l.i]; repris = av.out.length() + 1; }
                     }
                 }
