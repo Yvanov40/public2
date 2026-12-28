@@ -67,6 +67,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private boolean manualShift, capManual;
     private Dico.Past past;               // mot précédent, revu quand on connaît le suivant
     private float[] lastTap;
+    private Frappe.Avant avant;           // mot tapé juste avant, avec le modèle de phrases
+    private float[] signeTap;             // où le doigt a touché l'espace, le point ou la virgule
+    private Doigt doigt = new Doigt();    // de quel côté tombent les doigts
+    private int doigtMots;
     private List<Dico.Cand> swipeCands;
     private final Phrase phrase = new Phrase(); // les derniers mots glissés, encore réparables
     private float[] decodedPts;            // tracé qu'on vient de lire, en unités de touche
@@ -170,6 +174,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             t9Commit(false);
             page = p.t9Mode ? "t9" : "lettres";
         }
+        if ("reset".equals(key)) { doigt = new Doigt(); if (view != null) view.doigt = doigt; }
         if ("reset".equals(key) && dico() != null) {
             dico().clearLearning();
             saveUser();
@@ -260,6 +265,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     public View onCreateInputView() {
         view = new ClavierView(this);
         view.setListener(this);
+        doigt = Doigt.lire(getSharedPreferences("geste", MODE_PRIVATE).getString("doigt", null));
+        view.doigt = doigt;
         panel = null;
         emojis = null;
         copies = null;
@@ -421,6 +428,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         ic.endBatchEdit();
         avantEffacer = "";
         past = null;
+        avant = null;
         prevRaw = null;
         undoTyped = null;
         lastWasSpace = false;
@@ -449,6 +457,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         ic.commitText(t, 1);
         undoTyped = null;
         past = null;
+        avant = null;
         prevRaw = null;
         lastWasSpace = false;
         updateShift();
@@ -464,6 +473,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         ic.commitText(colle ? e : " " + e, 1);
         undoTyped = null;
         past = null;
+        avant = null;
         prevRaw = null;
         lastWasSpace = false;
     }
@@ -823,6 +833,13 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (d == null || noCorrect || wordSwiped || typed.isEmpty() || allUp(typed)) return null;
         String before = null;
         if (ctx < 0) { before = textBeforeWord(); ctx = d.context(before); }
+        Langue lm = phrases();
+        if (lm != null) {
+            if (before == null) before = textBeforeWord();
+            fix = Frappe.corriger(d, lm, typed, tapArray(), view.centers(), before, avantDans(before), p.autocorrect, capManual);
+            if (fix != null && !fix.merge && applyCase(fix.out, firstUp(typed), false).equals(typed)) fix = null;
+            return fix;
+        }
         String prev = null;
         if (prevRaw != null) {
             if (before == null) before = textBeforeWord();
@@ -833,6 +850,27 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return fix;
     }
 
+    /** Le mot tapé juste avant, s'il est toujours là et n'est suivi que d'un signe. */
+    private Frappe.Avant avantDans(String before) {
+        int n = before.length() - 1;
+        if (avant == null || n < avant.out.length() || " .,".indexOf(before.charAt(n)) < 0 || !before.startsWith(avant.out, n - avant.out.length())) return null;
+        return avant = Frappe.suivi(avant, before.substring(0, n - avant.out.length()), before.charAt(n), signeTap);
+    }
+
+    /** Le mot gardé dit où les doigts tombent vraiment : les zones de touche suivront. */
+    private void apprendreDoigt(String typed, String out, float[][] t) {
+        if (noLearn || t == null || typed.length() != out.length() || !p.doigt || !dico().known(out)) return;
+        float[][] c = view.centers();
+        float m = view.milieu();
+        for (int i = 0; i < t.length; i++) {
+            String l = Dico.norm(out.substring(i, i + 1));
+            int k = l.length() == 1 ? l.charAt(0) - 'a' : -1;
+            if (k < 0 || k > 25 || t[i] == null || Float.isNaN(c[k][0]) || Math.abs(t[i][0] - c[k][0]) + Math.abs(t[i][1] - c[k][1]) < 1e-3) continue; // position inventée
+            doigt.apprendre(t[i][0] + doigt.x(t[i][0], m), t[i][1] + doigt.y(t[i][0], m), c[k][0], c[k][1], m);
+        }
+        if (++doigtMots % 8 == 0) getSharedPreferences("geste", MODE_PRIVATE).edit().putString("doigt", doigt.ecrire()).apply();
+    }
+
     /** Choix du swipe, si le mot écrit en vient (sinon l'utilisateur a choisi lui-même : on n'y touche plus). */
     private List<Dico.Cand> pastCands(String out) {
         List<Dico.Cand> l = swipeCands;
@@ -840,7 +878,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     private String fixText(Dico.Fix f, String typed) {
-        return applyCase(f.out, f.merge ? firstUp(prevOut) : firstUp(typed), false);
+        return applyCase(f.out, f.merge ? firstUp(f.repris > 0 && avant != null ? avant.out : prevOut) : firstUp(typed), false);
     }
 
     private void showSuggestions() {
@@ -890,7 +928,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             return;
         }
         Dico.Fix f = currentFix();
-        List<Dico.Cand> cands = d.suggest(typed, tapArray(), view.centers(), 1.0, 8, Math.max(ctx, 0));
+        List<Dico.Cand> cands = phrases() == null ? d.suggest(typed, tapArray(), view.centers(), 1.0, 8, Math.max(ctx, 0))
+                : phrases().ranger(d, d.suggest(typed, tapArray(), view.centers(), 1.0, 24, 0), textBeforeWord());
         lastCands = cands;
         String auto = f == null ? null : fixText(f, typed);
         List<String> out = new ArrayList<>();
@@ -918,8 +957,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private String commitWord(boolean correct) {
         if (word.length() == 0) return "";
         InputConnection ic = ic();
-        String typed = word.toString();
+        String typed = word.toString(), tape = typed;
         String out = typed;
+        float[][] doigts = tapArray();
         main.removeCallbacks(suggest);
         Dico.Fix f = correct ? currentFix() : null;
         if (f != null) out = fixText(f, typed);
@@ -927,6 +967,11 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             // « met fre » : on efface aussi le mot d'avant et son espace
             String before = prevOut + " ";
             ic.setComposingText("", 1);
+            if (f.repris > 0) {
+                CharSequence b = ic.getTextBeforeCursor(f.repris, 0);
+                before = b == null ? "" : b.toString();
+                if (!noLearn) for (String w : before.split("[ .,]")) dico().unused(w);
+            }
             ic.deleteSurroundingText(before.length(), 0);
             typed = before + typed;
         }
@@ -936,7 +981,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
         Dico.Past me = f != null && f.merge || capManual || noCorrect || allUp(typed) || out.contains(" ") || out.contains("'") && !wordSwiped && f == null ? null
                 : new Dico.Past(typed, out, wordSwiped ? null : tapArray(), Math.max(ctx, 0), wordSwiped ? pastCands(out) : null);
-        if (past != null && correct && ic != null && dico() != null && !(f != null && f.merge) && !(wordSwiped && past.swiped != null)) {
+        if (past != null && correct && ic != null && dico() != null && !(f != null && f.merge) && !(wordSwiped && past.swiped != null) && !(phrases() != null && !wordSwiped && past.swiped == null)) {
             // « ou est » → « où est » : le mot qu'on vient d'écrire éclaire celui d'avant
             String better = dico().revise(past, out, view.centers(), p.autocorrect);
             CharSequence b = better == null ? null : ic.getTextBeforeCursor(past.out.length() + 1 + out.length(), 0);
@@ -959,9 +1004,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 typed = t;
                 out = e[1];
                 me = null;
+                doigts = null;
             }
         }
         past = me;
+        avant = correct && !wordSwiped && !noCorrect ? Frappe.avant(tape, out, f != null && f.merge ? null : doigts, "") : null;
+        if (correct && !wordSwiped && ic != null && dico() != null) apprendreDoigt(tape, out, doigts);
         if (!out.equals(typed)) { undoTyped = typed; undoCorrected = out; } else undoTyped = null;
         if (!noLearn && dico() != null) for (String w : out.split(" ")) { if (wordSwiped) dico().usedAuto(w); else dico().used(w, false); }
         if (wordSwiped && correct) adapter(word.toString());
@@ -983,9 +1031,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (k.isLetter() || page.equals("t9") && k.code >= '2' && k.code <= '9') dictAvantLettre();
         else if (k.code != Disposition.SHIFT) dictMain();
         if (k.code == Disposition.EMOJI) { openEmojis(); return; }
-        if (page.equals("t9")) { t9Key(k); return; }
+        if (page.equals("t9")) { t9Tap = new float[]{x / view.uniteX(), y / view.uniteY()}; t9Key(k); return; }
         int code = k.code;
         lastTap = page.equals("lettres") ? toUnits(x, y) : null;
+        if (code == ' ' || code == '.' || code == ',') signeTap = lastTap;
         switch (code) {
             case Disposition.SHIFT: {
                 long now = System.currentTimeMillis();
@@ -1216,7 +1265,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         if (ic == null) return;
         lastWasSpace = false;
-        past = null; // l'utilisateur revient en arrière : on ne retouche plus ce qui est écrit
+        past = null;
+        avant = null; // l'utilisateur revient en arrière : on ne retouche plus ce qui est écrit
         prevRaw = null;
         if (undoTyped != null && word.length() == 0) {
             // annuler la correction automatique : on remet ce qui avait été tapé
@@ -1391,6 +1441,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             ic.deleteSurroundingText(queue.length(), 0);
             ic.commitText(neuf, 1);
             past = null;
+            avant = null;
             undoTyped = null;
         }
         String w = g[g.length - 1];
@@ -1541,7 +1592,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             return;
         }
         prevRaw = null;
-        past = null; // choisi à la main
+        past = null;
+        avant = null; // choisi à la main
         ic.setComposingText(w, 1);
         ic.finishComposingText();
         ic.commitText(" ", 1);
@@ -1667,7 +1719,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 t9Avant = av == null ? "" : av.toString();
                 t9Ctx = dico() == null ? 0 : dico().context(t9Avant);
             }
+            if (t9.length() == 0) t9Taps.clear();
+            undoTyped = null;
             t9.append((char) code);
+            t9Taps.add(t9Tap);
             t9i = 0;
             t9Show();
             return;
@@ -1705,6 +1760,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             case Disposition.DEL:
                 if (t9.length() > 0) {
                     t9.setLength(t9.length() - 1);
+                    if (t9Taps.size() > t9.length()) t9Taps.remove(t9Taps.size() - 1);
                     t9i = 0;
                     if (t9.length() == 0) { ic.commitText("", 1); t9c.clear(); showSuggestions(); updateShift(); }
                     else t9Show();
@@ -1737,11 +1793,17 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private boolean t9FirstUpper;
     private int t9Ctx;
     private String t9Avant = "";
+    private float[] t9Tap;
+    private final ArrayList<float[]> t9Taps = new ArrayList<>();
+    private List<Dico.Cand> t9Lus = new ArrayList<>(); // mots possibles, sans compter la phrase
+    private String t9CodeAvant = "", t9MotAvant = "";   // mot validé juste avant
 
     private void t9Show() {
         Dico d = dico();
         if (t9.length() == 1) t9FirstUpper = shift > 0;
-        List<String> c = d == null ? new ArrayList<>() : phrases() == null ? d.t9(t9.toString(), 12, t9Ctx) : Dico.noms(phrases().ranger(d, d.t9c(t9.toString(), 40), t9Avant), 12);
+        t9Lus = d == null || phrases() == null ? new ArrayList<>() : p.autocorrect == 0 ? d.t9c(t9.toString(), 40)
+                : Frappe.t9(d, t9.toString(), t9Taps.size() == t9.length() ? t9Taps.toArray(new float[0][]) : null, view.centers(), 60);
+        List<String> c = d == null ? new ArrayList<>() : phrases() == null ? d.t9(t9.toString(), 12, t9Ctx) : Dico.noms(phrases().ranger(d, t9Lus, t9Avant), 12);
         if (c.isEmpty()) {
             // pas de mot connu : on garde le dernier et on complète avec la 1re lettre de la touche
             String prev = t9c.isEmpty() ? "" : t9c.get(Math.min(t9i, t9c.size() - 1));
@@ -1759,7 +1821,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         // complétion : on n'écrit que le début correspondant aux touches (le mot entier est dans la barre)
         String w = t9c.get(t9i);
-        if (ic != null) ic.setComposingText(w.substring(0, Math.min(w.length(), t9.length())), 1);
+        boolean corrige = !t9Lus.isEmpty() && !Dico.t9code(Dico.norm(w)).startsWith(t9.toString()); // une touche était fausse : le mot en entier
+        if (ic != null) ic.setComposingText(corrige ? w : w.substring(0, Math.min(w.length(), t9.length())), 1);
         if (shift == 1 && t9.length() == 1) { shift = 0; view.setShift(0); }
         showSuggestions();
     }
@@ -1770,11 +1833,38 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         InputConnection ic = ic();
         String w = t9c.isEmpty() ? "" : t9c.get(Math.min(t9i, t9c.size() - 1));
         if (!whole && w.length() > t9.length()) w = w.substring(0, t9.length());
+        undoTyped = null;
+        String recolle = null;
         if (ic != null) {
+            ic.beginBatchEdit();
+            if (whole && phrases() != null && p.autocorrect > 0 && !t9Lus.isEmpty()) {
+                ic.setComposingText("", 1);
+                CharSequence cs = ic.getTextBeforeCursor(80, 0);
+                String b = cs == null ? "" : cs.toString();
+                int n = b.length() - 1 - t9MotAvant.length();
+                if (t9i == 0 && !t9MotAvant.isEmpty() && n >= 0 && b.startsWith(t9MotAvant, n) && " .".indexOf(b.charAt(b.length() - 1)) >= 0)
+                    recolle = Frappe.t9Recolle(dico(), phrases(), b.substring(0, n), t9CodeAvant, t9MotAvant, b.charAt(b.length() - 1), t9.toString(), w);
+                if (recolle != null) { // « bon jour » : l'espace ou le point n'était pas voulu
+                    ic.deleteSurroundingText(b.length() - n, 0);
+                    if (!noLearn) dico().unused(t9MotAvant);
+                    undoTyped = b.substring(n) + w;
+                    w = undoCorrected = applyCase(recolle, firstUp(t9MotAvant), false);
+                    phrase.vider();
+                } else {
+                    // le nouveau mot éclaire aussi ceux d'avant
+                    swipe.ctx = 0;
+                    String g = enPhrase(ic, new ArrayList<>(t9Lus));
+                    if (t9i == 0) w = applyCase(g, t9FirstUpper, w.length() > 1 && allUp(w)); else phrase.imposer(w);
+                }
+            } else phrase.vider();
             ic.setComposingText(w, 1);
             ic.finishComposingText();
+            ic.endBatchEdit();
         }
+        t9CodeAvant = !whole ? "" : recolle != null ? t9CodeAvant + t9 : t9.toString();
+        t9MotAvant = whole && t9i == 0 ? w : "";
         if (!noLearn && dico() != null && w.length() > 0) dico().used(w, false);
+        t9Taps.clear();
         t9.setLength(0);
         t9c = new ArrayList<>();
         t9i = 0;
@@ -2025,6 +2115,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (t9.length() > 0) t9Commit(true);
         undoTyped = null;
         past = null;
+        avant = null;
         prevRaw = null;
         lastWasSpace = false;
         showSuggestions();

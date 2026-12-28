@@ -161,6 +161,17 @@ public class SaisieTest {
     d=ReflectionHelpers.callInstanceMethod(s,"commands",ReflectionHelpers.ClassParameter.from(String.class,"ça va ? oui! à 10 point d'interrogation non?! voir https://a.fr/x?b=1")); assertEquals("ça va"+N+"? Oui"+N+"! À 10"+N+"? Non"+N+"?! Voir https://a.fr/x?b=1",d);
     t9On(); vide(); for(char c:"26656".toCharArray()) tap(c); tap(' '); for(int i=0;i<3;i++) tap(Disposition.T9_PUNCT); assertEquals("Bonjour"+N+"?",txt()); tap(Disposition.T9_PUNCT); assertEquals("Bonjour"+N+"!",txt()); tap(Disposition.T9_PUNCT); assertEquals("Bonjour'",txt()); Prefs.sp(s).edit().putBoolean("t9Mode",false).commit(); idle(50);
     Prefs.sp(s).edit().putBoolean("espaceDeux",false).commit(); idle(50); vide(); type("nom"); s.onText(":"); s.onText("?"); assertEquals("Nom:?",txt()); }
+  void toucher(String t,float dx,float dy){ for(char c:t.toCharArray()){ lay(root); Disposition.Key q=k(c); float x=q.cx()+dx*v.keyW(),y=q.cy()+dy*v.keyH(); ev(0,x,y); idle(30); ev(1,x,y); sync(); idle(30); } }
+  /** Espace ou point tapé par erreur : au milieu d'un mot, ou à la place d'une espace. */
+  @Test public void signesParErreur(){ type("bon jour "); assertEquals("Bonjour ",txt()); tap(Disposition.DEL); assertEquals("Bon jour",txt()); vide(); type("je vais.au marché".replace("é","e")+" "); assertEquals("Je vais au marché ",txt());
+    vide(); type("on arrive dem.ain "); assertEquals("On arrive demain ",txt()); vide(); type("va sur google.fr "); assertTrue(txt(),txt().toLowerCase().contains("google.fr")); vide(); type("je suis la. tu viens "); assertEquals("Je suis là. Tu viens ",txt());
+    for(String t:new String[]{"on se voit demain a la gare","il est pas la","tu as un peu de temps","je vais bien merci"}){ vide(); type(t+" "); assertEquals(t.replace(" ",""),Dico.norm(txt()).replace(" ","")); assertEquals(t.split(" ").length,txt().trim().split(" ").length); } }
+  /** T9 : une touche ratée, un mot coupé, et un mot éclairé par le suivant. */
+  @Test public void t9Erreurs(){ t9On(); vide(); for(char c:"2665587".toCharArray()) tap(c); tap(' '); assertEquals("Bonjour ",txt()); vide(); for(char c:"266 5687 ".toCharArray()) tap(c); assertEquals("Bonjour ",txt()); tap(Disposition.DEL); assertTrue(txt(),txt().trim().contains(" "));
+    vide(); for(String w:"on se voit demain a la gare".split(" ")){ for(char c:w.toCharArray()) tap(Dico.T9.charAt(c-'a')); tap(' '); } assertEquals("On se voit demain à la gare ",txt()); }
+  /** Les doigts tombent toujours trop bas : au bout d'un moment les zones de touche suivent, même en T9 et après oubli. */
+  @Test public void doigtAppris(){ for(int i=0;i<12;i++){ vide(); toucher("bonjour tout le monde merci beaucoup ",0,0.3f); } Doigt d=ReflectionHelpers.getField(s,"doigt"); assertTrue(d.ecrire(),d.y(2,5)>0.15&&d.y(8,5)>0.15&&Math.abs(d.x(2,5))<0.08); vide(); toucher("bonjour",0,0.62f); assertEquals("Bonjour",txt());
+    assertNotNull(s.getSharedPreferences("geste",0).getString("doigt",null)); Prefs.sp(s).edit().putLong("reset",5).commit(); idle(50); d=ReflectionHelpers.getField(s,"doigt"); assertEquals(0,d.y(2,5),0); }
   /** Fenêtre trop courte : le clavier retrouve sa hauteur tout seul, sans insister à l'infini. */
   @Test public void fenetreTropCourte(){ root.requestLayout(); idle(1000); int h=root.getHeight(), w=root.getWidth(); assertEquals(v.getMeasuredHeight()+root.getPaddingBottom(),h);
     root.layout(0,0,w,h-150); assertEquals(h-150,root.getHeight()); idle(600); assertEquals(h,root.getHeight());

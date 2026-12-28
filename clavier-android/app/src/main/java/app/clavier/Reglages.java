@@ -236,6 +236,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         hint(c, "Effacer juste après une correction la retire.");
         ui.toggle(c, "autoCap", "Majuscule en début de phrase", null, true);
         ui.toggle(c, "doubleSpace", "Double espace pour un point", null, true);
+        ui.toggle(c, "doigt", "Touches qui s'adaptent à vos doigts", "Si vous tapez toujours un peu à côté, les zones se décalent sans que rien ne bouge à l'écran", true);
         ui.toggle(c, "swapPunct", "Ponctuation collée au mot", "« mot , » devient « mot, »", true);
         ui.toggle(c, "espaceDeux", "Espace avant : ; ? !", "« Ça va ? » et non « Ça va? ». Pas dans les heures ni les liens.", true);
         ui.toggle(c, "recapture", "Reprendre le mot en effaçant", "Pour le corriger avec les suggestions", true);

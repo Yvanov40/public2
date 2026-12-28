@@ -293,6 +293,19 @@ public final class ClavierView extends View {
     }
 
     /** Unité des tracés : une touche du clavier complet, même en T9 (la précision du doigt ne dépend pas de la taille des touches). */
+    /** Milieu des touches, dans la même unité que centers(). */
+    float milieu() { return keyW == 0 ? 5 : (areaX + areaW / 2) / keyW; }
+
+    /** Décalage habituel des doigts : les zones de touche le suivent, sans que rien ne bouge à l'écran. */
+    Doigt doigt;
+    private float corrX, corrY;
+
+    private void corriger(float x) {
+        boolean oui = doigt != null && prefs.doigt && disp.letters && disp.rowUnits == 10 && keyW > 0;
+        corrX = oui ? doigt.x(x / keyW, milieu()) * keyW : 0;
+        corrY = oui ? doigt.y(x / keyW, milieu()) * keyH : 0;
+    }
+
     public float uniteX() { return disp != null && disp.rowUnits == 4 ? (getWidth() - 6 * dp) / 10 : keyW; }
     public float uniteY() { return disp != null && disp.rowUnits == 4 ? rowH : keyH; }
 
@@ -903,7 +916,8 @@ public final class ClavierView extends View {
             return;
         }
         if (reduced() && (x < areaX - 2 * dp || x > areaX + areaW + 2 * dp)) { mode = M_PANEL; return; }
-        downKey = keyAt(x, y);
+        corriger(x);
+        downKey = keyAt(x - corrX, y - corrY);
         if (downKey == null) { mode = M_NONE; return; }
         mode = M_PRESS;
         pageX = x;
@@ -1019,11 +1033,11 @@ public final class ClavierView extends View {
         invalidate();
         switch (m) {
             case M_PRESS:
-                if (!rep && k != null) listener.onKey(k, x0, y0);
+                if (!rep && k != null) listener.onKey(k, x0 - corrX, y0 - corrY);
                 break;
             case M_SWIPE:
                 if (n >= 3) listener.onSwipe(pts, n);
-                else if (k != null) listener.onKey(k, x0, y0);
+                else if (k != null) listener.onKey(k, x0 - corrX, y0 - corrY);
                 break;
             case M_POPUP:
                 if (journal != null) journal.accept("appui long en " + lieu(x0, y0));

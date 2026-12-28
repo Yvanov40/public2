@@ -135,6 +135,21 @@ public final class Langue {
         return poids * c - dejaCompte * u - g;
     }
 
+    /** -log10 de la probabilité d'écrire ce mot ici (NaN s'il n'est pas connu du modèle), aidée par la grammaire. */
+    synchronized double brut(long[] etat, String mot, double gram) {
+        long e = etat[0];
+        int n = (int) etat[1];
+        double c = 0;
+        for (int w : mots(mot)) {
+            if (w == 1) return Double.NaN;
+            c += cout(e, n, w);
+            if (gram != 0) { c -= gram * (vu ? accord : accordNeuf); gram = 0; }
+            e = (e << 16 | w) & 0xffffffffffffL;
+            n = Math.min(3, n + 1);
+        }
+        return c;
+    }
+
     /** Range des candidats (coût sans contexte) selon la phrase. */
     public List<Dico.Cand> ranger(Dico d, List<Dico.Cand> l, CharSequence avant) {
         long[] e = etat(avant);

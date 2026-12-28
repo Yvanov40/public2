@@ -630,6 +630,9 @@ public final class Dico {
     }
 
     /** Position du doigt pour chaque caractère de raw(typed) ; null si inconnue. */
+    /** Ce que ce mot a coûté en fautes de frappe, sans sa fréquence ni le contexte donné à fuzzy(). */
+    double fautes(Cand c, int ctx) { return Math.max(0, c.cost - cost(c.idx) / 100.0 + bonus(c.idx, ctx) - (c.kind == 3 ? crude(c.idx) : 0)); }
+
     static float[][] places(String typed, float[][] taps, float[][] centers) {
         ArrayList<float[]> l = new ArrayList<>();
         boolean ok = taps != null && taps.length == typed.length();
@@ -659,7 +662,13 @@ public final class Dico {
     /** Coût de la touche visée c quand le doigt a fait t au point p. */
     private static double sub(char t, float[] p, int c, float[][] centers) {
         if (t - 'a' == c) return 0;
-        if (t == ' ') return "cvbnx".indexOf('a' + c) >= 0 ? 1.7 : FAR;
+        if (t == ' ') {
+            if (p == null || centers == null || Float.isNaN(centers[c][0])) return "cvbnx".indexOf('a' + c) >= 0 ? 1.7 : FAR;
+            // barre d'espace, point ou virgule : juste sous la dernière rangée
+            float dx = p[0] - centers[c][0], dy = p[1] - centers[c][1], bas = p[1] - centers['n' - 'a'][1] - 1;
+            double d2 = dx * dx + dy * dy;
+            return d2 > 2.6 ? FAR : Math.min(FAR, 0.5 + 1.1 * Math.max(0, d2 - bas * bas));
+        }
         int ti = t - 'a';
         boolean own = ti >= 0 && ti < 26 && centers != null && !Float.isNaN(centers[ti][0]);
         if (p == null) {
@@ -754,14 +763,16 @@ public final class Dico {
     public static final class Fix {
         public final String out;
         public final boolean merge;
+        int repris; // caractères déjà écrits à remplacer aussi
         Fix(String out, boolean merge) { this.out = out; this.merge = merge; }
+        Fix(String out, int repris) { this(out, repris > 0); this.repris = repris; }
         @Override public String toString() { return out + (merge ? " (recollé)" : ""); }
     }
 
     /** Plus le mot est long, plus on peut accepter de fautes. */
     private static double maxEdit(String nm) { return Math.max(5.2, Math.min(8, 0.72 * nm.length())); }
 
-    private static String core(String low) {
+    static String core(String low) {
         int a = 0, b = low.length();
         while (a < b && low.charAt(a) == '\'') a++;
         while (b > a && low.charAt(b - 1) == '\'') b--;
@@ -984,7 +995,7 @@ public final class Dico {
     }
 
     /** Morceau crédible d'un mot à couper en deux. */
-    private Integer piece(String s) {
+    Integer piece(String s) {
         if (s.length() == 1 && !s.equals("a") && !s.equals("à") && !s.equals("y")) return null;
         Integer i = exact.get(s);
         if (i == null) i = bestByNorm.get(s);
@@ -1042,6 +1053,17 @@ public final class Dico {
         for (int i = nMain; i < n; i++) if (cb[i] < 2000 && t9[i].startsWith(code)) addT9(c, i, code, ctx);
         c.sort((a, b) -> Double.compare(a.cost, b.cost));
         return c;
+    }
+
+    /** Ajoute les mots qui font exactement ce code, avec un surcoût. */
+    void t9Exact(String code, double plus, List<Cand> r) {
+        int lo = 0, hi = byT9.length;
+        while (lo < hi) {
+            int m = (lo + hi) >>> 1;
+            if (t9[byT9[m]].compareTo(code) < 0) lo = m + 1; else hi = m;
+        }
+        for (int k = lo; k < byT9.length && t9[byT9[k]].equals(code); k++) r.add(new Cand(words[byT9[k]], byT9[k], cost(byT9[k]) / 100.0 + plus + crude(byT9[k]), 3));
+        for (int i = nMain; i < n; i++) if (cb[i] < 2000 && t9[i].equals(code)) r.add(new Cand(words[i], i, cost(i) / 100.0 + plus, 3));
     }
 
     private void addT9(ArrayList<Cand> c, int i, String code, int ctx) {
