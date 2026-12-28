@@ -3,3 +3,4 @@
 • T9 : une touche ratée ne fait plus perdre le mot, et le mot suivant corrige celui d'avant.
 • Les touches s'adaptent à vos doigts si vous tapez toujours un peu à côté. Réglable dans Tous les réglages > Frappe.
  
+ 

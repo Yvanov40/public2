@@ -30,7 +30,7 @@ final class Frappe {
     static double partMot = 0.2, partPhrase = 0.85, inconnu = 0.7, neuf = 0.0;
     static double accent = 0.15, juste = 1.3, memeLettres = 0.4, base = 0.5, revoir = 0.7, reviserLettres = 0.3;
     static double colle = 1.0, pointVoulu = 2.6, pointRate = 0.7, oubliEspace = 1.4;
-    static double court = 0.35, parLettre = 0.75, bizarre = 0.5, normal = 6, personne = 2.5, sur = 2.4;
+    static double court = 0.35, parLettre = 0.75, bizarre = 0.5, normal = 6, personne = 2.5, sur = 2.4, tapeJuste = 2;
 
     /** Un calcul : le dictionnaire, la phrase, et l'état de la phrase devant le mot. */
     private static final class Ici {
@@ -55,6 +55,7 @@ final class Frappe {
         List<Lu> r = new ArrayList<>();
         String nm = Dico.norm(low);
         boolean nu = low.equals(nm), connu = d.known(low) && !d.impossible(d.indexOf(low), ctx);
+        boolean courant = connu && d.cost(d.indexOf(low)) < 480;
         double etrange = d.novel(nm);
         for (Dico.Cand c : d.fuzzy(Dico.raw(low), pos, centers, budget, max, ctx)) {
             if (c.w.endsWith("'") && !low.endsWith("'")) continue; // « l' » n'est pas un mot entier
@@ -63,7 +64,7 @@ final class Frappe {
             if (memes && !low.startsWith("'")) f = c.w.equalsIgnoreCase(low) ? 0 : nu || low.indexOf('\'') >= 0 && Dico.norm(low).equals(low.replace("'", "")) ? accent : 1.6;
             // « lol » n'est pas « il » : trop de fautes pour si peu de lettres, sauf si la suite de lettres est très étrange (« pzjw ») ou juste incomplète
             if (f > court + parLettre * nm.length() + bizarre * Math.max(0, etrange - normal) && !(f < 3 && dans(nm, d.norms[c.idx]))) continue;
-            if (connu && !memes && f > sur) continue; // un mot juste ne change que pour une touche voisine
+            if (connu && !memes && (f > sur || courant && d.norms[c.idx].length() != nm.length())) continue; // un mot juste ne change que pour une touche voisine
             r.add(new Lu(c.idx, f));
         }
         return r;
@@ -106,7 +107,7 @@ final class Frappe {
         float[][] pos = Dico.places(typed, taps, centers);
         Ici ici = new Ici(d, lm, texte);
         int ti = d.indexOf(low);
-        boolean connu = sur(d, ti, ici.ctx), mot = ti >= 0 && !d.impossible(ti, ici.ctx);
+        boolean connu = sur(d, ti, ici.ctx), mot = ti >= 0 ? !d.impossible(ti, ici.ctx) : d.bestByNorm.containsKey(nm); // juste, ou juste sans ses accents
         double budget = majuscule ? 1.9 : Math.max(5.2, Math.min(8, 0.72 * nm.length()));
         double tel = ti >= 0 ? ici.mot(ti) : inconnu(d, low); // écrit tel quel
         if (low.startsWith("'")) tel += 2;
@@ -190,7 +191,7 @@ final class Frappe {
             double fa = 0;
             List<Lu> as = new ArrayList<>();
             for (Dico.Cand c : av.choix) {
-                double f = d.norms[c.idx].equals(an) ? c.w.equalsIgnoreCase(al) ? 0 : al.equals(an) ? accent : 1.6 : d.fautes(c, la.ctx) + (d.known(al) ? 0.8 : 0);
+                double f = d.norms[c.idx].equals(an) ? c.w.equalsIgnoreCase(al) ? 0 : al.equals(an) ? accent : 1.6 : d.fautes(c, la.ctx) + (d.bestByNorm.containsKey(an) ? tapeJuste : 0);
                 if (c.idx == ai) fa = f; else as.add(new Lu(c.idx, f));
             }
             double avant = fa + (ai >= 0 ? la.mot(ai) : simple ? inconnu(d, al) : 8); // coût du mot d'avant tel qu'il est
