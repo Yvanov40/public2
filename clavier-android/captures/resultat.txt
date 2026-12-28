@@ -1,9 +1,9 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:javaPreCompileRelease
 > Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
-> Task :app:checkReleaseAarMetadata
 > Task :app:packageReleaseResources
 > Task :app:mergeReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
@@ -13,9 +13,9 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:processReleaseManifest
 > Task :app:javaPreCompileReleaseUnitTest
 > Task :app:mergeReleaseShaders
+> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseAssets
 > Task :app:processReleaseUnitTestJavaRes
-> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
@@ -38,37 +38,43 @@ SaisieTest > microEnHaut PASSED
 SaisieTest > elision PASSED
 SaisieTest > effacerTout PASSED
 SaisieTest > dicteeHorsLigne PASSED
-SaisieTest > accent PASSED
+SaisieTest > accent FAILED
+    org.junit.ComparisonFailure: expected:<Zzk[é]> but was:<Zzk[3]>
+        at app.clavier.SaisieTest.accent(SaisieTest.java:98)
 SaisieTest > annule PASSED
-SaisieTest > noteDictee PASSED
-SaisieTest > phraseRemplace PASSED
-SaisieTest > phraseChangeEcran PASSED
 RenduTest > ecrans PASSED
+SaisieTest > noteDictee PASSED
+SaisieTest > frappeRapide PASSED
+RenduTest > gestes FAILED
+    org.junit.ComparisonFailure: expected:<[T:[é, T:ô], T:?]> but was:<[T:[3, T:9], T:?]>
+        at app.clavier.RenduTest.gestes(RenduTest.java:32)
+RenduTest > signes PASSED
+SaisieTest > phraseRemplace PASSED
+RenduTest > themes PASSED
+SaisieTest > phraseChangeEcran PASSED
 SaisieTest > ponctuation PASSED
 SaisieTest > dicteeCurseur PASSED
-RenduTest > gestes PASSED
 SaisieTest > deuxPoints PASSED
-RenduTest > signes PASSED
 SaisieTest > deuxPouces PASSED
-RenduTest > themes PASSED
 SaisieTest > phraseEcranModifie PASSED
 SaisieTest > rapide PASSED
+RenduTest > couleurs PASSED
 SaisieTest > repete PASSED
+RenduTest > entrainementT9 PASSED
+RenduTest > verre PASSED
+RenduTest > barreEffacer PASSED
 SaisieTest > messageReel PASSED
 SaisieTest > sansMicroEnBas PASSED
 SaisieTest > dicteeEtPonctuation PASSED
-RenduTest > couleurs PASSED
 SaisieTest > panneau PASSED
-RenduTest > entrainementT9 PASSED
 SaisieTest > contexteAnnule PASSED
-RenduTest > verre PASSED
 SaisieTest > secondRegard PASSED
-RenduTest > barreEffacer PASSED
 SaisieTest > sansModele PASSED
 SaisieTest > t9EspacePrendLeMot PASSED
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > t9Ponctuation PASSED
+RenduTest > refletMicro PASSED
 SaisieTest > erreurPasApprise PASSED
 SaisieTest > reprise2 PASSED
 SaisieTest > t9Melange PASSED
@@ -77,7 +83,6 @@ SaisieTest > lumiereThemes PASSED
 SaisieTest > dicteeSilence PASSED
 SaisieTest > dicteeT9 PASSED
 SaisieTest > largeur PASSED
-RenduTest > refletMicro PASSED
 SaisieTest > apostrophes PASSED
 SaisieTest > t9 PASSED
 SaisieTest > maj PASSED
@@ -95,7 +100,9 @@ SaisieTest > gesteManquant PASSED
 SaisieTest > themeVerre PASSED
 SaisieTest > dicteeEtSwipe PASSED
 SaisieTest > doigtDecale PASSED
-SaisieTest > espaceAuto PASSED
+SaisieTest > espaceAuto FAILED
+    org.junit.ComparisonFailure: expected:<...à tout, merci monde [é]> but was:<...à tout, merci monde [3]>
+        at app.clavier.SaisieTest.espaceAuto(SaisieTest.java:79)
 SaisieTest > dicteeRotationSansRetour PASSED
 SaisieTest > majuscules PASSED
 SaisieTest > historiqueImages PASSED
@@ -119,10 +126,18 @@ SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
 SaisieTest > imagesEnregistrees PASSED
 SaisieTest > signesParErreur PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798494886377.json
+92 tests completed, 3 failed
+> Task :app:testReleaseUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798495185571.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:testReleaseUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
+* Try:
+> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 1m 21s
+BUILD FAILED in 1m 10s
 25 actionable tasks: 25 executed
