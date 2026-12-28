@@ -248,8 +248,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         c = card("Gestes");
         ui.toggle(c, "spaceCursor", "Glisser sur espace déplace le curseur", null, true);
         ui.toggle(c, "delSwipe", "Glisser effacer vers la gauche", "Efface plusieurs mots d'un coup", true);
-        ui.toggle(c, "effaceTout", "Maintenir effacer vide tout le texte", "Quand la petite barre est pleine. Relâchez avant pour l'éviter ; « Annuler » remet le texte.", true);
-        ui.slider(c, "effaceDuree", "Durée de la barre", 1, 6, 2, " s");
+        ui.toggle(c, "effaceHaut", "Glisser effacer vers le haut", "Efface tout le texte. Redescendez avant de relâcher pour l'éviter ; « Annuler » remet le texte.", true);
         hint(c, "Appuis longs : ?123 pour les réglages rapides, espace pour changer de clavier, majuscule pour la bloquer, entrée pour aller à la ligne.");
 
         c = card("Une main");

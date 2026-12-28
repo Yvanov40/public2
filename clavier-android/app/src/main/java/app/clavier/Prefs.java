@@ -8,8 +8,8 @@ public final class Prefs {
     public String layout, theme, dictLang, dictEngine, presseImages;
     public boolean doigt, espaceDeux, signes, numberRow, digitHints, swipe, trail, autoSpace, swipeDeleteWord, autoCap, doubleSpace,
             preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
-            dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, effaceTout, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec, ia, presse;
-    public int effaceDuree, keyHeight, vibrate, longPress, autocorrect, oneHandWidth, largeur, swipeFreq, swipeShape, swipeTol, bottomPad, radius, vitre;
+            dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, effaceHaut, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec, ia, presse;
+    public int keyHeight, vibrate, longPress, autocorrect, oneHandWidth, largeur, swipeFreq, swipeShape, swipeTol, bottomPad, radius, vitre;
 
     public static SharedPreferences sp(Context c) {
         return c.getSharedPreferences("reglages", Context.MODE_PRIVATE);
@@ -55,8 +55,7 @@ public final class Prefs {
         p.majInstall = s.getBoolean("majInstall", false);
         p.presse = s.getBoolean("presse", true);
         p.presseImages = s.getString("presseImages", "copiees");
-        p.effaceTout = s.getBoolean("effaceTout", true);
-        p.effaceDuree = s.getInt("effaceDuree", 2);
+        p.effaceHaut = s.getBoolean("effaceHaut", true);
         p.ia = s.getBoolean("ia", true);
         p.rec = s.getBoolean("rec", false);
         p.vitre = s.getInt("vitre", 40);

@@ -37,9 +37,9 @@ public final class ClavierView extends View {
         void onSuggestion(int i);
         void onTool(int code);
         void onStopDictation();
-        /** La touche effacer est maintenue. Vrai s'il y a du texte à effacer : la barre s'affiche. */
+        /** Avant « tout effacer ». Vrai s'il y a du texte à effacer. */
         default boolean onEffacerDebut() { return false; }
-        /** La barre est pleine : on vide tout le champ. */
+        /** Glissé vers le haut depuis effacer : on vide tout le champ. */
         default void onEffacerTout() { }
     }
 
@@ -82,12 +82,13 @@ public final class ClavierView extends View {
     private static final String[] TOOL_I = {Icones.REGLAGES, Icones.UNE_MAIN, Icones.T9, Icones.COLLER, Icones.MICRO};
 
     // gestes
-    private static final int M_NONE = 0, M_PRESS = 1, M_SWIPE = 2, M_POPUP = 3, M_CURSOR = 4, M_DELW = 5, M_STRIP = 6, M_DONE = 7, M_PANEL = 8;
+    private static final int M_NONE = 0, M_PRESS = 1, M_SWIPE = 2, M_POPUP = 3, M_CURSOR = 4, M_DELW = 5, M_STRIP = 6, M_DONE = 7, M_PANEL = 8, M_DELALL = 9;
     private int mode, activeId = -1;
     private Disposition.Key downKey;
     private float downX, downY, cursorRef;
     private boolean repeating;
-    private long effDebut; // début de la barre « Tout effacer », 0 sinon
+    private long effDebut;                // début du glissé « Tout effacer »
+    private boolean effArme, effPossible; // relâcher effacera tout ; il y a du texte
     private float[] trail = new float[512];
     private int trailN;
     private String[] popAlts;
@@ -125,14 +126,6 @@ public final class ClavierView extends View {
     private final Runnable repeat = new Runnable() {
         @Override public void run() {
             if (mode == M_PRESS && downKey != null && downKey.code == Disposition.DEL) {
-                if (effDebut > 0 && now() - effDebut >= 1000L * prefs.effaceDuree) {
-                    mode = M_DONE; // plus rien jusqu'à ce que le doigt se lève
-                    effDebut = 0;
-                    listener.onEffacerTout();
-                    feedback();
-                    invalidate();
-                    return;
-                }
                 listener.onKey(downKey, downX, downY);
                 postDelayed(this, 45);
             }
@@ -365,7 +358,7 @@ public final class ClavierView extends View {
         for (List<Disposition.Key> row : disp.rows)
             for (Disposition.Key k : row) {
                 if (spacer(k)) continue;
-                boolean down = k == downKey && (mode == M_PRESS || mode == M_POPUP || mode == M_CURSOR || mode == M_DELW || mode == M_DONE);
+                boolean down = k == downKey && (mode == M_PRESS || mode == M_POPUP || mode == M_CURSOR || mode == M_DELW || mode == M_DELALL || mode == M_DONE);
                 if (down) k.press = 1;
                 else if (k.press > 0) { k.press = anim ? k.press - dt / 190f : 0; if (k.press < 0) k.press = 0; else more = true; }
                 if (k.glow > 0) { k.glow = anim ? k.glow - dt / 380f : 0; if (k.glow < 0) k.glow = 0; else more = true; }
@@ -382,7 +375,7 @@ public final class ClavierView extends View {
         more |= drawTrail(c, n);
         more |= drawBubble(c, n, anim);
         if (mode == M_POPUP) more |= drawPopup(c, n, anim);
-        if (mode == M_PRESS && effDebut > 0 && downKey != null) { drawEfface(c, n); more = true; }
+        if (mode == M_DELALL && downKey != null) { drawEfface(c, n); more |= n - effDebut < 130; }
 
         if (more) postInvalidateOnAnimation(); else lastFrame = 0;
     }
@@ -717,23 +710,16 @@ public final class ClavierView extends View {
         return !held || in < 1 || n - bubbleTime < 130;
     }
 
-    /** Barre qui se remplit au-dessus de la touche effacer maintenue. */
+    /** Au-dessus de la touche effacer, pendant le glissé vers le haut. */
     private void drawEfface(Canvas c, long n) {
-        float t = clamp((n - effDebut) / (1000f * prefs.effaceDuree)), a = clamp((n - effDebut) / 180f);
-        float w = 150 * dp, h = 42 * dp, bottom = Math.max(downKey.y - 3 * dp, h + 2 * dp);
-        float x = Math.max(6 * dp, Math.min(getWidth() - w - 6 * dp, downKey.cx() - w / 2)), y = bottom - h;
+        float a = clamp((n - effDebut) / 120f), w = 150 * dp, h = 40 * dp;
+        float bottom = Math.max(downKey.y - 5 * dp, h + 2 * dp), y = bottom - h;
+        float x = Math.max(6 * dp, Math.min(getWidth() - w - 6 * dp, downKey.cx() - w / 2));
         rf.set(x, y, x + w, bottom);
         shadow(c, 14 * dp, a);
-        pFill.setColor(Palette.alpha(Palette.mix(pal.key, pal.keyPressed, 0.25f), a));
+        pFill.setColor(Palette.alpha(effArme ? 0xFFD93B45 : Palette.mix(pal.key, pal.keyPressed, 0.25f), a));
         c.drawRoundRect(rf, 14 * dp, 14 * dp, pFill);
-        text(c, "Tout effacer", x + w / 2, y + 16 * dp, 14 * dp, Palette.alpha(pal.text, a), tfMedium);
-        float l = x + 13 * dp, r = x + w - 13 * dp, by = y + 29 * dp;
-        rf.set(l, by, r, by + 5 * dp);
-        pFill.setColor(Palette.alpha(pal.text, 0.18f * a));
-        c.drawRoundRect(rf, 2.5f * dp, 2.5f * dp, pFill);
-        rf.set(l, by, l + Math.max(5 * dp, (r - l) * t), by + 5 * dp);
-        pFill.setColor(Palette.alpha(0xFFF0525A, a));
-        c.drawRoundRect(rf, 2.5f * dp, 2.5f * dp, pFill);
+        text(c, effArme ? "Tout effacer" : "Annuler", x + w / 2, y + h / 2, 15 * dp, Palette.alpha(effArme ? 0xFFFFFFFF : pal.text, a), tfMedium);
     }
 
     /** Ombre douce sous rf. */
@@ -938,6 +924,16 @@ public final class ClavierView extends View {
         float ddx = x - downX, d = (float) Math.hypot(ddx, y - downY);
         switch (mode) {
             case M_PRESS:
+                if (downKey.code == Disposition.DEL && prefs.effaceHaut && downY - y > 0.7f * keyH && downY - y > 1.2f * Math.abs(ddx)) {
+                    if (!repeating) effPossible = listener.onEffacerDebut();
+                    cancelTimers();
+                    mode = effPossible ? M_DELALL : M_DONE;
+                    effArme = effPossible;
+                    effDebut = now();
+                    if (effPossible) feedback();
+                    invalidate();
+                    return;
+                }
                 if (repeating) return;
                 addTrail(x, y);
                 if (downKey.code == ' ' && prefs.spaceCursor && Math.abs(ddx) > 0.6f * keyW) {
@@ -984,6 +980,11 @@ public final class ClavierView extends View {
                 }
                 break;
             }
+            case M_DELALL: {
+                boolean arme = downY - y > 0.45f * keyH; // redescendre annule
+                if (arme != effArme) { effArme = arme; feedback(); invalidate(); }
+                break;
+            }
             case M_DELW: {
                 int n = Math.max(1, 1 + (int) ((-ddx - 0.8f * keyW) / (0.9f * keyW)));
                 if (ddx > -0.5f * keyW) n = 0;
@@ -1027,7 +1028,7 @@ public final class ClavierView extends View {
         int n = trailN;
         String[] alts = popAlts;
         int sel = popSel, dw = delWords;
-        boolean rep = repeating;
+        boolean rep = repeating, tout = effArme;
         reset();
         live = null;
         invalidate();
@@ -1042,6 +1043,9 @@ public final class ClavierView extends View {
             case M_POPUP:
                 if (journal != null) journal.accept("appui long en " + lieu(x0, y0));
                 if (alts != null && sel >= 0) listener.onText(alts[sel]);
+                break;
+            case M_DELALL:
+                if (tout) listener.onEffacerTout();
                 break;
             case M_DELW:
                 if (dw > 0) listener.onDeleteWords(dw);
@@ -1081,7 +1085,7 @@ public final class ClavierView extends View {
         trailN = 0;
         pressedSlot = -1;
         repeating = false;
-        effDebut = 0;
+        effArme = false;
     }
 
     private void onLongPressTimer() {
@@ -1089,7 +1093,7 @@ public final class ClavierView extends View {
         Disposition.Key k = downKey;
         if (k.code == Disposition.DEL) {
             repeating = true;
-            effDebut = prefs.effaceTout && listener.onEffacerDebut() ? now() : 0;
+            effPossible = prefs.effaceHaut && listener.onEffacerDebut();
             invalidate();
             listener.onKey(k, downX, downY);
             postDelayed(repeat, 60);
