@@ -108,8 +108,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         if (key == null || key.startsWith("maj") || key.equals("presseDepuis")) return;
         if (key.startsWith("coul.")) { // l'aperçu suit ; l'écran entier est refait quand le doigt se lève
             majApercu();
-            if (pal.verre) vitrer(Palette.of(this, theme));
-            else cadre.setBackground(ui.round(Palette.of(this, theme).bg2, 14));
+            habiller(Palette.of(this, theme));
             return;
         }
         if (key.equals("theme") && !sp.getString("theme", "auto").equals(theme)) {
@@ -128,13 +127,17 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         sv.post(() -> { build(y, x); refreshStatus(); majAffiche(null); });
     }
 
-    /** Thème Verre : la plaque et la lumière autour de l'aperçu. */
-    private void vitrer(Palette p) {
+    private Vitre.Reflet lumiere;
+
+    /** Le fond de l'aperçu, et la lumière du micro quand on règle sa couleur. */
+    private void habiller(Palette p) {
         float dp = getResources().getDisplayMetrics().density;
         Vitre.Reflet r = new Vitre.Reflet(dp, sp.getBoolean("anim", true), p);
-        cadre.setBackground(new Vitre.Fond(dp, 0.6f, p));
+        r.suite(lumiere);
+        lumiere = r;
+        cadre.setBackground(p.verre ? new Vitre.Fond(dp, 0.6f, p) : ui.round(p.bg2, 14));
         cadre.setForeground(r);
-        r.micro("micro".equals(couleur)); // on voit la couleur que l'on règle
+        r.micro("micro".equals(couleur));
         apercu.pulse = r::toucher;
     }
 
@@ -181,7 +184,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         apercu = new ClavierView(this);
         apercu.setListener(new Demo());
         cadre.addView(apercu, new FrameLayout.LayoutParams(-1, -2));
-        if (pal.verre) vitrer(pal); else cadre.setBackground(ui.round(pal.bg2, 14));
+        habiller(pal);
         cadre.setClipToOutline(true);
         c.addView(cadre);
         themes = new HorizontalScrollView(this);

@@ -17,8 +17,8 @@ public final class Palette {
     public int accent, accent2;   // dégradé d'accent (entrée, trace du swipe)
     public int onAccent;
     public boolean dark;
-    /** Thème Verre : lumière du bord, la même quand le micro écoute, et teintes de la plaque à gauche et à droite. */
-    public int reflet = 0xFFB4C2F0, micro = 0xFFFF6B5E, teinteG = 0xFF7FA5A5, teinteD = 0xFF958CBE, plaque = 0xFF282932;
+    /** Lumière autour du clavier quand le micro écoute ; teintes de la plaque du thème Verre à gauche et à droite. */
+    public int micro = 0xFFFF6B5E, teinteG = 0xFF7FA5A5, teinteD = 0xFF958CBE, plaque = 0xFF282932;
     public boolean verre;         // vitre translucide, floutée par Android (voir Vitre)
 
     private Palette(boolean dark, int bg1, int bg2, int key, int special, int pressed, int text, int dim, int accent, int accent2, int onAccent) {
@@ -39,12 +39,12 @@ public final class Palette {
         Palette p = base(c, id);
         android.content.SharedPreferences sp = Prefs.sp(c);
         if (Couleurs.modifie(sp, id)) p.teindre(Couleurs.choisie(sp, id, "fond"), Couleurs.choisie(sp, id, "touches"),
-                Couleurs.choisie(sp, id, "lettres"), Couleurs.choisie(sp, id, "accent"), Couleurs.choisie(sp, id, "reflets"), Couleurs.choisie(sp, id, "micro"));
+                Couleurs.choisie(sp, id, "lettres"), Couleurs.choisie(sp, id, "accent"), Couleurs.choisie(sp, id, "micro"));
         return p;
     }
 
     /** Applique les couleurs choisies ; celles qui ne le sont pas s'accordent aux autres. */
-    private void teindre(Integer fond, Integer touches, Integer lettres, Integer acc, Integer ref, Integer mic) {
+    private void teindre(Integer fond, Integer touches, Integer lettres, Integer acc, Integer mic) {
         if (acc != null) {
             accent = acc;
             accent2 = mix(acc, clair(acc) ? 0xFF000000 : 0xFFFFFFFF, 0.12f); // dégradé léger : la couleur reste celle choisie
@@ -73,7 +73,6 @@ public final class Palette {
             text = Math.min(contraste(a, key), contraste(a, bg1)) >= Math.min(contraste(b, key), contraste(b, bg1)) ? a : b;
         }
         if (fond != null || touches != null || lettres != null) dim = mix(text, bg1, verre ? 0.12f : 0.35f);
-        if (ref != null) reflet = ref;
         if (mic != null) micro = mic;
     }
 

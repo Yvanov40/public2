@@ -569,9 +569,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private Vitre.Fond fond;
     private Palette vitreDe; // couleurs avec lesquelles la vitre a été faite
     private Vitre.Reflet reflet;
+    private Palette refletDe;
     private boolean refletAnime, micro;
 
-    /** Le micro écoute, ou plus : la lumière du thème Verre le montre. */
+    /** Le micro écoute, ou plus : la lumière autour du clavier le montre. */
     private void micro(boolean oui) {
         micro = oui;
         if (reflet != null) reflet.micro(oui);
@@ -592,14 +593,10 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     private void verre(Window w, boolean oui) {
-        android.view.View decor = w.getDecorView();
         float dp = getResources().getDisplayMetrics().density;
         if (!oui) {
             if (fond == null) return;
             fond = null;
-            reflet = null;
-            view.pulse = null;
-            decor.setForeground(null);
             w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
             if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(0);
             root.setClipToOutline(false);
@@ -608,7 +605,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         }
         boolean f = flouPossible();
         Palette pal = view.palette();
-        if (pal != vitreDe) { fond = null; reflet = null; vitreDe = pal; }
+        if (pal != vitreDe) { fond = null; vitreDe = pal; }
         if (fond == null) {
             fond = new Vitre.Fond(dp, opacite(f), pal);
             w.setFormat(android.graphics.PixelFormat.TRANSLUCENT);
@@ -620,16 +617,6 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             flou = b -> { if (fond != null) fond.opacite(opacite(b)); };
             getSystemService(android.view.WindowManager.class).addCrossWindowBlurEnabledListener(flou);
         }
-        boolean anime = p.anim && android.animation.ValueAnimator.areAnimatorsEnabled();
-        if (reflet == null || anime != refletAnime) {
-            reflet = new Vitre.Reflet(dp, anime, pal);
-            refletAnime = anime;
-            decor.setForeground(reflet);
-        }
-        reflet.micro(micro);
-        reflet.reveiller();
-        Vitre.Reflet r = reflet;
-        view.pulse = anime ? r::toucher : null;
         // le panneau rapide suit l'arrondi du haut
         root.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(android.view.View v, android.graphics.Outline o) {
@@ -639,6 +626,32 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         });
         root.setClipToOutline(true);
         largeurVitre(w);
+    }
+
+    /** La lumière du micro, autour de la vitre ou du clavier entier selon le thème. */
+    private void lumiere(Window w, Palette c) {
+        android.view.View decor = w.getDecorView(), cible = c.verre ? decor : root;
+        boolean anime = p.anim && android.animation.ValueAnimator.areAnimatorsEnabled();
+        if (reflet == null || c != refletDe || anime != refletAnime || cible.getForeground() != reflet) {
+            Vitre.Reflet r = new Vitre.Reflet(getResources().getDisplayMetrics().density, anime, c);
+            if (!c.verre) r.coinsBas(coinEcran());
+            r.suite(reflet);
+            reflet = r;
+            refletDe = c;
+            refletAnime = anime;
+            (c.verre ? root : decor).setForeground(null);
+            cible.setForeground(r);
+        }
+        reflet.micro(micro);
+        view.pulse = anime ? reflet::toucher : null;
+    }
+
+    /** Arrondi du bas de l'écran, en pixels (0 si inconnu). */
+    private float coinEcran() {
+        if (Build.VERSION.SDK_INT < 31) return 0;
+        android.view.WindowManager m = getSystemService(android.view.WindowManager.class);
+        android.view.RoundedCorner k = m == null ? null : m.getDefaultDisplay().getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT);
+        return k == null ? 0 : k.getRadius();
     }
 
     /** La vitre flotte : un peu de vide de chaque côté. */
@@ -660,6 +673,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         Palette c = view.palette();
         Window w = getWindow().getWindow();
         verre(w, c.verre);
+        lumiere(w, c);
         if (c.verre) root.setBackground(null); else root.setBackgroundColor(c.bg2);
         if (Build.VERSION.SDK_INT < 35) w.setNavigationBarColor(c.verre ? 0 : c.bg2);
         if (Build.VERSION.SDK_INT >= 30 && w.getInsetsController() != null) {

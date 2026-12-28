@@ -54,7 +54,7 @@ public final class ClavierView extends View {
     private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pIcon = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pBg = new Paint(), pBord = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** Appelé à chaque touche et pendant le glissé (la lumière du thème Verre réagit). */
+    /** Appelé à chaque touche et pendant le glissé (la lumière du micro réagit). */
     Runnable pulse;
     private final Paint pAccent = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rf = new RectF();
