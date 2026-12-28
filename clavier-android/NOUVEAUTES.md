@@ -1,1 +1,1 @@
-• Thème Verre : la lumière change de couleur tant que le micro écoute. Couleur au choix : Tous les réglages > Apparence > Micro.
+• Corrigé : le clavier s'ouvrait parfois avec la dernière rangée coupée, sous la barre du téléphone.

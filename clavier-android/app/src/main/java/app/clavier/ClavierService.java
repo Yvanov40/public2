@@ -279,8 +279,34 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             int b = Build.VERSION.SDK_INT >= 30
                     ? in.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.tappableElement()).bottom
                     : in.getSystemWindowInsetBottom();
-            if (b != getPaddingBottom()) setPadding(0, 0, 0, b);
+            if (b != getPaddingBottom()) {
+                setPadding(0, 0, 0, b);
+                // Android peut prévenir au milieu d'une mise en page et oublier la demande faite à ce moment-là :
+                // la fenêtre resterait trop courte et la dernière rangée coupée. On redemande juste après.
+                post(this::requestLayout);
+            }
             return in;
+        }
+
+        private static final int ESSAIS = 5;
+        private int essais;
+        private final Runnable agrandir = this::requestLayout;
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            requestApplyInsets();
+        }
+
+        /** Garde-fou : si le clavier ne tient pas en entier dans la fenêtre, on redemande la bonne hauteur. */
+        @Override
+        protected void onLayout(boolean ch, int l, int t, int r, int b) {
+            super.onLayout(ch, l, t, r, b);
+            View v = getChildAt(0);
+            if (v == null || v.getMeasuredHeight() + getPaddingBottom() <= b - t) { essais = 0; removeCallbacks(agrandir); return; }
+            if (essais >= ESSAIS) return; // écran vraiment trop petit : on n'insiste pas
+            removeCallbacks(agrandir);
+            postDelayed(agrandir, 16L << essais++);
         }
     }
 
