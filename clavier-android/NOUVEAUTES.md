@@ -1,1 +1,1 @@
-• Signes en appui long sur les lettres, affichés en petit dans le coin des touches : @ # € & ( ) ! ? : ; et d'autres. En T9 aussi. Réglable dans Tous les réglages > Disposition.
+• L'espace avant « : » se met tout seul, au clavier, au swipe et à la dictée (sauf dans les heures et les liens). Réglable dans Tous les réglages.

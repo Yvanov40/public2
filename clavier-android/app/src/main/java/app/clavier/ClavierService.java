@@ -1125,7 +1125,20 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return b.isEmpty() || Character.isWhitespace(b.charAt(0));
     }
 
+    /** « nom : » : espace insécable (le « : » ne part jamais seul à la ligne). Rien dans 12:30, https:// ou une adresse. */
+    private String espaceDeux() {
+        InputConnection ic = ic();
+        if (noSuggest || noCorrect || ic == null) return "";
+        CharSequence cs = ic.getTextBeforeCursor(8, 0);
+        String b = cs == null ? "" : cs.toString();
+        if (b.isEmpty()) return "";
+        char d = b.charAt(b.length() - 1);
+        if (!Character.isLetter(d) && ")»\"”%€".indexOf(d) < 0) return "";
+        return b.toLowerCase(Locale.FRENCH).matches("(?s)(.*[^\\p{L}])?(https?|ftp|mailto|tel)") ? "" : "\u00A0";
+    }
+
     private String frenchSpace(char c) {
+        if (c == ':' && p.espaceDeux) return espaceDeux();
         if (!p.frenchSpace || "?!:;".indexOf(c) < 0) return "";
         String b = charBefore();
         if (b.isEmpty() || b.equals(" ") || b.equals("\u202F") || b.equals("\u00A0")) return "";
@@ -2089,6 +2102,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         // « point » seul en fin de phrase dictée
         if (s.toLowerCase(Locale.FRENCH).endsWith(" point ")) s = s.substring(0, s.length() - 7) + ". ";
         s = s.replaceAll(" +([,.?!…;:])", "$1").replaceAll("\n +", "\n");
+        if (p.espaceDeux) s = s.replaceAll("(?<=\\p{L}):(?= |$)", "\u00A0:");
         // majuscule après un point dicté
         StringBuilder b = new StringBuilder(s);
         for (int i = 0; i + 2 < b.length(); i++) {

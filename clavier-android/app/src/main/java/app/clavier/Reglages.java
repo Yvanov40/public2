@@ -237,6 +237,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         ui.toggle(c, "autoCap", "Majuscule en début de phrase", null, true);
         ui.toggle(c, "doubleSpace", "Double espace pour un point", null, true);
         ui.toggle(c, "swapPunct", "Ponctuation collée au mot", "« mot , » devient « mot, »", true);
+        ui.toggle(c, "espaceDeux", "Espace avant les deux-points", "« nom : » et non « nom: ». Pas dans les heures ni les liens.", true);
         ui.toggle(c, "frenchSpace", "Espace fine avant ? ! : ;", "Typographie française", false);
         ui.toggle(c, "recapture", "Reprendre le mot en effaçant", "Pour le corriger avec les suggestions", true);
         ui.toggle(c, "english", "Mots anglais en plus", null, false);

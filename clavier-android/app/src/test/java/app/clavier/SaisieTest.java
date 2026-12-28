@@ -149,6 +149,14 @@ public class SaisieTest {
     longue('q',0); longue('h',0); assertEquals("@-",txt()); longue('c',0); assertTrue(txt(),txt().toLowerCase().endsWith("ç")); longue('c',1); assertTrue(txt(),txt().contains(":")); longue('z',0); assertTrue(txt(),txt().trim().endsWith("2"));
     for(String t:new String[]{"azerty","qwerty","qwertz"}) for(int n=0;n<2;n++){ java.util.HashSet<String> vus=new java.util.HashSet<>(); for(java.util.List<Disposition.Key> r:Disposition.lettres(t,n==1,true,true).rows) for(Disposition.Key q:r) if(q.isLetter()){ assertNotNull(t+q.label,q.hint); assertTrue(q.hint,vus.add(q.hint)); assertTrue(java.util.Arrays.asList(q.alts).contains(q.hint)); } for(String x:"@ # ( ) ! ? : ; / -".split(" ")) assertTrue(t+x,vus.contains(x)||t.startsWith("qw")&&x.equals("/")); assertEquals(n==0,vus.contains("1")); }
     for(java.util.List<Disposition.Key> r:Disposition.lettres("azerty",true,true,false).rows) for(Disposition.Key q:r) assertNull(q.hint); }
+  void vide(){ e.setText(""); sync(); sel[0]=sel[1]=0; s.onStartInputView(ei,false); }
+  /** Espace avant « : », sauf heures, liens et adresses. */
+  @Test public void deuxPoints(){ String N="\u00A0"; type("nom"); s.onText(":"); assertEquals("Nom"+N+":",txt()); type(" "); type("oui"); assertEquals("Nom"+N+": oui",txt());
+    vide(); type("nom "); s.onText(":"); assertEquals("Nom"+N+": ",txt()); vide(); glide("bonjour"); s.onText(":"); assertEquals("Bonjour"+N+":",txt()); glide("merci"); assertEquals("Bonjour"+N+": merci",txt());
+    vide(); for(String x:new String[]{"1","2",":","3","0"}) s.onText(x); assertEquals("12:30",txt()); vide(); e.setText("https"); e.setSelection(5); sel[0]=sel[1]=5; s.onStartInputView(ei,false); s.onText(":"); assertEquals("https:",txt());
+    vide(); type("nom"); s.onText("!"); assertEquals("Nom!",txt());
+    String d=ReflectionHelpers.callInstanceMethod(s,"commands",ReflectionHelpers.ClassParameter.from(String.class,"le nom deux points Paul à 12:30")); assertEquals("le nom"+N+": Paul à 12:30",d);
+    Prefs.sp(s).edit().putBoolean("espaceDeux",false).commit(); idle(50); vide(); type("nom"); s.onText(":"); assertEquals("Nom:",txt()); }
   /** Fenêtre trop courte : le clavier retrouve sa hauteur tout seul, sans insister à l'infini. */
   @Test public void fenetreTropCourte(){ root.requestLayout(); idle(1000); int h=root.getHeight(), w=root.getWidth(); assertEquals(v.getMeasuredHeight()+root.getPaddingBottom(),h);
     root.layout(0,0,w,h-150); assertEquals(h-150,root.getHeight()); idle(600); assertEquals(h,root.getHeight());
