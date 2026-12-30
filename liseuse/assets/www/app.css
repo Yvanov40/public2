@@ -486,6 +486,12 @@ html.rouge .b-surl, html.rouge .toast, html.rouge .indic-lum { background: #1202
 .anneau-verrou circle { fill: rgba(128,128,128,.18); stroke: var(--accent, #b5543a); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 214; stroke-dashoffset: 214; }
 .anneau-verrou.plein circle { stroke-dashoffset: 0; transition: stroke-dashoffset 1.55s linear; }
 .anneau-verrou .cad { position: absolute; left: 26px; top: 26px; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; }
-.marque-verrou { position: absolute; left: 50%; top: calc(5px + var(--encoche, 0px)); transform: translateX(-50%); width: 18px; height: 18px; opacity: 0; pointer-events: none; color: var(--l-doux, #888); transition: opacity .3s; z-index: 5; }
+.marque-verrou { position: absolute; left: calc(50% - 18px); top: calc(5px + var(--encoche, 0px)); width: 18px; height: 18px; opacity: 0; pointer-events: none; color: var(--l-doux, #888); transition: opacity .3s; z-index: 5; }
 .marque-verrou svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 #lecteur.verrouille .marque-verrou { opacity: .55; }
+
+/* mouvement de tête */
+.marque-tete { position: absolute; left: calc(50% + 14px); top: calc(5px + var(--encoche, 0px)); width: 16px; height: 16px; opacity: 0; pointer-events: none; color: var(--l-doux, #888); transition: opacity .3s, color .3s; z-index: 5; }
+.marque-tete svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#lecteur.tete-active .marque-tete { opacity: .35; }
+#lecteur.tete-active .marque-tete.vu { opacity: .7; color: var(--accent, #b5543a); }

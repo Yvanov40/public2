@@ -1,5 +1,5 @@
 {
- "versionCode": 40,
- "versionName": "5.6",
- "notes": "Verrou : maintenez 2 s au milieu de la page pour bloquer le tactile ; les pages se tournent avec les touches de volume. Même geste pour déverrouiller."
+ "versionCode": 41,
+ "versionName": "5.7",
+ "notes": "Tourner les pages de la tête : penchez-la vers l'épaule droite pour avancer, vers la gauche pour reculer (Réglages de lecture → Confort). Caméra frontale, analyse sur le téléphone, rien n'est enregistré."
 }

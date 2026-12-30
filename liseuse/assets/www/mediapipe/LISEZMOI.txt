@@ -1,0 +1,3 @@
+MediaPipe Tasks Vision 0.10.21 (@mediapipe/tasks-vision) et modèle BlazeFace short range.
+Copyright Google LLC — Licence Apache 2.0 : https://www.apache.org/licenses/LICENSE-2.0
+Utilisé pour le mouvement de tête (tete.js). Analyse entièrement sur l'appareil.

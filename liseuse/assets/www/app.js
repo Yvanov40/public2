@@ -1284,6 +1284,7 @@ app.pause = function () {
   if (app.ecran === 'lecteur' && window.lecteur) lecteur.sauver();
   if (app.ecran === 'lecteur-pdf' && window.visionneusePdf) visionneusePdf.sauver();
   app.enPauseDepuis = Date.now();
+  if (window.lecteur && lecteur.suspendreTete) lecteur.suspendreTete(true);
 };
 
 /** Retour dans l'application : après une vraie absence, la luminosité repart en automatique. */
@@ -1292,6 +1293,7 @@ app.reprise = function () {
   if (app.majEnAttente && A && A.reprendreMaj) { app.majEnAttente = false; A.reprendreMaj(); }
   if (app.enPauseDepuis && Date.now() - app.enPauseDepuis > 3 * 60000) lecteur.lumiereAuto();
   app.enPauseDepuis = 0;
+  if (window.lecteur && lecteur.suspendreTete) lecteur.suspendreTete(false);
 };
 
 app.retour = function () {

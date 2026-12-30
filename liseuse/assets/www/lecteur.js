@@ -7,7 +7,7 @@ const lecteur = window.lecteur = (() => {
     taille: 19, theme: 'creme', police: 'literata', interligne: 1.55, marges: 22,
     alignement: 'justifie', paragraphes: 'retrait', mode: 'pages', images: 'document', imagesSombre: 'attenuer',
     cesure: true, gras: false, reviser: true, couleursDoc: true, deuxPages: true, animation: true, uneMain: false,
-    volume: true, pleinEcran: true, ecranAllume: false, infos: true, luminosite: -1, liensExternes: true, bordLum: true, bordTaille: true, pinceInterligne: true, discret: true, garderLum: false,
+    volume: true, pleinEcran: true, ecranAllume: false, infos: true, luminosite: -1, liensExternes: true, bordLum: true, bordTaille: true, pinceInterligne: true, discret: true, garderLum: false, tete: false, teteSensibilite: 'moyen', teteInverser: false,
     chaud: 0, persoFond: '#f3ece0', persoTexte: '#2b2b2b'
   };
 
@@ -266,6 +266,39 @@ const lecteur = window.lecteur = (() => {
     A.ecranAllume(actif && R.ecranAllume);
     A.volume(actif && (R.volume || verrou));
     appliquerLumiere(actif);
+    teteActive(actif && R.tete);
+  }
+
+  // ================================================================ mouvement de tête
+  // Pencher la tête vers l'épaule droite = page suivante, vers la gauche = précédente.
+
+  let teteSuspendue = false;
+
+  function teteActive(v) {
+    if (!window.tete) return;
+    v = v && !teteSuspendue;
+    ecran.classList.toggle('tete-active', v);
+    if (!v) { tete.arreter(); $('#marque-tete').classList.remove('vu'); return; }
+    if (tete.actif()) return;
+    tete.demarrer(s => {
+      if (!livre || app.ecran !== 'lecteur' || $('.dialogue.ouvert')) return;
+      tourner(s);
+    }, {
+      sensibilite: R.teteSensibilite, inverser: R.teteInverser,
+      surEtat: e => $('#marque-tete').classList.toggle('vu', e.vu)
+    }).catch(err => {
+      ecran.classList.remove('tete-active');
+      const refus = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+      app.toast(refus ? 'Caméra refusée : autorisez-la pour tourner les pages de la tête'
+        : (err && err.name === 'NotFoundError') ? 'Aucune caméra frontale trouvée'
+        : 'Détection de tête indisponible sur ce téléphone', 3500);
+    });
+  }
+
+  /** Appli en arrière-plan : la caméra est coupée, puis relancée au retour. */
+  function suspendreTete(v) {
+    teteSuspendue = v;
+    teteActive(!!livre && R.tete);
   }
 
   // ================================================================ chargement d'un chapitre
@@ -1746,6 +1779,11 @@ const lecteur = window.lecteur = (() => {
     if (cle === 'theme' || cle === 'imagesSombre' || cle === 'couleursDoc' || cle === 'persoFond' || cle === 'persoTexte') appliquerTheme();
     if (cle === 'infos') appliquerTheme();
     if (['pleinEcran', 'ecranAllume', 'volume'].includes(cle)) systeme(true);
+    if (['tete', 'teteSensibilite', 'teteInverser'].includes(cle) && livre) {
+      if (window.tete) tete.arreter();
+      teteActive(R.tete);
+      if (cle === 'tete' && valeur) app.toast('Penchez la tête vers l\'épaule droite : page suivante ; vers la gauche : page précédente', 4500);
+    }
     if (cle === 'mode') {
       const f = fractionCourante();
       majPanneau();
@@ -1930,6 +1968,7 @@ const lecteur = window.lecteur = (() => {
     panneauLumiere: () => { majPanneau(); app.ouvrirFeuille($('#panneau-lum'), { sansVoile: true }); },
     menusVisibles: () => menusOn,
     verrouille: () => verrou,
+    suspendreTete,
     verrouiller: () => basculerVerrou(true),
     reglages: () => R,
     couleurs: () => theme()

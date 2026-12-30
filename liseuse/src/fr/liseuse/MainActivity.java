@@ -23,6 +23,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -59,7 +60,9 @@ public final class MainActivity extends Activity {
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
     static final int CACHE = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
-    private static final int REQ_IMPORT = 1, REQ_EXPORT = 2, REQ_IMAGE = 3, REQ_DOSSIER = 4, REQ_PDF = 5;
+    private static final int REQ_IMPORT = 1, REQ_EXPORT = 2, REQ_IMAGE = 3, REQ_DOSSIER = 4, REQ_PDF = 5, REQ_CAMERA = 6;
+    /** Demande de caméra de la page (mouvement de tête), en attente de l'autorisation Android. */
+    private PermissionRequest demandeCamera;
     private org.json.JSONArray exportIds;
     static final int NB_ICONES = 8;
     private String nomRaccourci = "FlowReader";
@@ -123,7 +126,7 @@ public final class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new Pont(), "Android");
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new Chrome());
         web.setWebViewClient(new Client());
         if (racine == null) {
             racine = new android.widget.FrameLayout(this);
@@ -973,6 +976,41 @@ public final class MainActivity extends Activity {
 
     // ================================================================ service des fichiers à la WebView
 
+    /** Caméra frontale pour le mouvement de tête : seulement pour l'interface de l'appli elle-même. */
+    private final class Chrome extends WebChromeClient {
+        @Override
+        public void onPermissionRequest(PermissionRequest r) {
+            boolean video = false;
+            for (String res : r.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) video = true;
+            Uri o = r.getOrigin();
+            if (!video || o == null || !HOTE.equals(o.getHost())) { r.deny(); return; }
+            String[] ok = new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE};
+            if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                r.grant(ok);
+                return;
+            }
+            if (demandeCamera != null) demandeCamera.deny();
+            demandeCamera = r;
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQ_CAMERA);
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(PermissionRequest r) {
+            if (r == demandeCamera) demandeCamera = null;
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req != REQ_CAMERA || demandeCamera == null) return;
+        PermissionRequest r = demandeCamera;
+        demandeCamera = null;
+        if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        else r.deny();
+    }
+
     private final class Client extends WebViewClient {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -1139,7 +1177,8 @@ public final class MainActivity extends Activity {
         if (l.endsWith(".xhtml") || l.endsWith(".xht") || l.endsWith(".xml")) return html ? "text/html" : "application/xhtml+xml";
         if (l.endsWith(".html") || l.endsWith(".htm")) return "text/html";
         if (l.endsWith(".css")) return "text/css";
-        if (l.endsWith(".js")) return "application/javascript";
+        if (l.endsWith(".js") || l.endsWith(".mjs")) return "application/javascript";
+        if (l.endsWith(".wasm")) return "application/wasm";
         if (l.endsWith(".json")) return "application/json";
         if (l.endsWith(".svg")) return "image/svg+xml";
         if (l.endsWith(".png")) return "image/png";

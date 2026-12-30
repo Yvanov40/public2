@@ -39,6 +39,7 @@
     <symbol id="i-aa" viewBox="0 0 24 24"><path d="M3 19l5-13 5 13M4.8 14.5h6.4M14 19l3.5-9 3.5 9M15.2 16h4.6"/></symbol>
     <symbol id="i-oeil" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-oeil-barre" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20L20 4"/></symbol>
+    <symbol id="i-tete" viewBox="0 0 24 24"><circle cx="12" cy="9" r="4.5"/><path d="M4.5 21c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/><path d="M2.5 7.5 4 4M21.5 7.5 20 4"/></symbol>
     <symbol id="i-cadenas" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-cadenas-ouvert" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5"/></symbol>
     <symbol id="i-signet" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
@@ -186,6 +187,7 @@
 <section id="lecteur" class="ecran">
   <div id="entete" class="entete"><span id="e-chap"></span><span id="e-heure"></span></div>
   <div id="cadre"><iframe id="page" title="Page du livre" sandbox="allow-same-origin"></iframe></div>
+  <div id="marque-tete" class="marque-tete" title="Mouvement de tête actif"><svg><use href="#i-tete"/></svg></div>
   <div id="marque-verrou" class="marque-verrou"><svg><use href="#i-cadenas"/></svg></div>
   <div id="pied" class="pied"><span id="p-gauche"></span><span id="p-droite"></span></div>
   <div id="chargement" class="chargement"><div class="rond"></div></div>
@@ -312,6 +314,11 @@
     <label class="ligne"><span>Taille du texte au bord droit<small>Glisser le doigt de haut en bas le long du bord droit</small></span><input type="checkbox" class="interrupteur" data-bool="bordTaille"></label>
     <label class="ligne"><span>Pincer pour l'interligne<small>Écarter deux doigts : texte plus aéré ; les rapprocher : plus serré</small></span><input type="checkbox" class="interrupteur" data-bool="pinceInterligne"></label>
     <label class="ligne"><span>Touches de volume pour tourner<small>Sauf si du son est en cours (musique, vidéo, appel) : elles règlent alors le volume</small></span><input type="checkbox" class="interrupteur" data-bool="volume"></label>
+    <label class="ligne"><span>Tourner les pages de la tête<small>Pencher la tête vers l'épaule droite : page suivante ; vers la gauche : précédente. Utilise la caméra frontale (il faut un peu de lumière) ; rien n'est enregistré ni envoyé</small></span><input type="checkbox" class="interrupteur" data-bool="tete"></label>
+    <div class="choix" data-reglage="teteSensibilite">
+      <button data-v="fort">Très sensible</button><button data-v="moyen">Normal</button><button data-v="faible">Peu sensible</button>
+    </div>
+    <label class="ligne"><span>Inverser le sens de la tête</span><input type="checkbox" class="interrupteur" data-bool="teteInverser"></label>
     <label class="ligne"><span>Plein écran</span><input type="checkbox" class="interrupteur" data-bool="pleinEcran"></label>
     <label class="ligne"><span>Garder l'écran allumé</span><input type="checkbox" class="interrupteur" data-bool="ecranAllume"></label>
     <label class="ligne"><span>Afficher titre, page et heure</span><input type="checkbox" class="interrupteur" data-bool="infos"></label>
@@ -395,6 +402,7 @@
 
 <script src="app.js"></script>
 <script src="lecteur.js"></script>
+<script src="tete.js"></script>
 <script src="conversion-pdf.js"></script>
 <script src="visionneuse-pdf.js"></script>
 </body>
