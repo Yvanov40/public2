@@ -188,6 +188,12 @@ final class Ui {
         parent.addView(new View(c), lp(1, px(6), 0));
     }
 
+    /** Réglages du clavier quand le téléphone est couché. */
+    void paysage(LinearLayout parent) {
+        choice(parent, "paysage", "Téléphone couché", new String[]{"deux", "groupe", "large"}, new String[]{"Deux pouces", "Groupé", "Pleine largeur"}, "deux");
+        slider(parent, "paysageHaut", "Part de l'écran, téléphone couché", 35, 65, 45, " %");
+    }
+
     private void segment(TextView b, boolean on) {
         b.setBackground(on ? gradient(10) : null);
         b.setTextColor(on ? p.onAccent : p.text);

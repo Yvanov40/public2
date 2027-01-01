@@ -47,9 +47,9 @@ jobs:
           grep -vE '^\s+at (org.junit|java|jdk|org.gradle|org.robolectric)|^$|UP-TO-DATE|NO-SOURCE' /tmp/log.txt | tail -150 | cut -c1-300 > captures/resultat.txt || true
           sudo apt-get install -y -qq imagemagick > /dev/null 2>&1 || true
           cd app/build/captures 2>/dev/null || cd /tmp
-          for g in theme g p r t v; do
+          for g in theme g p r t v l; do
             ls $g-*.png > /dev/null 2>&1 || continue
-            case $g in r|t) t=2x1; w=640;; v) t=1x; w=786;; p) t=1x1; w=786;; *) t=3x; w=560;; esac
+            case $g in l) t=2x; w=850;; r|t) t=2x1; w=640;; v) t=1x; w=786;; p) t=1x1; w=786;; *) t=3x; w=560;; esac
             montage -label '%t' $g-*.png -resize ${w}x -tile $t -geometry +8+8 -background '#888' -quality 84 "$GITHUB_WORKSPACE/clavier-android/captures/$g.jpg"
           done
           cd "$GITHUB_WORKSPACE"

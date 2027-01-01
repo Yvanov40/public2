@@ -78,7 +78,7 @@ final class Copies extends FrameLayout {
 
         FrameLayout milieu = new FrameLayout(c);
         GridView g = new GridView(c);
-        g.setNumColumns(2);
+        g.setNumColumns(ClavierView.couche(c) ? 4 : 2);
         g.setHorizontalSpacing(ui.px(7));
         g.setVerticalSpacing(ui.px(7));
         g.setVerticalScrollBarEnabled(false);

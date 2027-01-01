@@ -333,6 +333,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             @Override public void changerClavier() { closePanel(false); onTool(ClavierView.SWITCH_IME); }
             @Override public void tousLesReglages(boolean maj) { openSettings("maj", maj); }
         }, entree);
+        hauteurPanneau(true);
         root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
         if (pos != null) panel.replacer(pos);
     }
@@ -351,6 +352,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             @Override public void gifs() { closePanel(false); ouvrirGifs(); }
             @Override public void fermer() { closePanel(true); }
         });
+        hauteurPanneau(true);
         root.addView(emojis, new FrameLayout.LayoutParams(-1, -1));
     }
 
@@ -370,12 +372,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             @Override public void reglages() { openSettings("gif", true); }
             @Override public void fermer() { closePanel(true); }
         });
+        hauteurPanneau(true);
         root.addView(gifs, new FrameLayout.LayoutParams(-1, -1));
     }
 
     /** Pendant la recherche, les touches écrivent dans la barre des GIF et non dans l'appli. */
     private void saisieGif(boolean oui) {
         if (oui == (pageAvantGifs != null)) return;
+        hauteurPanneau(!oui);
         if (oui) {
             pageAvantGifs = page;
             page = "lettres";
@@ -492,6 +496,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         });
         Copies x = copies;
         presse.change = x::actualiser;
+        hauteurPanneau(true);
         root.addView(copies, new FrameLayout.LayoutParams(-1, -1));
     }
 
@@ -607,9 +612,15 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         lastWasSpace = false;
     }
 
+    /** Téléphone couché, le clavier est trop bas pour un panneau : il s'agrandit le temps de l'ouvrir. */
+    private void hauteurPanneau(boolean ouvert) {
+        root.setMinimumHeight(ouvert && ClavierView.couche(this) ? Math.round(getResources().getDisplayMetrics().heightPixels * 0.62f) : 0);
+    }
+
     private void closePanel(boolean anim) {
+        if (root != null) hauteurPanneau(false);
         Gifs g = gifs;
-        if (g != null) { saisieGif(false); gifs = null; Ui.remove(g); updateShift(); }
+        if (g != null) { saisieGif(false); hauteurPanneau(false); gifs = null; Ui.remove(g); updateShift(); }
         Copies z = copies;
         copies = null;
         if (z != null) { presse.change = null; Ui.remove(z); updateShift(); }
@@ -876,8 +887,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 break;
             }
             case "t9": d = Disposition.t9(); break;
-            default: d = Disposition.lettres(p);
+            default: {
+                boolean couche = ClavierView.couche(this); // pas la place d'une cinquième rangée
+                d = Disposition.lettres(p.layout, p.numberRow && !couche, p.digitHints || p.numberRow && couche, p.signes);
+            }
         }
+        view.bandeEnHaut(pageAvantGifs != null);
         view.configure(p, d);
         styleWindow();
         view.setShift(shift);

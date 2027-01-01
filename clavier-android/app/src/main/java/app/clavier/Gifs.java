@@ -117,7 +117,7 @@ final class Gifs extends FrameLayout {
 
         FrameLayout milieu = new FrameLayout(c);
         grille = new GridView(c);
-        grille.setNumColumns(3);
+        grille.setNumColumns(ClavierView.couche(c) ? 6 : 3);
         grille.setHorizontalSpacing(ui.px(6));
         grille.setVerticalSpacing(ui.px(6));
         grille.setVerticalScrollBarEnabled(false);
@@ -299,7 +299,7 @@ final class Gifs extends FrameLayout {
     };
 
     private void charger(ImageView v, String u) {
-        int largeur = Math.max(160, getResources().getDisplayMetrics().widthPixels / 3);
+        int largeur = Math.max(160, getResources().getDisplayMetrics().widthPixels / (ClavierView.couche(getContext()) ? 6 : 3));
         FIL.execute(() -> {
             if (!u.equals(v.getTag())) return; // déjà défilé
             Drawable d = null;

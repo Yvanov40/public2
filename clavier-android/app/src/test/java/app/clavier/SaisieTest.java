@@ -32,10 +32,23 @@ public class SaisieTest {
     Prefs.sp(s).edit().putBoolean("majAuto",false).putString("theme","sombre").commit();
     View root=s.onCreateInputView(); android.app.Activity a=Robolectric.buildActivity(android.app.Activity.class).setup().get(); a.setContentView(root,new ViewGroup.LayoutParams(-1,-2)); v=ReflectionHelpers.getField(s,"view"); s.onStartInputView(ei,false); lay(root);
   }
-  View root; void lay(View r){ root=r; r.measure(View.MeasureSpec.makeMeasureSpec(1179,View.MeasureSpec.EXACTLY),0); r.layout(0,0,1179,r.getMeasuredHeight()); }
+  /** Téléphone couché : clavier bas et coupé en deux, tout marche comme d'habitude. */
+  @Test @org.robolectric.annotation.Config(qualifiers="w851dp-h393dp-land-xxhdpi") public void couche(){ large=2553; float d=3; lay(root); assertTrue(""+v.getHeight(),v.getHeight()<=0.47f*1179); 
+    assertTrue(k('y').x-k('t').x-k('t').w>150*d); assertEquals(0,k('a').x,12*d); assertEquals(2553,k('p').x+k('p').w,12*d);
+    type("ca etait "); assertEquals("Ça était ",txt()); vide(); type("bonjoir "); assertEquals("Bonjour ",txt());
+    Disposition.Key z=null; for(List<Disposition.Key> r:v.rangs) for(Disposition.Key q:r) if(q.code==' ') z=q; assertNotSame(k(' '),z); ev(0,z.cx(),z.cy()); idle(30); ev(1,z.cx(),z.cy()); sync(); type("oui"); assertTrue(txt(),txt().endsWith("oui")); // les deux moitiés de la barre d'espace
+    vide(); glisses("bonjour tout le monde"); assertEquals("Bonjour tout le monde",txt()); assertEquals(0,k('a').cx()/v.keyW()-v.centers()[0][0],0.01); assertEquals(1,v.centers()['y'-'a'][0]-v.centers()['t'-'a'][0],0.01);
+    vide(); type("bonj"); float cx=(k('t').x+k('t').w+k('y').x)/2+0.25f*v.keyW(),cy=v.getHeight()*0.375f; ev(0,cx,cy); idle(30); ev(1,cx,cy); sync(); idle(30); assertTrue(txt(),txt().startsWith("Bonj")&&txt().endsWith(" ")); // proposition du milieu
+    vide(); idle(600); hold('p'); assertEquals("0",txt()); vide(); idle(600); hold('a'); assertEquals("1",txt());
+    for(String m:new String[]{"groupe","large"}){ Prefs.sp(s).edit().putString("paysage",m).commit(); idle(300); lay(root); vide(); assertTrue(m,v.getHeight()<=0.47f*1179); glide("bonjour"); type(" toi "); assertEquals(m,"Bonjour toi ",txt()); }
+    Prefs.sp(s).edit().putBoolean("oneHand",true).commit(); idle(300); lay(root); vide(); glide("bonjour"); assertEquals("Bonjour",txt()); ev(0,20*d,v.getHeight()*0.7f); ev(1,20*d,v.getHeight()*0.7f); idle(300); assertFalse(Prefs.load(s).oneHand);
+    t9On(); lay(root); vide(); glideT9("bonjour"); assertEquals("Bonjour",txt());
+    Prefs.sp(s).edit().putBoolean("t9Mode",false).putString("paysage","deux").putString("gifCle","x").commit(); idle(300); ReflectionHelpers.callInstanceMethod(s,"ouvrirGifs"); lay(root); assertTrue(root.getHeight()>0.6f*1179); Gifs g=ReflectionHelpers.getField(s,"gifs"); g.saisir(true); lay(root); assertEquals(v.getHeight(),root.getHeight()); assertTrue(k('a').y>=Gifs.HAUT*d); type("chat"); assertEquals("chat",g.texte());
+    ReflectionHelpers.callInstanceMethod(s,"closePanel",ReflectionHelpers.ClassParameter.from(boolean.class,false)); lay(root); assertTrue(k('a').y<20*d); }
+  int large=1179; View root; void lay(View r){ root=r; r.measure(View.MeasureSpec.makeMeasureSpec(large,View.MeasureSpec.EXACTLY),0); r.layout(0,0,large,r.getMeasuredHeight()); }
   void sync(){ int a=e.getSelectionStart(),b=e.getSelectionEnd(); if(a!=sel[0]||b!=sel[1]){ int cs=BaseInputConnection.getComposingSpanStart(e.getText()),ce=BaseInputConnection.getComposingSpanEnd(e.getText()); int os=sel[0],oe=sel[1]; sel[0]=a;sel[1]=b; s.onUpdateSelection(os,oe,a,b,cs,ce);} }
   void idle(int ms){ ShadowLooper.idleMainLooper(ms,java.util.concurrent.TimeUnit.MILLISECONDS); }
-  Disposition.Key k(int code){ for(List<Disposition.Key> r:v.disposition().rows) for(Disposition.Key q:r) if(q.code==code) return q; throw new RuntimeException(""+code); }
+  Disposition.Key k(int code){ for(List<Disposition.Key> r:v.rangs) for(Disposition.Key q:r) if(q.code==code) return q; throw new RuntimeException(""+code); }
   void ev(int a,float x,float y){ MotionEvent m=MotionEvent.obtain(0,SystemClock.uptimeMillis(),a,x,y,0); v.dispatchTouchEvent(m); m.recycle(); }
   void tap(int code){ lay(root); Disposition.Key q=k(code); ev(0,q.cx(),q.cy()); idle(30); ev(1,q.cx(),q.cy()); if(!lent) sync(); idle(30); }
   void type(String t){ for(char c:t.toCharArray()) tap(c); }

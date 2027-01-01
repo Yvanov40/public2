@@ -159,6 +159,7 @@ public final class ClavierView extends View {
         mode = mode == M_STRIP || mode == M_PANEL ? M_NONE : mode;
         if (downKey != null) reset(); // la touche appartient à l'ancienne page
         bubble = null;
+        rangs = d.rows;
         requestLayout();
         layoutKeys();
         if (first || !animer()) { drawX = areaX; drawW = areaW; }
@@ -225,13 +226,96 @@ public final class ClavierView extends View {
     private void sizes() {
         stripH = 46 * dp;
         rowH = (prefs == null ? 54 : prefs.keyHeight) * dp;
+        if (!paysage() || prefs == null || disp == null) return;
+        // écran couché : une part fixe de la hauteur, et la barre du haut passe à côté des touches
+        boolean large = prefs.paysage.equals("large") && !reduced() && disp.rowUnits == 10;
+        stripH = (bandeEnHaut ? Gifs.HAUT : large ? 38 : 5) * dp;
+        float h = getResources().getDisplayMetrics().heightPixels * prefs.paysageHaut / 100f - stripH - marge() * dp;
+        if (bandeEnHaut) h += 30 * dp;
+        rowH = Math.min(rowH, Math.max(28 * dp, h / disp.rows.size() / (disp.rowUnits == 4 ? 1.12f : 1)));
+    }
+
+    private int marge() { return (pal != null && pal.verre ? 11 : 4) + (prefs == null ? 0 : prefs.bottomPad); }
+
+    // ---- écran couché (téléphone)
+
+    List<List<Disposition.Key>> rangs = new ArrayList<>(); // comme disp.rows, avec la barre d'espace coupée en deux
+    private boolean cote;              // les propositions sont à côté des touches
+    private float coupe;               // vide entre les deux moitiés, 0 si le clavier est d'un seul tenant
+    private float[] bords = new float[0]; // pour chaque rangée, où commence le vide
+    private float bx0, bx1;            // place des propositions
+
+    /** La recherche de GIF occupe la barre du haut : elle doit exister même écran couché. */
+    private boolean bandeEnHaut;
+    void bandeEnHaut(boolean oui) { bandeEnHaut = oui; }
+
+    private boolean paysage() { return couche(getContext()); }
+
+    /** Téléphone couché (les tablettes ont assez de hauteur). */
+    static boolean couche(Context x) {
+        android.content.res.Configuration c = x.getResources().getConfiguration();
+        return c.screenWidthDp > c.screenHeightDp && c.screenHeightDp < 600;
+    }
+
+    private int rang(float y) {
+        int i = 0;
+        while (i < rangs.size() - 1 && y >= rangs.get(i).get(0).y + rangs.get(i).get(0).h) i++;
+        return i;
+    }
+
+    /** Position sur le même clavier d'un seul tenant : la frappe et le swipe ne voient pas le vide du milieu. */
+    private float logique(float x, float y) {
+        if (coupe == 0) return x;
+        float b = bords[rang(y)];
+        return x <= b ? x : x >= b + coupe ? x - coupe : b;
+    }
+
+    private float[] logique(float[] pts, int n) {
+        if (coupe == 0) return pts;
+        float[] r = pts.clone();
+        for (int i = 0; i < n; i++) r[2 * i] = logique(pts[2 * i], pts[2 * i + 1]);
+        return r;
+    }
+
+    private boolean dansBande(float x, float y) {
+        if (cote) return x >= bx0 && x < bx1;
+        // un geste sur la rangée du haut part parfois un peu trop haut
+        return y < stripH - (sugg.isEmpty() ? 0 : 5 * dp);
+    }
+
+    /** Une moitié de clavier sous chaque pouce. */
+    private void couper(float unit) {
+        rangs = new ArrayList<>();
+        bords = new float[disp.rows.size()];
+        for (int i = 0; i < bords.length; i++) {
+            List<Disposition.Key> r = new ArrayList<>();
+            float u = 0, bord = -1;
+            for (Disposition.Key k : disp.rows.get(i)) {
+                if (k.code == ' ' && u < 5 && u + k.units > 6) {
+                    for (int j = 0; j < 2; j++) {
+                        Disposition.Key m = new Disposition.Key(k.label, k.code, k.units / 2);
+                        m.special = k.special;
+                        m.text = k.text;
+                        m.alts = k.alts;
+                        r.add(m);
+                    }
+                    bord = u + k.units / 2;
+                } else {
+                    r.add(k);
+                    if (bord < 0 && u + k.units > 4.9f) bord = u + k.units;
+                }
+                u += k.units;
+            }
+            bords[i] = areaX + bord * unit;
+            rangs.add(r);
+        }
     }
 
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
         sizes();
         int rows = disp == null ? 4 : disp.rows.size();
-        int h = (int) (stripH + rows * rowPx() + ((pal != null && pal.verre ? 11 : 4) + (prefs == null ? 0 : prefs.bottomPad)) * dp);
+        int h = (int) (stripH + rows * rowPx() + marge() * dp);
         setMeasuredDimension(MeasureSpec.getSize(wSpec), h);
     }
 
@@ -256,15 +340,45 @@ public final class ClavierView extends View {
         areaW = full * (reduced() ? prefs.oneHandWidth : prefs.largeur) / 100f;
         areaX = side + (!reduced() ? (full - areaW) / 2 : prefs.oneHandRight ? full - areaW : 0);
         float rh = rowPx(), unit = areaW / disp.rowUnits, y = stripH;
-        for (List<Disposition.Key> row : disp.rows) {
+        rangs = disp.rows;
+        coupe = 0;
+        cote = false;
+        if (paysage() && (stripH < 30 * dp || bandeEnHaut)) {
+            boolean quatre = disp.rowUnits == 4;
+            float u = Math.min((full - 170 * dp) / 10, 60 * dp);
+            if (!reduced() && !quatre && !bandeEnHaut && prefs.paysage.equals("deux") && u > 38 * dp) {
+                unit = u;
+                areaX = side;
+                areaW = full;
+                coupe = full - 10 * unit;
+                couper(unit);
+                bx0 = areaX + 5.5f * unit + 7 * dp;
+                bx1 = areaX + 5 * unit + coupe - 7 * dp;
+            } else {
+                areaW = Math.min(areaW, Math.min(full - 180 * dp, (quatre ? 4 * 88 : 10 * 48) * dp));
+                unit = areaW / disp.rowUnits;
+                boolean droite = reduced() ? prefs.oneHandRight : false;
+                areaX = side + (!reduced() ? (full - areaW) / 2 : droite ? full - areaW : 0);
+                // assez de place à gauche d'un clavier centré ? sinon il se décale
+                if (!reduced() && !bandeEnHaut) areaX = Math.max(areaX, side + 150 * dp);
+                float colonne = reduced() ? 58 * dp : 0, large = 280 * dp;
+                if (!reduced() || droite) { bx1 = areaX - 9 * dp; bx0 = Math.max(side + colonne, bx1 - large); }
+                else { bx0 = areaX + areaW + 9 * dp; bx1 = Math.min(side + full - colonne, bx0 + large); }
+            }
+            cote = !bandeEnHaut;
+        }
+        int ir = 0;
+        for (List<Disposition.Key> row : rangs) {
             float sum = 0;
             for (Disposition.Key k : row) sum += k.units;
             float x = areaX + (disp.rowUnits - sum) / 2 * unit;
             for (Disposition.Key k : row) {
+                if (coupe > 0 && x < bords[ir] + coupe && x > bords[ir] - 0.1f * unit) x = bords[ir] + coupe;
                 k.x = x; k.y = y; k.w = k.units * unit; k.h = rh;
                 x += k.w;
             }
             y += rh;
+            ir++;
         }
         keyW = unit;
         keyH = rh;
@@ -279,10 +393,10 @@ public final class ClavierView extends View {
         for (float[] x : c) { x[0] = Float.NaN; x[1] = Float.NaN; }
         if (disp == null) return c;
         float ux = uniteX(), uy = uniteY();
-        for (List<Disposition.Key> row : disp.rows)
+        for (List<Disposition.Key> row : rangs)
             for (Disposition.Key k : row)
                 if (k.code >= 'a' && k.code <= 'z' && k.label.length() == 1) {
-                    c[k.code - 'a'][0] = k.cx() / ux;
+                    c[k.code - 'a'][0] = logique(k.cx(), k.cy()) / ux;
                     c[k.code - 'a'][1] = k.cy() / uy;
                 } else if (disp.name.equals("t9") && k.code >= '2' && k.code <= '9') {
                     for (int i = 0; i < 26; i++) if (Dico.T9.charAt(i) == k.code) { c[i][0] = k.cx() / ux; c[i][1] = k.cy() / uy; }
@@ -292,7 +406,7 @@ public final class ClavierView extends View {
 
     /** Unité des tracés : une touche du clavier complet, même en T9 (la précision du doigt ne dépend pas de la taille des touches). */
     /** Milieu des touches, dans la même unité que centers(). */
-    float milieu() { return keyW == 0 ? 5 : (areaX + areaW / 2) / keyW; }
+    float milieu() { return keyW == 0 ? 5 : (areaX + (areaW - coupe) / 2) / keyW; }
 
     /** Décalage habituel des doigts : les zones de touche le suivent, sans que rien ne bouge à l'écran. */
     Doigt doigt;
@@ -304,15 +418,15 @@ public final class ClavierView extends View {
         corrY = oui ? doigt.y(x / keyW, milieu()) * keyH : 0;
     }
 
-    public float uniteX() { return disp != null && disp.rowUnits == 4 ? (getWidth() - 6 * dp) / 10 : keyW; }
+    public float uniteX() { return disp != null && disp.rowUnits == 4 ? (paysage() ? areaW / 7.8f : (getWidth() - 6 * dp) / 10) : keyW; }
     public float uniteY() { return disp != null && disp.rowUnits == 4 ? rowH : keyH; }
 
     private static boolean spacer(Disposition.Key k) { return k.code == 0; }
 
     private Disposition.Key keyAt(float x, float y) {
         if (disp == null) return null;
-        List<Disposition.Key> target = disp.rows.get(disp.rows.size() - 1);
-        for (List<Disposition.Key> row : disp.rows) if (y < row.get(0).y + row.get(0).h) { target = row; break; }
+        List<Disposition.Key> target = rangs.get(rangs.size() - 1);
+        for (List<Disposition.Key> row : rangs) if (y < row.get(0).y + row.get(0).h) { target = row; break; }
         Disposition.Key best = null;
         float bd = Float.MAX_VALUE;
         for (Disposition.Key k : target) {
@@ -360,7 +474,7 @@ public final class ClavierView extends View {
         if (page < 1.6f) more = true;
 
         pAccent.setShader(new LinearGradient(drawX, stripH, drawX + drawW, getHeight(), pal.accent, pal.accent2, Shader.TileMode.CLAMP));
-        for (List<Disposition.Key> row : disp.rows)
+        for (List<Disposition.Key> row : rangs)
             for (Disposition.Key k : row) {
                 if (spacer(k)) continue;
                 boolean down = k == downKey && (mode == M_PRESS || mode == M_POPUP || mode == M_CURSOR || mode == M_DELW || mode == M_DELALL || mode == M_DONE);
@@ -376,7 +490,7 @@ public final class ClavierView extends View {
             more = true;
         }
         more |= drawStrip(c, n, anim);
-        if (dictating) drawMicro(c, n, stripH / 2 + dp, anim);
+        if (dictating) drawMicro(c, n, cote ? getHeight() * 0.875f : stripH / 2 + dp, anim);
         more |= drawTrail(c, n);
         more |= drawBubble(c, n, anim);
         if (mode == M_POPUP) more |= drawPopup(c, n, anim);
@@ -481,6 +595,7 @@ public final class ClavierView extends View {
     private void drawLabel(Canvas c, Disposition.Key k, float cx, float cy, float l, float r, float a) {
         int txt = Palette.alpha(k.special || !prefs.borders && k.code != ' ' ? pal.surFond : pal.text, a), dim = Palette.alpha(pal.dim, a);
         Typeface letter = prefs.bold ? tfMedium : tfNormal;
+        float gros = paysage() ? 1.22f : 1; // touches plus basses : lettres plus grandes en proportion
         float u = Math.min(k.h, keyW * (disp.rowUnits == 4 ? 0.9f : 1.5f));
         String ic = icon(k);
         if (ic != null) {
@@ -510,17 +625,17 @@ public final class ClavierView extends View {
         boolean caps = shift > 0;
         if (disp.name.equals("t9") && k.hint != null) {
             if (caps && k.code != Disposition.T9_PUNCT) s = s.toUpperCase(Locale.FRENCH);
-            text(c, s, cx, cy + k.h * 0.10f, u * 0.32f, txt, letter);
-            text(c, k.hint, cx, cy - k.h * 0.23f, u * 0.19f, dim, tfMedium);
+            text(c, s, cx, cy + k.h * 0.10f, u * 0.32f * gros, txt, letter);
+            text(c, k.hint, cx, cy - k.h * 0.25f, u * 0.19f * gros, dim, tfMedium);
             return;
         }
         if (k.isLetter() && s.length() == 1) {
-            text(c, caps ? s.toUpperCase(Locale.FRENCH) : s, cx, cy, u * 0.43f, txt, letter);
+            text(c, caps ? s.toUpperCase(Locale.FRENCH) : s, cx, cy, u * 0.43f * gros, txt, letter);
         } else if (s.length() > 1) {
-            text(c, s, cx, cy, u * 0.27f, txt, tfMedium);
+            text(c, s, cx, cy, u * 0.27f * gros, txt, tfMedium);
             if (k.code == Disposition.SYM) Icones.draw(c, Icones.REGLAGES, r - (pal.rond ? 7 : 11.5f) * dp, k.y + (pal.rond ? 8 : 12.5f) * dp, 9.5f * dp, dim, false, pIcon);
-        } else text(c, s, cx, cy, u * 0.41f, txt, letter);
-        if (k.hint != null) text(c, k.hint, r - (pal.rond ? 5 : 8.5f) * dp, k.y + (pal.rond ? 8.5f : 12.5f) * dp, Math.min(u * 0.19f, 11 * dp), dim, tfNormal);
+        } else text(c, s, cx, cy, u * 0.41f * gros, txt, letter);
+        if (k.hint != null) text(c, k.hint, r - (pal.rond ? 5 : 8.5f) * dp, k.y + (pal.rond ? 8.5f : 12.5f) * dp, Math.min(u * 0.19f * gros * 1.1f, 11 * dp), dim, tfNormal);
     }
 
     /** Position (0, 1, 2) → indice de la suggestion, -1 si vide. */
@@ -537,7 +652,104 @@ public final class ClavierView extends View {
 
     private int slotAt(float x) { return x >= suggW() ? 3 : Math.max(0, Math.min(2, (int) (x / (suggW() / 3)))); }
 
+    /** Texte centré sur plusieurs lignes ; s'il est trop long, on garde la fin. */
+    private void paragraphe(Canvas c, String s, float cx, float cy, float max, int lignes, float size, int color) {
+        pText.setTypeface(tfMedium);
+        pText.setTextSize(size);
+        List<String> l = new ArrayList<>();
+        for (String m : s.split(" ")) {
+            int d = l.size() - 1;
+            if (d >= 0 && pText.measureText(l.get(d) + " " + m) <= max) l.set(d, l.get(d) + " " + m);
+            else l.add(ellipsize(m, max, false));
+        }
+        if (l.size() > lignes) {
+            l = l.subList(l.size() - lignes, l.size());
+            l.set(0, ellipsize("…" + l.get(0), max, false));
+        }
+        for (int i = 0; i < l.size(); i++) text(c, l.get(i), cx, cy + (i - (l.size() - 1) / 2f) * size * 1.3f, size, color, tfMedium);
+    }
+
+    /** Écran couché : outils sur deux rangées (3 puis 2), propositions empilées avec le micro dessous. */
+    private int caseBande(float x, float y) {
+        if (!cote) return sugg.isEmpty() ? Math.max(0, Math.min(TOOLS.length - 1, (int) (x / (getWidth() / (float) TOOLS.length)))) : slotAt(x);
+        float H = getHeight(), t = Math.max(0, Math.min(0.999f, (x - bx0) / (bx1 - bx0)));
+        if (sugg.isEmpty()) return y < H / 2 ? (int) (t * 3) : 3 + (int) (t * 2);
+        return Math.max(0, Math.min(3, (int) (y / H * 4)));
+    }
+
+    private boolean drawCote(Canvas c, long n, boolean anim) {
+        float w = bx1 - bx0, cx = (bx0 + bx1) / 2, H = getHeight(), cy = H / 2;
+        boolean more = false;
+        String msg = mode == M_DELW ? delWords == 0 ? "Relâchez pour annuler" : "Effacer " + delWords + (delWords > 1 ? " mots" : " mot")
+                : n < stripMsgUntil ? stripMsg : null;
+        if (msg != null) {
+            paragraphe(c, msg, cx, dictating ? H * 0.4f : cy, w - 12 * dp, dictating ? 3 : 5, 15 * dp, pal.surFond);
+            return false;
+        }
+        if (live != null) {
+            float t = anim ? (n - liveTime) / 130f : 1, s = 0.9f + 0.1f * spring(t);
+            pText.setTypeface(tfMedium);
+            pText.setTextSize(21 * dp);
+            float size = 21 * dp * Math.min(1, (w - 30 * dp) / pText.measureText(live));
+            pText.setTextSize(size);
+            pill(c, cx, cy, (pText.measureText(live) / 2 + 15 * dp) * s, 20 * dp * s, Palette.alpha(pal.accent, 0.20f));
+            text(c, live, cx, cy, size * s, pal.surFond, tfMedium);
+            return t < 1;
+        }
+        if (sugg.isEmpty()) {
+            if (dictating) {
+                drawOndes(c, n, H * 0.14f, cx - 9 * dp);
+                paragraphe(c, dictText.isEmpty() ? "Je vous écoute… vous pouvez taper" : dictText, cx, H * 0.47f, w - 12 * dp, 3, 14.5f * dp, dictText.isEmpty() ? pal.dim : pal.surFond);
+                return false;
+            }
+            for (int i = 0; i < TOOLS.length; i++) {
+                float t = anim ? (n - toolsTime - i * 18) / 200f : 1;
+                if (t < 1) more = true;
+                int nb = i < 3 ? 3 : 2;
+                outil(c, i, bx0 + w * ((i < 3 ? i : i - 3) + 0.5f) / nb, i < 3 ? H * 0.28f : H * 0.72f, t);
+            }
+            return more;
+        }
+        float h = H / 4;
+        if (!dictating) {
+            if (pressedSlot == 3) pill(c, cx, h * 3.5f, 24 * dp, 16 * dp, Palette.alpha(pal.accent, 0.14f));
+            Icones.draw(c, Icones.MICRO, cx, h * 3.5f, 20 * dp, pal.dim, false, pIcon);
+        }
+        for (int slot = 0; slot < 3; slot++) {
+            int i = slotToIndex(slot);
+            if (i < 0) continue;
+            float t = anim ? (n - slotTime[slot]) / 150f : 1, e = easeOut(t), y = h * (slot + 0.5f);
+            if (t < 1) more = true;
+            boolean b = i == suggBold;
+            pText.setTypeface(b ? tfMedium : tfNormal);
+            pText.setTextSize(18 * dp);
+            // un mot long rétrécit un peu avant d'être coupé
+            float size = 18 * dp * Math.max(0.75f, Math.min(1, (w - 22 * dp) / pText.measureText(sugg.get(i))));
+            pText.setTextSize(size);
+            String s = ellipsize(sugg.get(i), w - 22 * dp, false);
+            float hw = Math.min(w / 2, pText.measureText(s) / 2 + 16 * dp), hh = Math.min(18 * dp, h / 2 - dp);
+            if (b) pill(c, cx, y, hw * (0.92f + 0.08f * e), hh, Palette.alpha(pal.accent, pressedSlot == slot ? 0.38f : 0.20f));
+            else if (pressedSlot == slot) pill(c, cx, y, w / 2, hh, Palette.alpha(pal.dim, 0.22f));
+            text(c, s, cx, y + (1 - e) * 4 * dp, size, Palette.alpha(b ? pal.surFond : pal.dim, 0.35f + 0.65f * e), b ? tfMedium : tfNormal);
+        }
+        return more;
+    }
+
+    private void outil(Canvas c, int i, float x, float cy, float t) {
+        boolean on = TOOLS[i] == Disposition.ONEHAND && prefs.oneHand || TOOLS[i] == Disposition.T9 && disp.name.equals("t9");
+        float s = 0.7f + 0.3f * spring(t);
+        if (on || pressedSlot == i) pill(c, x, cy, 24 * dp, 16 * dp, Palette.alpha(pal.accent, on ? 0.24f : 0.14f));
+        Icones.draw(c, TOOL_I[i], x, cy, 21 * dp * s, Palette.alpha(on ? pal.accent : pal.dim, clamp(t * 1.5f)), false, pIcon);
+        if (i == 0 && badge) {
+            pFill.setColor(pal.bg1);
+            c.drawCircle(x + 10 * dp, cy - 8 * dp, 5.5f * dp, pFill);
+            pFill.setColor(pal.accent2);
+            c.drawCircle(x + 10 * dp, cy - 8 * dp, 3.8f * dp, pFill);
+        }
+    }
+
     private boolean drawStrip(Canvas c, long n, boolean anim) {
+        if (cote) return drawCote(c, n, anim);
         float W = getWidth(), cy = stripH / 2 + dp;
         boolean more = false;
         String msg = null, ic = null;
@@ -546,7 +758,7 @@ public final class ClavierView extends View {
             ic = Icones.EFFACER;
         } else if (n < stripMsgUntil && stripMsg != null) msg = stripMsg;
         else if (dictating && live == null && sugg.isEmpty()) {
-            drawOndes(c, n, cy);
+            drawOndes(c, n, cy, 13 * dp);
             pText.setTypeface(tfMedium);
             pText.setTextSize(15 * dp);
             String m = ellipsize(dictText.isEmpty() ? "Je vous écoute… vous pouvez taper" : dictText, W - 100 * dp, true);
@@ -579,16 +791,7 @@ public final class ClavierView extends View {
             for (int i = 0; i < TOOLS.length; i++) {
                 float t = anim ? (n - toolsTime - i * 18) / 200f : 1;
                 if (t < 1) more = true;
-                boolean on = TOOLS[i] == Disposition.ONEHAND && prefs.oneHand || TOOLS[i] == Disposition.T9 && disp.name.equals("t9");
-                float x = cw * i + cw / 2, s = 0.7f + 0.3f * spring(t);
-                if (on || pressedSlot == i) pill(c, x, cy, 24 * dp, 16 * dp, Palette.alpha(pal.accent, on ? 0.24f : 0.14f));
-                Icones.draw(c, TOOL_I[i], x, cy, 21 * dp * s, Palette.alpha(on ? pal.accent : pal.dim, clamp(t * 1.5f)), false, pIcon);
-                if (i == 0 && badge) {
-                    pFill.setColor(pal.bg1);
-                    c.drawCircle(x + 10 * dp, cy - 8 * dp, 5.5f * dp, pFill);
-                    pFill.setColor(pal.accent2);
-                    c.drawCircle(x + 10 * dp, cy - 8 * dp, 3.8f * dp, pFill);
-                }
+                outil(c, i, cw * i + cw / 2, cy, t);
             }
             return more;
         }
@@ -627,6 +830,7 @@ public final class ClavierView extends View {
     }
 
     private float[] panelBox() {
+        if (cote) return prefs.oneHandRight ? new float[]{0, 58 * dp} : new float[]{getWidth() - 58 * dp, getWidth()};
         float left = prefs.oneHandRight ? 0 : areaX + areaW, right = prefs.oneHandRight ? areaX : getWidth();
         return new float[]{left, right};
     }
@@ -715,7 +919,7 @@ public final class ClavierView extends View {
 
     private boolean drawBubble(Canvas c, long n, boolean anim) {
         Disposition.Key k = bubble;
-        if (k == null || !prefs.preview) return false;
+        if (k == null || !prefs.preview || cote && k.y < k.h * 0.5f) return false; // rien au-dessus : elle serait sous le doigt
         boolean held = mode == M_PRESS && k == downKey;
         // reste visible un instant : une frappe rapide se voit quand même
         float out = held ? 0 : (n - Math.max(bubbleEnd, bubbleTime + 60)) / (anim ? 110f : 40f);
@@ -741,6 +945,7 @@ public final class ClavierView extends View {
         float a = clamp((n - effDebut) / 120f), w = 150 * dp, h = 40 * dp;
         float bottom = Math.max(downKey.y - 5 * dp, h + 2 * dp), y = bottom - h;
         float x = Math.max(6 * dp, Math.min(getWidth() - w - 6 * dp, downKey.cx() - w / 2));
+        if (cote && downKey.y < h) x = downKey.x > w + 10 * dp ? downKey.x - w - 8 * dp : downKey.x + downKey.w + 8 * dp;
         rf.set(x, y, x + w, bottom);
         shadow(c, 14 * dp, a);
         pFill.setColor(Palette.alpha(effArme ? 0xFFD93B45 : Palette.mix(pal.key, pal.keyPressed, 0.25f), a));
@@ -785,7 +990,7 @@ public final class ClavierView extends View {
 
     /** Dictée en cours : micro allumé à droite, il bat avec la voix. Les touches restent libres. */
     private void drawMicro(Canvas c, long n, float cy, boolean anim) {
-        float cx = getWidth() - 25 * dp, r = 14 * dp * (anim ? spring((n - dictTime) / 300f) : 1);
+        float cx = cote ? (bx0 + bx1) / 2 : getWidth() - 25 * dp, r = 14 * dp * (anim ? spring((n - dictTime) / 300f) : 1);
         for (int i = 2; i >= 1; i--) {
             pFill.setColor(Palette.alpha(pal.accent, 0.18f));
             c.drawCircle(cx, cy, r + i * (1 + 3 * level) * dp, pFill);
@@ -796,11 +1001,11 @@ public final class ClavierView extends View {
     }
 
     /** Petites barres sonores à gauche. */
-    private void drawOndes(Canvas c, long n, float cy) {
+    private void drawOndes(Canvas c, long n, float cy, float x0) {
         float t = n / 1000f;
         for (int i = 0; i < 4; i++) {
             float wave = 0.5f + 0.5f * (float) Math.sin(t * 7.5f - i * 1.1f) * (float) Math.sin(t * 3.1f + i * 0.7f);
-            float hh = (2 + (2 + 11 * level) * wave) * dp, x = (13 + 6 * i) * dp;
+            float hh = (2 + (2 + 11 * level) * wave) * dp, x = x0 + 6 * i * dp;
             pFill.setColor(Palette.mix(pal.accent, pal.accent2, i / 3f));
             c.drawRoundRect(x - 1.5f * dp, cy - hh, x + 1.5f * dp, cy + hh, 1.5f * dp, 1.5f * dp, pFill);
         }
@@ -829,7 +1034,7 @@ public final class ClavierView extends View {
             case MotionEvent.ACTION_POINTER_DOWN:
                 if (action == MotionEvent.ACTION_DOWN) { attenteId = -1; if (activeId != -1) { cancelTimers(); reset(); } }
                 if (activeId != -1) {
-                    if (mode == M_SWIPE && attenteId == -1 && e.getY(idx) >= stripH && !frappeGlissee()) {
+                    if (mode == M_SWIPE && attenteId == -1 && !dansBande(e.getX(idx), e.getY(idx)) && e.getY(idx) >= (cote ? 0 : stripH) && !frappeGlissee()) {
                         // l'autre pouce commence déjà : son geste est gardé, un simple contact est ignoré
                         attenteId = e.getPointerId(idx);
                         attente.clear();
@@ -934,7 +1139,7 @@ public final class ClavierView extends View {
 
     private void frapper(Disposition.Key k, float x, float y) {
         if (k.isLetter() || t9Letters(k)) finFrappe = now();
-        listener.onKey(k, x, y);
+        listener.onKey(k, logique(x, y), y);
     }
 
     /** Le doigt a dérapé sur sa touche sans aller jusqu'à la suivante : c'est une frappe, pas un mot glissé. */
@@ -956,14 +1161,13 @@ public final class ClavierView extends View {
         etendue = 0;
         enFrappe = now() - finFrappe < 350;
         invalidate();
-        // un geste sur la rangée du haut part parfois un peu trop haut
-        if (y < stripH - (sugg.isEmpty() ? 0 : 5 * dp)) {
+        if (dansBande(x, y)) {
             mode = M_STRIP;
-            pressedSlot = sugg.isEmpty() ? (int) (x / (getWidth() / (float) TOOLS.length)) : slotAt(x);
+            pressedSlot = caseBande(x, y);
             return;
         }
-        if (reduced() && (x < areaX - 2 * dp || x > areaX + areaW + 2 * dp)) { mode = M_PANEL; return; }
-        corriger(x);
+        if (reduced() && (cote ? x >= panelBox()[0] && x < panelBox()[1] : x < areaX - 2 * dp || x > areaX + areaW + 2 * dp)) { mode = M_PANEL; return; }
+        corriger(logique(x, y));
         downKey = keyAt(x - corrX, y - corrY);
         if (downKey == null) { mode = M_NONE; return; }
         mode = M_PRESS;
@@ -1024,7 +1228,7 @@ public final class ClavierView extends View {
             case M_SWIPE: {
                 addTrail(x, y);
                 trailPoint(x, y);
-                Disposition.Key k = y < stripH ? null : keyAt(x, y);
+                Disposition.Key k = y < stripH && !cote ? null : keyAt(x, y);
                 if (k != null && (k.isLetter() || t9Letters(k))) k.glow = Math.max(k.glow, 1 - 0.8f * clamp((float) Math.hypot((x - k.cx()) / k.w, (y - k.cy()) / k.h) * 1.6f));
                 invalidate();
                 break;
@@ -1067,7 +1271,7 @@ public final class ClavierView extends View {
         long n = now();
         if (n - lastLive < 70) return;
         lastLive = n;
-        String w = listener.onSwipeLive(trail, trailN);
+        String w = listener.onSwipeLive(logique(trail, trailN), trailN);
         if (w != null && !w.equals(live)) { live = w; liveTime = n; invalidate(); }
     }
 
@@ -1105,7 +1309,7 @@ public final class ClavierView extends View {
                 if (!rep && k != null) frapper(k, x0 - corrX, y0 - corrY);
                 break;
             case M_SWIPE:
-                if (n >= 3 && !derape) listener.onSwipe(pts, n);
+                if (n >= 3 && !derape) listener.onSwipe(logique(pts, n), n);
                 else if (k != null) frapper(k, x0 - corrX, y0 - corrY);
                 break;
             case M_CURSOR:
@@ -1123,7 +1327,7 @@ public final class ClavierView extends View {
                 break;
             case M_STRIP:
                 if (journal != null) journal.accept("parti de la barre du haut en " + lieu(x0, y0));
-                if (y < stripH + 12 * dp && Math.abs(x - x0) < 40 * dp) stripTap(x0);
+                if (cote ? caseBande(x, y) == caseBande(x0, y0) && x > bx0 - 10 * dp && x < bx1 + 10 * dp : y < stripH + 12 * dp && Math.abs(x - x0) < 40 * dp) stripTap(x0, y0);
                 break;
             case M_PANEL:
                 listener.onTool(y0 < (stripH + getHeight()) / 2f ? SIDE : EXIT_ONEHAND);
@@ -1131,17 +1335,17 @@ public final class ClavierView extends View {
         }
     }
 
-    private void stripTap(float x) {
-        float W = getWidth();
-        if (dictating && (sugg.isEmpty() || slotAt(x) == 3)) { listener.onStopDictation(); return; }
+    private void stripTap(float x, float y) {
+        int i = caseBande(x, y);
+        if (dictating && (sugg.isEmpty() || i == 3)) { listener.onStopDictation(); return; }
         if (sugg.isEmpty()) {
             pageX = x;
-            pageY = 0;
-            listener.onTool(TOOLS[Math.max(0, Math.min(TOOLS.length - 1, (int) (x / (W / TOOLS.length))))]);
+            pageY = cote ? y : 0;
+            listener.onTool(TOOLS[i]);
             return;
         }
-        if (slotAt(x) == 3) { listener.onTool(Disposition.MIC); return; }
-        int i = slotToIndex(slotAt(x));
+        if (i == 3) { listener.onTool(Disposition.MIC); return; }
+        i = slotToIndex(i);
         if (i >= 0) listener.onSuggestion(i);
     }
 
@@ -1194,6 +1398,12 @@ public final class ClavierView extends View {
         popX = Math.max(min, Math.min(max, popRev ? left : right));
         popShift = popX + (popRev ? n - 0.5f : 0.5f) * popCell - downX;
         popY = Math.max(2 * dp, k.y - keyH * 0.98f);
+        if (cote && k.y < keyH * 0.5f) { // rangée du haut : à côté du doigt, vers le milieu
+            popRev = k.cx() > getWidth() / 2f;
+            float ecart = Math.max(k.w / 2, 30 * dp) + 4 * dp;
+            popX = Math.max(min, Math.min(max, popRev ? k.cx() - ecart - total : k.cx() + ecart));
+            popShift = popX + (popRev ? n - 0.5f : 0.5f) * popCell - downX;
+        }
         popSel = 0;
         popChoisi = false;
         popTime = now();
