@@ -426,6 +426,10 @@ public final class ClavierView extends View {
             if (pal.verre) s *= 0.66f + 0.2f * Math.max(press, k.glow);
             pFill.setColor(Palette.alpha(col, a * s));
             c.drawRoundRect(rf, rad, rad, pFill);
+            if (pal.contour) {
+                pBord.setColor(Palette.alpha(pal.text, a * (0.34f + 0.5f * Math.max(press, k.glow))));
+                c.drawRoundRect(rf, rad, rad, pBord);
+            }
             if (pal.verre) { // arête de verre
                 pBord.setColor(Palette.alpha(0xFFFFFFFF, a * (0.13f + 0.45f * Math.max(press, k.glow))));
                 c.drawRoundRect(rf, rad, rad, pBord);

@@ -70,6 +70,10 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
 
     private void traiter(Intent i) {
         if (i.getBooleanExtra("micro", false)) askMic();
+        if (i.getBooleanExtra("gif", false)) {
+            i.removeExtra("gif");
+            sv.post(() -> sv.post(() -> sv.smoothScrollTo(0, carteGif.getTop())));
+        }
         if (i.getBooleanExtra("maj", false)) {
             i.removeExtra("maj");
             sv.post(() -> sv.scrollTo(0, 0));
@@ -193,7 +197,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         themes.addView(ui.themes());
         c.addView(themes);
         Couleurs.editeur(c, ui, pal, theme, couleur, r -> { couleur = r; refaire(); }, this::refaire);
-        ui.slider(c, "vitre", "Transparence (thème Verre)", 0, 80, 40, " %");
+        ui.slider(c, "vitre", "Transparence (thèmes Verre)", 0, 80, 40, " %");
         ui.slider(c, "largeur", "Largeur du clavier", 50, 100, 100, " %");
         ui.slider(c, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
         ui.slider(c, "radius", "Arrondi des touches", 0, 26, 10, " dp");
@@ -288,6 +292,8 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         hint(c, "« + Enregistrées » ajoute aussi vos captures d'écran et les images téléchargées, à partir de maintenant, mais pas les photos de l'appareil. Android demande alors l'accès aux photos : choisissez « Tout autoriser ».");
         hint(c, "Gardé 7 jours sur ce téléphone, jamais envoyé ; ce qui est épinglé reste. Les mots de passe signalés par Android ne sont pas gardés.");
 
+        carteGif();
+
         c = card("Mots appris");
         ui.toggle(c, "learn", "Apprendre mes mots", "Gardés sur ce téléphone, jamais envoyés", true);
         LinearLayout r = ui.row();
@@ -318,6 +324,56 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                     | (pal.dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
         }
+    }
+
+    private LinearLayout carteGif;
+
+    private void carteGif() {
+        LinearLayout c = carteGif = card("GIF");
+        hint(c, "Touche smiley, puis « GIF » (ou appui long sur la touche smiley). Les GIF viennent de GIPHY, qui demande une clé gratuite : 100 recherches par heure.");
+        hint(c, "1. Touchez « Créer ma clé » et ouvrez un compte GIPHY.\n2. Là-bas : « Create an App », choisissez « API », donnez un nom.\n3. Copiez la clé affichée et collez-la ici.");
+        EditText e = new EditText(this);
+        e.setHint("Clé GIPHY");
+        e.setText(sp.getString("gifCle", ""));
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        e.setTextColor(pal.text);
+        e.setHintTextColor(pal.dim);
+        e.setBackground(ui.round(Palette.alpha(pal.dim, 0.16f), 14));
+        e.setPadding(ui.px(14), ui.px(13), ui.px(14), ui.px(13));
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int n) { }
+            @Override public void afterTextChanged(android.text.Editable s) { sp.edit().putString("gifCle", s.toString().trim()).apply(); }
+        });
+        LinearLayout.LayoutParams l = Ui.lp(-1, -2, 0);
+        l.topMargin = l.bottomMargin = ui.px(8);
+        c.addView(e, l);
+        LinearLayout r = ui.row();
+        LinearLayout.LayoutParams lg = Ui.lp(0, -2, 1);
+        lg.setMarginEnd(ui.px(8));
+        r.addView(ui.button("Créer ma clé", false, v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://developers.giphy.com/dashboard/")));
+            } catch (android.content.ActivityNotFoundException x) {
+                android.widget.Toast.makeText(this, "Ouvrez developers.giphy.com dans un navigateur", android.widget.Toast.LENGTH_LONG).show();
+            }
+        }), lg);
+        r.addView(ui.button("Vérifier", true, v -> {
+            TextView b = (TextView) v;
+            String cle = sp.getString("gifCle", "");
+            if (cle.isEmpty()) { b.setText("Clé vide"); return; }
+            b.setText("…");
+            new Thread(() -> {
+                String m;
+                try { m = Giphy.chercher(cle, "", 0).isEmpty() ? "Aucun GIF reçu" : "Clé valide"; }
+                catch (java.io.IOException x) { m = Giphy.erreur(x); }
+                String t = m;
+                b.post(() -> { b.setText(t.length() < 20 ? t : "Échec"); if (t.length() >= 20) android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show(); });
+            }, "gif").start();
+        }), Ui.lp(0, -2, 1));
+        c.addView(r);
+        hint(c, "GIPHY reçoit les mots que vous cherchez dans cet onglet, jamais vos messages. Les 18 derniers GIF envoyés restent sur le téléphone.");
     }
 
     private LinearLayout card(String title) {

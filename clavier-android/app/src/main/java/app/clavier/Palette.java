@@ -8,8 +8,8 @@ import android.os.Build;
 /** Couleurs d'un thème. Utilisées par le clavier, son panneau et l'écran de réglages. */
 public final class Palette {
 
-    public static final String[] IDS = {"auto", "verre", "clair", "sombre", "noir", "aurore", "ocean", "foret", "braise", "peche"};
-    public static final String[] NOMS = {"Auto", "Verre", "Clair", "Sombre", "Noir", "Aurore", "Océan", "Forêt", "Braise", "Pêche"};
+    public static final String[] IDS = {"auto", "verre", "verrenoir", "verreblanc", "encre", "papier", "graphite", "perle", "contour", "esquisse", "clair", "sombre", "noir", "aurore", "ocean", "foret", "braise", "peche"};
+    public static final String[] NOMS = {"Auto", "Verre", "Verre noir", "Verre blanc", "Encre", "Papier", "Graphite", "Perle", "Contour", "Esquisse", "Clair", "Sombre", "Noir", "Aurore", "Océan", "Forêt", "Braise", "Pêche"};
 
     public int bg1, bg2;          // fond : dégradé du haut vers le bas
     public int key, keySpecial, keyPressed, shadow;
@@ -19,6 +19,7 @@ public final class Palette {
     public boolean dark;
     /** Lumière autour du clavier quand le micro écoute ; teintes de la plaque du thème Verre à gauche et à droite. */
     public int micro = 0xFFFF6B5E, teinteG = 0xFF7FA5A5, teinteD = 0xFF958CBE, plaque = 0xFF282932;
+    public boolean contour;       // touches dessinées au trait
     public boolean verre;         // vitre translucide, floutée par Android (voir Vitre)
 
     private Palette(boolean dark, int bg1, int bg2, int key, int special, int pressed, int text, int dim, int accent, int accent2, int onAccent) {
@@ -55,7 +56,7 @@ public final class Palette {
             bg1 = fond;
             bg2 = plaque = mix(fond, 0xFF000000, dark ? 0.25f : 0.06f);
             teinteG = teinteD = mix(fond, 0xFFFFFFFF, 0.4f);
-            if (!verre) shadow = dark ? 0x40000000 : 0x24101828;
+            if (!verre && !contour) shadow = dark ? 0x40000000 : 0x24101828;
             if (touches == null) {
                 key = mix(fond, 0xFFFFFFFF, dark ? 0.14f : 0.75f);
                 keySpecial = dark ? mix(fond, 0xFFFFFFFF, 0.06f) : mix(fond, 0xFF000000, 0.08f);
@@ -85,6 +86,19 @@ public final class Palette {
 
     private static int lisible(int fond) { return clair(fond) ? 0xFF14161D : 0xFFFFFFFF; }
 
+    private static Palette vitre(Palette v, int plaque, int gauche, int droite) {
+        v.verre = true;
+        v.shadow = 0;
+        v.plaque = plaque;
+        v.teinteG = gauche;
+        v.teinteD = droite;
+        return v;
+    }
+
+    private Palette trait() { contour = true; shadow = 0; return this; }
+
+    private Palette lumiere(int c) { micro = c; return this; }
+
     private static Palette base(Context c, String id) {
         switch (id) {
             case "verre": {
@@ -93,6 +107,15 @@ public final class Palette {
                 v.shadow = 0;
                 return v;
             }
+            // noir et blanc : l'accent et la lumière du micro aussi
+            case "verrenoir":  return vitre(new Palette(true, 0xFF17171A, 0xFF0A0A0C, 0xFF0C0C0E, 0xFF000000, 0xFF77777E, 0xFFFFFFFF, 0xFFE4E4E8, 0xFFFFFFFF, 0xFFD6D6DB, 0xFF111113), 0xFF000000, 0xFF4A4A50, 0xFF303036).lumiere(0xFFFFFFFF);
+            case "verreblanc": return vitre(new Palette(false, 0xFFFAFAFC, 0xFFEDEDF1, 0xFFFFFFFF, 0xFFE1E1E7, 0xFFB4B4BD, 0xFF101012, 0xFF2E2E33, 0xFF18181B, 0xFF3C3C42, 0xFFFFFFFF), 0xFFE9E9EE, 0xFFFFFFFF, 0xFFD2D2DA).lumiere(0xFF18181B);
+            case "encre":      return new Palette(true, 0xFF000000, 0xFF000000, 0xFF161617, 0xFF0B0B0C, 0xFF4A4A4E, 0xFFFFFFFF, 0xFF98989E, 0xFFFFFFFF, 0xFFDADADE, 0xFF000000).lumiere(0xFFFFFFFF);
+            case "papier":     return new Palette(false, 0xFFFFFFFF, 0xFFFAFAFA, 0xFFF0F0F1, 0xFFE2E2E4, 0xFFBDBDC2, 0xFF000000, 0xFF66666B, 0xFF000000, 0xFF2C2C30, 0xFFFFFFFF).lumiere(0xFF000000);
+            case "graphite":   return new Palette(true, 0xFF2B2B2E, 0xFF1A1A1C, 0xFF414145, 0xFF333336, 0xFF6C6C72, 0xFFF7F7F8, 0xFFABABB1, 0xFFE8E8EB, 0xFFB9B9BF, 0xFF1A1A1C).lumiere(0xFFF2F2F4);
+            case "perle":      return new Palette(false, 0xFFE9E9EC, 0xFFDADADF, 0xFFFFFFFF, 0xFFC9C9CF, 0xFFB0B0B8, 0xFF1C1C1F, 0xFF5D5D64, 0xFF3A3A3F, 0xFF66666D, 0xFFFFFFFF).lumiere(0xFF3A3A3F);
+            case "contour":    return new Palette(true, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF101011, 0xFF3C3C40, 0xFFFFFFFF, 0xFF9C9CA2, 0xFFFFFFFF, 0xFFE2E2E6, 0xFF000000).trait().lumiere(0xFFFFFFFF);
+            case "esquisse":   return new Palette(false, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFF1F1F2, 0xFFCFCFD4, 0xFF000000, 0xFF66666B, 0xFF000000, 0xFF2C2C30, 0xFFFFFFFF).trait().lumiere(0xFF000000);
             case "clair":  return new Palette(false, 0xFFEEF1F6, 0xFFE3E7EF, 0xFFFFFFFF, 0xFFD3D9E4, 0xFFC5D3F2, 0xFF161B26, 0xFF5D6677, 0xFF3563E9, 0xFF7A5AF0, 0xFFFFFFFF);
             case "sombre": return new Palette(true, 0xFF1D2028, 0xFF15171D, 0xFF323743, 0xFF242832, 0xFF4B5468, 0xFFF3F5FA, 0xFF9DA6B8, 0xFF7FA8FF, 0xFFB79BFF, 0xFF0E1526);
             case "noir":   return new Palette(true, 0xFF000000, 0xFF000000, 0xFF1A1B1F, 0xFF0F1013, 0xFF383B44, 0xFFF1F1F4, 0xFF90939D, 0xFF7FD1C4, 0xFF7FA8FF, 0xFF04211D);

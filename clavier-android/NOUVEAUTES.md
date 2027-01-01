@@ -1,3 +1,2 @@
-• Appui long : le chiffre vient en premier, puis les accents.
-• Frappe rapide à deux pouces : une touche tenue un peu trop ou un doigt qui dérape reste une lettre, et la suivante n'est plus perdue.
- 
+• GIF : touche smiley puis « GIF », ou appui long sur la touche smiley. Recherche, GIF du moment et GIF déjà envoyés. Demande une clé GIPHY gratuite (Réglages, carte GIF).
+• Huit thèmes en noir et blanc : Verre noir, Verre blanc, Encre, Papier, Graphite, Perle, Contour et Esquisse.

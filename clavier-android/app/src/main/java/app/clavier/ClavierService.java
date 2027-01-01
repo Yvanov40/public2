@@ -270,6 +270,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         panel = null;
         emojis = null;
         copies = null;
+        gifs = null;
+        if (pageAvantGifs != null) { page = pageAvantGifs; pageAvantGifs = null; }
         root = new Racine(this);
         root.addView(view, new FrameLayout.LayoutParams(-1, -2));
         refreshLayout();
@@ -346,9 +348,136 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         emojis = new Emojis(this, view.palette(), p, new Emojis.Actions() {
             @Override public void ecrire(String e) { emoji(e); }
             @Override public void effacer() { dictMain(); backspace(); }
+            @Override public void gifs() { closePanel(false); ouvrirGifs(); }
             @Override public void fermer() { closePanel(true); }
         });
         root.addView(emojis, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    // ---- GIF
+
+    private Gifs gifs;
+    private String pageAvantGifs;
+
+    private void ouvrirGifs() {
+        if (root == null || gifs != null) return;
+        if (micro) onStopDictation();
+        t9Commit(true);
+        if (word.length() > 0) commitWord(true);
+        gifs = new Gifs(this, view.palette(), p, new Gifs.Actions() {
+            @Override public void envoyer(Giphy.Gif g) { closePanel(false); envoyerGif(g); }
+            @Override public void saisie(boolean oui) { saisieGif(oui); }
+            @Override public void reglages() { openSettings("gif", true); }
+            @Override public void fermer() { closePanel(true); }
+        });
+        root.addView(gifs, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    /** Pendant la recherche, les touches écrivent dans la barre des GIF et non dans l'appli. */
+    private void saisieGif(boolean oui) {
+        if (oui == (pageAvantGifs != null)) return;
+        if (oui) {
+            pageAvantGifs = page;
+            page = "lettres";
+            view.setListener(new RechercheGif());
+        } else {
+            page = pageAvantGifs;
+            pageAvantGifs = null;
+            view.setListener(this);
+        }
+        refreshLayout();
+        if (oui) { shift = 0; view.setShift(0); view.setEnterIcon(Icones.LOUPE); } else updateShift();
+    }
+
+    private final class RechercheGif implements ClavierView.Listener {
+        private final List<float[]> touches = new ArrayList<>();
+
+        /** Corrige le dernier mot tapé, comme dans un message. */
+        private void corriger() {
+            String t = gifs.texte();
+            int i = t.lastIndexOf(' ') + 1;
+            if (dico() == null || p.autocorrect == 0 || touches.size() != t.length() - i || touches.isEmpty()) return;
+            Dico.Fix f = dico().correct(t.substring(i), touches.toArray(new float[0][]), view.centers(), 0, null, p.autocorrect, false);
+            if (f != null && !f.merge) gifs.texte(t.substring(0, i) + f.out);
+            touches.clear();
+        }
+
+        @Override public void onKey(Disposition.Key k, float x, float y) {
+            if (gifs == null) return;
+            String t = gifs.texte();
+            switch (k.code) {
+                case Disposition.DEL:
+                    touches.clear();
+                    if (!t.isEmpty()) gifs.texte(t.substring(0, t.length() - Emojis.dernier(t)));
+                    return;
+                case Disposition.ENTER: corriger(); gifs.valider(); return;
+                case Disposition.SYM: changer("sym"); return;
+                case Disposition.SYM2: changer("sym2"); return;
+                case Disposition.ABC: changer("lettres"); return;
+                case ' ': corriger(); if (!gifs.texte().isEmpty() && !gifs.texte().endsWith(" ")) gifs.texte(gifs.texte() + " "); return;
+            }
+            if (k.code <= 0) return;
+            if (k.isLetter()) {
+                if (t.isEmpty() || t.endsWith(" ")) touches.clear();
+                touches.add(toUnits(x, y));
+            } else touches.clear();
+            gifs.texte(t + (k.text != null ? k.text : k.label));
+        }
+
+        private void changer(String nom) { page = nom; refreshLayout(); view.setEnterIcon(Icones.LOUPE); }
+
+        @Override public void onText(String s) { if (gifs != null) { touches.clear(); gifs.texte(gifs.texte() + s); } }
+
+        @Override public void onSwipe(float[] pts, int n) {
+            if (gifs == null || dico() == null) return;
+            corriger();
+            touches.clear();
+            String t = gifs.texte();
+            List<Dico.Cand> r = decode(pts, n, 20);
+            if (r.isEmpty()) return;
+            if (phrases() != null) r = phrases().ranger(dico(), r, t);
+            gifs.texte(t + (t.isEmpty() || t.endsWith(" ") ? "" : " ") + r.get(0).w + " ");
+        }
+
+        @Override public String onSwipeLive(float[] pts, int n) { return null; }
+        @Override public boolean onLongPress(Disposition.Key k) { return false; }
+        @Override public void onCursor(int d) { }
+        @Override public void onDeleteWords(int n) {
+            if (gifs == null) return;
+            touches.clear();
+            String t = gifs.texte().trim();
+            for (; n > 0 && !t.isEmpty(); n--) t = t.substring(0, t.lastIndexOf(' ') + 1).trim();
+            gifs.texte(t.isEmpty() ? "" : t + " ");
+        }
+        @Override public void onSuggestion(int i) { }
+        @Override public void onTool(int code) { if (code == ClavierView.SIDE || code == ClavierView.EXIT_ONEHAND && p.oneHand) ClavierService.this.onTool(code); }
+        @Override public void onStopDictation() { }
+        @Override public boolean onEffacerDebut() { return gifs != null && !gifs.texte().isEmpty(); }
+        @Override public void onEffacerTout() { if (gifs != null) { touches.clear(); gifs.texte(""); } }
+    }
+
+    private void envoyerGif(Giphy.Gif g) {
+        EditorInfo pour = info;
+        if (!"image/gif".equals(Images.accepte("image/gif", pour == null ? null : pour.contentMimeTypes))) {
+            if (g.lien.isEmpty()) { view.message("Cette appli n'accepte pas les GIF ici", 2500); return; }
+            collerTexte(g.lien);
+            view.message("Pas de GIF possible ici : lien collé", 2500);
+            return;
+        }
+        boolean garder = !noLearn;
+        view.message("Envoi du GIF…", 15000);
+        new Thread(() -> {
+            File f = null;
+            try { f = Gifs.fichier(this, g); } catch (java.io.IOException e) { /* dit plus bas */ }
+            File x = f;
+            main.post(() -> {
+                if (view == null) return;
+                if (x == null) { view.message("GIF non téléchargé : vérifiez la connexion", 2500); return; }
+                Gifs.retenir(this, g, garder);
+                if (info == pour) envoyerImage(new Images.Copie(android.net.Uri.fromFile(x), "image/gif"));
+                else view.message("", 1);
+            });
+        }, "gif").start();
     }
 
     private void ouvrirCopies() {
@@ -479,6 +608,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     private void closePanel(boolean anim) {
+        Gifs g = gifs;
+        if (g != null) { saisieGif(false); gifs = null; Ui.remove(g); updateShift(); }
         Copies z = copies;
         copies = null;
         if (z != null) { presse.change = null; Ui.remove(z); updateShift(); }
@@ -522,6 +653,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     @Override
     public void onStartInputView(EditorInfo ei, boolean restarting) {
         super.onStartInputView(ei, restarting);
+        if (gifs != null && gifs.saisie()) closePanel(false); // le champ a changé pendant la recherche
         info = ei;
         p = Prefs.load(this);
         applySwipePrefs();
@@ -1520,6 +1652,9 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 if (imm != null) imm.showInputMethodPicker();
                 return true;
             }
+            case Disposition.EMOJI:
+                ouvrirGifs();
+                return true;
             case Disposition.SHIFT:
                 shift = 2;
                 view.setShift(2);

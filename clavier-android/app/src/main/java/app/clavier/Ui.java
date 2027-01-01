@@ -272,6 +272,14 @@ final class Ui {
 
         private void key(Canvas c, float x, float y, float w, float h, float d) {
             c.drawRoundRect(x + d, y + d, x + w - d, y + h - d, 2.5f * d, 2.5f * d, q);
+            if (!p.contour && !p.verre || q.getColor() == p.accent) return;
+            int plein = q.getColor();
+            q.setStyle(Paint.Style.STROKE);
+            q.setStrokeWidth(0.8f * d);
+            q.setColor(Palette.alpha(p.text, 0.3f));
+            c.drawRoundRect(x + d, y + d, x + w - d, y + h - d, 2.5f * d, 2.5f * d, q);
+            q.setStyle(Paint.Style.FILL);
+            q.setColor(plein);
         }
     }
 }

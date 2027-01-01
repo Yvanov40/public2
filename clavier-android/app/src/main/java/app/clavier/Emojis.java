@@ -28,6 +28,7 @@ final class Emojis extends FrameLayout {
     interface Actions {
         void ecrire(String e);
         void effacer();
+        void gifs();
         void fermer();
     }
 
@@ -92,6 +93,9 @@ final class Emojis extends FrameLayout {
         bas.setPadding(ui.px(8), ui.px(2), ui.px(8), ui.px(8));
         TextView abc = ui.button("ABC", false, v -> a.fermer());
         bas.addView(abc, Ui.lp(ui.px(84), ui.px(42), 0));
+        bas.addView(new View(c), Ui.lp(0, 1, 1));
+        TextView gif = ui.button("GIF", true, v -> a.gifs());
+        bas.addView(gif, Ui.lp(ui.px(84), ui.px(42), 0));
         bas.addView(new View(c), Ui.lp(0, 1, 1));
         View del = ui.iconButton(Icones.EFFACER, "Effacer", v -> { });
         Runnable[] encore = new Runnable[1];
