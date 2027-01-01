@@ -11,17 +11,17 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:parseReleaseLocalResources
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
-> Task :app:javaPreCompileReleaseUnitTest
 > Task :app:processReleaseManifestForPackage
+> Task :app:javaPreCompileReleaseUnitTest
 > Task :app:mergeReleaseShaders
 > Task :app:mergeReleaseAssets
-> Task :app:processReleaseResources
 > Task :app:processReleaseUnitTestJavaRes
+> Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:bundleReleaseClassesToRuntimeJar
+> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 Note: /home/runner/work/public2/public2/clavier-android/app/src/test/java/app/clavier/SaisieTest.java uses unchecked or unsafe operations.
@@ -40,48 +40,47 @@ SaisieTest > effacerTout PASSED
 SaisieTest > dicteeHorsLigne PASSED
 SaisieTest > accent PASSED
 SaisieTest > annule PASSED
-RenduTest > ecrans PASSED
 SaisieTest > noteDictee PASSED
 SaisieTest > frappeRapide PASSED
-RenduTest > gestes PASSED
-RenduTest > signes PASSED
+RenduTest > ecrans PASSED
 SaisieTest > phraseRemplace PASSED
 SaisieTest > phraseChangeEcran PASSED
-RenduTest > themes PASSED
+RenduTest > gestes PASSED
+RenduTest > signes PASSED
 SaisieTest > ponctuation PASSED
 SaisieTest > dicteeCurseur PASSED
 SaisieTest > deuxPoints PASSED
 SaisieTest > deuxPouces PASSED
+RenduTest > themes PASSED
 SaisieTest > phraseEcranModifie PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
-RenduTest > couleurs PASSED
 SaisieTest > messageReel PASSED
 SaisieTest > sansMicroEnBas PASSED
 SaisieTest > dicteeEtPonctuation PASSED
+RenduTest > couleurs PASSED
 SaisieTest > panneau PASSED
 SaisieTest > contexteAnnule PASSED
 SaisieTest > secondRegard PASSED
 SaisieTest > sansModele PASSED
 SaisieTest > t9EspacePrendLeMot PASSED
-RenduTest > gifs PASSED
-RenduTest > entrainementT9 PASSED
 SaisieTest > contexte PASSED
-RenduTest > verre PASSED
-RenduTest > barreEffacer PASSED
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > t9Ponctuation PASSED
 SaisieTest > erreurPasApprise PASSED
+RenduTest > gifs PASSED
 SaisieTest > reprise2 PASSED
+RenduTest > entrainementT9 PASSED
 SaisieTest > t9Melange PASSED
+RenduTest > verre PASSED
 SaisieTest > fenetreTropCourte PASSED
+RenduTest > barreEffacer PASSED
 SaisieTest > lumiereThemes PASSED
 SaisieTest > dicteeSilence PASSED
 SaisieTest > dicteeT9 PASSED
 SaisieTest > largeur PASSED
 SaisieTest > apostrophes PASSED
 SaisieTest > t9 PASSED
-RenduTest > refletMicro PASSED
 SaisieTest > maj PASSED
 SaisieTest > dicteeArretGardeTout PASSED
 decodeFrame: #base: not enough dataerror in input, frame 0 of 2
@@ -99,6 +98,7 @@ SaisieTest > gifs PASSED
 SaisieTest > espaceApresElision PASSED
 SaisieTest > dicteeEtLettres PASSED
 SaisieTest > swipe PASSED
+RenduTest > refletMicro PASSED
 SaisieTest > signesLongs PASSED
 SaisieTest > dicteeEffacer PASSED
 SaisieTest > smileyEntier PASSED
@@ -133,10 +133,10 @@ SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
 SaisieTest > imagesEnregistrees PASSED
 SaisieTest > signesParErreur PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798799617643.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798811233272.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 1m 9s
+BUILD SUCCESSFUL in 1m 27s
 25 actionable tasks: 25 executed
