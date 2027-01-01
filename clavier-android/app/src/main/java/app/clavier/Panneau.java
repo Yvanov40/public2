@@ -54,6 +54,7 @@ final class Panneau extends FrameLayout {
         body.setPadding(ui.px(12), ui.px(2), ui.px(12), ui.px(14));
         sv.addView(body);
 
+        if (ClavierView.couche(c)) ui.paysage(body);
         hs = new HorizontalScrollView(c);
         hs.setHorizontalScrollBarEnabled(false);
         hs.addView(ui.themes());
@@ -87,11 +88,9 @@ final class Panneau extends FrameLayout {
         LinearLayout.LayoutParams lg = Ui.lp(-1, -2, 0);
         lg.topMargin = ui.px(10);
         body.addView(globe, lg);
-        if (ClavierView.couche(c)) {
-            ui.paysage(body);
-        } else if (f.oneHand || f.t9Mode) ui.slider(body, "oneHandWidth", "Largeur (une main et T9)", 45, 100, 78, " %");
+        if (!ClavierView.couche(c)) if (f.oneHand || f.t9Mode) ui.slider(body, "oneHandWidth", "Largeur (une main et T9)", 45, 100, 78, " %");
         else ui.slider(body, "largeur", "Largeur du clavier", 50, 100, 100, " %");
-        ui.slider(body, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
+        if (!ClavierView.couche(c)) ui.slider(body, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
         LinearLayout b = ui.row();
         b.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams l = Ui.lp(0, -2, 1);

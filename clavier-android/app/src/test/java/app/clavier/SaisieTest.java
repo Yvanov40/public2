@@ -35,8 +35,8 @@ public class SaisieTest {
   /** Téléphone couché : clavier bas et coupé en deux, tout marche comme d'habitude. */
   @Test @org.robolectric.annotation.Config(qualifiers="w851dp-h393dp-land-xxhdpi") public void couche(){ large=2553; float d=3; lay(root); assertTrue(""+v.getHeight(),v.getHeight()<=0.47f*1179); 
     assertTrue(k('y').x-k('t').x-k('t').w>150*d); assertEquals(0,k('a').x,12*d); assertEquals(2553,k('p').x+k('p').w,12*d);
-    type("ca etait "); assertEquals("Ça était ",txt()); vide(); type("bonjoir "); assertEquals("Bonjour ",txt());
-    Disposition.Key z=null; for(List<Disposition.Key> r:v.rangs) for(Disposition.Key q:r) if(q.code==' ') z=q; assertNotSame(k(' '),z); ev(0,z.cx(),z.cy()); idle(30); ev(1,z.cx(),z.cy()); sync(); type("oui"); assertTrue(txt(),txt().endsWith("oui")); // les deux moitiés de la barre d'espace
+    type("ca etait "); assertEquals("Ça était ",txt()); vide(); type("bonjoir "); assertEquals("Bonjour ",txt()); vide(); type("oui");
+    Disposition.Key z=null; for(List<Disposition.Key> r:v.rangs) for(Disposition.Key q:r) if(q.code==' ') z=q; assertNotSame(k(' '),z); ev(0,z.cx(),z.cy()); idle(30); ev(1,z.cx(),z.cy()); sync(); type("non"); assertEquals("Oui non",txt()); // les deux moitiés de la barre d'espace
     vide(); glisses("bonjour tout le monde"); assertEquals("Bonjour tout le monde",txt()); assertEquals(0,k('a').cx()/v.keyW()-v.centers()[0][0],0.01); assertEquals(1,v.centers()['y'-'a'][0]-v.centers()['t'-'a'][0],0.01);
     vide(); type("bonj"); float cx=(k('t').x+k('t').w+k('y').x)/2+0.25f*v.keyW(),cy=v.getHeight()*0.375f; ev(0,cx,cy); idle(30); ev(1,cx,cy); sync(); idle(30); assertTrue(txt(),txt().startsWith("Bonj")&&txt().endsWith(" ")); // proposition du milieu
     vide(); idle(600); hold('p'); assertEquals("0",txt()); vide(); idle(600); hold('a'); assertEquals("1",txt());
