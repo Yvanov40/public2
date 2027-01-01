@@ -1,7 +1,7 @@
-> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
-> Task :app:mergeReleaseResources
 > Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
 > Task :app:parseReleaseLocalResources
@@ -9,9 +9,9 @@
 > Task :app:processReleaseManifest
 > Task :app:javaPreCompileReleaseUnitTest
 > Task :app:mergeReleaseShaders
+> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseAssets
 > Task :app:processReleaseUnitTestJavaRes
-> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
@@ -40,8 +40,8 @@ SaisieTest > annule PASSED
 SaisieTest > noteDictee PASSED
 SaisieTest > frappeRapide PASSED
 SaisieTest > couche FAILED
-    java.lang.AssertionError: Bonjour. Oui
-        at app.clavier.SaisieTest.couche(SaisieTest.java:39)
+    java.lang.AssertionError: Bon 
+        at app.clavier.SaisieTest.couche(SaisieTest.java:41)
 SaisieTest > phraseRemplace PASSED
 SaisieTest > phraseChangeEcran PASSED
 RenduTest > ecrans PASSED
@@ -60,8 +60,8 @@ SaisieTest > sansMicroEnBas PASSED
 SaisieTest > dicteeEtPonctuation PASSED
 SaisieTest > panneau PASSED
 SaisieTest > contexteAnnule PASSED
-RenduTest > couleurs PASSED
 SaisieTest > secondRegard PASSED
+RenduTest > couleurs PASSED
 SaisieTest > sansModele PASSED
 SaisieTest > t9EspacePrendLeMot PASSED
 SaisieTest > contexte PASSED
@@ -70,15 +70,15 @@ SaisieTest > t9Ponctuation PASSED
 SaisieTest > erreurPasApprise PASSED
 SaisieTest > reprise2 PASSED
 SaisieTest > t9Melange PASSED
-RenduTest > gifs PASSED
 SaisieTest > fenetreTropCourte PASSED
-RenduTest > entrainementT9 PASSED
 SaisieTest > lumiereThemes PASSED
-RenduTest > verre PASSED
+RenduTest > gifs PASSED
 SaisieTest > dicteeSilence PASSED
-RenduTest > barreEffacer PASSED
+RenduTest > entrainementT9 PASSED
 SaisieTest > dicteeT9 PASSED
 SaisieTest > largeur PASSED
+RenduTest > verre PASSED
+RenduTest > barreEffacer PASSED
 SaisieTest > apostrophes PASSED
 SaisieTest > t9 PASSED
 SaisieTest > maj PASSED
@@ -100,9 +100,9 @@ SaisieTest > dicteeEtLettres PASSED
 SaisieTest > swipe PASSED
 SaisieTest > signesLongs PASSED
 SaisieTest > dicteeEffacer PASSED
-RenduTest > refletMicro PASSED
 SaisieTest > smileyEntier PASSED
 SaisieTest > glisseEnContexte PASSED
+RenduTest > refletMicro PASSED
 SaisieTest > motsRespectes PASSED
 SaisieTest > doigtAppris PASSED
 SaisieTest > gesteManquant PASSED
@@ -135,7 +135,7 @@ SaisieTest > imagesEnregistrees PASSED
 SaisieTest > signesParErreur PASSED
 96 tests completed, 1 failed
 > Task :app:testReleaseUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798826793169.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798826954573.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
 FAILURE: Build failed with an exception.
 * What went wrong:
@@ -146,5 +146,5 @@ Execution failed for task ':app:testReleaseUnitTest'.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD FAILED in 1m 29s
+BUILD FAILED in 1m 23s
 25 actionable tasks: 25 executed
