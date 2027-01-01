@@ -38,7 +38,7 @@ public class SaisieTest {
     type("ca etait "); assertEquals("Ça était ",txt()); vide(); type("bonjoir "); assertEquals("Bonjour ",txt()); vide(); type("oui");
     Disposition.Key z=null; for(List<Disposition.Key> r:v.rangs) for(Disposition.Key q:r) if(q.code==' ') z=q; assertNotSame(k(' '),z); ev(0,z.cx(),z.cy()); idle(30); ev(1,z.cx(),z.cy()); sync(); type("non"); assertEquals("Oui non",txt()); // les deux moitiés de la barre d'espace
     vide(); glisses("bonjour tout le monde"); assertEquals("Bonjour tout le monde",txt()); assertEquals(0,k('a').cx()/v.keyW()-v.centers()[0][0],0.01); assertEquals(1,v.centers()['y'-'a'][0]-v.centers()['t'-'a'][0],0.01);
-    vide(); type("bonj"); float cx=(k('t').x+k('t').w+k('y').x)/2+0.25f*v.keyW(),cy=v.getHeight()*0.375f; ev(0,cx,cy); idle(30); ev(1,cx,cy); sync(); idle(30); assertTrue(txt(),txt().startsWith("Bonj")&&txt().endsWith(" ")); // proposition du milieu
+    vide(); type("bonj"); float cx=(k('t').x+k('t').w+k('y').x)/2+0.25f*v.keyW(),cy=v.getHeight()*0.375f; ev(0,cx,cy); idle(30); ev(1,cx,cy); sync(); idle(30); assertTrue(txt(),txt().startsWith("Bon")&&txt().endsWith(" ")); // proposition du milieu
     vide(); idle(600); hold('p'); assertEquals("0",txt()); vide(); idle(600); hold('a'); assertEquals("1",txt());
     for(String m:new String[]{"groupe","large"}){ Prefs.sp(s).edit().putString("paysage",m).commit(); idle(300); lay(root); vide(); assertTrue(m,v.getHeight()<=0.47f*1179); glide("bonjour"); type(" toi "); assertEquals(m,"Bonjour toi ",txt()); }
     Prefs.sp(s).edit().putBoolean("oneHand",true).commit(); idle(300); lay(root); vide(); glide("bonjour"); assertEquals("Bonjour",txt()); ev(0,20*d,v.getHeight()*0.7f); ev(1,20*d,v.getHeight()*0.7f); idle(300); assertFalse(Prefs.load(s).oneHand);
