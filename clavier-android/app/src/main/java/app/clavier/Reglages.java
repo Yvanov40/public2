@@ -149,7 +149,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
 
     private void build(int scrollY, int scrollX) {
         theme = sp.getString("theme", "auto");
-        pal = Palette.of(this, theme);
+        pal = Palette.of(this, theme).uni();
         ui = new Ui(this, pal);
         fenetre();
 
@@ -188,7 +188,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         apercu = new ClavierView(this);
         apercu.setListener(new Demo());
         cadre.addView(apercu, new FrameLayout.LayoutParams(-1, -2));
-        habiller(pal);
+        habiller(pal.vraie());
         cadre.setClipToOutline(true);
         c.addView(cadre);
         themes = new HorizontalScrollView(this);

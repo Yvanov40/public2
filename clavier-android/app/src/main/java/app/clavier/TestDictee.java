@@ -37,7 +37,7 @@ public class TestDictee extends Activity implements Dictee.Callback {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = Prefs.load(this);
-        pal = Palette.of(this, p.theme);
+        pal = Palette.of(this, p.theme).uni();
         ui = new Ui(this, pal);
         dictee = new Dictee(this, this);
         ScrollView sv = new ScrollView(this);

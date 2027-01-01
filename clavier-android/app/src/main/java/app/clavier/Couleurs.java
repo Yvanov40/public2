@@ -68,7 +68,7 @@ final class Couleurs {
             String role = ROLES[i];
             LinearLayout col = ui.col();
             col.setGravity(Gravity.CENTER_HORIZONTAL);
-            Pastille d = new Pastille(ui.c, actuelle(p, role), role.equals(ouvert) ? p.accent : 0, p.dim);
+            Pastille d = new Pastille(ui.c, actuelle(p.vraie(), role), role.equals(ouvert) ? p.accent : 0, p.dim);
             if (role.equals(ouvert)) active[0] = d;
             col.addView(d, Ui.lp(ui.px(42), ui.px(42), 0));
             TextView n = ui.text(NOMS[i], 12, role.equals(ouvert) ? p.text : p.dim, true);
@@ -88,7 +88,7 @@ final class Couleurs {
             String k = cle(theme, ouvert);
             LinearLayout l = ui.row();
             for (int x : PROPOSEES) {
-                Pastille d = new Pastille(ui.c, x, x == actuelle(p, ouvert) ? p.accent : 0, p.dim);
+                Pastille d = new Pastille(ui.c, x, x == actuelle(p.vraie(), ouvert) ? p.accent : 0, p.dim);
                 d.setContentDescription(String.format("Couleur %06X", x & 0xFFFFFF));
                 d.setOnClickListener(v -> { sp.edit().putInt(k, x).apply(); refaire.run(); });
                 l.addView(d, Ui.lp(ui.px(40), ui.px(40), 0));
@@ -99,7 +99,7 @@ final class Couleurs {
             h.addView(l);
             carte.addView(h);
             float[] hsv = new float[3];
-            Color.colorToHSV(actuelle(p, ouvert), hsv);
+            Color.colorToHSV(actuelle(p.vraie(), ouvert), hsv);
             String[] noms = {"Teinte", "Intensité", "Clarté"};
             int[] max = {359, 100, 100};
             for (int i = 0; i < 3; i++) {

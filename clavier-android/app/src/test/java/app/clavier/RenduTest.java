@@ -21,7 +21,7 @@ public class RenduTest {
   @Before public void init(){ c=RuntimeEnvironment.getApplication(); c.setTheme(android.R.style.Theme_Material_NoActionBar); v=new ClavierView(c); v.setListener(new L()); Robolectric.buildActivity(Activity.class).setup().get().setContentView(v); }
   Prefs p(String t){ Prefs p=Prefs.load(c); p.theme=t; return p; }
   @Test public void themes() throws Exception{
-    for(String t:Palette.IDS){ v.configure(p(t),Disposition.lettres("azerty",false,true)); put(); v.setShift(t.equals("clair")?1:0); v.setSuggestions(t.equals("ocean")||t.equals("clair")?Arrays.asList("bonjoir","bonjour","bonsoir"):null,1); settle(); save(v,"theme-"+t);} }
+    for(String t:Palette.IDS){ Palette o=Palette.of(c,t); Assert.assertTrue(t,Palette.contraste(o.text,o.key)>=4.5&&Palette.contraste(o.surFond,o.bg1)>=4.5&&Palette.contraste(o.surFond,o.keySpecial)>=4.5&&Palette.contraste(o.onAccent,o.accent)>=3&&Palette.contraste(o.dim,o.key)>=2.9&&Palette.contraste(o.dim,o.bg1)>=2.9); v.configure(p(t),Disposition.lettres("azerty",false,true)); put(); v.setShift(t.equals("clair")?1:0); v.setSuggestions(t.equals("piano")||t.equals("ocean")||t.equals("clair")?Arrays.asList("bonjoir","bonjour","bonsoir"):null,1); settle(); save(v,"theme-"+t);} }
   @Test public void gestes() throws Exception{
     v.configure(p("aurore"),Disposition.lettres("azerty",false,true)); put(); settle();
     ev(0,k('b').cx(),k('b').cy()); idle(16); save(v,"g-press0"); idle(120); save(v,"g-press"); 
@@ -86,7 +86,7 @@ public class RenduTest {
   /** Couleurs choisies : lisibles, propres à leur thème, et retour à l'origine. */
   @Test public void couleurs() throws Exception{
     android.content.SharedPreferences sp=Prefs.sp(c); int origine=Palette.of(c,"verre").key;
-    for(int f:new int[]{0xFFFFFFFF,0xFF000000,0xFF808080,0xFFFFC857,0xFF10304A}) for(String t:Palette.IDS){ sp.edit().putInt(Couleurs.cle(t,"fond"),f).commit(); Palette p=Palette.of(c,t); Assert.assertEquals(f,p.bg1); Assert.assertTrue(t+Integer.toHexString(f),Palette.contraste(p.text,p.key)>=3&&Palette.contraste(p.text,p.bg1)>=3); }
+    for(int f:new int[]{0xFFFFFFFF,0xFF000000,0xFF808080,0xFFFFC857,0xFF10304A}) for(String t:Palette.IDS){ sp.edit().putInt(Couleurs.cle(t,"fond"),f).commit(); Palette p=Palette.of(c,t); Assert.assertEquals(f,p.bg1); Assert.assertTrue(t+Integer.toHexString(f),Palette.contraste(p.text,p.key)>=3&&Palette.contraste(p.surFond,p.bg1)>=3&&Palette.contraste(p.surFond,p.keySpecial)>=3&&Palette.contraste(p.uni().text,p.uni().key)>=3); }
     sp.edit().clear().commit(); Assert.assertEquals(origine,Palette.of(c,"verre").key);
     float dp=c.getResources().getDisplayMetrics().density; ((ViewGroup)v.getParent()).removeView(v); v.configure(p("verre"),Disposition.lettres("azerty",false,true)); Palette avant=v.palette();
     int[][] jeux={{0xFF10304A,0xFF1C4766,0xFFFFFFFF,0xFFFFC857,0xFFFFC857},{0xFFF6E7D3,0xFFFFFFFF,0xFF5B2A3A,0xFFD9486A,0xFFF25F5C}};

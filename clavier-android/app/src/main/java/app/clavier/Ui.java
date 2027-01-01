@@ -195,10 +195,15 @@ final class Ui {
 
     /** Rangée de vignettes de thèmes. */
     LinearLayout themes() {
-        LinearLayout r = row();
+        LinearLayout tout = col(), r = null; // deux rangées : moins à faire défiler
         String cur = sp.getString("theme", "auto");
         for (int i = 0; i < Palette.IDS.length; i++) {
             String id = Palette.IDS[i];
+            if (i % ((Palette.IDS.length + 1) / 2) == 0) {
+                r = row();
+                if (i > 0) r.setPadding(0, px(9), 0, 0);
+                tout.addView(r);
+            }
             LinearLayout it = col();
             it.setGravity(Gravity.CENTER_HORIZONTAL);
             Vignette v = new Vignette(c, Palette.of(c, id), id.equals(cur) ? p.accent : 0);
@@ -208,11 +213,11 @@ final class Ui {
             it.addView(t, lp(-2, -2, 0));
             it.setContentDescription("Thème " + Palette.NOMS[i]);
             it.setOnClickListener(x -> sp.edit().putString("theme", id).apply());
-            LinearLayout.LayoutParams l = lp(-2, -2, 0);
-            l.setMarginEnd(px(9));
+            LinearLayout.LayoutParams l = lp(px(70), -2, 0);
+            l.setMarginEnd(px(5));
             r.addView(it, l);
         }
-        return r;
+        return tout;
     }
 
     static void remove(View v) {
@@ -271,13 +276,14 @@ final class Ui {
         }
 
         private void key(Canvas c, float x, float y, float w, float h, float d) {
-            c.drawRoundRect(x + d, y + d, x + w - d, y + h - d, 2.5f * d, 2.5f * d, q);
+            float k = p.rond ? 20 * d : 2.5f * d;
+            c.drawRoundRect(x + d, y + d, x + w - d, y + h - d, k, k, q);
             if (!p.contour && !p.verre || q.getColor() == p.accent) return;
             int plein = q.getColor();
             q.setStyle(Paint.Style.STROKE);
             q.setStrokeWidth(0.8f * d);
             q.setColor(Palette.alpha(p.text, 0.3f));
-            c.drawRoundRect(x + d, y + d, x + w - d, y + h - d, 2.5f * d, 2.5f * d, q);
+            c.drawRoundRect(x + d, y + d, x + w - d, y + h - d, k, k, q);
             q.setStyle(Paint.Style.FILL);
             q.setColor(plein);
         }

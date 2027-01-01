@@ -74,7 +74,7 @@ public class Entrainement extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = Prefs.load(this);
-        pal = Palette.of(this, p.theme);
+        pal = Palette.of(this, p.theme).uni();
         ui = new Ui(this, pal);
         t9 = getIntent() != null && getIntent().getBooleanExtra("t9", false);
         phrases = t9 ? PHRASES_T9 : PHRASES;

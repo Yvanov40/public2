@@ -328,7 +328,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         t9Commit(false);
         int[] pos = panel == null ? null : panel.position();
         Ui.remove(panel);
-        panel = new Panneau(this, view.palette(), p, new Panneau.Actions() {
+        panel = new Panneau(this, view.palette().uni(), p, new Panneau.Actions() {
             @Override public void fermer() { closePanel(true); }
             @Override public void changerClavier() { closePanel(false); onTool(ClavierView.SWITCH_IME); }
             @Override public void tousLesReglages(boolean maj) { openSettings("maj", maj); }
@@ -345,7 +345,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (word.length() > 0) commitWord(true);
         updateShift();
         showSuggestions();
-        emojis = new Emojis(this, view.palette(), p, new Emojis.Actions() {
+        emojis = new Emojis(this, view.palette().uni(), p, new Emojis.Actions() {
             @Override public void ecrire(String e) { emoji(e); }
             @Override public void effacer() { dictMain(); backspace(); }
             @Override public void gifs() { closePanel(false); ouvrirGifs(); }
@@ -364,7 +364,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (micro) onStopDictation();
         t9Commit(true);
         if (word.length() > 0) commitWord(true);
-        gifs = new Gifs(this, view.palette(), p, new Gifs.Actions() {
+        gifs = new Gifs(this, view.palette().uni(), p, new Gifs.Actions() {
             @Override public void envoyer(Giphy.Gif g) { closePanel(false); envoyerGif(g); }
             @Override public void saisie(boolean oui) { saisieGif(oui); }
             @Override public void reglages() { openSettings("gif", true); }
@@ -482,7 +482,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private void ouvrirCopies() {
         if (root == null || copies != null) return;
-        copies = new Copies(this, view.palette(), p, presse, new Copies.Actions() {
+        copies = new Copies(this, view.palette().uni(), p, presse, new Copies.Actions() {
             @Override public void coller(Presse.Element e) {
                 closePanel(false);
                 if (e.image()) envoyerImage(new Images.Copie(android.net.Uri.fromFile(presse.image(e)), e.type));

@@ -387,6 +387,12 @@ public final class ClavierView extends View {
 
     private float dx(float x) { return areaMoving ? drawX + (x - areaX) / areaW * drawW : x; }
 
+    private final Paint pRelief = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Matrix bombe = new android.graphics.Matrix();
+    private final LinearGradient[] RELIEF = {
+            new LinearGradient(0, 0, 0, 1, new int[]{0x3DFFFFFF, 0x12FFFFFF, 0x00FFFFFF, 0x59000000}, new float[]{0, 0.45f, 0.5f, 1}, Shader.TileMode.CLAMP),
+            new LinearGradient(0, 0, 0, 1, new int[]{0xFFFFFFFF, 0x66FFFFFF, 0x00FFFFFF, 0x1C000000}, new float[]{0, 0.4f, 0.55f, 1}, Shader.TileMode.CLAMP)};
+
     private void drawKey(Canvas c, Disposition.Key k, float page) {
         float scale = 1, a = 1;
         if (page < 1.6f) {
@@ -402,8 +408,9 @@ public final class ClavierView extends View {
         float l = dx(k.x), r = dx(k.x + k.w), cx = (l + r) / 2, cy = k.cy();
         float gx = 2.6f * dp, gy = 4 * dp;
         float hw = ((r - l) / 2 - gx) * scale, hh = (k.h / 2 - gy) * scale;
+        if (pal.rond) hh = Math.min(hh, (keyW / 2 - gx) * 1.15f * scale);
         rf.set(cx - hw, cy - hh, cx + hw, cy + hh);
-        float rad = Math.min(prefs.radius * (pal.verre ? 1.7f : 1) * dp, Math.min(hh, hw));
+        float rad = pal.rond ? Math.min(hh, hw) : Math.min(prefs.radius * (pal.verre ? 1.7f : 1) * dp, Math.min(hh, hw));
         boolean primary = k.code == Disposition.ENTER || (k.code == Disposition.SHIFT && shift == 2);
         int base = k.special ? pal.keySpecial : pal.key;
         boolean solid = prefs.borders || k.special || k.code == ' ' || press > 0.02f || k.glow > 0.02f;
@@ -426,6 +433,16 @@ public final class ClavierView extends View {
             if (pal.verre) s *= 0.66f + 0.2f * Math.max(press, k.glow);
             pFill.setColor(Palette.alpha(col, a * s));
             c.drawRoundRect(rf, rad, rad, pFill);
+            if (pal.relief) { // reflet en haut, ombre en bas
+                bombe.setScale(1, 2 * hh);
+                bombe.postTranslate(0, cy - hh);
+                RELIEF[pal.dark ? 0 : 1].setLocalMatrix(bombe);
+                pRelief.setShader(RELIEF[pal.dark ? 0 : 1]);
+                pRelief.setAlpha((int) (255 * a * s * (1 - 0.8f * press)));
+                c.drawRoundRect(rf, rad, rad, pRelief);
+                pBord.setColor(Palette.alpha(pal.dark ? 0xFFFFFFFF : 0xFF000000, a * s * 0.1f));
+                c.drawRoundRect(rf, rad, rad, pBord);
+            }
             if (pal.contour) {
                 pBord.setColor(Palette.alpha(pal.text, a * (0.34f + 0.5f * Math.max(press, k.glow))));
                 c.drawRoundRect(rf, rad, rad, pBord);
@@ -462,7 +479,7 @@ public final class ClavierView extends View {
     }
 
     private void drawLabel(Canvas c, Disposition.Key k, float cx, float cy, float l, float r, float a) {
-        int txt = Palette.alpha(pal.text, a), dim = Palette.alpha(pal.dim, a);
+        int txt = Palette.alpha(k.special || !prefs.borders && k.code != ' ' ? pal.surFond : pal.text, a), dim = Palette.alpha(pal.dim, a);
         Typeface letter = prefs.bold ? tfMedium : tfNormal;
         float u = Math.min(k.h, keyW * (disp.rowUnits == 4 ? 0.9f : 1.5f));
         String ic = icon(k);
@@ -533,7 +550,7 @@ public final class ClavierView extends View {
             pText.setTypeface(tfMedium);
             pText.setTextSize(15 * dp);
             String m = ellipsize(dictText.isEmpty() ? "Je vous écoute… vous pouvez taper" : dictText, W - 100 * dp, true);
-            text(c, m, W / 2 - 6 * dp, cy, 15 * dp, dictText.isEmpty() ? pal.dim : pal.text, tfMedium);
+            text(c, m, W / 2 - 6 * dp, cy, 15 * dp, dictText.isEmpty() ? pal.dim : pal.surFond, tfMedium);
             return false;
         }
         if (msg != null) {
@@ -541,7 +558,7 @@ public final class ClavierView extends View {
             pText.setTextSize(15 * dp);
             String m = ellipsize(msg, W - 70 * dp, true);
             float tw = pText.measureText(m);
-            text(c, m, W / 2 + (ic != null ? 12 * dp : 0), cy, 15 * dp, pal.text, tfMedium);
+            text(c, m, W / 2 + (ic != null ? 12 * dp : 0), cy, 15 * dp, pal.surFond, tfMedium);
             if (ic != null) Icones.draw(c, ic, W / 2 - tw / 2 - 8 * dp, cy, 19 * dp, pal.accent, false, pIcon);
             return false;
         }
@@ -554,7 +571,7 @@ public final class ClavierView extends View {
             float tw = Math.min(W - 40 * dp, pText.measureText(live));
             float s = 0.9f + 0.1f * spring(t);
             pill(c, W / 2, cy, (tw / 2 + 18 * dp) * s, 17 * dp * s, Palette.alpha(pal.accent, 0.20f));
-            text(c, live, W / 2, cy, 18 * dp * s, pal.text, tfMedium);
+            text(c, live, W / 2, cy, 18 * dp * s, pal.surFond, tfMedium);
             return more;
         }
         if (sugg.isEmpty()) {
@@ -591,7 +608,7 @@ public final class ClavierView extends View {
             float tw = pText.measureText(s);
             if (b) pill(c, x, cy, Math.min(cw / 2 - 3 * dp, tw / 2 + 14 * dp) * (0.92f + 0.08f * e), 16 * dp, Palette.alpha(pal.accent, pressedSlot == slot ? 0.38f : 0.20f));
             else if (pressedSlot == slot) pill(c, x, cy, cw / 2 - 3 * dp, 16 * dp, Palette.alpha(pal.dim, 0.22f));
-            text(c, s, x, cy + (1 - e) * 5 * dp, 16.5f * dp, Palette.alpha(b ? pal.text : pal.dim, 0.35f + 0.65f * e), b ? tfMedium : tfNormal);
+            text(c, s, x, cy + (1 - e) * 5 * dp, 16.5f * dp, Palette.alpha(b ? pal.surFond : pal.dim, 0.35f + 0.65f * e), b ? tfMedium : tfNormal);
         }
         return more;
     }
