@@ -52,6 +52,12 @@ jobs:
           gradle-version: '8.14.3'
           cache-read-only: false
 
+      # Même réserve que clavier-tests.yml : sinon Maven refuse parfois le téléchargement (429)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.16-sdk35
+
       # Clé de signature fixe, gardée d'une compilation à l'autre (sinon Android
       # refuse d'installer la mise à jour par-dessus l'ancienne version)
       - uses: actions/cache@v4
