@@ -1,3 +1,3 @@
-• Huit nouveaux thèmes : Piano, Domino, Machine, Galet, Onyx, Porcelaine, Or noir et Ivoire.
-• Le choix des thèmes tient sur deux rangées.
- 
+• Téléphone couché : le clavier est plus bas et coupé en deux, une moitié sous chaque pouce.
+• Les mots proposés et les outils passent au milieu.
+• Dans les réglages : clavier en deux, groupé ou pleine largeur, et part de l'écran occupée.
