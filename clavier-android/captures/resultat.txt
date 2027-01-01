@@ -13,9 +13,9 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:processReleaseManifest
 > Task :app:javaPreCompileReleaseUnitTest
 > Task :app:mergeReleaseShaders
-> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseAssets
 > Task :app:processReleaseUnitTestJavaRes
+> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
@@ -32,8 +32,8 @@ RenduTest > entrainement PASSED
 RenduTest > refletVeille PASSED
 SaisieTest > smileys PASSED
 SaisieTest > collerImage PASSED
-SaisieTest > phraseReparee PASSED
 RenduTest > couche PASSED
+SaisieTest > phraseReparee PASSED
 SaisieTest > spectrePrecis PASSED
 SaisieTest > microEnHaut PASSED
 SaisieTest > elision PASSED
@@ -43,45 +43,46 @@ SaisieTest > accent PASSED
 SaisieTest > annule PASSED
 SaisieTest > noteDictee PASSED
 SaisieTest > frappeRapide PASSED
+RenduTest > ecrans PASSED
 SaisieTest > couche PASSED
 SaisieTest > phraseRemplace PASSED
-SaisieTest > phraseChangeEcran PASSED
-RenduTest > ecrans PASSED
-SaisieTest > ponctuation PASSED
-SaisieTest > dicteeCurseur PASSED
 RenduTest > gestes PASSED
 RenduTest > signes PASSED
+SaisieTest > phraseChangeEcran PASSED
+SaisieTest > ponctuation PASSED
+SaisieTest > dicteeCurseur PASSED
+RenduTest > themes PASSED
 SaisieTest > deuxPoints PASSED
 SaisieTest > deuxPouces PASSED
 SaisieTest > phraseEcranModifie PASSED
 SaisieTest > rapide PASSED
-RenduTest > themes PASSED
 SaisieTest > repete PASSED
+RenduTest > couleurs PASSED
 SaisieTest > messageReel PASSED
 SaisieTest > sansMicroEnBas PASSED
 SaisieTest > dicteeEtPonctuation PASSED
 SaisieTest > panneau PASSED
-RenduTest > couleurs PASSED
 SaisieTest > contexteAnnule PASSED
 SaisieTest > secondRegard PASSED
 SaisieTest > sansModele PASSED
 SaisieTest > t9EspacePrendLeMot PASSED
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
+RenduTest > gifs PASSED
 SaisieTest > t9Ponctuation PASSED
+RenduTest > entrainementT9 PASSED
 SaisieTest > erreurPasApprise PASSED
+RenduTest > verre PASSED
+RenduTest > barreEffacer PASSED
 SaisieTest > reprise2 PASSED
 SaisieTest > t9Melange PASSED
 SaisieTest > fenetreTropCourte PASSED
-RenduTest > gifs PASSED
 SaisieTest > lumiereThemes PASSED
-RenduTest > entrainementT9 PASSED
 SaisieTest > dicteeSilence PASSED
 SaisieTest > dicteeT9 PASSED
-RenduTest > verre PASSED
-RenduTest > barreEffacer PASSED
 SaisieTest > largeur PASSED
 SaisieTest > apostrophes PASSED
+RenduTest > refletMicro PASSED
 SaisieTest > t9 PASSED
 SaisieTest > maj PASSED
 SaisieTest > dicteeArretGardeTout PASSED
@@ -103,7 +104,6 @@ SaisieTest > swipe PASSED
 SaisieTest > signesLongs PASSED
 SaisieTest > dicteeEffacer PASSED
 SaisieTest > smileyEntier PASSED
-RenduTest > refletMicro PASSED
 SaisieTest > glisseEnContexte PASSED
 SaisieTest > motsRespectes PASSED
 SaisieTest > doigtAppris PASSED
@@ -135,10 +135,10 @@ SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
 SaisieTest > imagesEnregistrees PASSED
 SaisieTest > signesParErreur PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798827096100.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798827227059.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 1m 6s
+BUILD SUCCESSFUL in 59s
 25 actionable tasks: 25 executed
