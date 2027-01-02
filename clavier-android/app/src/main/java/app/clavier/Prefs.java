@@ -10,7 +10,7 @@ public final class Prefs {
             preview, sound, spaceCursor, delSwipe, english, dictOffline, dictContinuous,
             dictCommands, recapture, oneHand, oneHandRight, t9Mode, learn, effaceHaut, swapPunct, anim, live, borders, bold, majAuto, majInstall, rec, ia, presse;
     public int keyHeight, vibrate, longPress, autocorrect, oneHandWidth, largeur, swipeFreq, swipeShape, swipeTol, bottomPad, radius, vitre, paysageHaut, volVoile;
-    public String forme = "normal"; // "normal", "mini" (très bas) ou "volant"
+    public String forme = "normal"; // "normal" ou "volant"
     public String paysage = "deux"; // écran couché : "deux" (coupé en deux), "groupe", "large"
 
     public static SharedPreferences sp(Context c) {
@@ -101,6 +101,10 @@ public final class Prefs {
         p.bottomPad = s.getInt("bottomPad", 0);
         p.paysage = s.getString("paysage", "deux");
         p.forme = s.getString(cle(c, "forme"), "normal");
+        if (p.forme.equals("mini")) { // forme retirée
+            p.forme = "normal";
+            s.edit().putString(cle(c, "forme"), "normal").apply();
+        }
         p.volVoile = s.getInt(cle(c, "volVoile"), 45);
         p.paysageHaut = s.getInt("paysageHaut", 45);
         return p;

@@ -192,7 +192,7 @@ final class Ui {
     }
 
     void forme(LinearLayout parent) {
-        choice(parent, "forme", ClavierView.couche(c) ? "Forme, téléphone couché" : "Forme, téléphone droit", new String[]{"normal", "mini", "volant"}, new String[]{"Normal", "Mini", "Volant"}, "normal");
+        choice(parent, "forme", ClavierView.couche(c) ? "Forme, téléphone couché" : "Forme, téléphone droit", new String[]{"normal", "volant"}, new String[]{"Normal", "Volant"}, "normal");
         slider(parent, "volVoile", "Transparence du clavier volant", 0, 90, 45, " %");
     }
 

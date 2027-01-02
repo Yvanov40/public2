@@ -636,7 +636,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     /** Téléphone couché, le clavier est trop bas pour un panneau : il s'agrandit le temps de l'ouvrir. */
     private void hauteurPanneau(boolean ouvert) {
         float h = getResources().getDisplayMetrics().heightPixels;
-        cadre.panneau(ouvert, !ouvert ? 0 : ClavierView.couche(this) ? Math.round(h * 0.62f) : p.forme.equals("mini") ? Math.round(h * 0.33f) : 0);
+        cadre.panneau(ouvert, !ouvert ? 0 : ClavierView.couche(this) ? Math.round(h * 0.62f) : 0);
     }
 
     private void closePanel(boolean anim) {
@@ -1891,8 +1891,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             case ClavierView.PANEL:
                 openPanel(true);
                 break;
-            case ClavierView.FORME: { // normal, mini, volant, puis retour
-                String f = p.forme.equals("normal") ? "mini" : p.forme.equals("mini") ? "volant" : "normal";
+            case ClavierView.FORME: {
+                String f = volant() ? "normal" : "volant";
                 Prefs.sp(this).edit().putString(Prefs.cle(ClavierService.this, "forme"), f).apply();
                 break;
             }

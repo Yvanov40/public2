@@ -229,8 +229,6 @@ public final class ClavierView extends View {
         if (voile == 0) pText.clearShadowLayer();
     }
 
-    private boolean mini() { return prefs != null && prefs.forme.equals("mini") && !volant; }
-
     private boolean reduced() { return !volant && (prefs.oneHand || disp.name.equals("t9")); }
 
     private float rowPx() { return rowH * (disp != null && disp.rowUnits == 4 ? 1.12f : 1f); }
@@ -245,16 +243,11 @@ public final class ClavierView extends View {
             rowH = Math.max(30 * dp, Math.min((quatre ? 46 : 54) * dp, largeurVue / (quatre ? 4f : 10f) * (quatre ? 0.62f : 1.2f)));
             return;
         }
-        if (mini() && !paysage()) {
-            stripH = (bandeEnHaut ? Gifs.HAUT : 31) * dp;
-            rowH = Math.min(rowH, 34 * dp);
-            return;
-        }
         if (!paysage()) return;
         // écran couché : une part fixe de la hauteur, et la barre du haut passe à côté des touches
         boolean large = prefs.paysage.equals("large") && !reduced() && disp.rowUnits == 10;
         stripH = (bandeEnHaut ? Gifs.HAUT : large ? 38 : 5) * dp;
-        float h = getResources().getDisplayMetrics().heightPixels * (mini() ? Math.min(36, prefs.paysageHaut) : prefs.paysageHaut) / 100f - stripH - marge() * dp;
+        float h = getResources().getDisplayMetrics().heightPixels * prefs.paysageHaut / 100f - stripH - marge() * dp;
         if (bandeEnHaut) h += 30 * dp;
         rowH = Math.min(rowH, Math.max(28 * dp, h / disp.rows.size() / (disp.rowUnits == 4 ? 1.12f : 1)));
     }
