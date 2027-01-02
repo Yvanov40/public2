@@ -661,9 +661,9 @@ public final class ClavierView extends View {
             text(c, caps ? s.toUpperCase(Locale.FRENCH) : s, cx, cy, u * 0.43f * gros, txt, letter);
         } else if (s.length() > 1) {
             text(c, s, cx, cy, u * 0.27f * gros, txt, tfMedium);
-            if (k.code == Disposition.SYM) Icones.draw(c, Icones.REGLAGES, r - (pal.rond ? 7 : 11.5f) * dp, k.y + (pal.rond ? 8 : 12.5f) * dp, 9.5f * dp, dim, false, pIcon);
+            if (k.code == Disposition.SYM) Icones.draw(c, Icones.REGLAGES, r - (pal.rond ? 7 : 11.5f) * dp, k.y + Math.min((pal.rond ? 8 : 12.5f) * dp, k.h * 0.27f), 9.5f * dp, dim, false, pIcon);
         } else text(c, s, cx, cy, u * 0.41f * gros, txt, letter);
-        if (k.hint != null) text(c, k.hint, r - (pal.rond ? 5 : 8.5f) * dp, k.y + (pal.rond ? 8.5f : 12.5f) * dp, Math.min(u * 0.19f * gros * 1.1f, 11 * dp), dim, tfNormal);
+        if (k.hint != null) text(c, k.hint, r - (pal.rond ? 5 : 8.5f) * dp, k.y + Math.min((pal.rond ? 8.5f : 12.5f) * dp, k.h * 0.27f), Math.min(u * 0.19f * gros * 1.1f, 11 * dp), dim, tfNormal);
     }
 
     /** Position (0, 1, 2) → indice de la suggestion, -1 si vide. */
@@ -837,12 +837,16 @@ public final class ClavierView extends View {
             float e = easeOut(t), x = cw * slot + cw / 2;
             boolean b = i == suggBold;
             pText.setTypeface(b ? tfMedium : tfNormal);
-            pText.setTextSize(16.5f * dp);
-            String s = ellipsize(sugg.get(i), cw - 26 * dp, false);
+            // clavier étroit : le mot rétrécit avant d'être coupé
+            float marge = cw < 90 * dp ? 10 * dp : 26 * dp, size = 16.5f * dp;
+            pText.setTextSize(size);
+            size *= Math.max(0.74f, Math.min(1, (cw - marge) / pText.measureText(sugg.get(i))));
+            pText.setTextSize(size);
+            String s = ellipsize(sugg.get(i), cw - marge, false);
             float tw = pText.measureText(s);
             if (b) pill(c, x, cy, Math.min(cw / 2 - 3 * dp, tw / 2 + 14 * dp) * (0.92f + 0.08f * e), demi(), Palette.alpha(pal.accent, pressedSlot == slot ? 0.38f : 0.20f));
             else if (pressedSlot == slot) pill(c, x, cy, cw / 2 - 3 * dp, demi(), Palette.alpha(pal.dim, 0.22f));
-            text(c, s, x, cy + (1 - e) * 5 * dp, 16.5f * dp, Palette.alpha(b ? pal.surFond : pal.dim, 0.35f + 0.65f * e), b ? tfMedium : tfNormal);
+            text(c, s, x, cy + (1 - e) * 5 * dp, size, Palette.alpha(b ? pal.surFond : pal.dim, 0.35f + 0.65f * e), b ? tfMedium : tfNormal);
         }
         return more;
     }

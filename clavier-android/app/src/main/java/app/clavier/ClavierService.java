@@ -332,6 +332,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             super.onLayout(ch, l, t, r, b);
             View v = getChildAt(0);
             if (v instanceof Cadre && ((Cadre) v).volant) { ((Cadre) v).placer(r - l, b - t - getPaddingBottom()); return; }
+            if (v instanceof Cadre) v = ((Cadre) v).getChildAt(0); // le clavier dit la hauteur voulue, le cadre se laisse rogner
             if (v == null || v.getMeasuredHeight() + getPaddingBottom() <= b - t) { essais = 0; removeCallbacks(agrandir); return; }
             if (essais >= ESSAIS) return; // écran vraiment trop petit : on n'insiste pas
             removeCallbacks(agrandir);
