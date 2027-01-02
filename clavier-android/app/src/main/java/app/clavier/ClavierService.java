@@ -778,10 +778,13 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return (ClavierView.couche(this) ? "L" : "P") + (view != null && view.disposition() != null && view.disposition().rowUnits == 4 ? "9" : "");
     }
 
+    private boolean pleinEcran; // la fenêtre, elle, survit quand l'écran tourne et que le cadre est recréé
+
     private void flotter(Window w, Palette c) {
         if (!volant()) {
-            if (!cadre.volant) return;
             cadre.fixe();
+            if (!pleinEcran) return;
+            pleinEcran = false;
             if (c.verre) largeurVitre(w); else w.setLayout(-1, -2);
             return;
         }
@@ -796,6 +799,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
         if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
         w.setLayout(-1, -1);
+        pleinEcran = true;
     }
 
     /** L'appli garde tout l'écran, et ce qui est à côté du clavier volant reste à elle. */
