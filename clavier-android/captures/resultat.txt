@@ -1,3 +1,12 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:javaPreCompileRelease
+> Task :app:generateReleaseResValues
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:checkReleaseAarMetadata
+> Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
 > Task :app:parseReleaseLocalResources
 > Task :app:processReleaseMainManifest
@@ -5,8 +14,8 @@
 > Task :app:javaPreCompileReleaseUnitTest
 > Task :app:mergeReleaseShaders
 > Task :app:mergeReleaseAssets
-> Task :app:processReleaseUnitTestJavaRes
 > Task :app:processReleaseManifestForPackage
+> Task :app:processReleaseUnitTestJavaRes
 > Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
@@ -35,28 +44,26 @@ SaisieTest > annule PASSED
 SaisieTest > noteDictee PASSED
 SaisieTest > frappeRapide PASSED
 SaisieTest > couche PASSED
-RenduTest > ecrans PASSED
 SaisieTest > phraseRemplace PASSED
-RenduTest > formes PASSED
+RenduTest > ecrans PASSED
 SaisieTest > phraseChangeEcran PASSED
-RenduTest > gestes PASSED
-RenduTest > signes PASSED
+RenduTest > formes PASSED
 SaisieTest > formes PASSED
+RenduTest > gestes PASSED
 SaisieTest > ponctuation PASSED
+RenduTest > signes PASSED
 SaisieTest > dicteeCurseur PASSED
 SaisieTest > deuxPoints PASSED
-RenduTest > themes PASSED
 SaisieTest > deuxPouces PASSED
+RenduTest > themes PASSED
 SaisieTest > phraseEcranModifie PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
 SaisieTest > messageReel PASSED
-RenduTest > couleurs PASSED
 SaisieTest > sansMicroEnBas PASSED
 SaisieTest > dicteeEtPonctuation PASSED
-SaisieTest > panneau FAILED
-    java.lang.AssertionError: expected:<2> but was:<1>
-        at app.clavier.SaisieTest.panneau(SaisieTest.java:146)
+RenduTest > couleurs PASSED
+SaisieTest > panneau PASSED
 SaisieTest > contexteAnnule PASSED
 SaisieTest > secondRegard PASSED
 SaisieTest > sansModele PASSED
@@ -64,16 +71,14 @@ SaisieTest > t9EspacePrendLeMot PASSED
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > t9Ponctuation PASSED
-RenduTest > gifs PASSED
 SaisieTest > erreurPasApprise PASSED
-RenduTest > entrainementT9 PASSED
 SaisieTest > reprise2 PASSED
-RenduTest > verre PASSED
+RenduTest > gifs PASSED
+RenduTest > entrainementT9 PASSED
 SaisieTest > t9Melange PASSED
+RenduTest > verre PASSED
+SaisieTest > fenetreTropCourte PASSED
 RenduTest > barreEffacer PASSED
-SaisieTest > fenetreTropCourte FAILED
-    java.lang.AssertionError: 1
-        at app.clavier.SaisieTest.fenetreTropCourte(SaisieTest.java:257)
 SaisieTest > lumiereThemes PASSED
 SaisieTest > dicteeSilence PASSED
 SaisieTest > dicteeT9 PASSED
@@ -133,18 +138,10 @@ SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
 SaisieTest > imagesEnregistrees PASSED
 SaisieTest > signesParErreur PASSED
-99 tests completed, 2 failed
-> Task :app:testReleaseUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798895813463.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798895968676.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
-FAILURE: Build failed with an exception.
-* What went wrong:
-Execution failed for task ':app:testReleaseUnitTest'.
-> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
-* Try:
-> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD FAILED in 1m 19s
+BUILD SUCCESSFUL in 1m 9s
 25 actionable tasks: 25 executed
