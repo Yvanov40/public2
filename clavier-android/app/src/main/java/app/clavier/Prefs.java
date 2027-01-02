@@ -17,8 +17,35 @@ public final class Prefs {
         return c.getSharedPreferences("reglages", Context.MODE_PRIVATE);
     }
 
+    /** Ce qui touche à la disposition se règle à part, téléphone droit ou couché : chaque sens garde son dernier choix. */
+    static final String[] PAR_SENS = {"forme", "t9Mode", "oneHand", "oneHandRight", "oneHandWidth", "largeur", "volVoile"};
+    private static final String COUCHE = "@L";
+
+    /** Nom sous lequel un réglage est rangé pour le sens actuel de l'écran. */
+    static String cle(Context c, String nom) {
+        return java.util.Arrays.asList(PAR_SENS).contains(nom) && ClavierView.couche(c) ? nom + COUCHE : nom;
+    }
+
+    static String nom(String cle) { return cle != null && cle.endsWith(COUCHE) ? cle.substring(0, cle.length() - COUCHE.length()) : cle; }
+
+    /** Une seule fois : le sens couché part des réglages d'avant, communs aux deux. */
+    private static void separer(SharedPreferences s) {
+        if (s.getBoolean("sensSepares", false)) return;
+        SharedPreferences.Editor e = s.edit().putBoolean("sensSepares", true);
+        java.util.Map<String, ?> tout = s.getAll();
+        for (String k : PAR_SENS) {
+            Object v = tout.get(k);
+            if (tout.containsKey(k + COUCHE)) continue;
+            if (v instanceof Boolean) e.putBoolean(k + COUCHE, (Boolean) v);
+            else if (v instanceof Integer) e.putInt(k + COUCHE, (Integer) v);
+            else if (v instanceof String) e.putString(k + COUCHE, (String) v);
+        }
+        e.apply();
+    }
+
     public static Prefs load(Context c) {
         SharedPreferences s = sp(c);
+        separer(s);
         Prefs p = new Prefs();
         p.layout = s.getString("layout", "azerty");
         p.theme = s.getString("theme", "auto");
@@ -44,9 +71,9 @@ public final class Prefs {
         p.dictContinuous = s.getBoolean("dictContinuous", true);
         p.dictCommands = s.getBoolean("dictCommands", true);
         p.recapture = s.getBoolean("recapture", true);
-        p.oneHand = s.getBoolean("oneHand", false);
-        p.oneHandRight = s.getBoolean("oneHandRight", true);
-        p.t9Mode = s.getBoolean("t9Mode", false);
+        p.oneHand = s.getBoolean(cle(c, "oneHand"), false);
+        p.oneHandRight = s.getBoolean(cle(c, "oneHandRight"), true);
+        p.t9Mode = s.getBoolean(cle(c, "t9Mode"), false);
         p.learn = s.getBoolean("learn", true);
         p.swapPunct = s.getBoolean("swapPunct", true);
         p.anim = s.getBoolean("anim", true);
@@ -66,15 +93,15 @@ public final class Prefs {
         p.vibrate = s.getInt("vibrate", 12);
         p.longPress = s.getInt("longPress", 320);
         p.autocorrect = s.getInt("autocorrect", 1);
-        p.oneHandWidth = s.getInt("oneHandWidth", 78);
-        p.largeur = s.getInt("largeur", 100);
+        p.oneHandWidth = s.getInt(cle(c, "oneHandWidth"), 78);
+        p.largeur = s.getInt(cle(c, "largeur"), 100);
         p.swipeFreq = s.getInt("swipeFreq", 100);
         p.swipeShape = s.getInt("swipeShape", 50);
         p.swipeTol = s.getInt("swipeTol", 120);
         p.bottomPad = s.getInt("bottomPad", 0);
         p.paysage = s.getString("paysage", "deux");
-        p.forme = s.getString("forme", "normal");
-        p.volVoile = s.getInt("volVoile", 45);
+        p.forme = s.getString(cle(c, "forme"), "normal");
+        p.volVoile = s.getInt(cle(c, "volVoile"), 45);
         p.paysageHaut = s.getInt("paysageHaut", 45);
         return p;
     }

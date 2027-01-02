@@ -224,6 +224,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         ui.slider(c, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
         ui.forme(c);
         hint(c, "« Mini » est très bas et laisse presque tout l'écran. « Volant » se pose où vous voulez : tirez la poignée sous les touches, ou son coin droit pour la taille.");
+        hint(c, "Forme, T9, une main et largeur se règlent à part pour chaque sens du téléphone. Tournez-le pour régler l'autre, ou changez directement depuis le clavier.");
         ui.paysage(c);
         hint(c, "« Deux pouces » coupe le clavier en deux et met les mots proposés au milieu. « Groupé » rapproche les touches : plus pratique pour glisser.");
         ui.slider(c, "radius", "Arrondi des touches", 0, 26, 10, " dp");
@@ -449,9 +450,9 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         @Override public void onSuggestion(int i) { }
         @Override public void onStopDictation() { }
         @Override public void onTool(int code) {
-            if (code == Disposition.ONEHAND || code == ClavierView.EXIT_ONEHAND && !sp.getBoolean("t9Mode", false)) inverse("oneHand", false);
-            else if (code == Disposition.T9 || code == ClavierView.EXIT_ONEHAND) inverse("t9Mode", false);
-            else if (code == ClavierView.SIDE) inverse("oneHandRight", true);
+            if (code == Disposition.ONEHAND || code == ClavierView.EXIT_ONEHAND && !sp.getBoolean(Prefs.cle(Reglages.this, "t9Mode"), false)) inverse(Prefs.cle(Reglages.this, "oneHand"), false);
+            else if (code == Disposition.T9 || code == ClavierView.EXIT_ONEHAND) inverse(Prefs.cle(Reglages.this, "t9Mode"), false);
+            else if (code == ClavierView.SIDE) inverse(Prefs.cle(Reglages.this, "oneHandRight"), true);
         }
         private void inverse(String k, boolean def) { sp.edit().putBoolean(k, !sp.getBoolean(k, def)).apply(); }
     }

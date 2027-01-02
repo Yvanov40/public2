@@ -114,7 +114,8 @@ final class Ui {
         return t;
     }
 
-    void toggle(LinearLayout parent, String key, String label, String sub, boolean def) {
+    void toggle(LinearLayout parent, String nom, String label, String sub, boolean def) {
+        String key = Prefs.cle(c, nom);
         LinearLayout r = row();
         r.setPadding(0, px(9), 0, px(9));
         LinearLayout tx = col();
@@ -137,7 +138,8 @@ final class Ui {
         parent.addView(r);
     }
 
-    void slider(LinearLayout parent, String key, String label, int min, int max, int def, String unit) {
+    void slider(LinearLayout parent, String nom, String label, int min, int max, int def, String unit) {
+        String key = Prefs.cle(c, nom);
         LinearLayout h = row();
         h.setPadding(0, px(9), 0, px(2));
         int val = Math.max(min, Math.min(max, sp.getInt(key, def)));
@@ -161,7 +163,8 @@ final class Ui {
     }
 
     /** Boutons côte à côte. Un défaut entier = réglage stocké en entier. */
-    void choice(LinearLayout parent, String key, String label, String[] values, String[] labels, Object def) {
+    void choice(LinearLayout parent, String nom, String label, String[] values, String[] labels, Object def) {
+        String key = Prefs.cle(c, nom);
         TextView t = text(label, 15.5f, p.text, false);
         t.setPadding(0, px(9), 0, px(7));
         parent.addView(t);
@@ -189,7 +192,7 @@ final class Ui {
     }
 
     void forme(LinearLayout parent) {
-        choice(parent, "forme", "Forme du clavier", new String[]{"normal", "mini", "volant"}, new String[]{"Normal", "Mini", "Volant"}, "normal");
+        choice(parent, "forme", ClavierView.couche(c) ? "Forme, téléphone couché" : "Forme, téléphone droit", new String[]{"normal", "mini", "volant"}, new String[]{"Normal", "Mini", "Volant"}, "normal");
         slider(parent, "volVoile", "Transparence du clavier volant", 0, 90, 45, " %");
     }
 

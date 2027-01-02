@@ -161,7 +161,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     }
 
     @Override
-    public void onSharedPreferenceChanged(SharedPreferences s, String key) {
+    public void onSharedPreferenceChanged(SharedPreferences s, String cle) {
+        String key = Prefs.nom(cle);
         if (key != null && key.startsWith("maj")) {
             if (view != null) main.post(this::updateBadge);
             return;
@@ -280,7 +281,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 String k = cleVolant();
                 Prefs.sp(ClavierService.this).edit().putFloat("volX" + k, fx).putFloat("volY" + k, fy).putInt("volL" + k, largeur).apply();
             }
-            @Override public void poser() { Prefs.sp(ClavierService.this).edit().putString("forme", "normal").apply(); }
+            @Override public void poser() { Prefs.sp(ClavierService.this).edit().putString(Prefs.cle(ClavierService.this, "forme"), "normal").apply(); }
         });
         root.addView(cadre, new FrameLayout.LayoutParams(-1, -2));
         cadre.addView(view, new FrameLayout.LayoutParams(-1, -2));
@@ -1888,16 +1889,16 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 break;
             case ClavierView.FORME: { // normal, mini, volant, puis retour
                 String f = p.forme.equals("normal") ? "mini" : p.forme.equals("mini") ? "volant" : "normal";
-                Prefs.sp(this).edit().putString("forme", f).apply();
+                Prefs.sp(this).edit().putString(Prefs.cle(ClavierService.this, "forme"), f).apply();
                 main.postDelayed(() -> { if (view != null) view.message(f.equals("mini") ? "Clavier mini" : f.equals("volant") ? "Volant : tirez la poignée" : "Clavier normal", 1800); }, 80);
                 break;
             }
             case Disposition.ONEHAND:
-                if (volant()) { Prefs.sp(this).edit().putString("forme", "normal").putBoolean("oneHand", true).apply(); break; }
-                Prefs.sp(this).edit().putBoolean("oneHand", !p.oneHand).apply();
+                if (volant()) { Prefs.sp(this).edit().putString(Prefs.cle(ClavierService.this, "forme"), "normal").putBoolean(Prefs.cle(ClavierService.this, "oneHand"), true).apply(); break; }
+                Prefs.sp(this).edit().putBoolean(Prefs.cle(ClavierService.this, "oneHand"), !p.oneHand).apply();
                 break;
             case Disposition.T9:
-                Prefs.sp(this).edit().putBoolean("t9Mode", !p.t9Mode).apply();
+                Prefs.sp(this).edit().putBoolean(Prefs.cle(ClavierService.this, "t9Mode"), !p.t9Mode).apply();
                 break;
             case Disposition.MIC:
                 if (dictee != null && dictee.running()) onStopDictation(); else startDictation();
@@ -1923,11 +1924,11 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
                 break;
             }
             case ClavierView.SIDE:
-                Prefs.sp(this).edit().putBoolean("oneHandRight", !p.oneHandRight).apply();
+                Prefs.sp(this).edit().putBoolean(Prefs.cle(ClavierService.this, "oneHandRight"), !p.oneHandRight).apply();
                 break;
             case ClavierView.EXIT_ONEHAND:
                 if (page.equals("t9")) onTool(Disposition.T9);
-                else Prefs.sp(this).edit().putBoolean("oneHand", false).apply();
+                else Prefs.sp(this).edit().putBoolean(Prefs.cle(ClavierService.this, "oneHand"), false).apply();
                 break;
         }
     }
@@ -2200,6 +2201,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (micro) {
             if (tourne()) suspendre();
             else dictFiger();
+        }
+        p = Prefs.load(this); // l'autre sens a ses propres réglages
+        if (pageAvantGifs != null && (pageAvantGifs.equals("t9") || pageAvantGifs.equals("lettres"))) pageAvantGifs = p.t9Mode ? "t9" : "lettres";
+        else if (page.equals("t9") || page.equals("lettres")) {
+            t9Commit(false);
+            page = p.t9Mode ? "t9" : "lettres";
         }
         super.onConfigurationChanged(c); // recrée le clavier, puis onStartInputView
     }

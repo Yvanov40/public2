@@ -74,7 +74,7 @@ final class Panneau extends FrameLayout {
                 l.topMargin = ui.px(i == 0 ? 12 : 8);
                 body.addView(r, l);
             }
-            String key = (String) t[i][2];
+            String key = Prefs.cle(c, (String) t[i][2]);
             boolean on = (Boolean) t[i][3];
             View v = ui.tile((String) t[i][0], (String) t[i][1], on, x -> {
                 if (key.equals("vibrate")) ui.sp.edit().putInt(key, on ? 0 : 12).apply();
