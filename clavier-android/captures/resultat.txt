@@ -1,12 +1,3 @@
-Starting a Gradle Daemon (subsequent builds will be faster)
-> Task :app:javaPreCompileRelease
-> Task :app:generateReleaseResValues
-> Task :app:checkReleaseAarMetadata
-> Task :app:mapReleaseSourceSetPaths
-> Task :app:generateReleaseResources
-> Task :app:packageReleaseResources
-> Task :app:mergeReleaseResources
-> Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
 > Task :app:parseReleaseLocalResources
 > Task :app:processReleaseMainManifest
@@ -20,8 +11,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:bundleReleaseClassesToRuntimeJar
+> Task :app:bundleReleaseClassesToCompileJar
 > Task :app:packageReleaseUnitTestForUnitTest
 > Task :app:compileReleaseUnitTestJavaWithJavac
 Note: /home/runner/work/public2/public2/clavier-android/app/src/test/java/app/clavier/SaisieTest.java uses unchecked or unsafe operations.
@@ -31,9 +22,9 @@ Note: Recompile with -Xlint:unchecked for details.
 RenduTest > entrainement PASSED
 RenduTest > refletVeille PASSED
 SaisieTest > smileys PASSED
-RenduTest > couche PASSED
 SaisieTest > collerImage PASSED
 SaisieTest > phraseReparee PASSED
+RenduTest > couche PASSED
 SaisieTest > spectrePrecis PASSED
 SaisieTest > microEnHaut PASSED
 SaisieTest > elision PASSED
@@ -42,42 +33,47 @@ SaisieTest > dicteeHorsLigne PASSED
 SaisieTest > accent PASSED
 SaisieTest > annule PASSED
 SaisieTest > noteDictee PASSED
-RenduTest > ecrans PASSED
 SaisieTest > frappeRapide PASSED
+SaisieTest > couche PASSED
+RenduTest > ecrans PASSED
+SaisieTest > phraseRemplace PASSED
+RenduTest > formes PASSED
+SaisieTest > phraseChangeEcran PASSED
 RenduTest > gestes PASSED
 RenduTest > signes PASSED
-SaisieTest > couche PASSED
-SaisieTest > phraseRemplace PASSED
-RenduTest > themes PASSED
-SaisieTest > phraseChangeEcran PASSED
+SaisieTest > formes PASSED
 SaisieTest > ponctuation PASSED
 SaisieTest > dicteeCurseur PASSED
 SaisieTest > deuxPoints PASSED
+RenduTest > themes PASSED
 SaisieTest > deuxPouces PASSED
 SaisieTest > phraseEcranModifie PASSED
-RenduTest > couleurs PASSED
 SaisieTest > rapide PASSED
 SaisieTest > repete PASSED
 SaisieTest > messageReel PASSED
+RenduTest > couleurs PASSED
 SaisieTest > sansMicroEnBas PASSED
 SaisieTest > dicteeEtPonctuation PASSED
-SaisieTest > panneau PASSED
-RenduTest > gifs PASSED
+SaisieTest > panneau FAILED
+    java.lang.AssertionError: expected:<2> but was:<1>
+        at app.clavier.SaisieTest.panneau(SaisieTest.java:146)
 SaisieTest > contexteAnnule PASSED
-RenduTest > entrainementT9 PASSED
 SaisieTest > secondRegard PASSED
-RenduTest > verre PASSED
 SaisieTest > sansModele PASSED
-RenduTest > barreEffacer PASSED
 SaisieTest > t9EspacePrendLeMot PASSED
 SaisieTest > contexte PASSED
 SaisieTest > curseurAilleurs PASSED
 SaisieTest > t9Ponctuation PASSED
+RenduTest > gifs PASSED
 SaisieTest > erreurPasApprise PASSED
+RenduTest > entrainementT9 PASSED
 SaisieTest > reprise2 PASSED
+RenduTest > verre PASSED
 SaisieTest > t9Melange PASSED
-SaisieTest > fenetreTropCourte PASSED
-RenduTest > refletMicro PASSED
+RenduTest > barreEffacer PASSED
+SaisieTest > fenetreTropCourte FAILED
+    java.lang.AssertionError: 1
+        at app.clavier.SaisieTest.fenetreTropCourte(SaisieTest.java:257)
 SaisieTest > lumiereThemes PASSED
 SaisieTest > dicteeSilence PASSED
 SaisieTest > dicteeT9 PASSED
@@ -86,6 +82,7 @@ SaisieTest > apostrophes PASSED
 SaisieTest > t9 PASSED
 SaisieTest > maj PASSED
 SaisieTest > dicteeArretGardeTout PASSED
+RenduTest > refletMicro PASSED
 decodeFrame: #base: not enough dataerror in input, frame 0 of 2
 decodeFrame: #base: not enough dataerror in input, frame 0 of 2
 decodeFrame: #base: not enough dataerror in input, frame 0 of 2
@@ -136,10 +133,18 @@ SaisieTest > gesteRetreci PASSED
 SaisieTest > recolleAnnule PASSED
 SaisieTest > imagesEnregistrees PASSED
 SaisieTest > signesParErreur PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798876691236.json
+99 tests completed, 2 failed
+> Task :app:testReleaseUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/t-1798895813463.json
 [Incubating] Problems report is available at: file:///home/runner/work/public2/public2/clavier-android/build/reports/problems/problems-report.html
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:testReleaseUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/public2/public2/clavier-android/app/build/reports/tests/testReleaseUnitTest/index.html
+* Try:
+> Run with --scan to get full insights.
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-BUILD SUCCESSFUL in 1m 10s
+BUILD FAILED in 1m 19s
 25 actionable tasks: 25 executed
