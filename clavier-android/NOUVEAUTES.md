@@ -1,3 +1,3 @@
-• Téléphone couché : le clavier est plus bas et coupé en deux, une moitié sous chaque pouce.
-• Les mots proposés et les outils passent au milieu.
-• Dans les réglages : clavier en deux, groupé ou pleine largeur, et part de l'écran occupée.
+• Mise à jour depuis l'appli plus fiable : un téléchargement coupé reprend où il en était.
+• L'appli prend toujours la dernière version, et dit pourquoi si ça échoue.
+• En secours, un bouton pour télécharger avec le navigateur.
