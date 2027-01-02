@@ -88,6 +88,7 @@ final class Panneau extends FrameLayout {
         LinearLayout.LayoutParams lg = Ui.lp(-1, -2, 0);
         lg.topMargin = ui.px(10);
         body.addView(globe, lg);
+        ui.forme(body);
         if (!ClavierView.couche(c)) if (f.oneHand || f.t9Mode) ui.slider(body, "oneHandWidth", "Largeur (une main et T9)", 45, 100, 78, " %");
         else ui.slider(body, "largeur", "Largeur du clavier", 50, 100, 100, " %");
         if (!ClavierView.couche(c)) ui.slider(body, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");

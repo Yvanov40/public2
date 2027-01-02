@@ -222,6 +222,8 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         ui.slider(c, "vitre", "Transparence (thèmes Verre)", 0, 80, 40, " %");
         ui.slider(c, "largeur", "Largeur du clavier", 50, 100, 100, " %");
         ui.slider(c, "keyHeight", "Hauteur des touches", 38, 72, 54, " dp");
+        ui.forme(c);
+        hint(c, "« Mini » est très bas et laisse presque tout l'écran. « Volant » se pose où vous voulez : tirez la poignée sous les touches, ou son coin droit pour la taille.");
         ui.paysage(c);
         hint(c, "« Deux pouces » coupe le clavier en deux et met les mots proposés au milieu. « Groupé » rapproche les touches : plus pratique pour glisser.");
         ui.slider(c, "radius", "Arrondi des touches", 0, 26, 10, " dp");

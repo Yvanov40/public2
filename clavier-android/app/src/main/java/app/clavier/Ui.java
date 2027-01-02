@@ -188,6 +188,11 @@ final class Ui {
         parent.addView(new View(c), lp(1, px(6), 0));
     }
 
+    void forme(LinearLayout parent) {
+        choice(parent, "forme", "Forme du clavier", new String[]{"normal", "mini", "volant"}, new String[]{"Normal", "Mini", "Volant"}, "normal");
+        slider(parent, "volVoile", "Transparence du clavier volant", 0, 90, 45, " %");
+    }
+
     /** Réglages du clavier quand le téléphone est couché. */
     void paysage(LinearLayout parent) {
         choice(parent, "paysage", "Téléphone couché", new String[]{"deux", "groupe", "large"}, new String[]{"Deux pouces", "Groupé", "Pleine largeur"}, "deux");

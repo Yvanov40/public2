@@ -43,6 +43,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     private final Handler main = new Handler(Looper.getMainLooper());
     private ClavierView view;
     private FrameLayout root;
+    private Cadre cadre; // le clavier et ses panneaux, dans root
     private Panneau panel;
     private Prefs p;
     private final Swipe swipe = new Swipe();
@@ -166,6 +167,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             return;
         }
         p = Prefs.load(this);
+        if (key != null && key.startsWith("vol") && !key.equals("volVoile")) return; // place du clavier volant : déjà à l'écran
         applySwipePrefs();
         if (key != null && key.startsWith("presse")) noterGalerie();
         if ("english".equals(key)) loadDico();
@@ -273,7 +275,15 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         gifs = null;
         if (pageAvantGifs != null) { page = pageAvantGifs; pageAvantGifs = null; }
         root = new Racine(this);
-        root.addView(view, new FrameLayout.LayoutParams(-1, -2));
+        cadre = new Cadre(this, new Cadre.Actions() {
+            @Override public void range(float fx, float fy, int largeur) {
+                String k = cleVolant();
+                Prefs.sp(ClavierService.this).edit().putFloat("volX" + k, fx).putFloat("volY" + k, fy).putInt("volL" + k, largeur).apply();
+            }
+            @Override public void poser() { Prefs.sp(ClavierService.this).edit().putString("forme", "normal").apply(); }
+        });
+        root.addView(cadre, new FrameLayout.LayoutParams(-1, -2));
+        cadre.addView(view, new FrameLayout.LayoutParams(-1, -2));
         refreshLayout();
         if (micro) view.setDictation(true, ""); // écran tourné pendant la dictée
         updateBadge();
@@ -310,9 +320,18 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
         /** Garde-fou : si le clavier ne tient pas en entier dans la fenêtre, on redemande la bonne hauteur. */
         @Override
+        protected void onMeasure(int w, int h) {
+            super.onMeasure(w, h);
+            // clavier volant : tout l'écran, pour pouvoir le poser n'importe où
+            if (getChildAt(0) instanceof Cadre && ((Cadre) getChildAt(0)).volant)
+                setMeasuredDimension(getMeasuredWidth(), MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED ? getResources().getDisplayMetrics().heightPixels : MeasureSpec.getSize(h));
+        }
+
+        @Override
         protected void onLayout(boolean ch, int l, int t, int r, int b) {
             super.onLayout(ch, l, t, r, b);
             View v = getChildAt(0);
+            if (v instanceof Cadre && ((Cadre) v).volant) { ((Cadre) v).placer(r - l, b - t - getPaddingBottom()); return; }
             if (v == null || v.getMeasuredHeight() + getPaddingBottom() <= b - t) { essais = 0; removeCallbacks(agrandir); return; }
             if (essais >= ESSAIS) return; // écran vraiment trop petit : on n'insiste pas
             removeCallbacks(agrandir);
@@ -334,7 +353,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             @Override public void tousLesReglages(boolean maj) { openSettings("maj", maj); }
         }, entree);
         hauteurPanneau(true);
-        root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        cadre.addView(panel, new FrameLayout.LayoutParams(-1, -1));
         if (pos != null) panel.replacer(pos);
     }
 
@@ -353,7 +372,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             @Override public void fermer() { closePanel(true); }
         });
         hauteurPanneau(true);
-        root.addView(emojis, new FrameLayout.LayoutParams(-1, -1));
+        cadre.addView(emojis, new FrameLayout.LayoutParams(-1, -1));
     }
 
     // ---- GIF
@@ -373,7 +392,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             @Override public void fermer() { closePanel(true); }
         });
         hauteurPanneau(true);
-        root.addView(gifs, new FrameLayout.LayoutParams(-1, -1));
+        cadre.addView(gifs, new FrameLayout.LayoutParams(-1, -1));
     }
 
     /** Pendant la recherche, les touches écrivent dans la barre des GIF et non dans l'appli. */
@@ -497,7 +516,7 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         Copies x = copies;
         presse.change = x::actualiser;
         hauteurPanneau(true);
-        root.addView(copies, new FrameLayout.LayoutParams(-1, -1));
+        cadre.addView(copies, new FrameLayout.LayoutParams(-1, -1));
     }
 
     // ---- effacer maintenu : tout le texte
@@ -614,7 +633,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     /** Téléphone couché, le clavier est trop bas pour un panneau : il s'agrandit le temps de l'ouvrir. */
     private void hauteurPanneau(boolean ouvert) {
-        root.setMinimumHeight(ouvert && ClavierView.couche(this) ? Math.round(getResources().getDisplayMetrics().heightPixels * 0.62f) : 0);
+        float h = getResources().getDisplayMetrics().heightPixels;
+        cadre.panneau(ouvert, !ouvert ? 0 : ClavierView.couche(this) ? Math.round(h * 0.62f) : p.forme.equals("mini") ? Math.round(h * 0.33f) : 0);
     }
 
     private void closePanel(boolean anim) {
@@ -747,6 +767,47 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         return flou ? o : Math.max(o, 0.88f);
     }
 
+    // ---- clavier volant : la fenêtre couvre l'écran, mais seul le clavier s'y voit et reçoit les doigts
+
+    private boolean volant() { return p.forme.equals("volant"); }
+
+    /** Une place et une taille pour chaque sens de l'écran, à part pour le T9. */
+    private String cleVolant() {
+        return (ClavierView.couche(this) ? "L" : "P") + (view != null && view.disposition() != null && view.disposition().rowUnits == 4 ? "9" : "");
+    }
+
+    private void flotter(Window w, Palette c) {
+        if (!volant()) {
+            if (!cadre.volant) return;
+            cadre.fixe();
+            if (c.verre) largeurVitre(w); else w.setLayout(-1, -2);
+            return;
+        }
+        String k = cleVolant();
+        SharedPreferences s = Prefs.sp(this);
+        float ecran = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
+        int l = k.endsWith("9") ? 250 : ClavierView.couche(this) ? 420 : Math.round(Math.min(380, ecran * 0.88f));
+        boolean avant = cadre.volant;
+        cadre.volant(c, p.volVoile / 100f, s.getFloat("volX" + k, k.equals("P") ? 0.5f : 1), s.getFloat("volY" + k, 0.94f), s.getInt("volL" + k, l));
+        if (avant && w.getAttributes().height == -1) return;
+        w.setFormat(android.graphics.PixelFormat.TRANSLUCENT);
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+        w.setLayout(-1, -1);
+    }
+
+    /** L'appli garde tout l'écran, et ce qui est à côté du clavier volant reste à elle. */
+    @Override
+    public void onComputeInsets(Insets o) {
+        super.onComputeInsets(o);
+        if (cadre == null || !cadre.volant || !cadre.isShown()) return;
+        o.contentTopInsets = o.visibleTopInsets = root.getRootView().getHeight();
+        o.touchableInsets = Insets.TOUCHABLE_INSETS_REGION;
+        int[] q = new int[2];
+        cadre.getLocationInWindow(q);
+        o.touchableRegion.set(q[0], q[1], q[0] + cadre.getWidth(), q[1] + cadre.getHeight());
+    }
+
     private void verre(Window w, boolean oui) {
         float dp = getResources().getDisplayMetrics().density;
         if (!oui) {
@@ -785,16 +846,16 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     /** La lumière du micro, autour de la vitre ou du clavier entier selon le thème. */
     private void lumiere(Window w, Palette c) {
-        android.view.View decor = w.getDecorView(), cible = c.verre ? decor : root;
+        android.view.View decor = w.getDecorView(), cible = volant() ? cadre : c.verre ? decor : root;
         boolean anime = p.anim && android.animation.ValueAnimator.areAnimatorsEnabled();
         if (reflet == null || c != refletDe || anime != refletAnime || cible.getForeground() != reflet) {
             Vitre.Reflet r = new Vitre.Reflet(getResources().getDisplayMetrics().density, anime, c);
-            if (!c.verre) r.coinsBas(coinEcran());
+            if (!c.verre && !volant()) r.coinsBas(coinEcran());
             r.suite(reflet);
             reflet = r;
             refletDe = c;
             refletAnime = anime;
-            (c.verre ? root : decor).setForeground(null);
+            for (android.view.View x : new android.view.View[]{decor, root, cadre}) if (x != cible) x.setForeground(null);
             cible.setForeground(r);
         }
         reflet.micro(micro);
@@ -819,7 +880,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
     @Override
     public void onConfigureWindow(Window w, boolean isFullscreen, boolean isCandidatesOnly) {
         super.onConfigureWindow(w, isFullscreen, isCandidatesOnly);
-        if (fond != null) largeurVitre(w); // Android vient de remettre toute la largeur
+        if (volant()) w.setLayout(-1, -1);
+        else if (fond != null) largeurVitre(w); // Android vient de remettre toute la largeur
     }
 
     /** Barre de navigation de la même couleur que le clavier. */
@@ -827,10 +889,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (root == null || getWindow() == null || getWindow().getWindow() == null) return;
         Palette c = view.palette();
         Window w = getWindow().getWindow();
-        verre(w, c.verre);
+        boolean v = volant();
+        verre(w, c.verre && !v);
+        flotter(w, c);
         lumiere(w, c);
-        if (c.verre) root.setBackground(null); else root.setBackgroundColor(c.bg2);
-        if (Build.VERSION.SDK_INT < 35) w.setNavigationBarColor(c.verre ? 0 : c.bg2);
+        if (c.verre || v) root.setBackground(null); else root.setBackgroundColor(c.bg2);
+        if (Build.VERSION.SDK_INT < 35) w.setNavigationBarColor(c.verre || v ? 0 : c.bg2);
         if (Build.VERSION.SDK_INT >= 30 && w.getInsetsController() != null) {
             int f = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             w.getInsetsController().setSystemBarsAppearance(c.dark ? 0 : f, f);
@@ -900,11 +964,12 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             }
             case "t9": d = Disposition.t9(); break;
             default: {
-                boolean couche = ClavierView.couche(this); // pas la place d'une cinquième rangée
+                boolean couche = ClavierView.couche(this) && !volant(); // pas la place d'une cinquième rangée
                 d = Disposition.lettres(p.layout, p.numberRow && !couche, p.digitHints || p.numberRow && couche, p.signes);
             }
         }
         view.bandeEnHaut(pageAvantGifs != null);
+        view.volant(volant(), p.volVoile / 100f);
         view.configure(p, d);
         styleWindow();
         view.setShift(shift);
@@ -1820,7 +1885,14 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             case ClavierView.PANEL:
                 openPanel(true);
                 break;
+            case ClavierView.FORME: { // normal, mini, volant, puis retour
+                String f = p.forme.equals("normal") ? "mini" : p.forme.equals("mini") ? "volant" : "normal";
+                Prefs.sp(this).edit().putString("forme", f).apply();
+                main.postDelayed(() -> { if (view != null) view.message(f.equals("mini") ? "Clavier mini" : f.equals("volant") ? "Volant : tirez la poignée" : "Clavier normal", 1800); }, 80);
+                break;
+            }
             case Disposition.ONEHAND:
+                if (volant()) { Prefs.sp(this).edit().putString("forme", "normal").putBoolean("oneHand", true).apply(); break; }
                 Prefs.sp(this).edit().putBoolean("oneHand", !p.oneHand).apply();
                 break;
             case Disposition.T9:
