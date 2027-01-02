@@ -19,11 +19,15 @@ public final class MajReceiver extends BroadcastReceiver {
             if (auto || ask == null) {
                 // il faudrait une confirmation : on n'interrompt pas, la pastille reste affichée
                 try { c.getPackageManager().getPackageInstaller().abandonSession(id); } catch (Exception ignored) { }
+                Prefs.sp(c).edit().putInt("majDemande", Prefs.sp(c).getInt("majVersion", 0)).apply(); // inutile de retenter tout seul
                 return;
             }
-            c.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            MiseAJour.aConfirmer = ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // réglages fermés ou cachés : Android n'afficherait rien, la question attendra leur retour
+            if (MiseAJour.ecran != null) MiseAJour.ecran.etat(100, "Android vous demande de confirmer.", false);
             return;
         }
+        MiseAJour.aConfirmer = null;
         String m;
         switch (st) {
             case PackageInstaller.STATUS_FAILURE_ABORTED: m = "Installation annulée."; break;

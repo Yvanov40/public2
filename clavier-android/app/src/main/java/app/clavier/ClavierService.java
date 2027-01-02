@@ -643,7 +643,19 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
         if (view != null) view.setBadge(MiseAJour.enAttente(this) != null);
     }
 
+    private static boolean versionVue;
+
     private void checkUpdates() {
+        if (!versionVue) { // l'installation ferme tout sans rien dire
+            versionVue = true;
+            int v = MiseAJour.version(this), avant = Prefs.sp(this).getInt("majVue", 0);
+            if (v != avant) {
+                Prefs.sp(this).edit().putInt("majVue", v).apply();
+                File[] restes = getCacheDir().listFiles((d, n) -> n.startsWith("maj")); // l'installateur ne sert plus
+                if (restes != null) for (File f : restes) f.delete();
+            }
+            if (avant > 0 && v > avant) view.message("Clavier mis à jour : version " + v, 3500);
+        }
         if (!p.majAuto || !MiseAJour.aVerifier(this)) return;
         MiseAJour.verifier(this, (i, err) -> {
             updateBadge();
@@ -653,8 +665,8 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
 
     private final Runnable autoInstall = () -> {
         MiseAJour.Info i = MiseAJour.enAttente(this);
-        if (i != null && p.majInstall && Build.VERSION.SDK_INT >= 31 && !isInputViewShown() && MiseAJour.autorisee(this)) {
-            MiseAJour.installer(this, i, true, null);
+        if (i != null && p.majInstall && Prefs.sp(this).getInt("majDemande", 0) != i.version && Build.VERSION.SDK_INT >= 31 && !isInputViewShown() && MiseAJour.autorisee(this)) {
+            MiseAJour.installer(this, true);
         }
     };
 

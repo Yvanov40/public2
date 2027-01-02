@@ -49,7 +49,9 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
     private TextView majTitre, majTexte, majBouton;
     private View majBarre;
     private FrameLayout majFond;
-    private boolean majEnCours, attendAutorisation;
+    private boolean majEnCours, attendAutorisation, visible;
+    private final MiseAJour.Avance majSuite = this::majEtat;
+    private TextView majNavigateur;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -57,7 +59,9 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         sp = Prefs.sp(this);
         sp.registerOnSharedPreferenceChangeListener(this);
         build(0, 0);
-        MiseAJour.ecran = this::majEtat;
+        MiseAJour.ecran = majSuite;
+        attendAutorisation = b != null && b.getBoolean("autorisation");
+        if (MiseAJour.enCours()) majSuivre();
         traiter(getIntent());
     }
 
@@ -84,20 +88,38 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
     @Override
     protected void onDestroy() {
         sp.unregisterOnSharedPreferenceChangeListener(this);
-        MiseAJour.ecran = null;
+        if (MiseAJour.ecran == majSuite) MiseAJour.ecran = null;
         super.onDestroy();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putBoolean("autorisation", attendAutorisation); // Android ferme parfois l'appli quand on l'accorde
+    }
+
+    @Override
+    protected void onPause() {
+        visible = false;
+        super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         refreshStatus();
+        if (majEnCours && !MiseAJour.enCours() && MiseAJour.aConfirmer == null) majEnCours = false; // restée sans réponse : on peut recommencer
         if (attendAutorisation) {
             attendAutorisation = false;
             if (MiseAJour.autorisee(this)) installer();
+        } else if (MiseAJour.aConfirmer != null) {
+            majConfirmer();
         } else if (!majEnCours) {
             majAffiche(null);
-            if (sp.getBoolean("majAuto", true) && MiseAJour.aVerifier(this)) verifier();
+            // on vient souvent ici pour ça : réponse fraîche, sans attendre les douze heures
+            long age = System.currentTimeMillis() - sp.getLong("majDate", 0);
+            if (sp.getBoolean("majAuto", true) && (age < 0 || age > 10 * 60_000L)) verifier();
         }
     }
 
@@ -527,9 +549,16 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         c.addView(majFond, lf);
         majBouton = ui.button("", true, v -> { if (MiseAJour.enAttente(this) != null) installer(); else verifier(); });
         c.addView(majBouton);
+        majNavigateur = ui.button("Télécharger avec le navigateur", false, v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(MiseAJour.DOSSIER + "clavier.apk"))); } catch (RuntimeException ignored) { }
+        });
+        majNavigateur.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ln = Ui.lp(-1, -2, 0);
+        ln.topMargin = ui.px(8);
+        c.addView(majNavigateur, ln);
         ui.toggle(c, "majAuto", "Vérifier automatiquement", "Deux fois par jour au plus ; une pastille prévient", true);
         if (Build.VERSION.SDK_INT >= 31) ui.toggle(c, "majInstall", "Installer sans demander", "Quand le clavier ne sert pas", false);
-        majAffiche(null);
+        if (majEnCours) majSuivre(); else majAffiche(null);
     }
 
     private void majAffiche(String erreur) {
@@ -537,6 +566,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         MiseAJour.Info i = MiseAJour.enAttente(this);
         int v = MiseAJour.version(this);
         majFond.setVisibility(View.GONE);
+        majNavigateur.setVisibility(erreur != null && i != null ? View.VISIBLE : View.GONE);
         majBouton.setEnabled(true);
         majBouton.setAlpha(1);
         if (i != null) {
@@ -556,7 +586,7 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
         majBouton.setText("Vérification…");
         majBouton.setEnabled(false);
         majBouton.setAlpha(0.6f);
-        MiseAJour.verifier(this, (i, err) -> { if (!isDestroyed()) majAffiche(err); });
+        MiseAJour.verifier(this, (i, err) -> { if (!isDestroyed() && !majEnCours) majAffiche(err); });
     }
 
     private void installer() {
@@ -569,18 +599,42 @@ public final class Reglages extends Activity implements SharedPreferences.OnShar
                     .setNegativeButton("Plus tard", null).show();
             return;
         }
+        MiseAJour.installer(this, false); // déjà lancée ? on suit celle-là
+        majSuivre();
+    }
+
+    private void majSuivre() {
         majEnCours = true;
+        majBouton.setText("Mise à jour…");
         majBouton.setEnabled(false);
         majBouton.setAlpha(0.6f);
-        majBarre.setScaleX(0);
+        majNavigateur.setVisibility(View.GONE);
+        majBarre.setScaleX(MiseAJour.pourcent / 100f);
+        majTexte.setText(MiseAJour.texte);
         majFond.setVisibility(View.VISIBLE);
-        MiseAJour.installer(this, i, false, this::majEtat);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // écran éteint, le réseau se coupe
+    }
+
+    /** Ouvre la question d'Android ; sans réponse, le bouton reste là pour la reposer. */
+    private void majConfirmer() {
+        Intent q = MiseAJour.aConfirmer;
+        MiseAJour.aConfirmer = null;
+        majEnCours = false;
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        majAffiche("Téléchargée. Acceptez la question d'Android pour finir.");
+        majBouton.setText("Reposer la question");
+        try { startActivity(q); } catch (RuntimeException e) { majAffiche("Android a refusé d'ouvrir l'installation."); }
     }
 
     private void majEtat(int pourcent, String texte, boolean fini) {
         if (isDestroyed()) return;
+        if (MiseAJour.aConfirmer != null) {
+            if (visible) majConfirmer();
+            return;
+        }
         if (fini) {
             majEnCours = false;
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             majAffiche(texte);
             return;
         }

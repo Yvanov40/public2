@@ -37,6 +37,8 @@ import java.util.regex.Pattern;
 public final class MiseAJour {
 
     static final String URL_RELEASE = "https://api.github.com/repos/Yvanov40/public2/releases/tags/clavier";
+    /** Petit fichier publié avec chaque version : l'API de GitHub, elle, refuse vite les réseaux mobiles partagés. */
+    static final String DOSSIER = "https://github.com/Yvanov40/public2/releases/download/clavier/";
     static final String ACTION = "app.clavier.MAJ_ETAT";
     private static final Pattern NOM = Pattern.compile("clavier-v(\\d+)\\.apk");
     private static final long INTERVALLE = 12 * 3600_000L;
@@ -51,8 +53,15 @@ public final class MiseAJour {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final AtomicBoolean VERIF = new AtomicBoolean(), INSTALL = new AtomicBoolean();
-    /** Écran de réglages ouvert : reçoit la suite de l'installation. */
+    /** Écran de réglages ouvert : reçoit la suite de l'installation, même s'il a été recréé entre-temps. */
     static Avance ecran;
+    static volatile int pourcent;
+    static volatile String texte = "";
+    /** Confirmation d'Android qui n'a pas pu s'afficher (on était dans une autre appli). */
+    static Intent aConfirmer;
+    private static final java.util.List<Suite> ATTENTE = new java.util.ArrayList<>();
+
+    static boolean enCours() { return INSTALL.get(); }
 
     private MiseAJour() { }
 
@@ -85,22 +94,46 @@ public final class MiseAJour {
     /** Lit la dernière version publiée. info == null et erreur == null : déjà à jour. */
     public static void verifier(Context ctx, Suite suite) {
         final Context c = ctx.getApplicationContext();
+        synchronized (ATTENTE) { if (suite != null) ATTENTE.add(suite); } // une recherche déjà lancée répondra à tout le monde
         if (!VERIF.compareAndSet(false, true)) return;
         new Thread(() -> {
             String err = null;
             try {
-                Info i = lire(new String(octets(URL_RELEASE), "UTF-8"));
-                SharedPreferences.Editor e = Prefs.sp(c).edit().putLong("majDate", System.currentTimeMillis());
-                if (i != null) e.putInt("majVersion", i.version).putString("majUrl", i.url).putString("majSha", i.sha).putString("majNotes", i.notes);
-                e.apply();
+                chercher(c);
             } catch (Exception e) {
                 err = "Impossible de joindre GitHub. Vérifiez la connexion.";
-            } finally {
-                VERIF.set(false);
             }
             final String erreur = err;
-            MAIN.post(() -> { if (suite != null) suite.fini(erreur == null ? enAttente(c) : null, erreur); });
+            MAIN.post(() -> {
+                VERIF.set(false);
+                java.util.List<Suite> l;
+                synchronized (ATTENTE) { l = new java.util.ArrayList<>(ATTENTE); ATTENTE.clear(); }
+                for (Suite x : l) x.fini(erreur == null ? enAttente(c) : null, erreur);
+            });
         }, "maj-verif").start();
+    }
+
+    /** Demande la dernière version et la retient. */
+    static void chercher(Context c) throws Exception {
+        Info i;
+        try {
+            i = lireVersion(new String(octets(DOSSIER + "version.json"), "UTF-8"));
+        } catch (Exception e) {
+            i = lire(new String(octets(URL_RELEASE), "UTF-8"));
+        }
+        SharedPreferences.Editor e = Prefs.sp(c).edit().putLong("majDate", System.currentTimeMillis());
+        if (i != null) e.putInt("majVersion", i.version).putString("majUrl", i.url).putString("majSha", i.sha).putString("majNotes", i.notes);
+        e.commit();
+    }
+
+    static Info lireVersion(String json) throws Exception {
+        JSONObject o = new JSONObject(json);
+        Info i = new Info();
+        i.version = o.getInt("version");
+        i.sha = o.getString("sha256");
+        i.notes = o.optString("notes", "").trim();
+        i.url = DOSSIER + "clavier-v" + i.version + ".apk";
+        return i;
     }
 
     /** Extrait la version la plus récente de la réponse de GitHub. */
@@ -124,22 +157,32 @@ public final class MiseAJour {
         return best;
     }
 
-    private static HttpURLConnection ouvrir(String u) throws IOException {
+    interface Ouvreur { HttpURLConnection ouvrir(String u) throws IOException; }
+    static Ouvreur ouvreur = u -> (HttpURLConnection) new URL(u).openConnection(); // remplacé dans les tests
+
+    private static final class Introuvable extends IOException {
+        Introuvable() { super("cette version n'est plus en ligne"); }
+    }
+
+    private static HttpURLConnection ouvrir(String u, long depuis) throws IOException {
         if (!u.startsWith("https://")) throw new IOException("adresse refusée");
-        HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
+        HttpURLConnection h = ouvreur.ouvrir(u);
         h.setConnectTimeout(12000);
         h.setReadTimeout(20000);
         h.setRequestProperty("User-Agent", "clavier-swipe");
-        if (h.getResponseCode() != 200) {
-            int code = h.getResponseCode();
+        h.setRequestProperty("Accept-Encoding", "identity");
+        if (depuis > 0) h.setRequestProperty("Range", "bytes=" + depuis + "-");
+        int code = h.getResponseCode();
+        if (code != 200 && !(code == 206 && depuis > 0)) {
             h.disconnect();
-            throw new IOException("HTTP " + code);
+            if (code == 404) throw new Introuvable();
+            throw new IOException("GitHub répond " + code);
         }
         return h;
     }
 
     private static byte[] octets(String u) throws IOException {
-        HttpURLConnection h = ouvrir(u);
+        HttpURLConnection h = ouvrir(u, 0);
         try (InputStream in = h.getInputStream()) {
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
@@ -156,46 +199,108 @@ public final class MiseAJour {
         return new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.getPackageName()));
     }
 
-    /** Télécharge, vérifie puis installe. auto : sans jamais rien afficher (sinon on laisse tomber). */
-    public static void installer(Context ctx, Info info, boolean auto, Avance av) {
+    /** Télécharge, vérifie puis installe. auto : sans jamais rien afficher (sinon on laisse tomber). false : déjà en cours. */
+    public static boolean installer(Context ctx, boolean auto) {
         final Context c = ctx.getApplicationContext();
-        if (!INSTALL.compareAndSet(false, true)) return;
+        if (!INSTALL.compareAndSet(false, true)) return false;
+        pourcent = 0;
         new Thread(() -> {
-            File f = new File(c.getCacheDir(), "maj.apk");
+            String echec = null;
             try {
-                dire(av, 0, "Téléchargement…", false);
-                HttpURLConnection h = ouvrir(info.url);
-                MessageDigest md = MessageDigest.getInstance("SHA-256");
-                long total = h.getContentLength(), lu = 0;
-                int dernier = -1;
-                try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(f)) {
-                    byte[] b = new byte[16384];
-                    for (int n; (n = in.read(b)) > 0; ) {
-                        out.write(b, 0, n);
-                        md.update(b, 0, n);
-                        lu += n;
-                        int p = total > 0 ? (int) (lu * 100 / total) : 50;
-                        if (p != dernier) { dernier = p; dire(av, p, "Téléchargement… " + p + " %", false); }
-                    }
-                } finally {
-                    h.disconnect();
+                dire(0, "Téléchargement…");
+                // la version repérée hier a pu être remplacée depuis
+                try { chercher(c); } catch (Exception e) { /* on garde celle qu'on connaît */ }
+                Info info = enAttente(c);
+                if (info == null) echec = "Le clavier est déjà à jour.";
+                else {
+                    File f = telecharger(c.getCacheDir(), info, 2000);
+                    dire(100, "Installation… le clavier se ferme un instant puis revient.");
+                    poser(c, f, auto);
                 }
-                StringBuilder sha = new StringBuilder();
-                for (byte x : md.digest()) sha.append(String.format("%02x", x));
-                if (!info.sha.isEmpty() && !info.sha.equalsIgnoreCase(sha.toString())) throw new IOException("fichier incomplet, réessayez");
-                dire(av, 100, "Installation… le clavier se ferme un instant puis revient.", false);
-                poser(c, f, auto);
             } catch (Exception e) {
-                dire(av, 0, "Échec : " + e.getMessage(), true);
-            } finally {
-                f.delete();
-                INSTALL.set(false);
+                echec = "Échec : " + (e instanceof java.net.UnknownHostException ? "pas de connexion" : e.getMessage()) + ". Réessayez, le téléchargement reprendra où il en était.";
             }
+            final String m = echec;
+            MAIN.post(() -> {
+                INSTALL.set(false);
+                if (m != null && ecran != null) ecran.etat(0, m, true);
+            });
         }, "maj-install").start();
+        return true;
     }
 
-    private static void dire(Avance av, int p, String t, boolean fini) {
-        if (av != null) MAIN.post(() -> av.etat(p, t, fini));
+    /** Rend le fichier complet et vérifié. Une coupure ne fait pas tout recommencer, même d'un essai à l'autre. */
+    static File telecharger(File dossier, Info info, long pause) throws Exception {
+        File f = new File(dossier, "maj-" + info.version + ".apk"), part = new File(dossier, "maj-" + info.version + ".part");
+        File[] vieux = dossier.listFiles((d, n) -> n.startsWith("maj") && !n.equals(f.getName()) && !n.equals(part.getName()));
+        if (vieux != null) for (File v : vieux) v.delete();
+        if (f.exists()) {
+            if (!info.sha.isEmpty() && info.sha.equalsIgnoreCase(empreinte(f))) return f;
+            f.delete();
+        }
+        int vides = 0; // essais de suite qui n'ont rien apporté
+        while (true) {
+            long avant = part.length();
+            try {
+                recevoir(info.url, part);
+                break;
+            } catch (Introuvable e) {
+                part.delete();
+                throw e;
+            } catch (IOException e) {
+                vides = part.length() > avant ? 0 : vides + 1;
+                if (vides >= 4) throw e;
+                dire(pourcent, "Connexion coupée, je reprends…");
+                Thread.sleep(pause * (vides + 1));
+            }
+        }
+        if (!info.sha.isEmpty() && !info.sha.equalsIgnoreCase(empreinte(part))) {
+            part.delete();
+            throw new IOException("fichier abîmé");
+        }
+        if (!part.renameTo(f)) throw new IOException("pas assez de place");
+        return f;
+    }
+
+    private static void recevoir(String url, File part) throws IOException {
+        long deja = part.length();
+        HttpURLConnection h;
+        h = ouvrir(url, deja);
+        try {
+            boolean suite = h.getResponseCode() == 206;
+            if (!suite) deja = 0;
+            long reste = h.getContentLength(), total = reste > 0 ? deja + reste : -1, lu = deja;
+            int dernier = -1;
+            try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(part, suite)) {
+                byte[] b = new byte[32768];
+                for (int n; (n = in.read(b)) > 0; ) {
+                    out.write(b, 0, n);
+                    lu += n;
+                    int p = total > 0 ? (int) (lu * 100 / total) : 50;
+                    if (p != dernier) { dernier = p; dire(p, "Téléchargement… " + p + " %" + (total > 0 ? " de " + total / 1_000_000 + " Mo" : "")); }
+                }
+            }
+            if (total > 0 && lu < total) throw new IOException("connexion coupée");
+        } finally {
+            h.disconnect();
+        }
+    }
+
+    private static String empreinte(File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[32768];
+            for (int n; (n = in.read(b)) > 0; ) md.update(b, 0, n);
+        }
+        StringBuilder sha = new StringBuilder();
+        for (byte x : md.digest()) sha.append(String.format("%02x", x));
+        return sha.toString();
+    }
+
+    private static void dire(int p, String t) {
+        pourcent = p;
+        texte = t;
+        MAIN.post(() -> { if (ecran != null) ecran.etat(p, t, false); });
     }
 
     private static void poser(Context c, File f, boolean auto) throws IOException {
@@ -205,6 +310,9 @@ public final class MiseAJour {
         sp.setSize(f.length());
         // Android 12+ : une appli peut se mettre à jour elle-même sans nouvelle confirmation
         if (Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        // restes d'essais jamais confirmés : Android finit par en refuser de nouveaux
+        for (PackageInstaller.SessionInfo x : pi.getMySessions()) try { pi.abandonSession(x.getSessionId()); } catch (RuntimeException ignored) { }
+        aConfirmer = null;
         int id = pi.createSession(sp);
         try (PackageInstaller.Session s = pi.openSession(id)) {
             try (InputStream in = new FileInputStream(f); OutputStream out = s.openWrite("clavier.apk", 0, f.length())) {

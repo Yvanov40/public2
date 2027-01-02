@@ -103,14 +103,6 @@ jobs:
           name: clavier-v${{ github.run_number }}
           path: clavier-android/clavier-v${{ github.run_number }}.apk
 
-      - name: Retirer les anciennes versions de la release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release view clavier -R "${{ github.repository }}" --json assets -q '.assets[].name' 2>/dev/null \
-            | grep -E '^clavier-v[0-9]+\.apk$' \
-            | xargs -r -n1 gh release delete-asset clavier -R "${{ github.repository }}" -y || true
-
       - name: Publier (release « clavier »)
         uses: softprops/action-gh-release@v2
         with:
@@ -123,3 +115,21 @@ jobs:
           files: |
             clavier-android/clavier-v${{ github.run_number }}.apk
             clavier-android/clavier.apk
+
+      # Après l'APK : l'appli lit ce fichier pour savoir quoi télécharger
+      - name: Annoncer la version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          jq -n --argjson v "${{ github.run_number }}" --rawfile notes NOUVEAUTES.md \
+            --arg sha "$(sha256sum clavier.apk | cut -d' ' -f1)" '{version: $v, sha256: $sha, notes: $notes}' > version.json
+          gh release upload clavier version.json --clobber -R "${{ github.repository }}"
+
+      # Les cinq dernières restent : un téléphone a pu en repérer une avant la nouvelle
+      - name: Retirer les vieilles versions de la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view clavier -R "${{ github.repository }}" --json assets -q '.assets[].name' \
+            | grep -E '^clavier-v[0-9]+\.apk$' | sort -V | head -n -5 \
+            | xargs -r -n1 gh release delete-asset clavier -R "${{ github.repository }}" -y || true
