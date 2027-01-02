@@ -1,1 +1,1 @@
-• Le clavier retient vos choix à part pour le téléphone droit et couché : forme, T9, une main, largeur et transparence.
+• Changer de forme (normal, mini, volant) n'affiche plus de message : la barre du haut reste utilisable tout de suite.

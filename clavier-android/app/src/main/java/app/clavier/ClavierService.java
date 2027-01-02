@@ -1894,7 +1894,6 @@ public class ClavierService extends InputMethodService implements ClavierView.Li
             case ClavierView.FORME: { // normal, mini, volant, puis retour
                 String f = p.forme.equals("normal") ? "mini" : p.forme.equals("mini") ? "volant" : "normal";
                 Prefs.sp(this).edit().putString(Prefs.cle(ClavierService.this, "forme"), f).apply();
-                main.postDelayed(() -> { if (view != null) view.message(f.equals("mini") ? "Clavier mini" : f.equals("volant") ? "Volant : tirez la poignée" : "Clavier normal", 1800); }, 80);
                 break;
             }
             case Disposition.ONEHAND:
